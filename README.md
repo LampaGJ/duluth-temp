@@ -9,6 +9,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 ## What you see
 
 - The terrain of greater Duluth and Superior, WI, in 3D. Drag to orbit, scroll to zoom.
+- Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One pin per station, with a label coloured by temperature (blue for cold, red for hot). Square-cornered labels are agency stations, pill-shaped labels are privately owned citizen stations, and `≈` marks a water temperature.
 - Click a pin for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
@@ -57,7 +58,7 @@ Requires Node 22.18 or later.
 Three committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
 
 ```sh
-npm run build:terrain                          # public/terrain/duluth.png + duluth.json
+npm run build:terrain                          # public/terrain/duluth*.png + duluth*.json (inner and outer)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
 ```

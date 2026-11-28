@@ -1,6 +1,7 @@
 import './style.css';
 import { loadModelField, loadPointEstimate, loadSnapshot } from './data';
 import { MapScene } from './scene/mapScene';
+import { loadOuterTerrain } from './scene/outer';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
@@ -126,9 +127,13 @@ async function main(): Promise<void> {
   }
 
   bindSources(store, terrain?.meta.attribution ?? null);
+  // Terrain elevation for the detail panel: the inner grid first, then the outer disc once it is loaded.
+  const detailFrame = terrain
+    ? { ...terrain.frame, elevationAt: (lon: number, lat: number) => (scene ? scene.elevationAt(lon, lat) : terrain.frame.elevationAt(lon, lat)) }
+    : null;
   bindDetail({
     store,
-    frame: terrain?.frame ?? null,
+    frame: detailFrame,
     loadPointEstimate,
     selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
     clearSelection: () => store.set({ selection: null }),
@@ -193,6 +198,14 @@ async function main(): Promise<void> {
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
     });
+  }
+
+  // The outer disc loads after the inner map is on screen. If it fails, the map stays as it is: one warning, no banner.
+  if (scene && terrain) {
+    const t = terrain;
+    loadOuterTerrain(t.frame)
+      .then((outer) => scene?.setOuterTerrain(outer))
+      .catch((err: unknown) => console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`));
   }
 
   // The model layer is fetched the first time it is switched on.

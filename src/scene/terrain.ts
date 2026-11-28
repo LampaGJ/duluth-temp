@@ -4,16 +4,36 @@
  */
 
 import { BufferAttribute, BufferGeometry } from 'three';
+import { z } from 'zod';
 import { createTerrainFrame, type TerrainFrame, type TerrainMeta } from '../geo';
 import { chooseStep, gridIndices } from './grid';
 
-export interface TerrainJson extends TerrainMeta {
-  encoding: 'terrarium';
-  minElevM: number;
-  maxElevM: number;
-  attribution: string;
-  source: string;
-}
+/** The sidecar of a baked terrain PNG, parsed at the boundary. Unknown keys (tile hashes and so on) are dropped. */
+export const TerrainJsonSchema = z.object({
+  zoom: z.int().min(1).max(22),
+  originPx: z.object({ x: z.number(), y: z.number() }),
+  width: z.int().positive(),
+  height: z.int().positive(),
+  bounds: z.object({ west: z.number(), east: z.number(), south: z.number(), north: z.number() }),
+  waterLevelM: z.number().nullable(),
+  encoding: z.literal('terrarium'),
+  minElevM: z.number(),
+  maxElevM: z.number(),
+  attribution: z.string(),
+  source: z.string(),
+});
+
+/**
+ * The outer pair adds the disc radius, in widths of the inner map (set once, in scripts/build-terrain.mjs),
+ * and the record of the despike step that removed stray pits and spikes from the source tiles.
+ */
+export const OuterTerrainJsonSchema = TerrainJsonSchema.extend({
+  discRadiusInnerWidths: z.number().positive(),
+  despike: z.object({ window: z.int().positive(), thresholdM: z.number().positive(), replaced: z.int().min(0) }),
+});
+
+export type TerrainJson = z.infer<typeof TerrainJsonSchema> & TerrainMeta;
+export type OuterTerrainJson = z.infer<typeof OuterTerrainJsonSchema>;
 
 export interface TerrainData {
   meta: TerrainJson;
@@ -45,12 +65,21 @@ export function decodeTerrarium(rgba: Uint8ClampedArray, width: number, height: 
   return out;
 }
 
-export async function loadTerrain(): Promise<TerrainData> {
-  const metaRes = await fetch(assetUrl('terrain/duluth.json'));
+/**
+ * Fetch `terrain/<name>.json` and `terrain/<name>.png`, parse the metadata with `schema` and decode
+ * the PNG into heights (metres, clamped up to the water level).
+ */
+export async function loadBakedGrid<M extends TerrainMeta & { width: number; height: number }>(
+  name: string,
+  schema: z.ZodType<M>,
+): Promise<{ meta: M; heights: Float32Array; minElevM: number; maxElevM: number }> {
+  const metaRes = await fetch(assetUrl(`terrain/${name}.json`));
   if (!metaRes.ok) throw new Error(`terrain metadata: HTTP ${metaRes.status}`);
-  const meta = (await metaRes.json()) as TerrainJson;
+  const parsed = schema.safeParse(await metaRes.json());
+  if (!parsed.success) throw new Error(`terrain metadata ${name}.json is not valid: ${z.prettifyError(parsed.error)}`);
+  const meta = parsed.data;
 
-  const pngRes = await fetch(assetUrl('terrain/duluth.png'));
+  const pngRes = await fetch(assetUrl(`terrain/${name}.png`));
   if (!pngRes.ok) throw new Error(`terrain image: HTTP ${pngRes.status}`);
   const blob = await pngRes.blob();
   // No colour conversion and no premultiplication: the pixels are elevation data.
@@ -72,7 +101,12 @@ export async function loadTerrain(): Promise<TerrainData> {
     if (h < lo) lo = h;
     if (h > hi) hi = h;
   }
-  return { meta, heights, frame: createTerrainFrame(meta, heights), minElevM: lo, maxElevM: hi };
+  return { meta, heights, minElevM: lo, maxElevM: hi };
+}
+
+export async function loadTerrain(): Promise<TerrainData> {
+  const { meta, heights, minElevM, maxElevM } = await loadBakedGrid('duluth', TerrainJsonSchema as z.ZodType<TerrainJson>);
+  return { meta, heights, frame: createTerrainFrame(meta, heights), minElevM, maxElevM };
 }
 
 export interface TerrainGeometries {
@@ -142,12 +176,15 @@ export function buildTerrainGeometries(t: TerrainData): TerrainGeometries {
     Array.from({ length: nr }, (_, r) => r * nc + nc - 1), // east column
   ];
   const skirtPos: number[] = [];
+  const skirtUv: number[] = [];
   const skirtIdx: number[] = [];
   for (const edge of edges) {
     const base = skirtPos.length / 3;
     for (const k of edge) {
       skirtPos.push(pos[k * 3] as number, pos[k * 3 + 1] as number, pos[k * 3 + 2] as number);
       skirtPos.push(pos[k * 3] as number, floorY, pos[k * 3 + 2] as number);
+      // Top and bottom share the edge vertex's texture coordinates, so a textured wall takes the edge colour all the way down.
+      skirtUv.push(uv[k * 2] as number, uv[k * 2 + 1] as number, uv[k * 2] as number, uv[k * 2 + 1] as number);
     }
     for (let s = 0; s < edge.length - 1; s++) {
       const t0 = base + s * 2;
@@ -156,6 +193,7 @@ export function buildTerrainGeometries(t: TerrainData): TerrainGeometries {
   }
   const skirt = new BufferGeometry();
   skirt.setAttribute('position', new BufferAttribute(new Float32Array(skirtPos), 3));
+  skirt.setAttribute('uv', new BufferAttribute(new Float32Array(skirtUv), 2));
   skirt.setIndex(skirtIdx);
   skirt.computeBoundingSphere();
 

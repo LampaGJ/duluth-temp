@@ -23,10 +23,11 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { ModelField, Station } from '../contract';
-import { globalPxToLonLat } from '../geo';
+import { createTerrainFrame, globalPxToLonLat, type TerrainFrame } from '../geo';
 import type { Unit } from '../ui/format';
 import type { ColorScale } from './colorScale';
 import { declutter } from './declutter';
+import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from './outer';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer } from './places';
 import { hillshade, paintTerrain, sampleField } from './shade';
@@ -43,6 +44,11 @@ const START_ELEVATION_DEG = 32;
 const HOVER_RADIUS_PX = 14;
 const CLICK_SLOP_PX = 5;
 const LABEL_PASS_MS = 150;
+/** Far enough to see the whole disc (diameter about 140 km) from the farthest zoom-out. */
+const MAX_DISTANCE_KM = 260;
+const CAMERA_FAR_KM = 700;
+/** The transparent outer mesh draws before every other transparent object (pins, markers), so they composite over it. */
+const OUTER_RENDER_ORDER = -10;
 
 export type Selection = { kind: 'station'; key: string } | { kind: 'point'; lat: number; lon: number } | null;
 
@@ -58,10 +64,12 @@ export class MapScene {
   private readonly renderer: WebGLRenderer;
   private readonly labelRenderer: CSS2DRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(40, 1, 0.05, 400);
+  private readonly camera = new PerspectiveCamera(40, 1, 0.05, CAMERA_FAR_KM);
   private readonly controls: OrbitControls;
   private readonly terrainGroup = new Group();
   private readonly terrainMesh: Mesh;
+  private readonly skirtMesh: Mesh;
+  private outer: { mesh: Mesh; data: OuterTerrainData; frame: TerrainFrame } | null = null;
   private readonly pins: PinLayer;
   private readonly places: PlaceLayer;
   private readonly marker = new Group();
@@ -93,6 +101,8 @@ export class MapScene {
 
   readonly step: number;
   readonly vertexCount: number;
+  /** Set once the outer disc is added. */
+  outerStats: { step: number; vertexCount: number; triangleCount: number } | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -118,7 +128,7 @@ export class MapScene {
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = 1.45;
     this.controls.minDistance = 1.5;
-    this.controls.maxDistance = 90;
+    this.controls.maxDistance = MAX_DISTANCE_KM;
     this.controls.zoomSpeed = 0.8;
 
     // Terrain: geometry, texture, material.
@@ -146,8 +156,8 @@ export class MapScene {
 
     // DoubleSide: cheap insurance against a winding mistake hiding the whole map.
     this.terrainMesh = new Mesh(geos.top, new MeshBasicMaterial({ map: this.texture, side: DoubleSide }));
-    const skirt = new Mesh(geos.skirt, new MeshBasicMaterial({ color: SKIRT_COLOR, side: DoubleSide }));
-    this.terrainGroup.add(this.terrainMesh, skirt);
+    this.skirtMesh = new Mesh(geos.skirt, new MeshBasicMaterial({ color: SKIRT_COLOR, side: DoubleSide }));
+    this.terrainGroup.add(this.terrainMesh, this.skirtMesh);
     this.terrainGroup.scale.y = this.exaggeration;
     this.scene.add(this.terrainGroup);
 
@@ -236,6 +246,61 @@ export class MapScene {
     this.scale = scale;
     this.paint();
     this.requestRender();
+  }
+
+  /**
+   * Add the wider, coarser disc around the map. Called once, after the inner terrain is on screen.
+   * The mesh joins the terrain group, so it shares the vertical exaggeration.
+   */
+  setOuterTerrain(data: OuterTerrainData): void {
+    if (this.disposed || this.outer) return;
+    const { width, height } = data.meta;
+    const built = buildOuterGeometry(this.terrain.frame, data);
+
+    // Same hillshade and colour functions as the inner terrain; the cell size is the outer grid's own,
+    // so the relief reads the same. The model layer covers the inner map only.
+    const shade = hillshade(data.heights, width, height, pixelSizeKm(this.terrain.frame, data.meta.zoom) * 1000);
+    const rgba = paintTerrain({ width, height, heights: data.heights, hillshade: shade, waterLevelM: data.meta.waterLevelM });
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas is not available to paint the outer terrain');
+    const image = ctx.createImageData(width, height);
+    image.data.set(rgba);
+    ctx.putImageData(image, 0, 0);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+
+    // Per-vertex alpha (the colour attribute's 4th component) carries the soft rim. Blended, but it still
+    // writes depth: the surface hides its own far side, and a transparent mesh with depthWrite off would
+    // paint ridges in index order. The polygon offset makes the inner mesh win any depth tie in the overlap.
+    const material = new MeshBasicMaterial({
+      map: texture,
+      vertexColors: true,
+      transparent: true,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    });
+    const mesh = new Mesh(built.geometry, material);
+    mesh.renderOrder = OUTER_RENDER_ORDER;
+    this.terrainGroup.add(mesh);
+    // Where the outer surface lies a little below the inner edge, the skirt wall shows. Give it the colour of
+    // the terrain at the edge (land or water) instead of the dark block colour, so it reads as ground, not an outline.
+    const darkSkirt = this.skirtMesh.material;
+    this.skirtMesh.material = new MeshBasicMaterial({ map: this.texture, side: DoubleSide });
+    if (!Array.isArray(darkSkirt)) darkSkirt.dispose();
+    this.outer = { mesh, data, frame: createTerrainFrame(data.meta, data.heights) };
+    this.outerStats = { step: built.step, vertexCount: built.vertexCount, triangleCount: built.triangleCount };
+    this.requestRender();
+  }
+
+  /** Terrain height in metres at a point: the inner grid, else the outer grid, else null. */
+  elevationAt(lon: number, lat: number): number | null {
+    return this.terrain.frame.elevationAt(lon, lat) ?? this.outer?.frame.elevationAt(lon, lat) ?? null;
   }
 
   requestRender(): void {
@@ -423,10 +488,15 @@ export class MapScene {
     const ndc = new Vector2((sx / this.width) * 2 - 1, -(sy / this.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     this.terrainGroup.updateMatrixWorld(true);
-    const hit = this.raycaster.intersectObject(this.terrainMesh, false)[0];
+    const targets = this.outer ? [this.terrainMesh, this.outer.mesh] : [this.terrainMesh];
+    const hit = this.raycaster.intersectObjects(targets, false)[0];
     if (!hit) return null;
     const ll = this.terrain.frame.worldToLonLat(hit.point.x, hit.point.z);
-    if (!this.terrain.frame.contains(ll.lon, ll.lat)) return null;
+    if (hit.object === this.terrainMesh) {
+      if (!this.terrain.frame.contains(ll.lon, ll.lat)) return null;
+    } else if (!this.outer || rimAlpha(Math.hypot(hit.point.x, hit.point.z), this.outer.data.radiusKm) <= 0) {
+      return null;
+    }
     return { lat: ll.lat, lon: ll.lon };
   }
 
@@ -438,7 +508,7 @@ export class MapScene {
     }
     const frame = this.terrain.frame;
     const w = frame.lonLatToWorld(sel.lon, sel.lat);
-    const elev = frame.elevationAt(sel.lon, sel.lat) ?? this.terrain.meta.waterLevelM ?? 0;
+    const elev = this.elevationAt(sel.lon, sel.lat) ?? this.terrain.meta.waterLevelM ?? 0;
     this.marker.position.set(w.x, (elev / 1000) * this.exaggeration + 0.03, w.z);
     this.marker.visible = true;
   }
