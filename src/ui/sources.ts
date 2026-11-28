@@ -12,6 +12,9 @@ const statusMark = (ok: boolean) =>
 /** The credit for the aerial photo draped on the land; shown in the Sources list. */
 export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
 
+/** The note that goes with the simulated tree cover, shown in the Sources fine print. */
+export const TREE_COVER_NOTE = "Tree cover is simulated from the photo's greenness; each drawn tree stands for a patch of forest.";
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -67,6 +70,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         { class: 'fineprint' },
         terrainAttribution ? el('p', null, terrainAttribution) : el('p', null, 'Terrain data did not load.'),
         el('p', null, IMAGERY_CREDIT),
+        el('p', null, TREE_COVER_NOTE),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
       ),

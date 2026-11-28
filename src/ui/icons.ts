@@ -13,6 +13,7 @@ import close from '@material-symbols/svg-400/outlined/close.svg?raw';
 import cloudOff from '@material-symbols/svg-400/outlined/cloud_off.svg?raw';
 import contentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw';
 import database from '@material-symbols/svg-400/outlined/database.svg?raw';
+import forest from '@material-symbols/svg-400/outlined/forest.svg?raw';
 import gridOn from '@material-symbols/svg-400/outlined/grid_on.svg?raw';
 import height from '@material-symbols/svg-400/outlined/height.svg?raw';
 import home from '@material-symbols/svg-400/outlined/home.svg?raw';
@@ -46,6 +47,7 @@ export const ICON_SVG = {
   cloud_off: cloudOff,
   content_copy: contentCopy,
   database,
+  forest,
   grid_on: gridOn,
   height,
   home,

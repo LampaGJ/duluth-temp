@@ -1,0 +1,86 @@
+/** Types for scripts/lib/trees.mjs, so the unit tests and the bake script can import it. */
+
+export const TREE_RECORD_BYTES: 10;
+export const TREE_TYPE_COUNT: 5;
+export const BASE_DENSITY: number;
+export const RING_DECAY: number;
+export const NODATA_MAX: number;
+
+export interface TreeParams {
+  seed: number;
+  greenMin: number;
+  greenFull: number;
+  heightMinM: number;
+  heightMaxM: number;
+  heightJitter: number;
+  broadleafShare: number;
+  darken: number;
+  jitterBlocks: number;
+}
+export const DEFAULT_PARAMS: Readonly<TreeParams>;
+
+export function mulberry32(seed: number): () => number;
+export function blockSeed(blockIndex: number, seed: number): number;
+export function greenness(r: number, g: number, b: number): number;
+export function isForest(blockGreenness: number, threshold: number): boolean;
+export function ringIndex(distanceKm: number, ringKm?: number): number;
+export function keepProbability(ring: number, base?: number, decay?: number): number;
+
+export interface RgbaImage {
+  width: number;
+  height: number;
+  data: ArrayLike<number>;
+}
+export interface BlockMean {
+  r: number;
+  g: number;
+  b: number;
+  greenness: number;
+  /** Share (0..1) of the block's covered area that is black no-data. */
+  nodataShare: number;
+}
+export function blockMean(img: RgbaImage, u0: number, v0: number, u1: number, v1: number, nodataMax?: number): BlockMean | null;
+
+export interface PlacedTree {
+  x: number;
+  z: number;
+  heightM: number;
+  type: number;
+  r: number;
+  g: number;
+  b: number;
+}
+export function treeForBlock(args: {
+  blockIndex: number;
+  seed: number;
+  cx: number;
+  cz: number;
+  blockKm: number;
+  mean: Pick<BlockMean, 'r' | 'g' | 'b' | 'greenness'>;
+  keepP: number;
+  params: TreeParams;
+}): PlacedTree | null;
+
+export interface PackableTree {
+  fx: number;
+  fy: number;
+  heightM: number;
+  type: number;
+  r: number;
+  g: number;
+  b: number;
+}
+export function packTrees(trees: readonly PackableTree[]): Uint8Array;
+
+export function bilinearHeight(heights: ArrayLike<number>, width: number, height: number, u: number, v: number): number;
+
+export interface WorldFrame {
+  kmPerPx: number;
+  cx: number;
+  cy: number;
+  widthKm: number;
+  depthKm: number;
+  pxToWorld(px: number, py: number): { x: number; z: number };
+  worldToPx(x: number, z: number): { x: number; y: number };
+}
+export function worldFrame(meta: { zoom: number; originPx: { x: number; y: number }; width: number; height: number }): WorldFrame;

@@ -3,6 +3,7 @@ import { loadModelField, loadPointEstimate, loadSnapshot } from './data';
 import { MapScene } from './scene/mapScene';
 import { loadOuterTerrain } from './scene/outer';
 import { loadPhoto } from './scene/photo';
+import { loadTrees } from './scene/trees';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
@@ -192,6 +193,7 @@ async function main(): Promise<void> {
     syncPins(store.get());
     syncModel(store.get());
     scene.setPhotoVisible(store.get().layers.photo);
+    scene.setTreesVisible(store.get().layers.trees);
     store.subscribe((n, p) => {
       if (!scene) return;
       const filtersChanged =
@@ -199,6 +201,7 @@ async function main(): Promise<void> {
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || filtersChanged) syncPins(n);
       if (n.exaggeration !== p.exaggeration) scene.setExaggeration(n.exaggeration);
       if (n.layers.photo !== p.layers.photo) scene.setPhotoVisible(n.layers.photo);
+      if (n.layers.trees !== p.layers.trees) scene.setTreesVisible(n.layers.trees);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
@@ -214,6 +217,12 @@ async function main(): Promise<void> {
       .then((photo) => scene?.setPhoto(photo.pixels))
       .catch((err: unknown) => console.warn(`The aerial photo could not be added (${errorText(err)}); showing the map in plain colours.`))
       .finally(() => veil.settle('photo'));
+    // The simulated tree cover, in parallel with the photo. A failure is one warning, no banner. The veil waits for it
+    // (or its failure) so the trees do not pop in after the veil lifts; the outer trees join when the outer terrain is there.
+    loadTrees(t.meta)
+      .then((trees) => scene?.setTrees(trees))
+      .catch((err: unknown) => console.warn(`The tree cover could not be added (${errorText(err)}); showing the map without it.`))
+      .finally(() => veil.settle('trees'));
     // The outer disc, then its photo. The outer photo does not hold the veil.
     void (async () => {
       try {

@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'vitest';
+import { createTerrainFrame } from '../src/geo';
+import { decodeTrees } from '../src/scene/trees';
+import { terrariumMetres } from '../scripts/lib/terrarium.mjs';
+import {
+  DEFAULT_PARAMS,
+  TREE_RECORD_BYTES,
+  blockMean,
+  blockSeed,
+  bilinearHeight,
+  greenness,
+  isForest,
+  keepProbability,
+  mulberry32,
+  packTrees,
+  ringIndex,
+  treeForBlock,
+  worldFrame,
+} from '../scripts/lib/trees.mjs';
+
+describe('greenness', () => {
+  it('is (g - max(r, b)) / 255', () => {
+    expect(greenness(60, 90, 50)).toBeCloseTo(30 / 255, 12);
+    expect(greenness(90, 90, 50)).toBe(0);
+    expect(greenness(10, 20, 100)).toBeCloseTo(-80 / 255, 12);
+    expect(greenness(0, 255, 0)).toBe(1);
+  });
+});
+
+describe('isForest', () => {
+  it('is true at and above the threshold, false below', () => {
+    expect(isForest(0.055, 0.055)).toBe(true);
+    expect(isForest(0.0549, 0.055)).toBe(false);
+    expect(isForest(0.2, 0.055)).toBe(true);
+    expect(isForest(-0.1, 0.055)).toBe(false);
+  });
+});
+
+describe('keepProbability and ringIndex', () => {
+  it('thins by 0.9 per ring from a base of 0.85', () => {
+    expect(keepProbability(0)).toBeCloseTo(0.85, 12);
+    expect(keepProbability(1)).toBeCloseTo(0.85 * 0.9, 12);
+    expect(keepProbability(4)).toBeCloseTo(0.85 * 0.9 ** 4, 12);
+    expect(keepProbability(2, 1, 0.5)).toBe(0.25);
+  });
+
+  it('counts 5 km rings outward, 0 inside the first', () => {
+    expect(ringIndex(0)).toBe(0);
+    expect(ringIndex(4.99)).toBe(0);
+    expect(ringIndex(5)).toBe(1);
+    expect(ringIndex(12.4)).toBe(2);
+    expect(ringIndex(-3)).toBe(0);
+    expect(ringIndex(7, 2)).toBe(3);
+  });
+});
+
+describe('seeded random numbers', () => {
+  const take = (f: () => number, n: number) => Array.from({ length: n }, f);
+
+  it('the same seed gives the same stream, a different seed a different one', () => {
+    expect(take(mulberry32(12), 20)).toEqual(take(mulberry32(12), 20));
+    expect(take(mulberry32(12), 5)).not.toEqual(take(mulberry32(13), 5));
+  });
+
+  it('stays in [0, 1)', () => {
+    for (const v of take(mulberry32(7), 1000)) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it('matches the pinned stream of the spiritmountain algorithm (seed 42)', () => {
+    // First draws of the mulberry32 ported from spiritmountain's scripts/ingest/context-trees.ts (the standard seed-42 vector); pinned so a change is noticed.
+    const [a, b, c] = take(mulberry32(42), 3) as [number, number, number];
+    expect(a).toBeCloseTo(0.6011037519, 9);
+    expect(b).toBeCloseTo(0.4482905590, 9);
+    expect(c).toBeCloseTo(0.8524657935, 9);
+  });
+
+  it('blockSeed differs by block and by run seed, and is an unsigned 32-bit integer', () => {
+    const s = blockSeed(10, 12);
+    expect(blockSeed(10, 12)).toBe(s);
+    expect(blockSeed(11, 12)).not.toBe(s);
+    expect(blockSeed(10, 13)).not.toBe(s);
+    expect(Number.isInteger(s) && s >= 0 && s < 2 ** 32).toBe(true);
+  });
+});
+
+describe('treeForBlock', () => {
+  const mean = { r: 60, g: 90, b: 50, greenness: 30 / 255 };
+  const args = { blockIndex: 77, seed: 12, cx: 3.1, cz: -4.2, blockKm: 0.2, mean, keepP: 1, params: DEFAULT_PARAMS };
+
+  it('is deterministic', () => {
+    expect(treeForBlock(args)).toEqual(treeForBlock(args));
+  });
+
+  it('keeps a forest block with probability one, and drops it with probability zero', () => {
+    expect(treeForBlock(args)).not.toBeNull();
+    expect(treeForBlock({ ...args, keepP: 0 })).toBeNull();
+  });
+
+  it('returns null for a block below the greenness threshold', () => {
+    expect(treeForBlock({ ...args, mean: { ...mean, greenness: 0.04 } })).toBeNull();
+  });
+
+  it('takes every random draw before any branch: the keep probability does not change the tree that is kept', () => {
+    const a = treeForBlock(args);
+    const b = treeForBlock({ ...args, keepP: 0.999999999 });
+    expect(b).toEqual(a);
+  });
+
+  it('jitters within half a block of the centre', () => {
+    for (let i = 0; i < 200; i++) {
+      const t = treeForBlock({ ...args, blockIndex: i });
+      expect(t).not.toBeNull();
+      if (!t) continue;
+      expect(Math.abs(t.x - args.cx)).toBeLessThanOrEqual(0.1 + 1e-12);
+      expect(Math.abs(t.z - args.cz)).toBeLessThanOrEqual(0.1 + 1e-12);
+    }
+  });
+
+  it('gives a height of 8 to 22 m that rises with greenness, a type 0 to 4 and a tint of 0.85 x the block colour', () => {
+    const low = treeForBlock({ ...args, mean: { ...mean, greenness: DEFAULT_PARAMS.greenMin + 0.001 }, params: { ...DEFAULT_PARAMS, heightJitter: 0 } });
+    const high = treeForBlock({ ...args, mean: { ...mean, greenness: 0.5 }, params: { ...DEFAULT_PARAMS, heightJitter: 0 } });
+    expect(low?.heightM).toBe(8);
+    expect(high?.heightM).toBe(22);
+    const t = treeForBlock(args);
+    expect(t?.type).toBeGreaterThanOrEqual(0);
+    expect(t?.type).toBeLessThanOrEqual(4);
+    expect([t?.r, t?.g, t?.b]).toEqual([Math.round(60 * 0.85), Math.round(90 * 0.85), Math.round(50 * 0.85)]);
+  });
+
+  it('is about 70 percent broadleaf (types 0 to 2) and uses all five types', () => {
+    const counts = [0, 0, 0, 0, 0];
+    const n = 5000;
+    for (let i = 0; i < n; i++) {
+      const t = treeForBlock({ ...args, blockIndex: i });
+      if (t) counts[t.type] = (counts[t.type] as number) + 1;
+    }
+    const broadleaf = (counts[0] as number) + (counts[1] as number) + (counts[2] as number);
+    expect(broadleaf / n).toBeGreaterThan(0.67);
+    expect(broadleaf / n).toBeLessThan(0.73);
+    for (const c of counts) expect(c).toBeGreaterThan(0);
+  });
+});
+
+describe('record pack and unpack', () => {
+  it('is 10 bytes per tree', () => {
+    expect(TREE_RECORD_BYTES).toBe(10);
+    expect(packTrees([]).byteLength).toBe(0);
+    expect(packTrees([{ fx: 0, fy: 0, heightM: 8, type: 0, r: 0, g: 0, b: 0 }]).byteLength).toBe(10);
+  });
+
+  it('round-trips through the page decoder', () => {
+    const trees = [
+      { fx: 0, fy: 1, heightM: 8, type: 0, r: 0, g: 0, b: 0 },
+      { fx: 1, fy: 0, heightM: 22, type: 4, r: 255, g: 255, b: 255 },
+      { fx: 0.123456, fy: 0.654321, heightM: 15, type: 3, r: 51, g: 76, b: 42 },
+    ];
+    const bytes = packTrees(trees);
+    const out = decodeTrees(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, trees.length);
+    expect(out.count).toBe(3);
+    trees.forEach((t, i) => {
+      expect(out.x[i]).toBe(Math.round(t.fx * 65535));
+      expect(out.y[i]).toBe(Math.round(t.fy * 65535));
+      expect(out.heightM[i]).toBe(t.heightM);
+      expect(out.type[i]).toBe(t.type);
+      expect([out.rgb[i * 3], out.rgb[i * 3 + 1], out.rgb[i * 3 + 2]]).toEqual([t.r, t.g, t.b]);
+    });
+  });
+
+  it('writes little-endian u16 positions and a zero reserved byte', () => {
+    const bytes = packTrees([{ fx: 0x1234 / 65535, fy: 0xabcd / 65535, heightM: 9, type: 2, r: 1, g: 2, b: 3 }]);
+    expect(Array.from(bytes)).toEqual([0x34, 0x12, 0xcd, 0xab, 9, 2, 1, 2, 3, 0]);
+  });
+
+  it('refuses a value that does not fit its field', () => {
+    expect(() => packTrees([{ fx: 1.2, fy: 0, heightM: 8, type: 0, r: 0, g: 0, b: 0 }])).toThrow();
+    expect(() => packTrees([{ fx: 0, fy: 0, heightM: 300, type: 0, r: 0, g: 0, b: 0 }])).toThrow();
+    expect(() => packTrees([{ fx: 0, fy: 0, heightM: 8, type: 5, r: 0, g: 0, b: 0 }])).toThrow();
+  });
+});
+
+describe('blockMean', () => {
+  // A 4 x 2 image: left half forest green, right half grey, one black no-data pixel at (3, 1).
+  const px = (r: number, g: number, b: number) => [r, g, b, 255];
+  const data = new Uint8Array([
+    ...px(40, 80, 40), ...px(40, 80, 40), ...px(90, 90, 90), ...px(90, 90, 90),
+    ...px(40, 80, 40), ...px(40, 80, 40), ...px(90, 90, 90), ...px(0, 0, 0),
+  ]);
+  const img = { width: 4, height: 2, data };
+
+  it('averages the pixels under the block and reports greenness', () => {
+    const m = blockMean(img, 0, 0, 2, 2);
+    expect(m).not.toBeNull();
+    expect(m?.r).toBeCloseTo(40, 9);
+    expect(m?.g).toBeCloseTo(80, 9);
+    expect(m?.greenness).toBeCloseTo(40 / 255, 9);
+    expect(m?.nodataShare).toBe(0);
+  });
+
+  it('weights partly covered pixels by the covered area', () => {
+    const m = blockMean(img, 1.5, 0, 2.5, 1);
+    // half of pixel 1 (green) and half of pixel 2 (grey)
+    expect(m?.g).toBeCloseTo((80 + 90) / 2, 9);
+  });
+
+  it('leaves black no-data pixels out of the mean and reports their share', () => {
+    const m = blockMean(img, 2, 0, 4, 2);
+    expect(m?.nodataShare).toBeCloseTo(0.25, 9);
+    expect(m?.r).toBeCloseTo(90, 9);
+  });
+
+  it('is null when the block lies outside the image', () => {
+    expect(blockMean(img, 10, 10, 12, 12)).toBeNull();
+  });
+});
+
+describe('terrain helpers shared with the page', () => {
+  it('decodes Terrarium bytes as R*256 + G + B/256 - 32768', () => {
+    expect(terrariumMetres(128, 0, 0)).toBe(0);
+    expect(terrariumMetres(128, 183, 128)).toBeCloseTo(183.5, 9);
+  });
+
+  const meta = { zoom: 11, originPx: { x: 127503, y: 184512 }, width: 6, height: 5, bounds: { west: 0, east: 0, south: 0, north: 0 }, waterLevelM: null };
+  const heights = Float32Array.from({ length: 30 }, (_, k) => 100 + (k % 6) * 7 + Math.floor(k / 6) * 13 + (k % 4));
+
+  it('bilinearHeight agrees with the page frame elevationAt', () => {
+    const frame = createTerrainFrame(meta, heights);
+    for (const [x, z] of [[0.01, 0.02], [-0.07, 0.05], [0.1, -0.08]] as const) {
+      const ll = frame.worldToLonLat(x, z);
+      const want = frame.elevationAt(ll.lon, ll.lat) as number;
+      const got = bilinearHeight(heights, meta.width, meta.height, x / frame.kmPerPx + meta.width / 2, z / frame.kmPerPx + meta.height / 2);
+      expect(got).toBeCloseTo(want, 4);
+    }
+  });
+
+  it('worldFrame matches createTerrainFrame for km per pixel and for world positions', () => {
+    const frame = createTerrainFrame(meta, heights);
+    const mine = worldFrame(meta);
+    expect(mine.kmPerPx).toBeCloseTo(frame.kmPerPx, 12);
+    const w = mine.pxToWorld(meta.originPx.x + 2.5, meta.originPx.y + 1.5);
+    const f = frame.sampleToWorld(2, 1);
+    expect(w.x).toBeCloseTo(f.x, 9);
+    expect(w.z).toBeCloseTo(f.z, 9);
+    const back = mine.worldToPx(w.x, w.z);
+    expect(back.x).toBeCloseTo(meta.originPx.x + 2.5, 6);
+    expect(back.y).toBeCloseTo(meta.originPx.y + 1.5, 6);
+  });
+});

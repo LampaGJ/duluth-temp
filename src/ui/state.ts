@@ -13,6 +13,8 @@ export interface Layers {
   model: boolean;
   /** Drape the aerial photo on the land (on by default). */
   photo: boolean;
+  /** Show the simulated tree cover (on by default). */
+  trees: boolean;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -62,7 +64,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false, photo: true },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,

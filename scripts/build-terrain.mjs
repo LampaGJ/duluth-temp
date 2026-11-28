@@ -30,6 +30,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { despikeElevation } from './lib/despike.mjs';
+import { terrariumMetres } from './lib/terrarium.mjs';
 
 // Same numbers as MAP_BOUNDS in src/contract.ts. Keep the two in step.
 const BOUNDS = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
@@ -149,7 +150,7 @@ async function bakeCrop(zoom, x0, y0, x1, y1, fixedWaterLevelM, despikeThreshold
       out.data[d + 1] = g;
       out.data[d + 2] = b;
       out.data[d + 3] = 255;
-      elev[j * width + i] = r * 256 + g + b / 256 - 32768;
+      elev[j * width + i] = terrariumMetres(r, g, b);
     }
   }
 

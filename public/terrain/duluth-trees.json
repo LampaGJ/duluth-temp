@@ -1,0 +1,199 @@
+{
+  "format": "duluth-trees",
+  "version": 1,
+  "record": {
+    "bytes": 10,
+    "littleEndian": true,
+    "fields": [
+      {
+        "name": "x",
+        "type": "u16",
+        "note": "across the box, 0 = west edge, 65535 = east edge"
+      },
+      {
+        "name": "y",
+        "type": "u16",
+        "note": "down the box, 0 = north edge, 65535 = south edge"
+      },
+      {
+        "name": "heightM",
+        "type": "u8",
+        "note": "tree height in metres"
+      },
+      {
+        "name": "type",
+        "type": "u8",
+        "note": "0 to 2 broadleaf, 3 and 4 conifer"
+      },
+      {
+        "name": "r",
+        "type": "u8",
+        "note": "sRGB tint"
+      },
+      {
+        "name": "g",
+        "type": "u8"
+      },
+      {
+        "name": "b",
+        "type": "u8"
+      },
+      {
+        "name": "reserved",
+        "type": "u8",
+        "note": "always 0"
+      }
+    ],
+    "order": "inner-map trees first, then outer-disc trees; each in lattice order, north to south then west to east"
+  },
+  "counts": {
+    "total": 20855,
+    "inner": 12164,
+    "outer": 8691,
+    "byType": [
+      4808,
+      4774,
+      4944,
+      3194,
+      3135
+    ]
+  },
+  "blocks": {
+    "innerM": 200,
+    "outerM": 600
+  },
+  "box": {
+    "bboxSR": 3857,
+    "bbox": {
+      "xmin": -10358440.3251,
+      "ymin": 5804933.6761,
+      "xmax": -10157563.8148,
+      "ymax": 6005810.1864
+    },
+    "note": "the outer disc square, equal to the outer elevation grid; positions are fractions of it",
+    "grid": {
+      "zoom": 9,
+      "originPx": {
+        "x": 31657,
+        "y": 45893
+      },
+      "width": 657,
+      "height": 657
+    }
+  },
+  "innerGrid": {
+    "zoom": 11,
+    "originPx": {
+      "x": 127503,
+      "y": 184512
+    },
+    "width": 875,
+    "height": 745
+  },
+  "params": {
+    "seed": 12,
+    "outerSeed": 13,
+    "greenMin": 0.065,
+    "greenFull": 0.11,
+    "innerKeep": 0.85,
+    "outerKeepBase": 0.85,
+    "outerKeepDecayPerRing": 0.9,
+    "ringKm": 5,
+    "discLimitOfRadius": 0.88,
+    "discRadiusKm": 68.708,
+    "waterLevelM": 183.5,
+    "waterMarginM": 1,
+    "maxNodataShare": 0.5,
+    "jitterBlocks": 0.5,
+    "heightMinM": 8,
+    "heightMaxM": 22,
+    "heightJitter": 0.1,
+    "broadleafShare": 0.7,
+    "darken": 0.85
+  },
+  "forest": {
+    "innerLandBlocks": 35330,
+    "innerForestBlocks": 14379,
+    "innerForestShare": 0.407,
+    "outerLandBlocks": 23933,
+    "outerForestBlocks": 14595,
+    "outerForestShare": 0.6098,
+    "forestShare": 0.4889
+  },
+  "limits": {
+    "maxTrees": 60000,
+    "maxBinBytes": 650000
+  },
+  "bin": {
+    "file": "duluth-trees.bin",
+    "bytes": 208550,
+    "sha256": "d58c672744046145f02b22bfd9eb5df1a2514d74ac87735cb6b3215d22039df3"
+  },
+  "inputs": [
+    {
+      "path": "data/raw/trees-inner.png",
+      "bytes": 311105,
+      "sha256": "db406dc594d70a152631b020a0c6b7b215a426682e7696ce50a08f820ea17425"
+    },
+    {
+      "path": "data/raw/trees-outer.png",
+      "bytes": 339708,
+      "sha256": "87ec688e4ebc5c84b867484a12d9cd635d4689226425370b74ecd272a16f2af2"
+    },
+    {
+      "path": "data/raw/trees-inputs.json",
+      "bytes": 1661,
+      "sha256": "cfcdda658db8f6e9e9030e30af65989d3b871624728a1adb3638373fd926e8ae"
+    },
+    {
+      "path": "public/terrain/duluth.png",
+      "bytes": 949987,
+      "sha256": "d4c75ac461d4c2c9942003e43ca8a600bd5f5144f37c93a8b6a71e80b51566d3"
+    },
+    {
+      "path": "public/terrain/duluth.json",
+      "bytes": 2957,
+      "sha256": "06216f9052af7bb8381f5f1dba00aea3d179ec18294c70eff169b5f8d602c8e5"
+    },
+    {
+      "path": "public/terrain/duluth-outer.png",
+      "bytes": 324904,
+      "sha256": "e4f0b9d66877b5ee8b3bcd2d87e085f67697342a2f5c355473bfaf58dc1be8c2"
+    },
+    {
+      "path": "public/terrain/duluth-outer.json",
+      "bytes": 2474,
+      "sha256": "8ba8e8b6d43455c98a0e496e07cf79a07b2fe8778b24995a43fbf10575a11380"
+    },
+    {
+      "path": "public/terrain/duluth-photo.json",
+      "bytes": 892,
+      "sha256": "ea534e34de4e3060c8c7753599722cf249cc4fc08adffca3c4ef74d1ec389b24"
+    },
+    {
+      "path": "public/terrain/duluth-outer-photo.json",
+      "bytes": 889,
+      "sha256": "5975cfefa0b0a4c93ea98e718502073f37444a668b2f023c844ec400df65b07a"
+    }
+  ],
+  "inputHash": "09b5d2911df371c3279dd030f89a876798d40245c5766c4e54b3a0b1ec766b52",
+  "code": [
+    {
+      "path": "scripts/build-trees.mjs",
+      "bytes": 24363,
+      "sha256": "5a43d3ef28701af9826c8584c8209ed629c8f730d75bce11dc2174e9f9f05940"
+    },
+    {
+      "path": "scripts/lib/trees.mjs",
+      "bytes": 9235,
+      "sha256": "48ed2cce19dba47d1ec7f591fd627ad1536b01c00185f1a8819684ce7339044e"
+    },
+    {
+      "path": "scripts/lib/terrarium.mjs",
+      "bytes": 347,
+      "sha256": "72c9681a37e40a7c43e3d854c1a6c076ad3279ded13b38ee6511420b9523593b"
+    }
+  ],
+  "licence": "Public domain (USGS NAIP)",
+  "note": "Simulated tree cover: each tree stands for a patch of forest, placed from the photo greenness. It is not a survey of real trees."
+}

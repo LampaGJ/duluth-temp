@@ -34,6 +34,7 @@ import { PlaceLayer } from './places';
 import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
+import { TreeLayer, type TreeData } from './trees';
 
 export const CITY_HALL = { lat: 46.7867, lon: -92.1005 };
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
@@ -97,6 +98,9 @@ export class MapScene {
   /** Materials that show the inner terrain's texture (the top surface, and the skirt once the outer disc is added). */
   private readonly innerTextured: MeshBasicMaterial[] = [];
   private photoVisible = true;
+  /** The simulated tree cover; not part of the y-scaled terrain group (that would stretch the trees). Not pickable. */
+  private trees: TreeLayer | null = null;
+  private treesVisible = true;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
   private readonly rowLat: Float64Array;
@@ -239,6 +243,7 @@ export class MapScene {
     this.terrainGroup.scale.y = f;
     this.pins.setExaggeration(f);
     this.places.setExaggeration(f);
+    this.trees?.setExaggeration(f);
     // Keep the ground under the camera target where it was on screen.
     const dy = this.controls.target.y * (f / prev) - this.controls.target.y;
     this.controls.target.y += dy;
@@ -303,6 +308,29 @@ export class MapScene {
     if (!Array.isArray(darkSkirt)) darkSkirt.dispose();
     this.outer = { mesh, data, frame: createTerrainFrame(data.meta, data.heights), material, shade, plain, photo: null };
     this.outerStats = { step: built.step, vertexCount: built.vertexCount, triangleCount: built.triangleCount };
+    this.attachOuterTrees();
+    this.requestRender();
+  }
+
+  /**
+   * Add the simulated tree cover. Called once, after the inner terrain is on screen. The inner trees show at once; the outer
+   * ones join when the outer terrain is there (they are grounded on its elevation grid). Returns whether it is used.
+   */
+  setTrees(data: TreeData): boolean {
+    if (this.disposed || this.trees) return false;
+    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration);
+    layer.setVisible(this.treesVisible);
+    this.scene.add(layer.group);
+    this.trees = layer;
+    this.attachOuterTrees();
+    this.requestRender();
+    return true;
+  }
+
+  /** Show the trees (true) or hide them (false). They stay in memory, so turning them back on needs no download. */
+  setTreesVisible(on: boolean): void {
+    this.treesVisible = on;
+    this.trees?.setVisible(on);
     this.requestRender();
   }
 
@@ -359,9 +387,17 @@ export class MapScene {
     this.controls.dispose();
     this.pins.dispose();
     this.places.dispose();
+    this.trees?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelRenderer.domElement.remove();
+  }
+
+  /** Hand the outer elevation grid to the trees, once both exist. A grid that is not the one they were placed on is one warning. */
+  private attachOuterTrees(): void {
+    if (!this.trees || !this.outer) return;
+    const why = this.trees.setOuter(this.outer.data);
+    if (why) console.warn(`The outer tree cover was left out (${why}).`);
   }
 
   // ---- painting ------------------------------------------------------------
