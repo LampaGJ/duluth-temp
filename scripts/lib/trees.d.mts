@@ -1,6 +1,7 @@
 /** Types for scripts/lib/trees.mjs, so the unit tests and the bake script can import it. */
 
-export const TREE_RECORD_BYTES: 10;
+export const TREE_RECORD_BYTES: 8;
+export const TREES_LAYOUT_VERSION: 2;
 export const TREE_TYPE_COUNT: 5;
 export const BASE_DENSITY: number;
 export const RING_DECAY: number;
@@ -12,6 +13,9 @@ export interface TreeParams {
   greenFull: number;
   heightMinM: number;
   heightMaxM: number;
+  coverMin: number;
+  lidarHeightMinM: number;
+  lidarHeightMaxM: number;
   heightJitter: number;
   broadleafShare: number;
   darken: number;
@@ -49,6 +53,7 @@ export interface PlacedTree {
   r: number;
   g: number;
   b: number;
+  source: 'lidar' | 'fallback';
 }
 export function treeForBlock(args: {
   blockIndex: number;
@@ -59,6 +64,10 @@ export function treeForBlock(args: {
   mean: Pick<BlockMean, 'r' | 'g' | 'b' | 'greenness'>;
   keepP: number;
   params: TreeParams;
+  /** The block's lidar summary (`blockCanopy` in canopy.mjs); with an answer it decides the tree, without one the photo rule applies. */
+  canopy?: { hasAnswer: boolean; cover: number; heightM: number };
+  /** Share of the lidar cover kept in this block's ring (1 on the inner map, 0.9 per 5 km ring outside it). Default 1. */
+  ringScale?: number;
 }): PlacedTree | null;
 
 export interface PackableTree {
@@ -70,6 +79,8 @@ export interface PackableTree {
   g: number;
   b: number;
 }
+export function packRgb565(r: number, g: number, b: number): number;
+export function unpackRgb565(v: number): [number, number, number];
 export function packTrees(trees: readonly PackableTree[]): Uint8Array;
 
 export function bilinearHeight(heights: ArrayLike<number>, width: number, height: number, u: number, v: number): number;

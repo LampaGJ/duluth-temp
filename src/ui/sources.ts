@@ -13,7 +13,7 @@ const statusMark = (ok: boolean) =>
 export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
 
 /** The note that goes with the simulated tree cover, shown in the Sources fine print. */
-export const TREE_COVER_NOTE = "Tree cover is simulated from the photo's greenness; each drawn tree stands for a patch of forest.";
+export const TREE_COVER_NOTE = 'Tree cover is simulated from USGS 3DEP lidar canopy cover and height; each drawn tree stands for a patch of forest.';
 
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');

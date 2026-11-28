@@ -1,15 +1,18 @@
 // Pure pieces of the tree-cover bake (scripts/build-trees.mjs): seeded random numbers, greenness, the forest test,
-// thinning, one block's tree, the 10-byte record, and the small map maths. No file, network or clock access here.
+// thinning, one block's tree (from lidar canopy where there is any, from photo greenness where there is none), the 8-byte
+// record with its RGB565 tint, and the small map maths. No file, network or clock access here.
 //
 // Ported, in small pure form, from the far-field "context trees" of the maintainer's spiritmountain project
 // (scripts/ingest/context-trees.ts: mulberry32, blockSeed, keepProbability, ringIndex, blockColour, and the draw
-// order of placeContextTrees). Not ported: its lidar path, wall culling, fade shader and local-metre frame.
+// order of placeContextTrees). Its lidar path is re-done here on the cover and height rasters of scripts/build-canopy.mjs.
+// Not ported: wall culling, fade shader and local-metre frame.
 
 const TILE_SIZE = 256;
 const EQUATOR_KM = 40075.016686;
 
-/** Bytes per tree record: u16 x, u16 y, u8 heightM, u8 type, u8 r, u8 g, u8 b, u8 reserved. */
-export const TREE_RECORD_BYTES = 10;
+/** Bytes per tree record: u16 x, u16 y, u8 heightM, u8 type, u16 RGB565 tint. Little-endian. Layout version 2. */
+export const TREE_RECORD_BYTES = 8;
+export const TREES_LAYOUT_VERSION = 2;
 /** Types 0 to 2 are broadleaf, 3 and 4 conifer. */
 export const TREE_TYPE_COUNT = 5;
 const BROADLEAF_TYPES = 3;
@@ -27,6 +30,10 @@ export const DEFAULT_PARAMS = Object.freeze({
   greenFull: 0.11,
   heightMinM: 8,
   heightMaxM: 22,
+  /** Where lidar answers: a block with less canopy cover than this gets no tree, and a tree takes the lidar height within these bounds. */
+  coverMin: 0.08,
+  lidarHeightMinM: 4,
+  lidarHeightMaxM: 35,
   heightJitter: 0.1,
   broadleafShare: 0.7,
   /** The block colour is multiplied by this to give the tree tint. */
@@ -126,9 +133,15 @@ export function blockMean(img, u0, v0, u1, v1, nodataMax = NODATA_MAX) {
  * probability, the threshold or the density never shifts the stream of another block.
  *
  * `mean` is the block's mean colour (bytes) and greenness; `cx`, `cz` the block centre and `blockKm` its side, all in
- * world km. Returns the world position (km), a height in whole metres, a type 0..4 and the tint in bytes.
+ * world km. Returns the world position (km), a height in whole metres, a type 0..4, the tint in bytes and `source`.
+ *
+ * Where `canopy` (the block's lidar summary, `blockCanopy` in canopy.mjs) has an answer, the lidar decides: the block gets
+ * no tree when its cover is under `params.coverMin`, otherwise a tree with probability `cover x ringScale`, and the tree
+ * takes the block's mean canopy height clamped to `lidarHeightMinM..lidarHeightMaxM`, with the height jitter. Where it has
+ * none (or none is given), the old photo rule applies: forest by greenness, kept with probability `keepP`, height from
+ * greenness; `source` says which ('lidar' or 'fallback').
  */
-export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, params }) {
+export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, params, canopy, ringScale = 1 }) {
   const rng = mulberry32(blockSeed(blockIndex, seed));
   const jx = rng();
   const jz = rng();
@@ -136,11 +149,21 @@ export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, p
   const heightJitter = rng();
   const classDraw = rng();
   const pick = rng();
-  if (!isForest(mean.greenness, params.greenMin)) return null;
-  if (keep >= keepP) return null;
-  const t = Math.min(Math.max((mean.greenness - params.greenMin) / (params.greenFull - params.greenMin), 0), 1);
-  const rawHeight = (params.heightMinM + t * (params.heightMaxM - params.heightMinM)) * (1 + (heightJitter * 2 - 1) * params.heightJitter);
-  const heightM = Math.round(Math.min(Math.max(rawHeight, params.heightMinM), params.heightMaxM));
+  const lidar = canopy !== undefined && canopy.hasAnswer === true;
+  const jitterFactor = 1 + (heightJitter * 2 - 1) * params.heightJitter;
+  let heightM;
+  if (lidar) {
+    if (canopy.cover < params.coverMin) return null;
+    if (keep >= canopy.cover * ringScale) return null;
+    const base = Math.min(Math.max(canopy.heightM, params.lidarHeightMinM), params.lidarHeightMaxM);
+    heightM = Math.round(Math.min(Math.max(base * jitterFactor, params.lidarHeightMinM), params.lidarHeightMaxM));
+  } else {
+    if (!isForest(mean.greenness, params.greenMin)) return null;
+    if (keep >= keepP) return null;
+    const t = Math.min(Math.max((mean.greenness - params.greenMin) / (params.greenFull - params.greenMin), 0), 1);
+    const rawHeight = (params.heightMinM + t * (params.heightMaxM - params.heightMinM)) * jitterFactor;
+    heightM = Math.round(Math.min(Math.max(rawHeight, params.heightMinM), params.heightMaxM));
+  }
   const type = classDraw < params.broadleafShare ? Math.floor(pick * BROADLEAF_TYPES) : BROADLEAF_TYPES + Math.floor(pick * CONIFER_TYPES);
   return {
     x: cx + (jx * 2 - 1) * params.jitterBlocks * blockKm,
@@ -150,29 +173,40 @@ export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, p
     r: Math.round(mean.r * params.darken),
     g: Math.round(mean.g * params.darken),
     b: Math.round(mean.b * params.darken),
+    source: lidar ? 'lidar' : 'fallback',
   };
 }
 
-/** Pack trees into 10-byte little-endian records. Throws on a value that does not fit its field. */
+const isByte = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
+
+/** Pack 8-bit sRGB into 5-6-5 bits (red in the high bits), rounding each channel to the nearest step. Throws on a non-byte. */
+export function packRgb565(r, g, b) {
+  if (!isByte(r) || !isByte(g) || !isByte(b)) throw new Error(`colour ${r},${g},${b} does not fit three bytes`);
+  return (Math.round((r * 31) / 255) << 11) | (Math.round((g * 63) / 255) << 5) | Math.round((b * 31) / 255);
+}
+
+/** Widen an RGB565 value to three bytes by bit replication (so 0 stays 0 and 31 / 63 become 255). Same arithmetic as the page decoder. */
+export function unpackRgb565(v) {
+  const r5 = (v >> 11) & 31;
+  const g6 = (v >> 5) & 63;
+  const b5 = v & 31;
+  return [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)];
+}
+
+/** Pack trees into 8-byte little-endian records (u16 x, u16 y, u8 height, u8 type, u16 RGB565). Throws on a value that does not fit its field. */
 export function packTrees(trees) {
   const out = new Uint8Array(trees.length * TREE_RECORD_BYTES);
   const view = new DataView(out.buffer);
-  const byte = (v, what, i) => {
-    if (!Number.isInteger(v) || v < 0 || v > 255) throw new Error(`tree ${i}: ${what} ${v} does not fit a byte`);
-    return v;
-  };
   trees.forEach((t, i) => {
     if (!(t.fx >= 0 && t.fx <= 1) || !(t.fy >= 0 && t.fy <= 1)) throw new Error(`tree ${i}: position ${t.fx}, ${t.fy} is outside the box`);
     if (!Number.isInteger(t.type) || t.type < 0 || t.type >= TREE_TYPE_COUNT) throw new Error(`tree ${i}: type ${t.type} is not 0 to ${TREE_TYPE_COUNT - 1}`);
+    if (!isByte(t.heightM)) throw new Error(`tree ${i}: height ${t.heightM} does not fit a byte`);
     const o = i * TREE_RECORD_BYTES;
     view.setUint16(o, Math.round(t.fx * 65535), true);
     view.setUint16(o + 2, Math.round(t.fy * 65535), true);
-    view.setUint8(o + 4, byte(t.heightM, 'height', i));
+    view.setUint8(o + 4, t.heightM);
     view.setUint8(o + 5, t.type);
-    view.setUint8(o + 6, byte(t.r, 'r', i));
-    view.setUint8(o + 7, byte(t.g, 'g', i));
-    view.setUint8(o + 8, byte(t.b, 'b', i));
-    view.setUint8(o + 9, 0);
+    view.setUint16(o + 6, packRgb565(t.r, t.g, t.b), true);
   });
   return out;
 }

@@ -9,7 +9,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 ## What you see
 
 - The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the menu sets it from 1x to 10x.
-- Simulated tree cover: about 21,000 small tree shapes placed where the photo is green. Each stands for a patch of forest and is drawn larger than life. Switches in the menu turn the photo and the trees off.
+- Simulated tree cover: about 92,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life. Switches in the menu turn the photo and the trees off.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
@@ -58,11 +58,12 @@ npm run build      # type-check and build to dist/
 
 Requires Node 22.18 or later.
 
-Five committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
+Six committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
 
 ```sh
 npm run build:terrain                          # public/terrain/duluth*.png + duluth*.json (inner and outer)
 npm run build:imagery   -- --date YYYY-MM-DD # public/terrain/duluth*-photo.jpg + .json (aerial photo)
+npm run build:canopy    -- --date YYYY-MM-DD # data/raw/canopy-*.png (lidar canopy cover and height; needs PDAL and GDAL)
 npm run build:trees                            # public/terrain/duluth-trees.bin + .json (simulated tree cover)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)

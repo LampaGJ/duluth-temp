@@ -1,44 +1,48 @@
 #!/usr/bin/env node
 // @manipulation build-trees
-//   in:     two small PNG renditions of the same USGS NAIP imagery the map's photo uses (data/raw/trees-inner.png,
-//           data/raw/trees-outer.png, pinned by data/raw/trees-inputs.json), the baked elevation grids
+//   in:     two pinned canopy PNGs baked from USGS 3DEP lidar (data/raw/canopy-inner.png, canopy-outer.png, pinned by data/raw/canopy-inputs.json,
+//           made by scripts/build-canopy.mjs), two small PNG renditions of the same USGS NAIP imagery the map's photo uses
+//           (data/raw/trees-inner.png, trees-outer.png, pinned by data/raw/trees-inputs.json), the baked elevation grids
 //           (public/terrain/duluth.png + .json, duluth-outer.png + .json) and the photo sidecars (the Web Mercator boxes)
-//   out:    public/terrain/duluth-trees.bin (10-byte tree records) + duluth-trees.json (layout, counts, parameters, input hashes)
-//   effect: reduces (a few tens of thousands of simulated trees from millions of pixels; position jitter, height, type and the
-//           keep test come from a seeded random stream, one stream per block, so the same inputs give the same bytes)
+//   out:    public/terrain/duluth-trees.bin (8-byte tree records, layout version 2) + duluth-trees.json (layout, counts, parameters, input hashes)
+//   effect: reduces (a few tens of thousands of simulated trees from millions of lidar points and photo pixels; position jitter, height, type and
+//           the keep test come from a seeded random stream, one stream per block, so the same inputs give the same bytes)
 // @pocTriage: not a throwaway. This is the committed, deterministic tree-cover bake, wired as `npm run build:trees` in package.json; nothing further to promote.
 //
 // Simulated tree cover in the manner of the far-field "context trees" of the maintainer's spiritmountain project
-// (scripts/ingest/context-trees.ts), adapted to a much larger area. The aerial photo says where forest is, by its
-// greenness; this places one tree per forest block, on a lattice of square blocks:
+// (scripts/ingest/context-trees.ts), adapted to a much larger area. The lidar canopy rasters say how dense the forest is and how tall;
+// this places at most one tree per block, on a lattice of blocks of 2 x 2 elevation cells:
 //
-//   inner map:  blocks of INNER_BLOCK_M (200 m) over the inner rectangle, kept with probability 0.85
-//   outer disc: blocks of OUTER_BLOCK_M (600 m) over the disc square, outside the inner rectangle and no farther than
-//               0.88 R from the centre (nothing is placed in the fading rim), kept with probability 0.85 x 0.9^k, where k
-//               counts 5 km rings outward from the inner rectangle's edge
+//   inner map:  blocks of 2 x 2 inner cells (about 104 m on the ground), tree with probability `cover` (the block's mean lidar cover)
+//   outer disc: blocks of 2 x 2 outer cells (about 420 m), outside the inner rectangle and no farther than 0.88 R from the centre
+//               (nothing is placed in the fading rim), tree with probability `cover x 0.9^k`, where k counts 5 km rings outward
+//               from the inner rectangle's edge
 //
-// A block is forest when its mean photo greenness (g - max(r, b)) / 255 reaches GREEN_MIN, its centre is more than 1 m
-// above the water level, and its pixels are not black no-data. A tree is jittered within its block, takes a height of
-// 8 to 22 m from the greenness (10% jitter), a type (0 to 2 broadleaf, 3 and 4 conifer, 70% broadleaf) and the block's
-// mean photo colour x 0.85 as its tint. A tree whose jittered position falls on water is dropped.
+// LIDAR PATH. A block whose cells have a lidar answer (at least half of them) takes cover = the mean cover of the cells that answer.
+// Under 0.08 it gets no tree; otherwise it gets one with probability cover (x the ring share outside). The tree's height is the block's
+// mean canopy height (cover-weighted), clamped 4 to 35 m, with 10% jitter. FALLBACK PATH. A block with no lidar answer uses the old
+// photo rule: forest when its mean photo greenness (g - max(r, b)) / 255 reaches GREEN_MIN, kept with probability 0.85 (x 0.9^k outside),
+// height 8 to 22 m from the greenness. Either way the block must have its centre more than 1 m above the water level and its photo
+// pixels not black no-data. A tree is jittered within its block, takes a type (0 to 2 broadleaf, 3 and 4 conifer, 70% broadleaf) and the
+// block's mean photo colour x 0.85 as its tint (stored as RGB565). A tree whose jittered position falls on water is dropped.
 //
 // Ground elevation is not stored: the page samples it from the elevation grids it already has.
 //
-// INPUT PIXELS. Node has no JPEG decoder here, so the bake reads a reduced PNG rendition from the same service as the photo
-// (USGSNAIPPlus exportImage, format=png, the same Web Mercator boxes as the photo sidecars): about 438 x 373 px for the inner
-// box and 438 x 438 px for the outer square. The two PNGs are committed under data/raw/ and are the pinned inputs; they are
-// not served by the page. If they exist the script reads them and fetches nothing.
+// INPUT PIXELS. The canopy PNGs are one pixel per elevation cell (R = cover, G = height x 4, B = 255 with a lidar answer). The photo is
+// read as a reduced PNG rendition from the same service as the photo (USGSNAIPPlus exportImage, format=png, the same Web Mercator boxes as
+// the photo sidecars): about 438 x 373 px for the inner box and 438 x 438 px for the outer square. All four PNGs are committed under
+// data/raw/ and are the pinned inputs; they are not served by the page. If they exist the script reads them and fetches nothing.
 //
-// DETERMINISM. No clock, no Math.random. The fetch date is the `--date` argument and is needed only when fetching. The
+// DETERMINISM. No clock, no Math.random. The fetch date is the `--date` argument and is needed only when fetching the photo PNGs. The
 // service's mosaic can change without notice, so with `--fetch`, if the newly fetched bytes differ from the committed ones the
 // script STOPS before writing anything unless `--update` is passed. Pinned files that no longer match their recorded sha256
 // always stop the script.
 //
 //   node scripts/build-trees.mjs                                   # bake from the committed inputs
-//   node scripts/build-trees.mjs --fetch --date YYYY-MM-DD [--update]   # (re)download the two PNGs first
-//   options: --green-min 0.055  --block-m 200  --outer-block-m 600   (recorded in duluth-trees.json)
+//   node scripts/build-trees.mjs --fetch --date YYYY-MM-DD [--update]   # (re)download the two photo PNGs first
+//   options: --green-min 0.065  --cover-min 0.08  --block-cells 2  --outer-block-cells 2   (recorded in duluth-trees.json)
 //
-// LIMITS. At most MAX_TREES trees and MAX_BIN_BYTES for the .bin; over either, the script refuses to write: raise the block sizes.
+// LIMITS. At most MAX_TREES trees and MAX_BIN_BYTES for the .bin; over either, the script refuses to write: raise --cover-min or --outer-block-cells.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,11 +50,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
+import { blockCanopy, decodeCanopyPixel } from './lib/canopy.mjs';
 import {
   BASE_DENSITY,
   DEFAULT_PARAMS,
   RING_DECAY,
   TREE_RECORD_BYTES,
+  TREES_LAYOUT_VERSION,
   TREE_TYPE_COUNT,
   bilinearHeight,
   blockMean,
@@ -73,9 +79,9 @@ const INNER_RAW_WIDTH = 438;
 const OUTER_RAW_SIDE = 438;
 const MAX_RAW_BYTES = 1_200_000;
 
-/** The block sides, metres, and the cut-offs of the outer disc. */
-const INNER_BLOCK_M = 200;
-const OUTER_BLOCK_M = 600;
+/** The block sides, in elevation cells of their own grid (inner cells on the inner map, outer cells on the outer disc). */
+const INNER_BLOCK_CELLS = 2;
+const OUTER_BLOCK_CELLS = 2;
 /** Nothing is placed farther than this share of the disc radius: the rim fades out between 0.9 R and R. */
 const DISC_LIMIT = 0.88;
 /** Width of one thinning ring outward from the inner rectangle's edge, km. */
@@ -85,8 +91,8 @@ const WATER_MARGIN_M = 1;
 /** A block whose photo pixels are more than this share black no-data is skipped. */
 const MAX_NODATA_SHARE = 0.5;
 
-const MAX_TREES = 60_000;
-const MAX_BIN_BYTES = 650_000;
+const MAX_TREES = 110_000;
+const MAX_BIN_BYTES = 900_000;
 const TREES_SEED = DEFAULT_PARAMS.seed;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -117,8 +123,9 @@ function parseArgs(argv) {
     update: argv.includes('--update'),
     date,
     greenMin: number('--green-min', DEFAULT_PARAMS.greenMin, (v) => v > 0 && v < 1),
-    innerBlockM: number('--block-m', INNER_BLOCK_M, (v) => v >= 50 && v <= 2000),
-    outerBlockM: number('--outer-block-m', OUTER_BLOCK_M, (v) => v >= 100 && v <= 5000),
+    coverMin: number('--cover-min', DEFAULT_PARAMS.coverMin, (v) => v >= 0 && v < 1),
+    innerBlockCells: number('--block-cells', INNER_BLOCK_CELLS, (v) => Number.isInteger(v) && v >= 1 && v <= 16),
+    outerBlockCells: number('--outer-block-cells', OUTER_BLOCK_CELLS, (v) => Number.isInteger(v) && v >= 1 && v <= 16),
   };
 }
 
@@ -246,7 +253,39 @@ function readElevation(name) {
   if (png.width !== meta.width || png.height !== meta.height) throw new Error(`${rel(pngPath)} is ${png.width}x${png.height}, its sidecar says ${meta.width}x${meta.height}`);
   const heights = new Float32Array(png.width * png.height);
   for (let p = 0; p < heights.length; p++) heights[p] = terrariumMetres(png.data[p * 4], png.data[p * 4 + 1], png.data[p * 4 + 2]);
-  return { meta, heights, metaPath, pngPath };
+  return { meta, heights, metaPath, pngPath, bytes };
+}
+
+// ---- pinned lidar canopy --------------------------------------------------------------------------
+
+/**
+ * One canopy PNG from data/raw, checked against data/raw/canopy-inputs.json (sha256, length, the elevation grid it was cut for)
+ * and decoded to a cell lookup. Stops on any disagreement: the canopy and the grid must be the pair that was baked together.
+ */
+function loadCanopy(name, elevation) {
+  const manifestPath = join(rawDir, 'canopy-inputs.json');
+  if (!existsSync(manifestPath)) throw new Error('data/raw/canopy-inputs.json is missing. Bake the lidar canopy first: npm run build:canopy -- --date YYYY-MM-DD');
+  const entry = readJson(manifestPath).grids?.find((g) => g.name === name);
+  if (!entry) throw new Error(`data/raw/canopy-inputs.json has no grid named ${name}`);
+  const path = join(rawDir, entry.file);
+  if (!existsSync(path)) throw new Error(`${rel(path)} is missing. Bake the lidar canopy first: npm run build:canopy -- --date YYYY-MM-DD`);
+  const bytes = readFileSync(path);
+  if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.bytes) {
+    throw new Error(`STOP: ${rel(path)} no longer matches data/raw/canopy-inputs.json (sha256 ${sha256(bytes)}, recorded ${entry.sha256}). The pinned input was changed; restore it, or re-bake it with npm run build:canopy -- --date YYYY-MM-DD --update.`);
+  }
+  if (entry.elevationSha256 !== sha256(elevation.bytes)) throw new Error(`STOP: ${rel(path)} was baked for a different elevation grid than ${rel(elevation.pngPath)}. Re-bake the canopy.`);
+  const png = PNG.sync.read(bytes);
+  if (png.width !== elevation.meta.width || png.height !== elevation.meta.height) throw new Error(`${rel(path)} is ${png.width}x${png.height}, the elevation grid is ${elevation.meta.width}x${elevation.meta.height}`);
+  return {
+    path,
+    entry,
+    width: png.width,
+    height: png.height,
+    cell: (i, j) => {
+      const p = (j * png.width + i) * 4;
+      return decodeCanopyPixel(png.data[p], png.data[p + 1], png.data[p + 2]);
+    },
+  };
 }
 
 // ---- placement --------------------------------------------------------------------------------------
@@ -278,6 +317,8 @@ async function main(args) {
   };
   const innerImg = decode(raws[0]);
   const outerImg = decode(raws[1]);
+  const innerCanopy = loadCanopy('canopy-inner', innerEl);
+  const outerCanopy = loadCanopy('canopy-outer', outerEl);
 
   /** The global pixel box (inner zoom) that a photo covers, and the photo. */
   const innerPx = { x0: inner.originPx.x, y0: inner.originPx.y, w: inner.width, h: inner.height, img: innerImg };
@@ -291,16 +332,17 @@ async function main(args) {
     return bilinearHeight(outerEl.heights, outer.width, outer.height, p.x / zoomScale - outer.originPx.x, p.y / zoomScale - outer.originPx.y);
   };
 
-  const params = { ...DEFAULT_PARAMS, greenMin: args.greenMin };
+  const params = { ...DEFAULT_PARAMS, greenMin: args.greenMin, coverMin: args.coverMin };
   const waterLimit = waterLevelM + WATER_MARGIN_M;
 
-  /** One lattice of blocks over one area. */
-  function placeArea({ label, blockKm, seed, cells, photo, ground, keepFor }) {
-    const stats = { blocks: 0, offImage: 0, water: 0, noData: 0, land: 0, forest: 0, kept: 0, shoreDropped: 0 };
+  /**
+   * One lattice of blocks over one area. `blocks` are { bx, by, cx, cz }: the block's column and row on its lattice (cells of
+   * `cells` x `cells` of the grid `canopy` is cut for) and its centre in world km.
+   */
+  function placeArea({ label, blockKm, seed, blocks, cells, canopy, photo, ground, keepFor, ringScaleFor }) {
+    const stats = { blocks: 0, offImage: 0, water: 0, noData: 0, land: 0, lidarBlocks: 0, fallbackBlocks: 0, forest: 0, kept: 0, lidarTrees: 0, fallbackTrees: 0, shoreDropped: 0, coverSum: 0 };
     const trees = [];
-    for (const { ix, iz } of cells) {
-      const cx = (ix + 0.5) * blockKm;
-      const cz = (iz + 0.5) * blockKm;
+    for (const { bx, by, cx, cz } of blocks) {
       stats.blocks++;
       if (ground(cx, cz) <= waterLimit) {
         stats.water++;
@@ -320,9 +362,19 @@ async function main(args) {
         continue;
       }
       stats.land++;
-      if (isForest(mean.greenness, params.greenMin)) stats.forest++;
-      const blockIndex = (iz + 2048) * 4096 + (ix + 2048);
-      const tree = treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP: keepFor(cx, cz), params });
+      const cellList = [];
+      for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) cellList.push(canopy.cell(bx * cells + i, by * cells + j));
+      const summary = blockCanopy(cellList);
+      if (summary.hasAnswer) {
+        stats.lidarBlocks++;
+        stats.coverSum += summary.cover;
+        if (summary.cover >= params.coverMin) stats.forest++;
+      } else {
+        stats.fallbackBlocks++;
+        if (isForest(mean.greenness, params.greenMin)) stats.forest++;
+      }
+      const blockIndex = by * 4096 + bx;
+      const tree = treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP: keepFor(cx, cz), params, canopy: summary, ringScale: ringScaleFor(cx, cz) });
       if (!tree) continue;
       if (ground(tree.x, tree.z) <= waterLimit) {
         stats.shoreDropped++;
@@ -339,63 +391,79 @@ async function main(args) {
         b: tree.b,
       });
       stats.kept++;
+      if (tree.source === 'lidar') stats.lidarTrees++;
+      else stats.fallbackTrees++;
     }
-    console.log(`${label}: ${stats.blocks} blocks, ${stats.water} water, ${stats.noData + stats.offImage} no photo data, ${stats.land} land, ${stats.forest} forest (${((100 * stats.forest) / Math.max(1, stats.land)).toFixed(1)}% of land), ${stats.kept} trees (${stats.shoreDropped} dropped at the shore)`);
+    console.log(
+      `${label}: ${stats.blocks} blocks, ${stats.water} water, ${stats.noData + stats.offImage} no photo data, ${stats.land} land (${stats.lidarBlocks} lidar, ${stats.fallbackBlocks} fallback to the photo), ` +
+        `${stats.forest} forest (${((100 * stats.forest) / Math.max(1, stats.land)).toFixed(1)}% of land), mean lidar cover ${((100 * stats.coverSum) / Math.max(1, stats.lidarBlocks)).toFixed(1)}%, ` +
+        `${stats.kept} trees (${stats.lidarTrees} lidar, ${stats.fallbackTrees} fallback; ${stats.shoreDropped} dropped at the shore)`,
+    );
     return { trees, stats };
   }
 
-  // Inner lattice: blocks anchored at the world origin, row by row from the north, whose centre is inside the inner rectangle.
-  const innerKm = args.innerBlockM / 1000;
-  const innerCells = [];
-  for (let iz = Math.floor(-hz / innerKm); iz <= Math.ceil(hz / innerKm); iz++) {
-    for (let ix = Math.floor(-hx / innerKm); ix <= Math.ceil(hx / innerKm); ix++) {
-      if (insideInner((ix + 0.5) * innerKm, (iz + 0.5) * innerKm)) innerCells.push({ ix, iz });
+  // Inner lattice: blocks of n x n inner cells from the grid's north-west corner (a last odd row or column is left out).
+  const nIn = args.innerBlockCells;
+  const innerKm = nIn * wf.kmPerPx;
+  const innerBlocks = [];
+  for (let by = 0; by < Math.floor(inner.height / nIn); by++) {
+    for (let bx = 0; bx < Math.floor(inner.width / nIn); bx++) {
+      innerBlocks.push({ bx, by, cx: (bx * nIn + nIn / 2 - inner.width / 2) * wf.kmPerPx, cz: (by * nIn + nIn / 2 - inner.height / 2) * wf.kmPerPx });
     }
   }
   const innerPlaced = placeArea({
     label: 'inner',
     blockKm: innerKm,
     seed: TREES_SEED,
-    cells: innerCells,
+    blocks: innerBlocks,
+    cells: nIn,
+    canopy: innerCanopy,
     photo: innerPx,
     ground: innerGround,
     keepFor: () => BASE_DENSITY,
+    ringScaleFor: () => 1,
   });
 
-  // Outer lattice: coarser blocks whose centre is outside the inner rectangle and within DISC_LIMIT of the radius.
-  const outerKm = args.outerBlockM / 1000;
-  const outerCells = [];
-  const reach = Math.ceil(radiusKm / outerKm);
-  for (let iz = -reach; iz <= reach; iz++) {
-    for (let ix = -reach; ix <= reach; ix++) {
-      const cx = (ix + 0.5) * outerKm;
-      const cz = (iz + 0.5) * outerKm;
-      if (Math.hypot(cx, cz) > DISC_LIMIT * radiusKm || insideInner(cx, cz)) continue;
-      outerCells.push({ ix, iz });
+  // Outer lattice: blocks of n x n outer cells whose centre is outside the inner rectangle and within DISC_LIMIT of the radius.
+  const nOut = args.outerBlockCells;
+  const outerKm = nOut * zoomScale * wf.kmPerPx;
+  const outerBlocks = [];
+  for (let by = 0; by < Math.floor(outer.height / nOut); by++) {
+    for (let bx = 0; bx < Math.floor(outer.width / nOut); bx++) {
+      const p = wf.pxToWorld((outer.originPx.x + bx * nOut + nOut / 2) * zoomScale, (outer.originPx.y + by * nOut + nOut / 2) * zoomScale);
+      if (Math.hypot(p.x, p.z) > DISC_LIMIT * radiusKm || insideInner(p.x, p.z)) continue;
+      outerBlocks.push({ bx, by, cx: p.x, cz: p.z });
     }
   }
+  const ringOf = (cx, cz) => ringIndex(Math.hypot(Math.max(Math.abs(cx) - hx, 0), Math.max(Math.abs(cz) - hz, 0)), RING_KM);
   const outerPlaced = placeArea({
     label: 'outer',
     blockKm: outerKm,
     // A separate stream from the inner lattice, so the two never share a block seed.
     seed: TREES_SEED + 1,
-    cells: outerCells,
+    blocks: outerBlocks,
+    cells: nOut,
+    canopy: outerCanopy,
     photo: outerPx,
     ground: (x, z) => (insideInner(x, z) ? innerGround(x, z) : outerGround(x, z)),
-    keepFor: (cx, cz) => keepProbability(ringIndex(Math.hypot(Math.max(Math.abs(cx) - hx, 0), Math.max(Math.abs(cz) - hz, 0)), RING_KM), BASE_DENSITY, RING_DECAY),
+    keepFor: (cx, cz) => keepProbability(ringOf(cx, cz), BASE_DENSITY, RING_DECAY),
+    ringScaleFor: (cx, cz) => RING_DECAY ** ringOf(cx, cz),
   });
 
   // ---- output ------------------------------------------------------------------------------------------
   const trees = [...innerPlaced.trees, ...outerPlaced.trees];
   const bin = Buffer.from(packTrees(trees));
-  if (trees.length > MAX_TREES) throw new Error(`${trees.length} trees is over the cap of ${MAX_TREES}. Raise the block sizes (--block-m, --outer-block-m).`);
-  if (bin.length > MAX_BIN_BYTES) throw new Error(`the .bin is ${bin.length} bytes, over the cap of ${MAX_BIN_BYTES}. Raise the block sizes.`);
+  if (trees.length > MAX_TREES) throw new Error(`${trees.length} trees is over the cap of ${MAX_TREES}. Raise --cover-min or --outer-block-cells.`);
+  if (bin.length > MAX_BIN_BYTES) throw new Error(`the .bin is ${bin.length} bytes, over the cap of ${MAX_BIN_BYTES}. Raise --cover-min or --outer-block-cells.`);
   const byType = new Array(TREE_TYPE_COUNT).fill(0);
   for (const t of trees) byType[t.type]++;
 
   const inputFiles = [
     ...raws.map((r) => r.path),
     join(rawDir, 'trees-inputs.json'),
+    innerCanopy.path,
+    outerCanopy.path,
+    join(rawDir, 'canopy-inputs.json'),
     innerEl.pngPath,
     innerEl.metaPath,
     outerEl.pngPath,
@@ -408,20 +476,36 @@ async function main(args) {
     return { path: rel(p), bytes: bytes.length, sha256: sha256(bytes) };
   });
   const inputs = hashed(inputFiles);
-  const code = hashed([join(here, 'build-trees.mjs'), join(here, 'lib', 'trees.mjs'), join(here, 'lib', 'terrarium.mjs')]);
+  const code = hashed([join(here, 'build-trees.mjs'), join(here, 'lib', 'trees.mjs'), join(here, 'lib', 'canopy.mjs'), join(here, 'lib', 'terrarium.mjs')]);
   const share = (a, b) => (b === 0 ? 0 : Math.round((a / b) * 10000) / 10000);
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const ps = innerPlaced.stats;
+  const os = outerPlaced.stats;
   const forest = {
-    innerLandBlocks: innerPlaced.stats.land,
-    innerForestBlocks: innerPlaced.stats.forest,
-    innerForestShare: share(innerPlaced.stats.forest, innerPlaced.stats.land),
-    outerLandBlocks: outerPlaced.stats.land,
-    outerForestBlocks: outerPlaced.stats.forest,
-    outerForestShare: share(outerPlaced.stats.forest, outerPlaced.stats.land),
-    forestShare: share(innerPlaced.stats.forest + outerPlaced.stats.forest, innerPlaced.stats.land + outerPlaced.stats.land),
+    innerLandBlocks: ps.land,
+    innerForestBlocks: ps.forest,
+    innerForestShare: share(ps.forest, ps.land),
+    outerLandBlocks: os.land,
+    outerForestBlocks: os.forest,
+    outerForestShare: share(os.forest, os.land),
+    forestShare: share(ps.forest + os.forest, ps.land + os.land),
+  };
+  const lidar = {
+    innerLidarBlocks: ps.lidarBlocks,
+    innerFallbackBlocks: ps.fallbackBlocks,
+    outerLidarBlocks: os.lidarBlocks,
+    outerFallbackBlocks: os.fallbackBlocks,
+    lidarBlocks: ps.lidarBlocks + os.lidarBlocks,
+    fallbackBlocks: ps.fallbackBlocks + os.fallbackBlocks,
+    meanBlockCover: share(ps.coverSum + os.coverSum, ps.lidarBlocks + os.lidarBlocks),
+    innerMeanBlockCover: share(ps.coverSum, ps.lidarBlocks),
+    outerMeanBlockCover: share(os.coverSum, os.lidarBlocks),
+    lidarTrees: ps.lidarTrees + os.lidarTrees,
+    fallbackTrees: ps.fallbackTrees + os.fallbackTrees,
   };
   const meta = {
     format: 'duluth-trees',
-    version: 1,
+    version: TREES_LAYOUT_VERSION,
     record: {
       bytes: TREE_RECORD_BYTES,
       littleEndian: true,
@@ -430,15 +514,12 @@ async function main(args) {
         { name: 'y', type: 'u16', note: 'down the box, 0 = north edge, 65535 = south edge' },
         { name: 'heightM', type: 'u8', note: 'tree height in metres' },
         { name: 'type', type: 'u8', note: '0 to 2 broadleaf, 3 and 4 conifer' },
-        { name: 'r', type: 'u8', note: 'sRGB tint' },
-        { name: 'g', type: 'u8' },
-        { name: 'b', type: 'u8' },
-        { name: 'reserved', type: 'u8', note: 'always 0' },
+        { name: 'rgb565', type: 'u16', note: 'sRGB tint, red in the high 5 bits, green 6, blue in the low 5; widen by bit replication' },
       ],
       order: 'inner-map trees first, then outer-disc trees; each in lattice order, north to south then west to east',
     },
     counts: { total: trees.length, inner: innerPlaced.trees.length, outer: outerPlaced.trees.length, byType },
-    blocks: { innerM: args.innerBlockM, outerM: args.outerBlockM },
+    blocks: { innerM: round2(innerKm * 1000), outerM: round2(outerKm * 1000), innerCells: nIn, outerCells: nOut },
     box: {
       bboxSR: 3857,
       bbox: outerBox.bbox,
@@ -451,7 +532,10 @@ async function main(args) {
       outerSeed: TREES_SEED + 1,
       greenMin: params.greenMin,
       greenFull: params.greenFull,
-      innerKeep: BASE_DENSITY,
+      coverMin: params.coverMin,
+      lidarHeightMinM: params.lidarHeightMinM,
+      lidarHeightMaxM: params.lidarHeightMaxM,
+      innerKeepFallback: BASE_DENSITY,
       outerKeepBase: BASE_DENSITY,
       outerKeepDecayPerRing: RING_DECAY,
       ringKm: RING_KM,
@@ -468,20 +552,22 @@ async function main(args) {
       darken: params.darken,
     },
     forest,
+    lidar,
     limits: { maxTrees: MAX_TREES, maxBinBytes: MAX_BIN_BYTES },
     bin: { file: 'duluth-trees.bin', bytes: bin.length, sha256: sha256(bin) },
     inputs,
     inputHash: sha256(inputs.map((i) => `${i.path} ${i.sha256}\n`).join('')),
     code,
-    licence: LICENCE,
-    note: 'Simulated tree cover: each tree stands for a patch of forest, placed from the photo greenness. It is not a survey of real trees.',
+    licence: `${LICENCE}; lidar: USGS 3DEP, public domain`,
+    note: 'Simulated tree cover from USGS 3DEP lidar canopy cover and height (the photo greenness only where there is no lidar): each tree stands for a patch of forest. It is not a survey of real trees.',
   };
 
   mkdirSync(terrainDir, { recursive: true });
   writeFileSync(join(terrainDir, 'duluth-trees.bin'), bin);
   writeFileSync(join(terrainDir, 'duluth-trees.json'), JSON.stringify(meta, null, 2) + '\n');
   console.log(`wrote public/terrain/duluth-trees.bin  ${trees.length} trees (inner ${innerPlaced.trees.length}, outer ${outerPlaced.trees.length}; types ${byType.join('/')})  ${bin.length} bytes (${(bin.length / 1024).toFixed(0)} kB), sha256 ${meta.bin.sha256}`);
-  console.log(`threshold ${params.greenMin}; forest share of land blocks ${(forest.forestShare * 100).toFixed(1)}% (inner ${(forest.innerForestShare * 100).toFixed(1)}%, outer ${(forest.outerForestShare * 100).toFixed(1)}%)`);
+  console.log(`lidar blocks ${lidar.lidarBlocks}, fallback blocks ${lidar.fallbackBlocks}; trees from lidar ${lidar.lidarTrees}, from the photo ${lidar.fallbackTrees}; mean block cover ${(lidar.meanBlockCover * 100).toFixed(1)}% (inner ${(lidar.innerMeanBlockCover * 100).toFixed(1)}%, outer ${(lidar.outerMeanBlockCover * 100).toFixed(1)}%)`);
+  console.log(`forest share of land blocks ${(forest.forestShare * 100).toFixed(1)}% (inner ${(forest.innerForestShare * 100).toFixed(1)}%, outer ${(forest.outerForestShare * 100).toFixed(1)}%)`);
   console.log(`raw inputs: ${raws.map((r) => `${r.name}.png ${r.bytes.length} bytes`).join(', ')}`);
 }
 

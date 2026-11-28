@@ -1,0 +1,271 @@
+{
+  "source": "USGS 3DEP lidar, read as Entwine Point Tiles (EPT) from the usgs-lidar-public bucket",
+  "licence": "USGS 3DEP lidar, public domain",
+  "capturedOn": "2026-11-28",
+  "note": "A capture from an external service plus a declared reduction: lidar points to a canopy cover share and a mean canopy height per elevation cell. The EPT resolution limit means only a thinned sample of the points is read.",
+  "pdal": "pdal 2.10.2 (git-version: Release)",
+  "eptResources": [
+    {
+      "name": "MN_FullState",
+      "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MN_FullState/ept.json"
+    },
+    {
+      "name": "USGS_LPC_WI_Bayfield_2016",
+      "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_WI_Bayfield_2016/ept.json"
+    },
+    {
+      "name": "WI_12County_10_B22",
+      "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/WI_12County_10_B22/ept.json"
+    },
+    {
+      "name": "WI_12County_12_B22",
+      "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/WI_12County_12_B22/ept.json"
+    }
+  ],
+  "footprintIndex": {
+    "url": "https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson",
+    "sha256": "21d67b291e2f3b57e1c71b450841ca5b7e22b5265a90752aafdf0d30ade09e75",
+    "bytes": 8785815,
+    "note": "used only to decide which resources to ask for a chunk; not read at page time"
+  },
+  "pipeline": {
+    "stepA": {
+      "pipeline": [
+        {
+          "type": "readers.ept",
+          "filename": "<EPT_URL>",
+          "bounds": "([<xmin-margin>,<xmax+margin>],[<ymin-margin>,<ymax+margin>])",
+          "resolution": "<RESOLUTION>",
+          "requests": 8,
+          "tag": "ept"
+        },
+        {
+          "type": "filters.stats",
+          "dimensions": "Z",
+          "tag": "stats"
+        },
+        {
+          "type": "filters.range",
+          "limits": "Classification![7:7],Classification![18:18]",
+          "tag": "denoise"
+        },
+        {
+          "type": "filters.hag_delaunay",
+          "tag": "hag"
+        },
+        {
+          "type": "filters.range",
+          "limits": "ReturnNumber[1:1]",
+          "tag": "first"
+        },
+        {
+          "type": "writers.las",
+          "filename": "<scratch.las>",
+          "extra_dims": "all",
+          "minor_version": 4,
+          "dataformat_id": 6,
+          "scale_x": 0.01,
+          "scale_y": 0.01,
+          "scale_z": 0.01,
+          "offset_x": "auto",
+          "offset_y": "auto",
+          "offset_z": "auto",
+          "inputs": [
+            "first"
+          ]
+        }
+      ]
+    },
+    "stepB": [
+      {
+        "name": "first",
+        "pipeline": {
+          "pipeline": [
+            {
+              "type": "readers.las",
+              "filename": "<scratch.las>"
+            },
+            {
+              "type": "writers.gdal",
+              "filename": "<first.bin>",
+              "gdaldriver": "ENVI",
+              "data_type": "float",
+              "output_type": "count",
+              "dimension": "Z",
+              "resolution": "<cell>",
+              "radius": "<cell / 2>",
+              "window_size": 0,
+              "nodata": 0,
+              "origin_x": "<chunk xmin>",
+              "origin_y": "<chunk ymin>",
+              "width": "<w>",
+              "height": "<h>"
+            }
+          ]
+        }
+      },
+      {
+        "name": "canopy",
+        "pipeline": {
+          "pipeline": [
+            {
+              "type": "readers.las",
+              "filename": "<scratch.las>"
+            },
+            {
+              "type": "writers.gdal",
+              "filename": "<canopy.bin>",
+              "gdaldriver": "ENVI",
+              "data_type": "float",
+              "output_type": "count",
+              "dimension": "Z",
+              "resolution": "<cell>",
+              "radius": "<cell / 2>",
+              "window_size": 0,
+              "nodata": 0,
+              "origin_x": "<chunk xmin>",
+              "origin_y": "<chunk ymin>",
+              "width": "<w>",
+              "height": "<h>",
+              "where": "HeightAboveGround >= 3 && HeightAboveGround <= 60"
+            }
+          ]
+        }
+      },
+      {
+        "name": "meanH",
+        "pipeline": {
+          "pipeline": [
+            {
+              "type": "readers.las",
+              "filename": "<scratch.las>"
+            },
+            {
+              "type": "writers.gdal",
+              "filename": "<meanH.bin>",
+              "gdaldriver": "ENVI",
+              "data_type": "float",
+              "output_type": "mean",
+              "dimension": "HeightAboveGround",
+              "resolution": "<cell>",
+              "radius": "<cell / 2>",
+              "window_size": 0,
+              "nodata": 0,
+              "origin_x": "<chunk xmin>",
+              "origin_y": "<chunk ymin>",
+              "width": "<w>",
+              "height": "<h>",
+              "where": "HeightAboveGround >= 3 && HeightAboveGround <= 60"
+            }
+          ]
+        }
+      }
+    ],
+    "note": "writers.gdal origin_x/origin_y are the lower-left corner of the chunk in Web Mercator metres; resolution is the elevation cell in Mercator metres; radius is half a cell"
+  },
+  "rules": {
+    "cover": "canopy first returns / all first returns",
+    "canopyHeightAboveGroundM": [
+      3,
+      60
+    ],
+    "answer": "at least 3 first returns in the cell",
+    "water": "cells at or below the lake level + 1 m (184.5 m) are forced to cover 0 and height 0",
+    "pixel": "R = round(cover x 255); G = round(mean canopy height m x 4), clamped to 255; B = 255 with a lidar answer, else 0",
+    "noiseClassesDropped": [
+      7,
+      18
+    ]
+  },
+  "grids": [
+    {
+      "name": "canopy-inner",
+      "file": "canopy-inner.png",
+      "elevationGrid": {
+        "zoom": 11,
+        "originPx": {
+          "x": 127503,
+          "y": 184512
+        },
+        "width": 875,
+        "height": 745
+      },
+      "elevationSha256": "d4c75ac461d4c2c9942003e43ca8a600bd5f5144f37c93a8b6a71e80b51566d3",
+      "bboxSR": 3857,
+      "bbox": {
+        "xmin": -10291557.9253,
+        "ymin": 5877013.7938,
+        "xmax": -10224675.5256,
+        "ymax": 5933959.3798
+      },
+      "cellMercatorM": 76.43702828517625,
+      "eptResolutionM": 25,
+      "chunkCells": 128,
+      "chunks": {
+        "planned": 42,
+        "read": 42,
+        "withLidar": 40
+      },
+      "scope": "every cell",
+      "landCells": 516832,
+      "answeredLandCells": 516418,
+      "lidarAnswerShareOfLand": 0.9992,
+      "meanLandCover": 0.5496,
+      "meanCanopyHeightM": 12.01,
+      "bytes": 1017569,
+      "sha256": "d5777b43103ab060793aac0877988fbcd5a8e34a688aad6fd78c25f448493074"
+    },
+    {
+      "name": "canopy-outer",
+      "file": "canopy-outer.png",
+      "elevationGrid": {
+        "zoom": 9,
+        "originPx": {
+          "x": 31657,
+          "y": 45893
+        },
+        "width": 657,
+        "height": 657
+      },
+      "elevationSha256": "e4f0b9d66877b5ee8b3bcd2d87e085f67697342a2f5c355473bfaf58dc1be8c2",
+      "bboxSR": 3857,
+      "bbox": {
+        "xmin": -10358440.3251,
+        "ymin": 5804933.6761,
+        "xmax": -10157563.8148,
+        "ymax": 6005810.1864
+      },
+      "cellMercatorM": 305.748113140705,
+      "eptResolutionM": 80,
+      "chunkCells": 64,
+      "chunks": {
+        "planned": 121,
+        "read": 82,
+        "withLidar": 79
+      },
+      "scope": "cells whose centre is outside the inner rectangle and within 0.88 of the disc radius",
+      "landCells": 195956,
+      "answeredLandCells": 195811,
+      "lidarAnswerShareOfLand": 0.9993,
+      "meanLandCover": 0.6127,
+      "meanCanopyHeightM": 15.3,
+      "bytes": 611839,
+      "sha256": "26bf1417b35bfce6e85e13a4abc39a2c3f069ade4ae290770cce066dd21d3502"
+    }
+  ],
+  "totalPointsRead": 59740342,
+  "chunkCount": 124,
+  "noGroundChunks": [
+    {
+      "grid": "outer",
+      "chunk": {
+        "x0": 448,
+        "y0": 256,
+        "w": 64,
+        "h": 64
+      },
+      "resource": "MN_FullState"
+    }
+  ],
+  "failedChunks": []
+}

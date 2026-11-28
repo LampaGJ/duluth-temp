@@ -5,6 +5,7 @@ import {
   ARCHETYPE_TRIANGLES,
   TREE_RECORD_BYTES,
   TREE_SIZE_BOOST,
+  TYPICAL_TREE_HEIGHT_M,
   TreeLayer,
   TreesJsonSchema,
   buildArchetypes,
@@ -12,44 +13,58 @@ import {
   decodeTrees,
   gridMismatch,
   lightDirection,
+  oldLayoutMessage,
   sampleHeights,
   treeScale,
   treeWorldXZ,
+  unpackRgb565,
   vertexBrightness,
   type TreeData,
 } from '../../src/scene/trees';
 
 describe('decodeTrees', () => {
-  /** Two hand-built 10-byte records: little-endian u16 x, u16 y, u8 height, u8 type, u8 r, g, b, u8 reserved. */
+  /** Two hand-built 8-byte records: little-endian u16 x, u16 y, u8 height, u8 type, u16 RGB565. */
   const bytes = new Uint8Array([
-    0x01, 0x00, 0x02, 0x00, 12, 3, 10, 20, 30, 0,
-    0xff, 0xff, 0x00, 0x80, 22, 4, 200, 100, 50, 0,
+    0x01, 0x00, 0x02, 0x00, 12, 3, 0x00, 0xf8, // red 0xf800
+    0xff, 0xff, 0x00, 0x80, 22, 4, 0x41, 0x08, // 0x0841: r5 1, g6 2, b5 1
   ]);
 
-  it('reads positions, height, type and tint', () => {
+  it('reads positions, height, type and the RGB565 tint widened to bytes', () => {
     const t = decodeTrees(bytes.buffer, 2);
     expect(t.count).toBe(2);
     expect(Array.from(t.x)).toEqual([1, 65535]);
     expect(Array.from(t.y)).toEqual([2, 0x8000]);
     expect(Array.from(t.heightM)).toEqual([12, 22]);
     expect(Array.from(t.type)).toEqual([3, 4]);
-    expect(Array.from(t.rgb)).toEqual([10, 20, 30, 200, 100, 50]);
+    expect(Array.from(t.rgb)).toEqual([255, 0, 0, 8, 8, 8]);
+  });
+
+  it('widens RGB565 by bit replication: white is 255, black is 0', () => {
+    expect(unpackRgb565(0xffff)).toEqual([255, 255, 255]);
+    expect(unpackRgb565(0)).toEqual([0, 0, 0]);
+    expect(unpackRgb565(0x07e0)).toEqual([0, 255, 0]);
   });
 
   it('refuses a buffer whose length does not match the count', () => {
-    expect(() => decodeTrees(bytes.buffer, 3)).toThrow(/20 bytes/);
-    expect(() => decodeTrees(bytes.buffer.slice(0, 19), 2)).toThrow();
+    expect(() => decodeTrees(bytes.buffer, 3)).toThrow(/16 bytes/);
+    expect(() => decodeTrees(bytes.buffer.slice(0, 15), 2)).toThrow();
+  });
+
+  it('refuses a record with a type that does not exist', () => {
+    const bad = bytes.slice();
+    bad[5] = 5;
+    expect(() => decodeTrees(bad.buffer, 2)).toThrow(/type 5/);
   });
 
   it('works on a buffer that does not start at offset zero', () => {
-    const padded = new Uint8Array(23);
+    const padded = new Uint8Array(19);
     padded.set(bytes, 3);
-    const t = decodeTrees(padded.buffer.slice(3, 23), 2);
+    const t = decodeTrees(padded.buffer.slice(3, 19), 2);
     expect(Array.from(t.heightM)).toEqual([12, 22]);
   });
 
-  it('record size is 10 bytes', () => {
-    expect(TREE_RECORD_BYTES).toBe(10);
+  it('record size is 8 bytes', () => {
+    expect(TREE_RECORD_BYTES).toBe(8);
   });
 });
 
@@ -122,10 +137,19 @@ describe('tree size on screen', () => {
   const widths = buildArchetypes().map((a) => a.canopyRatio);
   const mean = widths[0]! * 0.7 / 3 + widths[1]! * 0.7 / 3 + widths[2]! * 0.7 / 3 + widths[3]! * 0.15 + widths[4]! * 0.15;
 
-  it('a mid-height tree at 5x exaggeration has a canopy of about 0.55 of an inner block', () => {
-    const f = canopyFraction(15, 5, 0.2, mean);
-    expect(f).toBeGreaterThan(0.52);
-    expect(f).toBeLessThan(0.58);
+  it('a typical lidar tree (13 m) at 5x exaggeration has a canopy of about 0.55 of its block, for the inner and the outer block alike', () => {
+    expect(TYPICAL_TREE_HEIGHT_M).toBe(13);
+    for (const blockKm of [0.104, 0.42]) {
+      const f = canopyFraction(TYPICAL_TREE_HEIGHT_M, 5, blockKm, mean);
+      expect(f).toBeGreaterThan(0.52);
+      expect(f).toBeLessThan(0.59);
+    }
+  });
+
+  it('a 12 to 25 m lidar tree fills 0.5 to 1 of its block at 5x, and the tallest (35 m) is held to the block', () => {
+    expect(canopyFraction(12, 5, 0.104, mean)).toBeGreaterThan(0.48);
+    expect(canopyFraction(25, 5, 0.104, mean)).toBeLessThanOrEqual(1 + 1e-12);
+    expect(canopyFraction(35, 5, 0.104, widths[2] as number)).toBeCloseTo(1, 9);
   });
 
   it('is heightM x TREE_SIZE_BOOST x exaggeration for an inner tree, in km', () => {
@@ -139,9 +163,9 @@ describe('tree size on screen', () => {
 
   it('never lets a canopy pass its block width', () => {
     for (const ratio of widths) {
-      for (const blockKm of [0.2, 0.6]) {
+      for (const blockKm of [0.104, 0.2, 0.42, 0.6]) {
         for (const exaggeration of [1, 5, 10]) {
-          for (const h of [8, 15, 22]) {
+          for (const h of [4, 8, 15, 22, 35]) {
             const canopy = treeScale(h, exaggeration, blockKm, ratio) * ratio;
             expect(canopy).toBeLessThanOrEqual(blockKm + 1e-12);
           }
@@ -219,13 +243,13 @@ describe('TreesJsonSchema', () => {
   const grid = { zoom: 9, originPx: { x: 1, y: 2 }, width: 3, height: 4 };
   const good = {
     format: 'duluth-trees',
-    version: 1,
-    record: { bytes: 10 },
+    version: 2,
+    record: { bytes: 8 },
     counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
-    blocks: { innerM: 200, outerM: 600 },
+    blocks: { innerM: 104, outerM: 420 },
     box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid },
     innerGrid: { ...grid, zoom: 11 },
-    bin: { file: 'duluth-trees.bin', bytes: 30, sha256: 'a'.repeat(64) },
+    bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
   };
 
   it('accepts a good header', () => {
@@ -235,9 +259,17 @@ describe('TreesJsonSchema', () => {
   it('rejects counts that do not add up, a wrong version, or a wrong record size', () => {
     expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, total: 4 } }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, byType: [1, 1, 0, 1] } }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, version: 2 }).success).toBe(false);
+    expect(TreesJsonSchema.safeParse({ ...good, version: 3 }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, record: { bytes: 12 } }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, bin: { ...good.bin, bytes: 31 } }).success).toBe(false);
+  });
+
+  it('rejects the old 10-byte layout (version 1) with a message that says what to do', () => {
+    const old = TreesJsonSchema.safeParse({ ...good, version: 1, record: { bytes: 10 }, bin: { ...good.bin, bytes: 30 } });
+    expect(old.success).toBe(false);
+    expect(oldLayoutMessage({ version: 1 })).toMatch(/10-byte layout \(version 1\).*8-byte layout \(version 2\).*build:trees/s);
+    expect(oldLayoutMessage({ version: 2 })).toBeNull();
+    expect(oldLayoutMessage(null)).toBeNull();
   });
 });
 
@@ -264,13 +296,13 @@ describe('TreeLayer', () => {
     };
     const header = TreesJsonSchema.parse({
       format: 'duluth-trees',
-      version: 1,
-      record: { bytes: 10 },
+      version: 2,
+      record: { bytes: 8 },
       counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
       blocks: { innerM: 200, outerM: 600 },
       box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid: outerGrid },
       innerGrid: { zoom: 11, originPx: innerMeta.originPx, width: 40, height: 30 },
-      bin: { file: 'duluth-trees.bin', bytes: 30, sha256: 'a'.repeat(64) },
+      bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
     });
     return { header, records: rec };
   };

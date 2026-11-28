@@ -1,8 +1,8 @@
 {
   "format": "duluth-trees",
-  "version": 1,
+  "version": 2,
   "record": {
-    "bytes": 10,
+    "bytes": 8,
     "littleEndian": true,
     "fields": [
       {
@@ -26,41 +26,30 @@
         "note": "0 to 2 broadleaf, 3 and 4 conifer"
       },
       {
-        "name": "r",
-        "type": "u8",
-        "note": "sRGB tint"
-      },
-      {
-        "name": "g",
-        "type": "u8"
-      },
-      {
-        "name": "b",
-        "type": "u8"
-      },
-      {
-        "name": "reserved",
-        "type": "u8",
-        "note": "always 0"
+        "name": "rgb565",
+        "type": "u16",
+        "note": "sRGB tint, red in the high 5 bits, green 6, blue in the low 5; widen by bit replication"
       }
     ],
     "order": "inner-map trees first, then outer-disc trees; each in lattice order, north to south then west to east"
   },
   "counts": {
-    "total": 20855,
-    "inner": 12164,
-    "outer": 8691,
+    "total": 91819,
+    "inner": 70615,
+    "outer": 21204,
     "byType": [
-      4808,
-      4774,
-      4944,
-      3194,
-      3135
+      21479,
+      21457,
+      21443,
+      13642,
+      13798
     ]
   },
   "blocks": {
-    "innerM": 200,
-    "outerM": 600
+    "innerM": 104.7,
+    "outerM": 418.79,
+    "innerCells": 2,
+    "outerCells": 2
   },
   "box": {
     "bboxSR": 3857,
@@ -95,7 +84,10 @@
     "outerSeed": 13,
     "greenMin": 0.065,
     "greenFull": 0.11,
-    "innerKeep": 0.85,
+    "coverMin": 0.08,
+    "lidarHeightMinM": 4,
+    "lidarHeightMaxM": 35,
+    "innerKeepFallback": 0.85,
     "outerKeepBase": 0.85,
     "outerKeepDecayPerRing": 0.9,
     "ringKm": 5,
@@ -112,22 +104,35 @@
     "darken": 0.85
   },
   "forest": {
-    "innerLandBlocks": 35330,
-    "innerForestBlocks": 14379,
-    "innerForestShare": 0.407,
-    "outerLandBlocks": 23933,
-    "outerForestBlocks": 14595,
-    "outerForestShare": 0.6098,
-    "forestShare": 0.4889
+    "innerLandBlocks": 129054,
+    "innerForestBlocks": 119483,
+    "innerForestShare": 0.9258,
+    "outerLandBlocks": 48810,
+    "outerForestBlocks": 47450,
+    "outerForestShare": 0.9721,
+    "forestShare": 0.9385
+  },
+  "lidar": {
+    "innerLidarBlocks": 129012,
+    "innerFallbackBlocks": 42,
+    "outerLidarBlocks": 48801,
+    "outerFallbackBlocks": 9,
+    "lidarBlocks": 177813,
+    "fallbackBlocks": 51,
+    "meanBlockCover": 0.5661,
+    "innerMeanBlockCover": 0.5485,
+    "outerMeanBlockCover": 0.6129,
+    "lidarTrees": 91818,
+    "fallbackTrees": 1
   },
   "limits": {
-    "maxTrees": 60000,
-    "maxBinBytes": 650000
+    "maxTrees": 110000,
+    "maxBinBytes": 900000
   },
   "bin": {
     "file": "duluth-trees.bin",
-    "bytes": 208550,
-    "sha256": "d58c672744046145f02b22bfd9eb5df1a2514d74ac87735cb6b3215d22039df3"
+    "bytes": 734552,
+    "sha256": "8885eb9e1fd51878824d58038c35d5e830b786ee00d0ade5c39dd0f7808b2181"
   },
   "inputs": [
     {
@@ -144,6 +149,21 @@
       "path": "data/raw/trees-inputs.json",
       "bytes": 1661,
       "sha256": "cfcdda658db8f6e9e9030e30af65989d3b871624728a1adb3638373fd926e8ae"
+    },
+    {
+      "path": "data/raw/canopy-inner.png",
+      "bytes": 1017569,
+      "sha256": "d5777b43103ab060793aac0877988fbcd5a8e34a688aad6fd78c25f448493074"
+    },
+    {
+      "path": "data/raw/canopy-outer.png",
+      "bytes": 611839,
+      "sha256": "26bf1417b35bfce6e85e13a4abc39a2c3f069ade4ae290770cce066dd21d3502"
+    },
+    {
+      "path": "data/raw/canopy-inputs.json",
+      "bytes": 8050,
+      "sha256": "eaee95be66f78c8e8a09f8e1857c131fed1db8158430ca95907f004da342b182"
     },
     {
       "path": "public/terrain/duluth.png",
@@ -176,17 +196,22 @@
       "sha256": "5975cfefa0b0a4c93ea98e718502073f37444a668b2f023c844ec400df65b07a"
     }
   ],
-  "inputHash": "09b5d2911df371c3279dd030f89a876798d40245c5766c4e54b3a0b1ec766b52",
+  "inputHash": "6a7abd6925430f84e92a919620a138fac39ff18c688fe3364e24ba8d5f5d1f17",
   "code": [
     {
       "path": "scripts/build-trees.mjs",
-      "bytes": 24363,
-      "sha256": "5a43d3ef28701af9826c8584c8209ed629c8f730d75bce11dc2174e9f9f05940"
+      "bytes": 30398,
+      "sha256": "d5cc8688f4be5a6f03b0c4f23351556b7f8dccb51ff0441387808573c4326455"
     },
     {
       "path": "scripts/lib/trees.mjs",
-      "bytes": 9235,
-      "sha256": "48ed2cce19dba47d1ec7f591fd627ad1536b01c00185f1a8819684ce7339044e"
+      "bytes": 11428,
+      "sha256": "e78833adb9b5db129ba54e365853a9ac57a5abdaeefb082ac0ad2ed74952ee97"
+    },
+    {
+      "path": "scripts/lib/canopy.mjs",
+      "bytes": 6754,
+      "sha256": "08ab3066b18abe8df1e2336e3362a1a234e75e6ff3396fe738c61a3ec277d79e"
     },
     {
       "path": "scripts/lib/terrarium.mjs",
@@ -194,6 +219,6 @@
       "sha256": "72c9681a37e40a7c43e3d854c1a6c076ad3279ded13b38ee6511420b9523593b"
     }
   ],
-  "licence": "Public domain (USGS NAIP)",
-  "note": "Simulated tree cover: each tree stands for a patch of forest, placed from the photo greenness. It is not a survey of real trees."
+  "licence": "Public domain (USGS NAIP); lidar: USGS 3DEP, public domain",
+  "note": "Simulated tree cover from USGS 3DEP lidar canopy cover and height (the photo greenness only where there is no lidar): each tree stands for a patch of forest. It is not a survey of real trees."
 }

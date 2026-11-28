@@ -1,6 +1,7 @@
 /**
- * Simulated tree cover. `scripts/build-trees.mjs` bakes one file of tiny 10-byte records (a position, a height, a
- * type and a tint) from the aerial photo's greenness; this module loads it, builds five small tree shapes in code
+ * Simulated tree cover. `scripts/build-trees.mjs` bakes one file of tiny 8-byte records (a position, a height, a
+ * type and a tint) from USGS 3DEP lidar canopy cover and height (`scripts/build-canopy.mjs`; the aerial photo's
+ * greenness only where there is no lidar); this module loads it, builds five small tree shapes in code
  * and draws every tree as one instance of one of them. The idea follows the far-field "context trees" of the
  * maintainer's spiritmountain project (one InstancedMesh per archetype, a per-instance matrix and colour).
  *
@@ -28,8 +29,10 @@ import type { GridIdentity } from './photo';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from './shade';
 import { assetUrl } from './terrain';
 
-/** Bytes per record: u16 x, u16 y, u8 heightM, u8 type, u8 r, u8 g, u8 b, u8 reserved. Little-endian. */
-export const TREE_RECORD_BYTES = 10;
+/** Bytes per record: u16 x, u16 y, u8 heightM, u8 type, u16 RGB565 tint. Little-endian. */
+export const TREE_RECORD_BYTES = 8;
+/** The layout version of the sidecar: 1 was the 10-byte record with an RGB888 tint. */
+export const TREES_LAYOUT_VERSION = 2;
 /** Types 0 to 2 are broadleaf, 3 and 4 conifer. */
 export const TREE_TYPE_COUNT = 5;
 
@@ -49,7 +52,7 @@ const GridSchema = z.object({
 export const TreesJsonSchema = z
   .object({
     format: z.literal('duluth-trees'),
-    version: z.literal(1),
+    version: z.literal(TREES_LAYOUT_VERSION, { error: `the tree file layout version must be ${TREES_LAYOUT_VERSION}` }),
     record: z.object({ bytes: z.literal(TREE_RECORD_BYTES) }),
     /** The first `inner` records are inside the inner map, the rest are in the outer disc. */
     counts: z.object({
@@ -88,13 +91,29 @@ export interface TreeRecords {
   y: Uint16Array;
   heightM: Uint8Array;
   type: Uint8Array;
-  /** sRGB bytes, three per tree. */
+  /** sRGB bytes, three per tree (widened from the file's RGB565). */
   rgb: Uint8Array;
 }
 
 export interface TreeData {
   header: TreesJson;
   records: TreeRecords;
+}
+
+/** Widen an RGB565 value to three bytes by bit replication (0 stays 0, full 5 or 6 bits become 255). */
+export function unpackRgb565(v: number): [number, number, number] {
+  const r5 = (v >> 11) & 31;
+  const g6 = (v >> 5) & 63;
+  const b5 = v & 31;
+  return [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)];
+}
+
+/** A plain message when the sidecar is the old 10-byte layout (version 1), else null. Checked before the schema so the reason is not a schema dump. */
+export function oldLayoutMessage(raw: unknown): string | null {
+  if (typeof raw === 'object' && raw !== null && (raw as { version?: unknown }).version === 1) {
+    return `duluth-trees.json is the old 10-byte layout (version 1); this page reads the 8-byte layout (version ${TREES_LAYOUT_VERSION}). Rebuild the tree file with npm run build:trees.`;
+  }
+  return null;
 }
 
 /** Decode `count` records. Throws when the buffer is not exactly that long or a record has an unknown type. */
@@ -119,9 +138,10 @@ export function decodeTrees(buffer: ArrayBuffer, count: number): TreeRecords {
     out.y[i] = view.getUint16(o + 2, true);
     out.heightM[i] = view.getUint8(o + 4);
     out.type[i] = type;
-    out.rgb[i * 3] = view.getUint8(o + 6);
-    out.rgb[i * 3 + 1] = view.getUint8(o + 7);
-    out.rgb[i * 3 + 2] = view.getUint8(o + 8);
+    const [r, g, b] = unpackRgb565(view.getUint16(o + 6, true));
+    out.rgb[i * 3] = r;
+    out.rgb[i * 3 + 1] = g;
+    out.rgb[i * 3 + 2] = b;
   }
   return out;
 }
@@ -145,7 +165,10 @@ export function gridMismatch(expected: GridIdentity, actual: GridIdentity): stri
 export async function loadTrees(innerGrid: GridIdentity): Promise<TreeData> {
   const metaRes = await fetch(assetUrl('terrain/duluth-trees.json'));
   if (!metaRes.ok) throw new Error(`tree metadata: HTTP ${metaRes.status}`);
-  const parsed = TreesJsonSchema.safeParse(await metaRes.json());
+  const raw: unknown = await metaRes.json();
+  const old = oldLayoutMessage(raw);
+  if (old) throw new Error(old);
+  const parsed = TreesJsonSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`tree metadata duluth-trees.json is not valid: ${z.prettifyError(parsed.error)}`);
   const header = parsed.data;
   const mismatch = gridMismatch(header.innerGrid, innerGrid);
@@ -158,13 +181,16 @@ export async function loadTrees(innerGrid: GridIdentity): Promise<TreeData> {
 // ---- size on screen ----------------------------------------------------------------------------
 
 /**
- * Scale-up of a tree's real size, so a tree drawn for a 200 m block reads from the camera (a real tree is far below
- * one pixel). With the five shapes below, a mid-height tree (15 m) at the default exaggeration of 5 has a canopy about
- * 0.55 of an inner block wide: 0.015 km x 1.8 x 5 = 0.135 km tall in the world, times a mean canopy ratio of 0.82
- * = 0.111 km, of a block of 0.2 km.
+ * Scale-up of a tree's real size, so a tree drawn for a 104 m block reads from the camera (a real tree is far below
+ * one pixel). With the five shapes below, a typical lidar tree (13 m, `TYPICAL_TREE_HEIGHT_M`: the mean height in the baked
+ * file is 12.8 m) at the default exaggeration of 5 has a canopy about 0.55 of its block wide: 0.013 km x 2.1 x 5 =
+ * 0.1365 km tall in the world, times a mean canopy ratio of 0.82 = 0.112 km, of a block of 0.2 km (the share is the same for
+ * any block size, because the scale grows with the block). A 35 m tree at 5x would be wider than its block and is clamped to it.
  */
-export const TREE_SIZE_BOOST = 1.8;
-/** The block size `TREE_SIZE_BOOST` is stated for, km: the inner block. A larger (outer) block scales the rule up with it. */
+export const TREE_SIZE_BOOST = 2.1;
+/** The height, metres, `TREE_SIZE_BOOST` is tuned for: the mean tree height of the lidar bake (median 12 m inner, 14 m outer). */
+export const TYPICAL_TREE_HEIGHT_M = 13;
+/** The block size the scale rule is written against, km. A block of any other size (the 104 m inner or the 420 m outer block) scales the rule with it, so the canopy share of its block does not change. */
 export const REFERENCE_BLOCK_KM = 0.2;
 
 /**

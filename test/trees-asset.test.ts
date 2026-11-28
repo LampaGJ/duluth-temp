@@ -28,10 +28,40 @@ describe('the committed tree bake', () => {
   it('matches its header: sha256, length, counts, caps', () => {
     expect(createHash('sha256').update(bin).digest('hex')).toBe(header.bin.sha256);
     expect(bin.length).toBe(header.bin.bytes);
-    expect(header.counts.total).toBeLessThanOrEqual(60_000);
-    expect(bin.length).toBeLessThanOrEqual(650_000);
+    expect(header.counts.total).toBeLessThanOrEqual(110_000);
+    expect(bin.length).toBeLessThanOrEqual(900_000);
+    expect(bin.length).toBe(header.counts.total * 8);
     expect(header.counts.inner).toBeGreaterThan(0);
     expect(header.counts.outer).toBeGreaterThan(0);
+  });
+
+  it('is layout version 2 (8-byte records), on blocks of 2 x 2 elevation cells', () => {
+    expect(json.version).toBe(2);
+    expect(json.record.bytes).toBe(8);
+    expect(json.record.fields.map((f: { name: string }) => f.name)).toEqual(['x', 'y', 'heightM', 'type', 'rgb565']);
+    expect(json.blocks.innerCells).toBe(2);
+    expect(json.blocks.outerCells).toBe(2);
+    expect(header.blocks.innerM).toBeGreaterThan(100);
+    expect(header.blocks.innerM).toBeLessThan(108);
+    expect(header.blocks.outerM).toBeGreaterThan(410);
+    expect(header.blocks.outerM).toBeLessThan(430);
+  });
+
+  it('was baked from the pinned lidar canopy PNGs, with the hashes canopy-inputs.json records, and mostly from lidar', () => {
+    const canopy = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'raw', 'canopy-inputs.json'), 'utf8'));
+    for (const g of canopy.grids as { file: string; sha256: string; bytes: number }[]) {
+      const used = (json.inputs as { path: string; sha256: string; bytes: number }[]).find((i) => i.path === `data/raw/${g.file}`);
+      expect(used).toBeDefined();
+      expect(used?.sha256).toBe(g.sha256);
+      expect(used?.bytes).toBe(g.bytes);
+    }
+    expect(json.lidar.lidarBlocks).toBeGreaterThan(100 * json.lidar.fallbackBlocks);
+    expect(json.lidar.lidarTrees + json.lidar.fallbackTrees).toBe(header.counts.total);
+    expect(json.lidar.meanBlockCover).toBeGreaterThan(0.3);
+  });
+
+  it('is denser than the greenness bake it replaced (20,855 trees)', () => {
+    expect(header.counts.total).toBeGreaterThan(2 * 20_855);
   });
 
   it('was cut for the elevation grids on disk', () => {
@@ -39,11 +69,10 @@ describe('the committed tree bake', () => {
     expect(header.box.grid).toEqual({ zoom: outer.meta.zoom, originPx: outer.meta.originPx, width: outer.meta.width, height: outer.meta.height });
   });
 
-  it('has per-type counts that agree with the records, and the reserved byte is zero', () => {
+  it('has per-type counts that agree with the records', () => {
     const counts = [0, 0, 0, 0, 0];
     for (let i = 0; i < records.count; i++) {
       counts[records.type[i] as number] = (counts[records.type[i] as number] as number) + 1;
-      expect(bin[i * 10 + 9]).toBe(0);
     }
     expect(counts).toEqual(header.counts.byType);
   });
@@ -61,8 +90,8 @@ describe('the committed tree bake', () => {
       } else {
         expect(Math.hypot(w.x, w.z)).toBeLessThanOrEqual(0.88 * radius + 0.3 * Math.SQRT2 + 1e-6);
       }
-      expect(records.heightM[i]).toBeGreaterThanOrEqual(8);
-      expect(records.heightM[i]).toBeLessThanOrEqual(22);
+      expect(records.heightM[i]).toBeGreaterThanOrEqual(4);
+      expect(records.heightM[i]).toBeLessThanOrEqual(35);
     }
   });
 
@@ -73,7 +102,7 @@ describe('the committed tree bake', () => {
     expect(layer.stats.shown).toBe(header.counts.total);
     const expected = header.counts.byType.reduce((n, c, t) => n + c * (ARCHETYPE_TRIANGLES[t] as number), 0);
     expect(layer.stats.triangles).toBe(expected);
-    expect(layer.stats.triangles).toBeLessThanOrEqual(900_000);
+    expect(layer.stats.triangles).toBeLessThanOrEqual(1_600_000);
     const water = inner.meta.waterLevelM as number;
     for (const mesh of layer.group.children as import('three').InstancedMesh[]) {
       const arr = mesh.instanceMatrix.array;

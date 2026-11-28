@@ -12,9 +12,11 @@ import {
   isForest,
   keepProbability,
   mulberry32,
+  packRgb565,
   packTrees,
   ringIndex,
   treeForBlock,
+  unpackRgb565,
   worldFrame,
 } from '../scripts/lib/trees.mjs';
 
@@ -144,14 +146,53 @@ describe('treeForBlock', () => {
   });
 });
 
-describe('record pack and unpack', () => {
-  it('is 10 bytes per tree', () => {
-    expect(TREE_RECORD_BYTES).toBe(10);
-    expect(packTrees([]).byteLength).toBe(0);
-    expect(packTrees([{ fx: 0, fy: 0, heightM: 8, type: 0, r: 0, g: 0, b: 0 }]).byteLength).toBe(10);
+describe('RGB565', () => {
+  it('packs 5-6-5 bits, red in the high bits', () => {
+    expect(packRgb565(255, 0, 0)).toBe(0xf800);
+    expect(packRgb565(0, 255, 0)).toBe(0x07e0);
+    expect(packRgb565(0, 0, 255)).toBe(0x001f);
+    expect(packRgb565(255, 255, 255)).toBe(0xffff);
+    expect(packRgb565(0, 0, 0)).toBe(0);
   });
 
-  it('round-trips through the page decoder', () => {
+  it('unpacks by bit replication, so black stays 0 and white stays 255', () => {
+    expect(unpackRgb565(0)).toEqual([0, 0, 0]);
+    expect(unpackRgb565(0xffff)).toEqual([255, 255, 255]);
+    expect(unpackRgb565(0xf800)).toEqual([255, 0, 0]);
+    expect(unpackRgb565(0x0841)).toEqual([8, 8, 8]); // r5 = 1 -> 1 << 3 | 1 >> 2, g6 = 2 -> 2 << 2 | 2 >> 4, b5 = 1
+  });
+
+  it('every 16-bit value survives unpack then pack', () => {
+    for (let v = 0; v <= 0xffff; v++) {
+      const [r, g, b] = unpackRgb565(v) as [number, number, number];
+      expect(packRgb565(r, g, b)).toBe(v);
+    }
+  });
+
+  it('a colour comes back within half a step of each channel', () => {
+    for (const [r, g, b] of [[51, 76, 42], [10, 200, 99], [255, 128, 1]] as const) {
+      const out = unpackRgb565(packRgb565(r, g, b)) as [number, number, number];
+      expect(Math.abs(out[0] - r)).toBeLessThanOrEqual(4);
+      expect(Math.abs(out[1] - g)).toBeLessThanOrEqual(2);
+      expect(Math.abs(out[2] - b)).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('refuses a channel that is not a byte', () => {
+    expect(() => packRgb565(256, 0, 0)).toThrow();
+    expect(() => packRgb565(0, -1, 0)).toThrow();
+    expect(() => packRgb565(0, 0, 1.5)).toThrow();
+  });
+});
+
+describe('record pack and unpack', () => {
+  it('is 8 bytes per tree', () => {
+    expect(TREE_RECORD_BYTES).toBe(8);
+    expect(packTrees([]).byteLength).toBe(0);
+    expect(packTrees([{ fx: 0, fy: 0, heightM: 8, type: 0, r: 0, g: 0, b: 0 }]).byteLength).toBe(8);
+  });
+
+  it('round-trips through the page decoder (the colour to RGB565 precision)', () => {
     const trees = [
       { fx: 0, fy: 1, heightM: 8, type: 0, r: 0, g: 0, b: 0 },
       { fx: 1, fy: 0, heightM: 22, type: 4, r: 255, g: 255, b: 255 },
@@ -165,19 +206,90 @@ describe('record pack and unpack', () => {
       expect(out.y[i]).toBe(Math.round(t.fy * 65535));
       expect(out.heightM[i]).toBe(t.heightM);
       expect(out.type[i]).toBe(t.type);
-      expect([out.rgb[i * 3], out.rgb[i * 3 + 1], out.rgb[i * 3 + 2]]).toEqual([t.r, t.g, t.b]);
+      expect([out.rgb[i * 3], out.rgb[i * 3 + 1], out.rgb[i * 3 + 2]]).toEqual(unpackRgb565(packRgb565(t.r, t.g, t.b)));
     });
   });
 
-  it('writes little-endian u16 positions and a zero reserved byte', () => {
-    const bytes = packTrees([{ fx: 0x1234 / 65535, fy: 0xabcd / 65535, heightM: 9, type: 2, r: 1, g: 2, b: 3 }]);
-    expect(Array.from(bytes)).toEqual([0x34, 0x12, 0xcd, 0xab, 9, 2, 1, 2, 3, 0]);
+  it('writes little-endian u16 positions, then height, type and a little-endian RGB565 colour', () => {
+    const bytes = packTrees([{ fx: 0x1234 / 65535, fy: 0xabcd / 65535, heightM: 9, type: 2, r: 255, g: 0, b: 0 }]);
+    expect(Array.from(bytes)).toEqual([0x34, 0x12, 0xcd, 0xab, 9, 2, 0x00, 0xf8]);
   });
 
   it('refuses a value that does not fit its field', () => {
     expect(() => packTrees([{ fx: 1.2, fy: 0, heightM: 8, type: 0, r: 0, g: 0, b: 0 }])).toThrow();
     expect(() => packTrees([{ fx: 0, fy: 0, heightM: 300, type: 0, r: 0, g: 0, b: 0 }])).toThrow();
     expect(() => packTrees([{ fx: 0, fy: 0, heightM: 8, type: 5, r: 0, g: 0, b: 0 }])).toThrow();
+    expect(() => packTrees([{ fx: 0, fy: 0, heightM: 8, type: 0, r: 256, g: 0, b: 0 }])).toThrow();
+  });
+});
+
+describe('treeForBlock from lidar canopy', () => {
+  const mean = { r: 60, g: 90, b: 50, greenness: 30 / 255 };
+  const grey = { r: 90, g: 90, b: 90, greenness: 0 };
+  const lidar = (cover: number, heightM = 18, hasAnswer = true) => ({ cells: 4, answered: hasAnswer ? 4 : 1, hasAnswer, cover, heightM });
+  const base = { blockIndex: 5, seed: 12, cx: 1, cz: 2, blockKm: 0.104, mean, keepP: 0.85, params: DEFAULT_PARAMS };
+  const share = (over: Record<string, unknown>, n = 6000) => {
+    let kept = 0;
+    for (let i = 0; i < n; i++) if (treeForBlock({ ...base, blockIndex: i, ...over } as never)) kept++;
+    return kept / n;
+  };
+
+  it('keeps a block with probability equal to its cover', () => {
+    expect(share({ canopy: lidar(0.5) })).toBeGreaterThan(0.47);
+    expect(share({ canopy: lidar(0.5) })).toBeLessThan(0.53);
+    expect(share({ canopy: lidar(0.9) })).toBeGreaterThan(0.87);
+    expect(share({ canopy: lidar(1) })).toBe(1);
+  });
+
+  it('outside the inner map the cover is scaled by the ring share (0.9 per ring)', () => {
+    const f = share({ canopy: lidar(1), ringScale: 0.9 ** 3 });
+    expect(f).toBeGreaterThan(0.9 ** 3 - 0.03);
+    expect(f).toBeLessThan(0.9 ** 3 + 0.03);
+  });
+
+  it('places no tree where the cover is under 0.08, however green the photo is', () => {
+    expect(DEFAULT_PARAMS.coverMin).toBe(0.08);
+    expect(share({ canopy: lidar(0.079) })).toBe(0);
+    expect(share({ canopy: lidar(0.08) })).toBeGreaterThan(0);
+  });
+
+  it('lidar wins over the photo: grey photo with cover gets trees, green photo without cover does not', () => {
+    expect(share({ canopy: lidar(1), mean: grey })).toBe(1);
+    expect(share({ canopy: lidar(0.02), mean })).toBe(0);
+  });
+
+  it('takes the tree height from the lidar, clamped to 4..35 m, with the 10 percent jitter', () => {
+    const noJitter = { ...DEFAULT_PARAMS, heightJitter: 0 };
+    const h = (m: number) => treeForBlock({ ...base, params: noJitter, canopy: lidar(1, m) } as never)?.heightM;
+    expect(h(21)).toBe(21);
+    expect(h(2)).toBe(4);
+    expect(h(80)).toBe(35);
+    for (let i = 0; i < 300; i++) {
+      const t = treeForBlock({ ...base, blockIndex: i, canopy: lidar(1, 20) } as never);
+      expect(t?.heightM).toBeGreaterThanOrEqual(18);
+      expect(t?.heightM).toBeLessThanOrEqual(22);
+    }
+  });
+
+  it('falls back to the greenness rule when fewer than half the cells answer, and says so', () => {
+    const fb = treeForBlock({ ...base, canopy: lidar(1, 30, false) } as never);
+    expect(fb?.source).toBe('fallback');
+    expect(fb?.heightM).toBeGreaterThanOrEqual(8);
+    expect(fb?.heightM).toBeLessThanOrEqual(22);
+    expect(treeForBlock({ ...base, mean: grey, canopy: lidar(1, 30, false) } as never)).toBeNull();
+    expect(treeForBlock({ ...base, canopy: lidar(0.5) } as never)?.source ?? 'lidar').toBe('lidar');
+  });
+
+  it('is the old greenness rule, source fallback, when no canopy is given', () => {
+    expect(treeForBlock(base)?.source).toBe('fallback');
+  });
+
+  it('takes every random draw before any branch: the same block keeps the same type and position at any cover', () => {
+    const a = treeForBlock({ ...base, canopy: lidar(1) } as never);
+    const b = treeForBlock({ ...base, canopy: lidar(0.999999) } as never);
+    expect(b?.type).toBe(a?.type);
+    expect(b?.x).toBe(a?.x);
+    expect(b?.z).toBe(a?.z);
   });
 });
 
