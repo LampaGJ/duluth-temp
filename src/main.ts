@@ -19,6 +19,21 @@ const TICK_MS = 30_000;
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/**
+ * Diagnostic switch for issue #6 (the Safari loading bar that does not finish). `?probe=nodata`
+ * skips the weather feeds, `?probe=nomap` skips the terrain and the 3D scene, and `?probe=late`
+ * starts every request only after the page's `load` event. Remove when issue #6 closes.
+ */
+const probe = new URLSearchParams(location.search).get('probe');
+
+/** Resolves one task after the `load` event has finished. */
+const afterLoad = (): Promise<void> =>
+  new Promise((resolve) => {
+    const later = () => setTimeout(resolve, 0);
+    if (document.readyState === 'complete') later();
+    else window.addEventListener('load', later, { once: true });
+  });
+
 function webglAvailable(): boolean {
   try {
     const canvas = document.createElement('canvas');
@@ -32,6 +47,7 @@ function webglAvailable(): boolean {
 }
 
 async function main(): Promise<void> {
+  if (probe === 'late') await afterLoad();
   const store = createAppStore();
   let scene: MapScene | null = null;
   let lastSnapshotAttempt: number | null = null;
@@ -42,7 +58,7 @@ async function main(): Promise<void> {
   // ---- data refresh ---------------------------------------------------------
 
   async function refreshSnapshot(): Promise<void> {
-    if (snapshotInFlight) return;
+    if (snapshotInFlight || probe === 'nodata') return;
     snapshotInFlight = true;
     lastSnapshotAttempt = Date.now();
     store.set({ loading: true });
@@ -99,10 +115,14 @@ async function main(): Promise<void> {
 
   let terrain: TerrainData | null = null;
   let terrainError: string | null = null;
-  try {
-    terrain = await loadTerrain();
-  } catch (err) {
-    terrainError = errorText(err);
+  if (probe === 'nomap') {
+    terrainError = 'switched off by ?probe=nomap';
+  } else {
+    try {
+      terrain = await loadTerrain();
+    } catch (err) {
+      terrainError = errorText(err);
+    }
   }
 
   bindSources(store, terrain?.meta.attribution ?? null);
