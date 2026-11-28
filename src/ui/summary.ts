@@ -1,5 +1,5 @@
 import { STALE_AFTER_MIN, type Snapshot, type SourceReport, type Station } from '../contract';
-import { formatClock, formatTemp, type Unit } from './format';
+import { formatTemp, type Unit } from './format';
 
 /** Celsius values of the fresh, non-suspect air headlines: the colour scale's input. */
 export function airHeadlinesC(stations: readonly Station[]): number[] {
@@ -34,27 +34,6 @@ export function titleLine(snapshot: Snapshot, unit: Unit): string {
     parts.push(`low ${formatTemp(summary.minAirC, unit)}${lowName ? ` at ${lowName}` : ''}`);
     parts.push(`high ${formatTemp(summary.maxAirC, unit)}${highName ? ` at ${highName}` : ''}`);
   }
-  return parts.join(' · ');
-}
-
-/**
- * The one-line bar summary: `42° to 51° · 128 live · 12:47 PM`. The air range comes first because
- * a narrow bar cuts the line off at its end. `null` means no snapshot has arrived.
- */
-export function compactLine(snapshot: Snapshot | null, unit: Unit): string {
-  if (!snapshot) return 'No readings yet';
-  const live = snapshot.stations.filter((s) => !s.stale).length;
-  const old = snapshot.stations.length - live;
-  const parts: string[] = [];
-  const { minAirC, maxAirC } = snapshot.summary;
-  if (minAirC !== null && maxAirC !== null) {
-    const low = formatTemp(minAirC, unit);
-    const high = formatTemp(maxAirC, unit);
-    parts.push(low === high ? low : `${low} to ${high}`);
-  }
-  parts.push(`${live} live`);
-  if (old > 0) parts.push(`${old} older`);
-  parts.push(formatClock(snapshot.generatedAt, false));
   return parts.join(' · ');
 }
 

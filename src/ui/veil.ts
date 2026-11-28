@@ -1,9 +1,10 @@
 /**
  * The black veil over the map at start-up. It hides the loading steps (empty terrain, the outer
  * ring arriving, values appearing) and then lifts as a vignette: the centre clears first.
- * The header bar sits above the veil and carries the loading status.
+ * The veil carries the loading status (a spinner and "Reading stations…") and takes it away when it is removed.
  */
 import { byId } from './dom';
+import { icon } from './icons';
 
 /** Longest the veil waits for readings, outer terrain, the inner photo and the inner trees once the map itself is ready, ms. */
 export const VEIL_MAX_WAIT_MS = 4000;
@@ -57,6 +58,8 @@ function registerRadius(): boolean {
 
 export function bindVeil(): Veil {
   const el = byId('veil');
+  // The spinner is built here (not in index.html) so it is the same bundled icon as everywhere else.
+  byId('veil-status').prepend(icon('progress_activity', 'spin'));
   const start = performance.now();
   const done = { map: false, snapshot: false, outer: false, photo: false, trees: false };
   let mapAt: number | null = null;

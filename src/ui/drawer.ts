@@ -11,11 +11,11 @@ export interface Drawer {
   closeFromEscape(): boolean;
 }
 
-/** Below this width the drawer spans the bar and the detail card is a bottom sheet. */
+/** Below this width the drawer spans the screen and the detail card is a bottom sheet. */
 const NARROW = '(max-width: 719px)';
 
 /**
- * The menu drawer under the header bar. Whether it is open lives here (the `hidden` attribute
+ * The menu drawer under the menu button at the upper left. Whether it is open lives here (the `hidden` attribute
  * is the state), not in the store. On narrow screens selecting a station or point closes it
  * so the detail card is visible.
  */

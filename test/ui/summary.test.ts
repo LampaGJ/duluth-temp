@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot, SourceReport, Station } from '../../src/contract';
-import { airHeadlinesC, compactLine, filterStations, sourcesSummary, titleLine } from '../../src/ui/summary';
+import { airHeadlinesC, filterStations, sourcesSummary, titleLine } from '../../src/ui/summary';
 
 function station(key: string, name: string, tempC: number, extra: Partial<Station> = {}, kind: 'air' | 'water' = 'air'): Station {
   const reading = {
@@ -76,45 +76,6 @@ describe('titleLine', () => {
   it('uses the singular for one reading', () => {
     const snap = snapshot([a], ['a', 1.1], ['a', 1.1]);
     expect(titleLine(snap, 'C').startsWith('1 live reading ·')).toBe(true);
-  });
-});
-
-describe('compactLine', () => {
-  const a = station('a', 'Thompson Hill', 1.1); // 34.0 F
-  const b = station('b', 'Park Point', 7.2); // 45.0 F
-  it('gives the air range, the live count and the update time on one line', () => {
-    const snap = snapshot([a, b], ['a', 1.1], ['b', 7.2]);
-    expect(compactLine(snap, 'F')).toBe('34° to 45° · 2 live · 10:10 AM');
-  });
-
-  it('uses the chosen unit', () => {
-    const snap = snapshot([a, b], ['a', 1.1], ['b', 7.2]);
-    expect(compactLine(snap, 'C')).toBe('1° to 7° · 2 live · 10:10 AM');
-  });
-
-  it('leaves out the range when there is no fresh air temperature', () => {
-    expect(compactLine(snapshot([], null, null), 'F')).toBe('0 live · 10:10 AM');
-  });
-
-  it('shows one value when the low and the high read the same', () => {
-    const snap = snapshot([a], ['a', 1.1], ['a', 1.1]);
-    expect(compactLine(snap, 'C')).toBe('1° · 1 live · 10:10 AM');
-  });
-
-  it('counts older readings separately instead of calling them live', () => {
-    const old = station('c', 'Old One', 3, { stale: true });
-    const snap = snapshot([a, b, old], ['a', 1.1], ['b', 7.2]);
-    expect(compactLine(snap, 'C')).toBe('1° to 7° · 2 live · 1 older · 10:10 AM');
-  });
-
-  it('uses a true minus sign below zero', () => {
-    const cold = station('d', 'Cold', -3.4);
-    const snap = snapshot([cold, b], ['d', -3.4], ['b', 7.2]);
-    expect(compactLine(snap, 'C')).toBe('\u22123° to 7° · 2 live · 10:10 AM');
-  });
-
-  it('says so when there is no snapshot yet', () => {
-    expect(compactLine(null, 'F')).toBe('No readings yet');
   });
 });
 

@@ -25,7 +25,6 @@ import nearMe from '@material-symbols/svg-400/outlined/near_me.svg?raw';
 import openInNew from '@material-symbols/svg-400/outlined/open_in_new.svg?raw';
 import pinDrop from '@material-symbols/svg-400/outlined/pin_drop.svg?raw';
 import progressActivity from '@material-symbols/svg-400/outlined/progress_activity.svg?raw';
-import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import road from '@material-symbols/svg-400/outlined/road.svg?raw';
 import satelliteAlt from '@material-symbols/svg-400/outlined/satellite_alt.svg?raw';
 import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
@@ -59,7 +58,6 @@ export const ICON_SVG = {
   open_in_new: openInNew,
   pin_drop: pinDrop,
   progress_activity: progressActivity,
-  refresh,
   road,
   satellite_alt: satelliteAlt,
   schedule,

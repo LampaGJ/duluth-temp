@@ -123,28 +123,48 @@ body {
   }
 }
 
+/* The loading status sits on the veil: the spinner and "Reading stations…", centred. It goes with the veil
+   (veil.ts removes the element), and fades out quickly when the lift starts. */
+.veil-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  white-space: nowrap;
+  transition: opacity 300ms ease-out;
+}
+.veil-status .icon {
+  margin: 0;
+}
+.veil.is-lifting .veil-status {
+  opacity: 0;
+}
+
 /* ---- overlay layout --------------------------------------------------- */
 
 :root {
-  --bar-h: 48px;
+  --ctl: 44px; /* the menu button and the compass */
   --gap: 12px;
 }
 
-/* The header bar, notice strip and drawer stack in `.top`, pinned over the map. The overlay
-   grid below it holds the detail card and compass, and starts under the bar so the bar never
-   covers the detail card. */
+/* The menu button (upper left) and the compass (upper right) are fixed over the map. The notice strip sits
+   between them and the drawer opens under the menu button. The grid below holds the detail card in its right
+   column, below the top band so the card never sits under the compass or the menu button. */
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    '. detail'
-    '. compass';
-  gap: 10px;
-  padding: calc(var(--gap) + var(--bar-h) + var(--gap)) var(--gap) var(--gap);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: '. detail';
+  padding: calc(var(--gap) + var(--ctl) + var(--gap)) var(--gap) var(--gap);
   pointer-events: none;
 }
 
@@ -161,99 +181,74 @@ body {
   padding: 12px 14px;
 }
 
-.top {
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.menu-btn {
   position: fixed;
   z-index: 40;
   top: var(--gap);
   left: var(--gap);
-  right: var(--gap);
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  /* The drawer shrinks to fit under the bar (and the notice strip, when it shows). */
-  max-height: calc(100vh - 2 * var(--gap));
-  max-height: calc(100dvh - 2 * var(--gap));
-  pointer-events: none;
-}
-.top > * {
-  pointer-events: auto;
-}
-.top > .bar,
-.top > .notice-strip {
-  flex: none;
-}
-
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--bar-h);
-  padding: 0 4px 0 14px;
-}
-.bar h1 {
-  flex: 0 2 auto;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 17px;
-}
-.narrow-only {
-  display: none;
-}
-.summary-compact {
-  display: flex;
-  align-items: center;
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.summary-compact > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.summary-compact .icon {
-  margin-right: 0.35em;
-}
-.icon-btn {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
+  width: var(--ctl);
+  height: var(--ctl);
   padding: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
 }
-.icon-btn .icon {
-  width: 22px;
-  height: 22px;
+.menu-btn:hover {
+  background: rgba(40, 52, 62, 0.92);
+}
+.menu-btn .icon {
+  width: 24px;
+  height: 24px;
   margin: 0;
   vertical-align: baseline;
 }
 
+/* Between the menu button and the compass, centred, wrapping when long; never under either button. */
 .notice-strip {
-  align-self: flex-start;
-  /* Leaves the right-hand column (320 px plus gaps) to the detail card. */
-  max-width: calc(100% - 332px);
-  margin: 0;
+  position: fixed;
+  z-index: 40;
+  top: var(--gap);
+  left: calc(var(--gap) + var(--ctl) + var(--gap));
+  right: calc(var(--gap) + var(--ctl) + var(--gap));
+  width: fit-content;
+  margin: 0 auto;
   padding: 6px 12px;
   font-size: 12.5px;
   line-height: 1.35;
+  text-align: center;
 }
 
 .drawer {
+  position: fixed;
+  z-index: 40;
+  top: calc(var(--gap) + var(--ctl) + 6px);
+  left: var(--gap);
   width: 360px;
-  max-width: 100%;
-  align-self: flex-start;
-  min-height: 0;
+  max-width: calc(100vw - 2 * var(--gap));
   overflow: auto;
   overscroll-behavior: contain;
-  max-height: calc(100vh - var(--bar-h) - 3 * var(--gap));
-  max-height: calc(100dvh - var(--bar-h) - 3 * var(--gap));
+  max-height: calc(100vh - var(--ctl) - 6px - 2 * var(--gap));
+  max-height: calc(100dvh - var(--ctl) - 6px - 2 * var(--gap));
 }
 .drawer[hidden] {
   display: none;
@@ -262,6 +257,12 @@ body {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+.drawer-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
 }
 
 .detail {
@@ -274,9 +275,11 @@ body {
   display: none;
 }
 .compass {
-  grid-area: compass;
-  justify-self: end;
-  align-self: end;
+  position: fixed;
+  top: var(--gap);
+  right: var(--gap);
+  width: var(--ctl);
+  height: var(--ctl);
   pointer-events: none;
   line-height: 0;
 }
@@ -772,42 +775,9 @@ output {
   :root {
     --gap: 8px;
   }
-  .overlay {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      '.'
-      'compass';
-    gap: 8px;
-  }
-  .bar {
-    gap: 6px;
-    padding-left: 10px;
-  }
-  .bar h1 {
-    font-size: 15px;
-  }
-  .wide-only {
-    display: none;
-  }
-  .narrow-only {
-    display: inline;
-  }
-  .summary-compact {
-    font-size: 12.5px;
-  }
-  .notice-strip {
-    align-self: stretch;
-    max-width: none;
-  }
   .drawer {
-    width: auto;
-    align-self: stretch;
-  }
-  .compass {
-    position: fixed;
-    top: calc(var(--gap) + var(--bar-h) + var(--gap));
     right: var(--gap);
+    width: auto;
   }
   .detail {
     position: fixed;

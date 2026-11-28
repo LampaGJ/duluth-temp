@@ -15,7 +15,7 @@ describe('bundled icons', () => {
   });
 
   it('isIconName accepts known names and rejects everything else', () => {
-    expect(isIconName('refresh')).toBe(true);
+    expect(isIconName('menu')).toBe(true);
     expect(isIconName('not_an_icon')).toBe(false);
     expect(isIconName('toString')).toBe(false);
   });

@@ -112,7 +112,7 @@ async function main(): Promise<void> {
 
   hydrateIcons(document);
   const drawer = bindDrawer(store);
-  bindTitle(store, () => void refreshSnapshot());
+  bindTitle(store);
   bindControls(store);
   bindLegend(store);
   bindTable(store, (key) => store.set({ selection: { kind: 'station', key } }));

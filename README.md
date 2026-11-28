@@ -14,7 +14,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
-- One slim bar at the top with the temperature range, a refresh button and a menu button. The menu holds the colour legend, the controls, the Sources list and a table of every reading, for people who would rather read than orbit.
+- A menu button at the upper left opens the summary, the colour legend, the controls, the Sources list and a table of every reading. The compass sits at the upper right. Readings refresh by themselves every 5 minutes.
 
 ## Where the data comes from
 
