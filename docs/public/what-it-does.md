@@ -1,0 +1,54 @@
+# What the Duluth temperature map does
+
+**TL;DR.** This is one web page. It shows a 3D map of the land around Duluth, Minnesota, and pins the latest temperature from public weather stations onto that land. Each pin sits at the station's real position, and its colour runs from blue (cold) to red (hot). You can see at a glance whether it is colder by the lake or up the hill. The page reports measurements, not forecasts, and it labels any number that is a model estimate.
+
+Last updated 2026-11-28
+
+Related pages: [How we built it](how-we-built-it.md) · [The Claude Code setup behind it](claude-code-setup.md) · [Back to the README](../../README.md)
+
+## Why it exists
+
+Duluth sits on a steep hill beside Lake Superior. The ground climbs about 250 metres from the shore to the top of the hill in under three kilometres. The lake keeps the shore cooler in summer and milder in winter. A single "temperature in Duluth" hides all of that. This page shows every reading it can find, and where each one was taken.
+
+## What you can do
+
+- **Look at the land in 3D.** Drag to turn the map. Scroll to zoom in and out.
+- **See every station at once.** Each station is a pin placed at its GPS position. GPS stands for Global Positioning System, the satellite system that gives a latitude and longitude. A pin is a short stem topped by a dot and a temperature label. The label colour follows the temperature, from blue for cold to red for hot, except water labels, which are always dark blue.
+- **Tell the kinds of station apart.** A square-cornered label marks a station run by a government agency. A pill-shaped label marks a privately owned station, such as a weather kit in someone's backyard. A label that starts with a wave-like mark (`≈`) shows a water temperature, not an air temperature.
+- **Read the details.** Click a pin to open a card. It shows the reading, when it was taken, the GPS coordinates, the station's height above sea level as its source reports it, the height of the ground on the page's own map, and a link back to the place the number came from.
+- **Ask about a spot with no station.** Click bare ground. The page asks a weather model for an estimate at that exact point. It shows the three nearest real measurements next to it, so you can compare.
+- **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius. It remembers your choice in your own browser.
+- **Change the view.** You can hide the agency, citizen or water pins. A slider stretches the height of the land. An optional layer colours the ground by the weather model's estimate. It is off until you switch it on.
+- **Read instead of orbit.** A table lists every reading for people who prefer text.
+- **Check the sources.** A Sources panel lists each data feed. For each one it shows how many readings it returned, how many stations had no temperature, how many could not be reached, and how many were too old to use.
+
+## One example, start to finish
+
+Say you are wondering whether it is colder up the hill than down by the lake.
+
+1. You open the page. The land appears in 3D, with the lake on one side and the hill rising on the other. Pins are scattered across it.
+2. You turn the map until you can see both the shoreline and the ridge. The pin colours already hint at a difference, because colour follows temperature.
+3. You click a pin near the water. A card opens. It names the station, shows its temperature and the time of the reading, and gives its GPS coordinates and height. You note its height.
+4. You click a pin high on the hill. You compare its card with the first one: the temperature, the height, and the time each was measured.
+5. You wonder about a spot halfway up where there is no pin. You click the bare ground. The page shows a model estimate for that point, clearly labelled as an estimate, plus the three nearest real stations.
+
+You now have two real measurements and one labelled guess, each with its position. That is enough to answer the question for that moment.
+
+## How the page treats the numbers
+
+- **Old readings fade.** A label whose reading is older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
+- **Odd readings are flagged, not hidden.** The page compares each station with up to five fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its label gets a `?` and an outline. It stays on the map but does not affect the colour scale or the low and high figures.
+- **One station, one pin.** If two feeds report the same physical station, the page shows one pin that lists both readings.
+- **Failures are visible.** A feed that is down says so in the Sources panel. It never looks like a feed that found nothing.
+
+## What it does not do
+
+- **It is not a forecast.** It shows what instruments read recently. It does not say what will happen next.
+- **Citizen readings are unverified.** Nobody checks a backyard sensor. One on a sunny wall reads high.
+- **An estimate is not a measurement.** The click-anywhere number comes from a weather model. It is a good guess, not a thermometer.
+- **Some networks are missing.** Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic refuse requests that do not carry a private key. A public page cannot keep a key secret, so these are left out. The README links to the open decision about them.
+- **Readings can lag.** Each station reports on its own schedule, so the newest number may be older than you expect. Check the time on the card.
+- **The terrain is coarse.** One pixel of the elevation map covers about 50 metres on the ground. Small bumps and narrow ravines do not show.
+- **There is no server behind it.** Your browser asks each feed directly, and the site keeps no database. The only thing saved is your unit choice, in your own browser. If a feed is down when you visit, you see it listed as failed.
+
+For where the data comes from, see the table in the [README](../../README.md). For how the page was made, read [How we built it](how-we-built-it.md).
