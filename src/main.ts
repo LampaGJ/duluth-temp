@@ -15,6 +15,7 @@ import { createAppStore, scaleFor, type AppState } from './ui/state';
 import { filterStations } from './ui/summary';
 import { bindTable } from './ui/table';
 import { bindTitle } from './ui/title';
+import { bindVeil } from './ui/veil';
 
 const TICK_MS = 30_000;
 
@@ -52,6 +53,7 @@ function webglAvailable(): boolean {
 async function main(): Promise<void> {
   if (!startEarly) await afterLoad();
   const store = createAppStore();
+  const veil = bindVeil();
   let scene: MapScene | null = null;
   let lastSnapshotAttempt: number | null = null;
   let lastFieldAttempt: number | null = null;
@@ -77,6 +79,7 @@ async function main(): Promise<void> {
       });
     } finally {
       snapshotInFlight = false;
+      veil.settle('snapshot');
     }
   }
 
@@ -148,6 +151,7 @@ async function main(): Promise<void> {
     tableDetails.open = true;
     drawer.open();
     store.set({ view, viewError: text });
+    veil.lift(); // nothing to hide: the message and the table must show
   };
 
   if (!terrain) {
@@ -203,7 +207,10 @@ async function main(): Promise<void> {
     const t = terrain;
     loadOuterTerrain(t.frame)
       .then((outer) => scene?.setOuterTerrain(outer))
-      .catch((err: unknown) => console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`));
+      .catch((err: unknown) => console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`))
+      .finally(() => veil.settle('outer'));
+    // The map is drawn and holds whatever readings have arrived so far.
+    veil.settle('map');
   }
 
   // The model layer is fetched the first time it is switched on.
