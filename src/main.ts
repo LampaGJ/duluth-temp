@@ -26,11 +26,10 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 /**
  * Every request this page makes starts after the `load` event has finished. On iOS 27 Safari the
  * address bar's loading bar never reached the end while requests begun before `load` were in
- * flight, although the page itself loaded fully; starting them afterwards let the bar finish
- * (measured on the reporting phone, issue #6). `?probe=early` restores the old order so the two
- * can be compared on a device. Remove the switch when issue #6 closes.
+ * flight, although the page itself loaded fully. Starting them afterwards lets the bar finish:
+ * bisected and then confirmed on the reporting phone (issue #6). It does not reproduce on
+ * iOS 26.5 Simulator Safari or desktop Safari 27, so keep this order unless it is re-tested there.
  */
-const startEarly = new URLSearchParams(location.search).get('probe') === 'early';
 
 /** Resolves one task after the `load` event has finished. */
 const afterLoad = (): Promise<void> =>
@@ -53,7 +52,7 @@ function webglAvailable(): boolean {
 }
 
 async function main(): Promise<void> {
-  if (!startEarly) await afterLoad();
+  await afterLoad();
   const store = createAppStore();
   const veil = bindVeil();
   let scene: MapScene | null = null;
