@@ -2,6 +2,7 @@ import type { ModelField, Snapshot, Station } from '../contract';
 import { createColorScale, type ColorScale } from '../scene/colorScale';
 import type { Selection } from '../scene/mapScene';
 import type { Unit } from './format';
+import { loadExaggeration } from './exaggeration';
 import { createStore, type Store } from './store';
 import { airHeadlinesC } from './summary';
 
@@ -60,7 +61,7 @@ export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
     layers: { agency: true, citizen: true, water: true, model: false },
-    exaggeration: 2.5,
+    exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,
     refreshError: null,

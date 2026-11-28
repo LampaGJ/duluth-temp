@@ -5,6 +5,7 @@
  * answer hover and click.
  */
 
+import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { Group, Vector3 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Station } from '../contract';
@@ -85,7 +86,7 @@ export class PinLayer {
   private entries: Entry[] = [];
   private byKey = new Map<string, Entry>();
   private readonly ring: CSS2DObject;
-  private exaggeration = 2.5;
+  private exaggeration = EXAGGERATION_DEFAULT;
   private selectedKey: string | null = null;
   private hoveredKey: string | null = null;
 

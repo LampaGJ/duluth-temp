@@ -28,13 +28,14 @@ import type { Unit } from '../ui/format';
 import type { ColorScale } from './colorScale';
 import { declutter } from './declutter';
 import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from './outer';
+import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer } from './places';
 import { hillshade, paintTerrain, sampleField } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
 
 export const CITY_HALL = { lat: 46.7867, lon: -92.1005 };
-export const DEFAULT_EXAGGERATION = 2.5;
+export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
 const BACKGROUND = '#0b1014';
 const SKIRT_COLOR = '#151c22';

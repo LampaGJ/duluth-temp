@@ -1,4 +1,5 @@
 import { byId } from './dom';
+import { EXAGGERATION_MAX, EXAGGERATION_MIN, EXAGGERATION_STEP, parseExaggeration, saveExaggeration } from './exaggeration';
 import type { Unit } from './format';
 import { saveUnit, type AppStore, type Layers } from './state';
 
@@ -35,11 +36,16 @@ export function bindControls(store: AppStore): void {
   const showExaggeration = (v: number) => {
     out.textContent = `${v}×`;
   };
+  // The limits come from one place, so the markup cannot drift from the stored-value check.
+  range.min = String(EXAGGERATION_MIN);
+  range.max = String(EXAGGERATION_MAX);
+  range.step = String(EXAGGERATION_STEP);
   range.value = String(store.get().exaggeration);
   showExaggeration(store.get().exaggeration);
   range.addEventListener('input', () => {
-    const v = Number(range.value);
+    const v = parseExaggeration(range.value);
     showExaggeration(v);
+    saveExaggeration(v);
     store.set({ exaggeration: v });
   });
 }
