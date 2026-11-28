@@ -26,44 +26,58 @@
     <div id="stage-message" class="stage-message" role="status" hidden></div>
 
     <div class="overlay">
-      <header class="panel title" id="title">
-        <h1>Duluth temperature map</h1>
-        <p id="summary" class="summary">Reading stations…</p>
-        <p id="updated" class="muted"></p>
-        <p id="notice" class="notice" role="status" hidden></p>
-        <button id="refresh" type="button" class="btn"><span data-icon="refresh"></span><span id="refresh-label">Refresh</span></button>
-      </header>
+      <div class="top" id="top">
+        <header class="panel bar" id="bar">
+          <h1>Duluth <span class="wide-only">temperature map</span><span class="narrow-only">temps</span></h1>
+          <p id="summary-compact" class="summary-compact"><span>Reading stations…</span></p>
+          <button id="refresh" type="button" class="btn icon-btn" aria-label="Refresh readings" title="Refresh readings"><span data-icon="refresh"></span></button>
+          <button id="menu-toggle" type="button" class="btn icon-btn" aria-label="Open menu" title="Menu" aria-expanded="false" aria-controls="drawer"><span data-icon="menu"></span></button>
+        </header>
 
-      <details class="panel controls" id="controls" open>
-        <summary><span data-icon="tune"></span>Controls</summary>
-        <div class="controls-body">
-          <div class="field">
-            <span class="field-label" id="unit-label">Temperature unit</span>
-            <div class="seg" role="group" aria-labelledby="unit-label">
-              <button type="button" data-unit="F" aria-pressed="true">°F</button>
-              <button type="button" data-unit="C" aria-pressed="false">°C</button>
+        <p id="notice" class="panel notice notice-strip" role="status" hidden></p>
+
+        <div id="drawer" class="panel drawer" hidden>
+          <section class="drawer-section" aria-label="Summary">
+            <p id="summary" class="summary">Reading stations…</p>
+            <p id="updated" class="muted"></p>
+          </section>
+
+          <section class="drawer-section legend" id="legend" aria-label="Colour legend"></section>
+
+          <section class="drawer-section" aria-labelledby="controls-heading">
+            <h2 id="controls-heading"><span data-icon="tune"></span>Controls</h2>
+            <div class="controls-body">
+              <div class="field">
+                <span class="field-label" id="unit-label">Temperature unit</span>
+                <div class="seg" role="group" aria-labelledby="unit-label">
+                  <button type="button" data-unit="F" aria-pressed="true">°F</button>
+                  <button type="button" data-unit="C" aria-pressed="false">°C</button>
+                </div>
+              </div>
+              <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
+              <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
+              <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temperature</label>
+              <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate layer</label>
+              <div class="field">
+                <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">2.5×</output></label>
+                <input type="range" id="exaggeration" min="1" max="5" step="0.5" value="2.5" />
+              </div>
             </div>
-          </div>
-          <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
-          <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
-          <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temperature</label>
-          <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate layer</label>
-          <div class="field">
-            <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">2.5×</output></label>
-            <input type="range" id="exaggeration" min="1" max="5" step="0.5" value="2.5" />
-          </div>
+          </section>
+
+          <details class="drawer-section table-panel" id="table-panel">
+            <summary><span data-icon="table_chart"></span>All readings as a table</summary>
+            <div class="table-wrap" id="table-wrap"></div>
+          </details>
+
+          <details class="drawer-section sources" id="sources">
+            <summary><span data-icon="database"></span><span id="sources-summary">Sources</span></summary>
+            <div id="sources-body" class="sources-body"></div>
+          </details>
         </div>
-      </details>
+      </div>
 
       <aside class="panel detail" id="detail" aria-live="polite" aria-label="Selected station or point" hidden></aside>
-
-      <div class="bl">
-        <section class="panel legend" id="legend" aria-label="Colour legend"></section>
-        <details class="panel table-panel" id="table-panel">
-          <summary><span data-icon="table_chart"></span>All readings as a table</summary>
-          <div class="table-wrap" id="table-wrap"></div>
-        </details>
-      </div>
 
       <div class="compass" id="compass" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="44" height="44">
@@ -75,11 +89,6 @@
           </g>
         </svg>
       </div>
-
-      <details class="panel sources" id="sources">
-        <summary><span data-icon="database"></span><span id="sources-summary">Sources</span></summary>
-        <div id="sources-body" class="sources-body"></div>
-      </details>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

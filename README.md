@@ -12,7 +12,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 - One pin per station, with a label coloured by temperature (blue for cold, red for hot). Square-cornered labels are agency stations, pill-shaped labels are privately owned citizen stations, and `≈` marks a water temperature.
 - Click a pin for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
-- A table of every reading, for people who would rather read than orbit.
+- One slim bar at the top with the temperature range, a refresh button and a menu button. The menu holds the colour legend, the controls, the Sources list and a table of every reading, for people who would rather read than orbit.
 
 ## Where the data comes from
 
@@ -36,7 +36,7 @@ Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache Lice
 - A reading older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
 - A reading more than 10 °C away from the median of its five nearest neighbours is marked with a `?` and kept out of the colour scale. It is still shown.
 - The same station seen through two sources becomes one pin that lists both readings. Nothing is merged away.
-- The Sources panel shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
+- The Sources list in the menu shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
 - Citizen station readings are unverified. A sensor on a sunny wall reads high.
 
 ### What is not included, and why

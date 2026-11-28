@@ -20,7 +20,7 @@ Duluth sits on a steep hill beside Lake Superior. The ground climbs about 250 me
 - **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius. It remembers your choice in your own browser.
 - **Change the view.** You can hide the agency, citizen or water pins. A slider stretches the height of the land. An optional layer colours the ground by the weather model's estimate. It is off until you switch it on.
 - **Read instead of orbit.** A table lists every reading for people who prefer text.
-- **Check the sources.** A Sources panel lists each data feed. For each one it shows how many readings it returned, how many stations had no temperature, how many could not be reached, and how many were too old to use.
+- **Check the sources.** A Sources list in the menu lists each data feed. For each one it shows how many readings it returned, how many stations had no temperature, how many could not be reached, and how many were too old to use.
 
 ## One example, start to finish
 
@@ -39,7 +39,7 @@ You now have two real measurements and one labelled guess, each with its positio
 - **Old readings fade.** A label whose reading is older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
 - **Odd readings are flagged, not hidden.** The page compares each station with up to five fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its label gets a `?` and an outline. It stays on the map but does not affect the colour scale or the low and high figures.
 - **One station, one pin.** If two feeds report the same physical station, the page shows one pin that lists both readings.
-- **Failures are visible.** A feed that is down says so in the Sources panel. It never looks like a feed that found nothing.
+- **Failures are visible.** A feed that is down says so in the Sources list. It never looks like a feed that found nothing.
 
 ## What it does not do
 

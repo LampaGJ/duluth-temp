@@ -2,7 +2,7 @@ import { byId } from './dom';
 import type { Unit } from './format';
 import { saveUnit, type AppStore, type Layers } from './state';
 
-/** Binds the controls panel to the store, and collapses it on narrow screens. */
+/** Binds the drawer's controls section (unit, layers, vertical exaggeration) to the store. */
 export function bindControls(store: AppStore): void {
   const unitButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-unit]'));
   const syncUnit = (unit: Unit) => {
@@ -42,13 +42,4 @@ export function bindControls(store: AppStore): void {
     showExaggeration(v);
     store.set({ exaggeration: v });
   });
-
-  // Open on wide screens, collapsed on narrow ones.
-  const details = byId<HTMLDetailsElement>('controls');
-  const narrow = window.matchMedia('(max-width: 719px)');
-  const apply = () => {
-    details.open = !narrow.matches;
-  };
-  apply();
-  narrow.addEventListener('change', apply);
 }

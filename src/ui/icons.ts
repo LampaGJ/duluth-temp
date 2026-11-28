@@ -18,6 +18,7 @@ import height from '@material-symbols/svg-400/outlined/height.svg?raw';
 import home from '@material-symbols/svg-400/outlined/home.svg?raw';
 import landscape from '@material-symbols/svg-400/outlined/landscape.svg?raw';
 import map from '@material-symbols/svg-400/outlined/map.svg?raw';
+import menu from '@material-symbols/svg-400/outlined/menu.svg?raw';
 import myLocation from '@material-symbols/svg-400/outlined/my_location.svg?raw';
 import nearMe from '@material-symbols/svg-400/outlined/near_me.svg?raw';
 import openInNew from '@material-symbols/svg-400/outlined/open_in_new.svg?raw';
@@ -49,6 +50,7 @@ export const ICON_SVG = {
   home,
   landscape,
   map,
+  menu,
   my_location: myLocation,
   near_me: nearMe,
   open_in_new: openInNew,

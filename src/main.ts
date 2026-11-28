@@ -4,6 +4,7 @@ import { MapScene } from './scene/mapScene';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
+import { bindDrawer } from './ui/drawer';
 import { byId } from './ui/dom';
 import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
   // ---- panels that do not need the terrain --------------------------------------
 
   hydrateIcons(document);
+  const drawer = bindDrawer(store);
   bindTitle(store, () => void refreshSnapshot());
   bindControls(store);
   bindLegend(store);
@@ -121,13 +123,14 @@ async function main(): Promise<void> {
     message.textContent = text;
     message.hidden = false;
     tableDetails.open = true;
+    drawer.open();
     store.set({ view, viewError: text });
   };
 
   if (!terrain) {
-    showFallback(`The terrain map could not be loaded (${terrainError}). The readings are in the table below.`, 'failed');
+    showFallback(`The terrain map could not be loaded (${terrainError}). The readings are in the table in the menu.`, 'failed');
   } else if (!webglAvailable()) {
-    showFallback('Your browser could not start WebGL, so the 3D map is unavailable. The readings are in the table below.', 'no-webgl');
+    showFallback('Your browser could not start WebGL, so the 3D map is unavailable. The readings are in the table in the menu.', 'no-webgl');
   } else {
     try {
       scene = new MapScene(byId('stage'), terrain, {
@@ -139,7 +142,7 @@ async function main(): Promise<void> {
       store.set({ view: 'ready' });
     } catch (err) {
       scene = null;
-      showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table below.`, 'failed');
+      showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table in the menu.`, 'failed');
     }
   }
 
@@ -182,7 +185,10 @@ async function main(): Promise<void> {
   // ---- keyboard, timers, visibility ---------------------------------------------
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && store.get().selection) store.set({ selection: null });
+    if (ev.key !== 'Escape') return;
+    // An open drawer closes first; only then does Escape clear the selection.
+    if (drawer.closeFromEscape()) return;
+    if (store.get().selection) store.set({ selection: null });
   });
   setInterval(tick, TICK_MS);
   document.addEventListener('visibilitychange', () => {

@@ -89,19 +89,26 @@ body {
 
 /* ---- overlay layout --------------------------------------------------- */
 
+:root {
+  --bar-h: 48px;
+  --gap: 12px;
+}
+
+/* The header bar, notice strip and drawer stack in `.top`, pinned over the map. The overlay
+   grid below it holds the detail card and compass, and starts under the bar so the bar never
+   covers the detail card. */
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: minmax(0, 380px) minmax(0, 1fr) minmax(0, 320px);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    'title   .       controls'
-    '.       .       detail'
-    'bl      compass sources';
+    '. detail'
+    '. compass';
   gap: 10px;
-  padding: 12px;
+  padding: calc(var(--gap) + var(--bar-h) + var(--gap)) var(--gap) var(--gap);
   pointer-events: none;
 }
 
@@ -118,14 +125,109 @@ body {
   padding: 12px 14px;
 }
 
-.title {
-  grid-area: title;
-  align-self: start;
+.top {
+  position: fixed;
+  z-index: 40;
+  top: var(--gap);
+  left: var(--gap);
+  right: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* The drawer shrinks to fit under the bar (and the notice strip, when it shows). */
+  max-height: calc(100vh - 2 * var(--gap));
+  max-height: calc(100dvh - 2 * var(--gap));
+  pointer-events: none;
 }
-.controls {
-  grid-area: controls;
-  align-self: start;
+.top > * {
+  pointer-events: auto;
 }
+.top > .bar,
+.top > .notice-strip {
+  flex: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar-h);
+  padding: 0 4px 0 14px;
+}
+.bar h1 {
+  flex: 0 2 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 17px;
+}
+.narrow-only {
+  display: none;
+}
+.summary-compact {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.summary-compact > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.summary-compact .icon {
+  margin-right: 0.35em;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+.icon-btn .icon {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: baseline;
+}
+
+.notice-strip {
+  align-self: flex-start;
+  /* Leaves the right-hand column (320 px plus gaps) to the detail card. */
+  max-width: calc(100% - 332px);
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.drawer {
+  width: 360px;
+  max-width: 100%;
+  align-self: flex-start;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100vh - var(--bar-h) - 3 * var(--gap));
+  max-height: calc(100dvh - var(--bar-h) - 3 * var(--gap));
+}
+.drawer[hidden] {
+  display: none;
+}
+.drawer-section + .drawer-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .detail {
   grid-area: detail;
   align-self: start;
@@ -134,30 +236,6 @@ body {
 }
 .detail[hidden] {
   display: none;
-}
-/* Zero height, so a tall legend or an open table grows upward over the map instead of
-   squeezing the right-hand column; children overflow upward from the bottom edge. */
-.bl {
-  grid-area: bl;
-  align-self: end;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 10px;
-  min-width: 0;
-  height: 0;
-  z-index: 6;
-  pointer-events: none;
-}
-.bl > * {
-  pointer-events: auto;
-}
-.sources {
-  grid-area: sources;
-  align-self: end;
-  /* Kept short so an open sources list leaves room for the detail card above it. */
-  max-height: 36vh;
-  overflow: auto;
 }
 .compass {
   grid-area: compass;
@@ -250,6 +328,29 @@ details > summary {
 
 /* ---- controls --------------------------------------------------------- */
 
+.drawer h2 {
+  display: flex;
+  align-items: center;
+  margin: 0 0 6px;
+}
+.drawer h2 .icon {
+  margin-right: 0.45em;
+}
+.drawer .check {
+  min-height: 40px;
+}
+.drawer .seg button {
+  min-width: 56px;
+  min-height: 40px;
+}
+.drawer input[type='range'] {
+  height: 40px;
+  margin: 0;
+}
+.drawer details > summary {
+  padding: 9px 0;
+}
+
 .controls-body {
   display: flex;
   flex-direction: column;
@@ -306,9 +407,6 @@ output {
 .btn[disabled] {
   opacity: 0.6;
   cursor: progress;
-}
-.title .btn {
-  margin-top: 4px;
 }
 .seg {
   display: inline-flex;
@@ -605,13 +703,15 @@ output {
 
 /* ---- readings table --------------------------------------------------- */
 
-.table-panel[open] {
-  width: max(380px, min(900px, calc(100vw - 370px)));
-}
 .table-wrap {
-  margin-top: 8px;
-  max-height: max(140px, min(50vh, calc(100vh - 480px)));
+  margin-top: 4px;
+  max-height: 45vh;
+  max-height: 45dvh;
   overflow: auto;
+}
+.readings-table th,
+.readings-table td {
+  white-space: nowrap;
 }
 .readings-table tbody tr {
   cursor: pointer;
@@ -631,25 +731,45 @@ output {
 /* ---- narrow screens ----------------------------------------------------- */
 
 @media (max-width: 719px) {
+  :root {
+    --gap: 8px;
+  }
   .overlay {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas:
-      'title'
-      'controls'
       '.'
-      'bl'
-      'sources';
+      'compass';
     gap: 8px;
-    padding: 8px;
   }
-  .title {
-    padding-right: 64px;
+  .bar {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .bar h1 {
+    font-size: 15px;
+  }
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
+  }
+  .summary-compact {
+    font-size: 12.5px;
+  }
+  .notice-strip {
+    align-self: stretch;
+    max-width: none;
+  }
+  .drawer {
+    width: auto;
+    align-self: stretch;
   }
   .compass {
     position: fixed;
-    top: 12px;
-    right: 12px;
+    top: calc(var(--gap) + var(--bar-h) + var(--gap));
+    right: var(--gap);
   }
   .detail {
     position: fixed;
@@ -660,18 +780,6 @@ output {
     max-height: 52vh;
     border-radius: 14px 14px 10px 10px;
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
-  }
-  .legend {
-    padding: 8px 10px;
-  }
-  .table-panel[open] {
-    width: auto;
-  }
-  .table-wrap {
-    max-height: 40vh;
-  }
-  .sources {
-    max-height: 40vh;
   }
 }
 
