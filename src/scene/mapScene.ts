@@ -31,7 +31,17 @@ import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer } from './places';
-import { START_ELEVATION_DEG, START_GROUND_DISTANCE_KM, START_LOOK_BEARING_DEG, START_OVER, startPose } from './startView';
+import {
+  fitGroundDistance,
+  START_EAST,
+  START_ELEVATION_DEG,
+  START_FIT_MARGIN,
+  START_LOOK_BEARING_DEG,
+  START_MAX_GROUND_DISTANCE_KM,
+  START_MIN_GROUND_DISTANCE_KM,
+  START_WEST,
+  startPose,
+} from './startView';
 import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
@@ -195,13 +205,27 @@ export class MapScene {
     this.marker.visible = false;
     this.scene.add(this.marker);
 
-    // Camera: hovering over Superior, Wisconsin, looking due north at Duluth's hillside.
-    const over = frame.lonLatToWorld(START_OVER.lon, START_OVER.lat);
-    const pose = startPose(over, START_LOOK_BEARING_DEG, START_GROUND_DISTANCE_KM, START_ELEVATION_DEG);
-    const looked = frame.worldToLonLat(pose.target.x, pose.target.z);
+    // Camera: looking due north at Duluth's hillside, backed off until West Duluth to Endion fits this screen.
+    const west = frame.lonLatToWorld(START_WEST.lon, START_WEST.lat);
+    const east = frame.lonLatToWorld(START_EAST.lon, START_EAST.lat);
+    const lookAt = { x: (west.x + east.x) / 2, z: (west.z + east.z) / 2 };
+    const aspect = container.clientWidth > 0 && container.clientHeight > 0 ? container.clientWidth / container.clientHeight : 1.6;
+    const groundDistance = fitGroundDistance(
+      [west, east],
+      lookAt,
+      START_LOOK_BEARING_DEG,
+      START_ELEVATION_DEG,
+      this.camera.fov,
+      aspect,
+      START_FIT_MARGIN,
+      START_MIN_GROUND_DISTANCE_KM,
+      START_MAX_GROUND_DISTANCE_KM,
+    );
+    const pose = startPose(lookAt, START_LOOK_BEARING_DEG, groundDistance, START_ELEVATION_DEG);
+    const looked = frame.worldToLonLat(lookAt.x, lookAt.z);
     const lookedKm = (frame.elevationAt(looked.lon, looked.lat) ?? meta.waterLevelM ?? 200) / 1000;
-    this.controls.target.set(pose.target.x, lookedKm * this.exaggeration, pose.target.z);
-    this.camera.position.set(over.x, this.controls.target.y + pose.heightAboveTargetKm, over.z);
+    this.controls.target.set(lookAt.x, lookedKm * this.exaggeration, lookAt.z);
+    this.camera.position.set(pose.camera.x, this.controls.target.y + pose.heightAboveTargetKm, pose.camera.z);
     this.controls.update();
 
     this.controls.addEventListener('change', this.onControlsChange);
