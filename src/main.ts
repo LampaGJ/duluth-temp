@@ -21,11 +21,13 @@ const TICK_MS = 30_000;
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /**
- * Diagnostic switch for issue #6 (the Safari loading bar that does not finish). `?probe=nodata`
- * skips the weather feeds, `?probe=nomap` skips the terrain and the 3D scene, and `?probe=late`
- * starts every request only after the page's `load` event. Remove when issue #6 closes.
+ * Every request this page makes starts after the `load` event has finished. On iOS 27 Safari the
+ * address bar's loading bar never reached the end while requests begun before `load` were in
+ * flight, although the page itself loaded fully; starting them afterwards let the bar finish
+ * (measured on the reporting phone, issue #6). `?probe=early` restores the old order so the two
+ * can be compared on a device. Remove the switch when issue #6 closes.
  */
-const probe = new URLSearchParams(location.search).get('probe');
+const startEarly = new URLSearchParams(location.search).get('probe') === 'early';
 
 /** Resolves one task after the `load` event has finished. */
 const afterLoad = (): Promise<void> =>
@@ -48,7 +50,7 @@ function webglAvailable(): boolean {
 }
 
 async function main(): Promise<void> {
-  if (probe === 'late') await afterLoad();
+  if (!startEarly) await afterLoad();
   const store = createAppStore();
   let scene: MapScene | null = null;
   let lastSnapshotAttempt: number | null = null;
@@ -59,7 +61,7 @@ async function main(): Promise<void> {
   // ---- data refresh ---------------------------------------------------------
 
   async function refreshSnapshot(): Promise<void> {
-    if (snapshotInFlight || probe === 'nodata') return;
+    if (snapshotInFlight) return;
     snapshotInFlight = true;
     lastSnapshotAttempt = Date.now();
     store.set({ loading: true });
@@ -116,14 +118,10 @@ async function main(): Promise<void> {
 
   let terrain: TerrainData | null = null;
   let terrainError: string | null = null;
-  if (probe === 'nomap') {
-    terrainError = 'switched off by ?probe=nomap';
-  } else {
-    try {
-      terrain = await loadTerrain();
-    } catch (err) {
-      terrainError = errorText(err);
-    }
+  try {
+    terrain = await loadTerrain();
+  } catch (err) {
+    terrainError = errorText(err);
   }
 
   bindSources(store, terrain?.meta.attribution ?? null);
