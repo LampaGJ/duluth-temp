@@ -5,14 +5,14 @@
  */
 import { byId } from './dom';
 
-/** Longest the veil waits for readings and outer terrain once the map itself is ready, ms. */
+/** Longest the veil waits for readings, outer terrain and the inner photo once the map itself is ready, ms. */
 export const VEIL_MAX_WAIT_MS = 4000;
 /** Longest the veil stays down at all, ms, so a hung request cannot leave the page black. */
 export const VEIL_HARD_CAP_MS = 10_000;
 /** Length of the lift, ms. Matches the transition in style.css (`.veil`). */
 export const VEIL_LIFT_MS = 1500;
 
-export type VeilPart = 'map' | 'snapshot' | 'outer';
+export type VeilPart = 'map' | 'snapshot' | 'outer' | 'photo';
 
 export interface VeilProgress {
   /** The 3D map is drawn. */
@@ -21,6 +21,8 @@ export interface VeilProgress {
   snapshot: boolean;
   /** The outer terrain has been added, or has failed. */
   outer: boolean;
+  /** The inner aerial photo has been painted onto the terrain, or has failed (so the texture does not pop in after the lift). */
+  photo: boolean;
   msSinceStart: number;
   /** `null` until the map is ready. */
   msSinceMap: number | null;
@@ -30,7 +32,7 @@ export interface VeilProgress {
 export function shouldLift(p: VeilProgress): boolean {
   if (p.msSinceStart >= VEIL_HARD_CAP_MS) return true;
   if (!p.map) return false;
-  if (p.snapshot && p.outer) return true;
+  if (p.snapshot && p.outer && p.photo) return true;
   return p.msSinceMap !== null && p.msSinceMap >= VEIL_MAX_WAIT_MS;
 }
 
@@ -54,7 +56,7 @@ function registerRadius(): boolean {
 export function bindVeil(): Veil {
   const el = byId('veil');
   const start = performance.now();
-  const done = { map: false, snapshot: false, outer: false };
+  const done = { map: false, snapshot: false, outer: false, photo: false };
   let mapAt: number | null = null;
   let lifted = false;
 

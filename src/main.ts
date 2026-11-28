@@ -2,6 +2,7 @@ import './style.css';
 import { loadModelField, loadPointEstimate, loadSnapshot } from './data';
 import { MapScene } from './scene/mapScene';
 import { loadOuterTerrain } from './scene/outer';
+import { loadPhoto } from './scene/photo';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
@@ -190,12 +191,14 @@ async function main(): Promise<void> {
     scene.setExaggeration(store.get().exaggeration);
     syncPins(store.get());
     syncModel(store.get());
+    scene.setPhotoVisible(store.get().layers.photo);
     store.subscribe((n, p) => {
       if (!scene) return;
       const filtersChanged =
         n.layers.agency !== p.layers.agency || n.layers.citizen !== p.layers.citizen || n.layers.water !== p.layers.water;
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || filtersChanged) syncPins(n);
       if (n.exaggeration !== p.exaggeration) scene.setExaggeration(n.exaggeration);
+      if (n.layers.photo !== p.layers.photo) scene.setPhotoVisible(n.layers.photo);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
@@ -205,10 +208,29 @@ async function main(): Promise<void> {
   // The outer disc loads after the inner map is on screen. If it fails, the map stays as it is: one warning, no banner.
   if (scene && terrain) {
     const t = terrain;
-    loadOuterTerrain(t.frame)
-      .then((outer) => scene?.setOuterTerrain(outer))
-      .catch((err: unknown) => console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`))
-      .finally(() => veil.settle('outer'));
+    // The aerial photo of the inner map. A failure is one warning: the map keeps its plain colours. The veil
+    // waits for it (or its failure) so the texture does not pop in after the veil lifts.
+    loadPhoto('duluth-photo', t.meta)
+      .then((photo) => scene?.setPhoto(photo.pixels))
+      .catch((err: unknown) => console.warn(`The aerial photo could not be added (${errorText(err)}); showing the map in plain colours.`))
+      .finally(() => veil.settle('photo'));
+    // The outer disc, then its photo. The outer photo does not hold the veil.
+    void (async () => {
+      try {
+        const outer = await loadOuterTerrain(t.frame);
+        scene?.setOuterTerrain(outer);
+        veil.settle('outer');
+        try {
+          const photo = await loadPhoto('duluth-outer-photo', outer.meta);
+          scene?.setOuterPhoto(photo.pixels);
+        } catch (err) {
+          console.warn(`The outer aerial photo could not be added (${errorText(err)}); showing the outer terrain in plain colours.`);
+        }
+      } catch (err) {
+        console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`);
+        veil.settle('outer');
+      }
+    })();
     // The map is drawn and holds whatever readings have arrived so far.
     veil.settle('map');
   }

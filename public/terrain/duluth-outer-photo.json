@@ -1,0 +1,28 @@
+{
+  "source": "USGS NAIPPlus ImageServer",
+  "requestUrl": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=-10358440.3251,5804933.6761,-10157563.8148,6005810.1864&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&compressionQuality=80&f=image",
+  "width": 1024,
+  "height": 1024,
+  "bboxSR": 3857,
+  "bbox": {
+    "xmin": -10358440.3251,
+    "ymin": 5804933.6761,
+    "xmax": -10157563.8148,
+    "ymax": 6005810.1864
+  },
+  "grid": {
+    "zoom": 9,
+    "originPx": {
+      "x": 31657,
+      "y": 45893
+    },
+    "width": 657,
+    "height": 657
+  },
+  "sha256": "532140d2d637c817379dead5e2d91e4588635ce1c401816106c134d8ab2ba8dc",
+  "bytes": 194255,
+  "quality": 80,
+  "capturedOn": "2026-11-28",
+  "licence": "Public domain (USGS NAIP)",
+  "attribution": "Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain."
+}

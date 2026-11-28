@@ -31,7 +31,8 @@ import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer } from './places';
-import { hillshade, paintTerrain, sampleField } from './shade';
+import { fitsTextureLimit } from './photo';
+import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
 
 export const CITY_HALL = { lat: 46.7867, lon: -92.1005 };
@@ -49,6 +50,13 @@ const MAX_DISTANCE_KM = 260;
 const CAMERA_FAR_KM = 700;
 /** The transparent outer mesh draws before every other transparent object (pins, markers), so they composite over it. */
 const OUTER_RENDER_ORDER = -10;
+
+/** A canvas the terrain is painted into, and the texture that shows it. */
+interface PaintTarget {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: CanvasTexture;
+}
 
 export type Selection = { kind: 'station'; key: string } | { kind: 'point'; lat: number; lon: number } | null;
 
@@ -69,12 +77,26 @@ export class MapScene {
   private readonly terrainGroup = new Group();
   private readonly terrainMesh: Mesh;
   private readonly skirtMesh: Mesh;
-  private outer: { mesh: Mesh; data: OuterTerrainData; frame: TerrainFrame } | null = null;
+  private outer: {
+    mesh: Mesh;
+    data: OuterTerrainData;
+    frame: TerrainFrame;
+    material: MeshBasicMaterial;
+    shade: Float32Array;
+    plain: PaintTarget;
+    photo: { pixels: PhotoPixels; target: PaintTarget } | null;
+  } | null = null;
   private readonly pins: PinLayer;
   private readonly places: PlaceLayer;
   private readonly marker = new Group();
-  private readonly texture: CanvasTexture;
-  private readonly textureCtx: CanvasRenderingContext2D;
+  /** The inner terrain's plain (no photo) texture; always exists. */
+  private readonly plain: PaintTarget;
+  /** The inner photo and the texture it is painted into, once loaded and accepted. */
+  private innerPhoto: { pixels: PhotoPixels; target: PaintTarget } | null = null;
+  private readonly terrainMaterial: MeshBasicMaterial;
+  /** Materials that show the inner terrain's texture (the top surface, and the skirt once the outer disc is added). */
+  private readonly innerTextured: MeshBasicMaterial[] = [];
+  private photoVisible = true;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
   private readonly rowLat: Float64Array;
@@ -137,15 +159,7 @@ export class MapScene {
     this.step = geos.step;
     this.vertexCount = geos.vertexCount;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = meta.width;
-    canvas.height = meta.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('2D canvas is not available to paint the terrain');
-    this.textureCtx = ctx;
-    this.texture = new CanvasTexture(canvas);
-    this.texture.colorSpace = SRGBColorSpace;
-    this.texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    this.plain = this.makeTarget(meta.width, meta.height, 'terrain');
 
     this.shade = hillshade(terrain.heights, meta.width, meta.height, frame.kmPerPx * 1000);
     this.colLon = new Float64Array(meta.width);
@@ -155,7 +169,9 @@ export class MapScene {
     this.paint();
 
     // DoubleSide: cheap insurance against a winding mistake hiding the whole map.
-    this.terrainMesh = new Mesh(geos.top, new MeshBasicMaterial({ map: this.texture, side: DoubleSide }));
+    this.terrainMaterial = new MeshBasicMaterial({ map: this.plain.texture, side: DoubleSide });
+    this.innerTextured.push(this.terrainMaterial);
+    this.terrainMesh = new Mesh(geos.top, this.terrainMaterial);
     this.skirtMesh = new Mesh(geos.skirt, new MeshBasicMaterial({ color: SKIRT_COLOR, side: DoubleSide }));
     this.terrainGroup.add(this.terrainMesh, this.skirtMesh);
     this.terrainGroup.scale.y = this.exaggeration;
@@ -260,24 +276,14 @@ export class MapScene {
     // Same hillshade and colour functions as the inner terrain; the cell size is the outer grid's own,
     // so the relief reads the same. The model layer covers the inner map only.
     const shade = hillshade(data.heights, width, height, pixelSizeKm(this.terrain.frame, data.meta.zoom) * 1000);
-    const rgba = paintTerrain({ width, height, heights: data.heights, hillshade: shade, waterLevelM: data.meta.waterLevelM });
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('2D canvas is not available to paint the outer terrain');
-    const image = ctx.createImageData(width, height);
-    image.data.set(rgba);
-    ctx.putImageData(image, 0, 0);
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const plain = this.makeTarget(width, height, 'outer terrain');
+    this.fillTarget(plain, paintTerrain({ width, height, heights: data.heights, hillshade: shade, waterLevelM: data.meta.waterLevelM }), width, height);
 
     // Per-vertex alpha (the colour attribute's 4th component) carries the soft rim. Blended, but it still
     // writes depth: the surface hides its own far side, and a transparent mesh with depthWrite off would
     // paint ridges in index order. The polygon offset makes the inner mesh win any depth tie in the overlap.
     const material = new MeshBasicMaterial({
-      map: texture,
+      map: plain.texture,
       vertexColors: true,
       transparent: true,
       side: DoubleSide,
@@ -291,10 +297,47 @@ export class MapScene {
     // Where the outer surface lies a little below the inner edge, the skirt wall shows. Give it the colour of
     // the terrain at the edge (land or water) instead of the dark block colour, so it reads as ground, not an outline.
     const darkSkirt = this.skirtMesh.material;
-    this.skirtMesh.material = new MeshBasicMaterial({ map: this.texture, side: DoubleSide });
+    const skirtMaterial = new MeshBasicMaterial({ map: this.activeTarget().texture, side: DoubleSide });
+    this.skirtMesh.material = skirtMaterial;
+    this.innerTextured.push(skirtMaterial);
     if (!Array.isArray(darkSkirt)) darkSkirt.dispose();
-    this.outer = { mesh, data, frame: createTerrainFrame(data.meta, data.heights) };
+    this.outer = { mesh, data, frame: createTerrainFrame(data.meta, data.heights), material, shade, plain, photo: null };
     this.outerStats = { step: built.step, vertexCount: built.vertexCount, triangleCount: built.triangleCount };
+    this.requestRender();
+  }
+
+  /**
+   * Drape the inner aerial photo on the land. Called once, after the inner terrain is on screen. The
+   * photo is skipped (with one warning) if it is larger than the GPU's largest texture. Returns whether it is used.
+   */
+  setPhoto(pixels: PhotoPixels): boolean {
+    if (this.disposed || this.innerPhoto) return false;
+    const target = this.photoTarget(pixels, 'terrain');
+    if (!target) return false;
+    this.innerPhoto = { pixels, target };
+    this.paint();
+    this.requestRender();
+    return true;
+  }
+
+  /** The outer disc's photo. Needs the outer terrain; same size guard as `setPhoto`. Returns whether it is used. */
+  setOuterPhoto(pixels: PhotoPixels): boolean {
+    const outer = this.outer;
+    if (this.disposed || !outer || outer.photo) return false;
+    const target = this.photoTarget(pixels, 'outer terrain');
+    if (!target) return false;
+    outer.photo = { pixels, target };
+    this.paintOuter();
+    this.requestRender();
+    return true;
+  }
+
+  /** Show the photo (true) or the plain colours (false). The photo stays in memory, so turning it back on needs no download. */
+  setPhotoVisible(on: boolean): void {
+    if (this.photoVisible === on) return;
+    this.photoVisible = on;
+    this.paint();
+    this.paintOuter();
     this.requestRender();
   }
 
@@ -323,8 +366,65 @@ export class MapScene {
 
   // ---- painting ------------------------------------------------------------
 
+  /** A canvas and texture of this size. Texture settings match for every terrain texture: sRGB, mipmaps, full anisotropy. */
+  private makeTarget(width: number, height: number, what: string): PaintTarget {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error(`2D canvas is not available to paint the ${what}`);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    return { canvas, ctx, texture };
+  }
+
+  /** A paint target for a photo, or null (with one warning) if the GPU cannot hold a texture that large. */
+  private photoTarget(pixels: PhotoPixels, what: string): PaintTarget | null {
+    const limit = this.renderer.capabilities.maxTextureSize;
+    if (!fitsTextureLimit(pixels.width, pixels.height, limit)) {
+      console.warn(`The ${what} photo (${pixels.width}x${pixels.height}) is larger than this GPU's largest texture (${limit}); showing plain colours.`);
+      return null;
+    }
+    return this.makeTarget(pixels.width, pixels.height, `${what} photo`);
+  }
+
+  private fillTarget(target: PaintTarget, rgba: Uint8ClampedArray, width: number, height: number): void {
+    const image = target.ctx.createImageData(width, height);
+    image.data.set(rgba);
+    target.ctx.putImageData(image, 0, 0);
+    target.texture.needsUpdate = true;
+  }
+
+  /** The inner texture on show: the photo's when there is one and it is switched on, else the plain one. */
+  private activeTarget(): PaintTarget {
+    return this.photoVisible && this.innerPhoto ? this.innerPhoto.target : this.plain;
+  }
+
+  /** Repaint the outer disc's texture (plain, or with its photo) and point its material at it. */
+  private paintOuter(): void {
+    const outer = this.outer;
+    if (!outer) return;
+    const { width, height } = outer.data.meta;
+    const usePhoto = this.photoVisible && outer.photo !== null;
+    const photo = usePhoto && outer.photo ? outer.photo : null;
+    const target = photo ? photo.target : outer.plain;
+    const rgba = paintTerrain({
+      width,
+      height,
+      heights: outer.data.heights,
+      hillshade: outer.shade,
+      waterLevelM: outer.data.meta.waterLevelM,
+      photo: photo?.pixels,
+    });
+    this.fillTarget(target, rgba, photo ? photo.pixels.width : width, photo ? photo.pixels.height : height);
+    outer.material.map = target.texture;
+  }
+
   private paint(): void {
     const { width, height } = this.terrain.meta;
+    const photo = this.photoVisible ? this.innerPhoto : null;
+    const target = photo ? photo.target : this.plain;
     let model: { tempC: Float32Array; rgbAtC: (c: number) => readonly [number, number, number] } | undefined;
     const scale = this.scale;
     if (this.field && scale) {
@@ -341,11 +441,10 @@ export class MapScene {
       hillshade: this.shade,
       waterLevelM: this.terrain.meta.waterLevelM,
       model,
+      photo: photo?.pixels,
     });
-    const image = this.textureCtx.createImageData(width, height);
-    image.data.set(rgba);
-    this.textureCtx.putImageData(image, 0, 0);
-    this.texture.needsUpdate = true;
+    this.fillTarget(target, rgba, photo ? photo.pixels.width : width, photo ? photo.pixels.height : height);
+    for (const m of this.innerTextured) m.map = target.texture;
   }
 
   // ---- render loop (on demand) -------------------------------------------------

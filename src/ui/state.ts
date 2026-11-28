@@ -11,6 +11,8 @@ export interface Layers {
   citizen: boolean;
   water: boolean;
   model: boolean;
+  /** Drape the aerial photo on the land (on by default). */
+  photo: boolean;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -60,7 +62,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,

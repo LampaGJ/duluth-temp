@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:terrain": "node scripts/build-terrain.mjs",
+    "build:imagery": "node scripts/build-imagery.mjs",
     "capture:inventory": "node scripts/capture-inventory.mjs",
     "capture:fixtures": "node scripts/capture-fixtures.mjs"
   },

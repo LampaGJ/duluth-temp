@@ -8,7 +8,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 
 ## What you see
 
-- The terrain of greater Duluth and Superior, WI, in 3D. Drag to orbit, scroll to zoom.
+- The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the menu sets it from 1x to 10x.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
@@ -29,6 +29,8 @@ Every feed is read by your browser, live, with no key and no server of ours in b
 | [Open-Meteo](https://open-meteo.com/) | The model estimate layer and the click-anywhere estimate (CC BY 4.0) | Weather model, not a measurement |
 
 Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.
+
+Aerial photo on the land: USGS National Agriculture Imagery Program (NAIP), public domain, fetched once from the USGS NAIPPlus image service and committed. Lake Superior keeps a painted colour, because the photo mosaic has seams and gaps over open water.
 
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.
 
@@ -55,10 +57,11 @@ npm run build      # type-check and build to dist/
 
 Requires Node 22.18 or later.
 
-Three committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
+Four committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
 
 ```sh
 npm run build:terrain                          # public/terrain/duluth*.png + duluth*.json (inner and outer)
+npm run build:imagery   -- --date YYYY-MM-DD # public/terrain/duluth*-photo.jpg + .json (aerial photo)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
 ```

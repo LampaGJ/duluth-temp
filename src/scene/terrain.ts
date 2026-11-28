@@ -49,7 +49,7 @@ export const MAX_VERTICES = 300_000;
 /** The skirt reaches this far below the lowest terrain point, km. */
 export const SKIRT_DEPTH_KM = 0.15;
 
-function assetUrl(path: string): string {
+export function assetUrl(path: string): string {
   return `${import.meta.env.BASE_URL}${path}`;
 }
 

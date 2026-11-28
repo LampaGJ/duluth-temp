@@ -9,6 +9,9 @@ import { sourcesSummary } from './summary';
 const statusMark = (ok: boolean) =>
   el('span', { class: `status ${ok ? 'ok' : 'error'}`, role: 'img', 'aria-label': ok ? 'working' : 'failed' }, icon(ok ? 'check_circle' : 'warning'));
 
+/** The credit for the aerial photo draped on the land; shown in the Sources list. */
+export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -63,6 +66,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         'div',
         { class: 'fineprint' },
         terrainAttribution ? el('p', null, terrainAttribution) : el('p', null, 'Terrain data did not load.'),
+        el('p', null, IMAGERY_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
       ),

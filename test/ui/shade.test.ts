@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { chooseStep, gridIndices } from '../../src/scene/grid';
-import { hillshade, landColor, paintTerrain, sampleField, shadeFactor, WATER_RGB } from '../../src/scene/shade';
+import {
+  hillshade,
+  landColor,
+  paintTerrain,
+  PHOTO_DIM,
+  PHOTO_LAND_BLEND,
+  PHOTO_NODATA_MAX,
+  sampleField,
+  shadeFactor,
+  WATER_RGB,
+} from '../../src/scene/shade';
 
 describe('chooseStep / gridIndices', () => {
   it('uses step 1 when the grid already fits', () => {
@@ -136,5 +146,121 @@ describe('paintTerrain', () => {
     const shade = shadeFactor(0.5);
     expect(px[4]).toBe(Math.round((0x56 * 0.35 + 200 * 0.65) * shade));
     expect(px[5]).toBe(Math.round(0x61 * 0.35 * shade));
+  });
+});
+
+describe('paintTerrain with an aerial photo', () => {
+  /** A uniform photo of the given size, every pixel the same colour. */
+  const flatPhoto = (width: number, height: number, rgb: [number, number, number]) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let p = 0; p < width * height; p++) data.set([rgb[0], rgb[1], rgb[2], 255], p * 4);
+    return { width, height, data };
+  };
+  const uniform = (n: number, v: number) => new Float32Array(n).fill(v);
+  const expectedLand = (photo: [number, number, number], elev: number, hs: number) => {
+    const land = landColor(elev);
+    const shade = shadeFactor(hs);
+    return [0, 1, 2].map((c) =>
+      Math.round(((photo[c] as number) * PHOTO_DIM * (1 - PHOTO_LAND_BLEND) + (land[c] as number) * PHOTO_LAND_BLEND) * shade),
+    );
+  };
+
+  it('sizes the output to the photo, not the elevation grid', () => {
+    const photo = flatPhoto(8, 6, [90, 120, 60]);
+    const px = paintTerrain({ width: 4, height: 3, heights: uniform(12, 300), hillshade: uniform(12, 0.5), waterLevelM: 183.5, photo });
+    expect(px.length).toBe(8 * 6 * 4);
+  });
+
+  it('paints a land pixel as photo x dim, eased toward the land colour, x hillshade', () => {
+    const photo = flatPhoto(4, 4, [100, 150, 80]);
+    const px = paintTerrain({ width: 2, height: 2, heights: uniform(4, 300), hillshade: uniform(4, 0.5), waterLevelM: 183.5, photo });
+    const want = expectedLand([100, 150, 80], 300, 0.5);
+    for (let p = 0; p < 16; p++) {
+      expect([px[p * 4], px[p * 4 + 1], px[p * 4 + 2], px[p * 4 + 3]]).toEqual([...want, 255]);
+    }
+  });
+
+  it('paints water exactly as the plain map does, ignoring the photo (even a black no-data block)', () => {
+    const photo = flatPhoto(4, 4, [0, 0, 0]);
+    const px = paintTerrain({ width: 2, height: 2, heights: uniform(4, 183.5), hillshade: uniform(4, 0.9), waterLevelM: 183.5, photo });
+    for (let p = 0; p < 16; p++) expect([px[p * 4], px[p * 4 + 1], px[p * 4 + 2], px[p * 4 + 3]]).toEqual([...WATER_RGB, 255]);
+  });
+
+  it('lets an inland lake above the water level show the photo', () => {
+    const photo = flatPhoto(4, 4, [20, 60, 90]);
+    const px = paintTerrain({ width: 2, height: 2, heights: uniform(4, 190), hillshade: uniform(4, 0.5), waterLevelM: 183.5, photo });
+    expect([px[0], px[1], px[2]]).toEqual(expectedLand([20, 60, 90], 190, 0.5));
+  });
+
+  it('falls back to the land colour for a black no-data pixel on land, and not for one just above the limit', () => {
+    const black = flatPhoto(2, 2, [PHOTO_NODATA_MAX - 1, 0, 0]);
+    const a = paintTerrain({ width: 1, height: 1, heights: uniform(1, 300), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo: black });
+    const shade = shadeFactor(0.5);
+    expect([a[0], a[1], a[2]]).toEqual([Math.round(0x56 * shade), Math.round(0x61 * shade), Math.round(0x52 * shade)]);
+    const dark = flatPhoto(2, 2, [PHOTO_NODATA_MAX, 0, 0]);
+    const b = paintTerrain({ width: 1, height: 1, heights: uniform(1, 300), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo: dark });
+    expect([b[0], b[1], b[2]]).toEqual(expectedLand([PHOTO_NODATA_MAX, 0, 0], 300, 0.5));
+  });
+
+  it('samples elevation bilinearly from the coarser grid', () => {
+    // Grid 2 x 1 at 200 m and 300 m; photo 4 x 1. Photo column 1 sits a quarter of the way across: 225 m.
+    const photo = flatPhoto(4, 1, [0, 0, 0]);
+    const px = paintTerrain({ width: 2, height: 1, heights: Float32Array.from([200, 300]), hillshade: uniform(2, 0.5), waterLevelM: null, photo });
+    const land = landColor(225);
+    const shade = shadeFactor(0.5);
+    expect(px[4]).toBe(Math.round(land[0] * shade));
+    expect(px[5]).toBe(Math.round(land[1] * shade));
+    expect(px[6]).toBe(Math.round(land[2] * shade));
+  });
+
+  it('samples the hillshade bilinearly too', () => {
+    const photo = flatPhoto(4, 1, [100, 100, 100]);
+    const px = paintTerrain({ width: 2, height: 1, heights: uniform(2, 300), hillshade: Float32Array.from([0, 1]), waterLevelM: null, photo });
+    // Photo column 1 is a quarter across: hillshade 0.25; column 2 is three quarters across: 0.75.
+    expect(px[4]).toBe(expectedLand([100, 100, 100], 300, 0.25)[0]);
+    expect(px[8]).toBe(expectedLand([100, 100, 100], 300, 0.75)[0]);
+  });
+
+  it('keeps the model overlay: 65% over land (photo base), 45% over water, shade on land only', () => {
+    const red: [number, number, number] = [200, 0, 0];
+    const photo = flatPhoto(2, 1, [100, 150, 80]);
+    const land = paintTerrain({
+      width: 1, height: 1, heights: uniform(1, 300), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo,
+      model: { tempC: uniform(1, 5), rgbAtC: () => red },
+    });
+    const l = landColor(300);
+    const base = [0, 1, 2].map((c) => ([100, 150, 80][c] as number) * PHOTO_DIM * (1 - PHOTO_LAND_BLEND) + (l[c] as number) * PHOTO_LAND_BLEND);
+    const shade = shadeFactor(0.5);
+    expect(land[0]).toBe(Math.round(((base[0] as number) * 0.35 + 200 * 0.65) * shade));
+    expect(land[1]).toBe(Math.round((base[1] as number) * 0.35 * shade));
+    const water = paintTerrain({
+      width: 1, height: 1, heights: uniform(1, 183.5), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo,
+      model: { tempC: uniform(1, 5), rgbAtC: () => red },
+    });
+    expect(water[0]).toBe(Math.round(WATER_RGB[0] * 0.55 + 200 * 0.45));
+    expect(water[1]).toBe(Math.round(WATER_RGB[1] * 0.55));
+  });
+
+  it('paints the plain map byte for byte as before when no photo is given', () => {
+    const heights = Float32Array.from([183.5, 300]);
+    const hs = Float32Array.from([0.5, 0.5]);
+    const plain = paintTerrain({ width: 2, height: 1, heights, hillshade: hs, waterLevelM: 183.5 });
+    const shade = shadeFactor(0.5);
+    expect(Array.from(plain)).toEqual([...WATER_RGB, 255, Math.round(0x56 * shade), Math.round(0x61 * shade), Math.round(0x52 * shade), 255]);
+  });
+
+  it('paints the full-size inner map quickly enough (1750 x 1490 photo over an 875 x 745 grid)', () => {
+    const gw = 875;
+    const gh = 745;
+    const heights = new Float32Array(gw * gh);
+    for (let p = 0; p < heights.length; p++) heights[p] = 180 + (p % 300);
+    const photo = flatPhoto(1750, 1490, [70, 110, 60]);
+    const model = { tempC: new Float32Array(gw * gh).fill(3), rgbAtC: (): [number, number, number] => [10, 20, 30] };
+    const t0 = performance.now();
+    const px = paintTerrain({ width: gw, height: gh, heights, hillshade: new Float32Array(gw * gh).fill(0.6), waterLevelM: 183.5, photo, model });
+    const ms = performance.now() - t0;
+    console.log(`paintTerrain with photo + model, 1750 x 1490: ${ms.toFixed(0)} ms`);
+    expect(px.length).toBe(1750 * 1490 * 4);
+    expect(ms).toBeLessThan(5000);
   });
 });

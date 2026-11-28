@@ -26,6 +26,7 @@ import pinDrop from '@material-symbols/svg-400/outlined/pin_drop.svg?raw';
 import progressActivity from '@material-symbols/svg-400/outlined/progress_activity.svg?raw';
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import road from '@material-symbols/svg-400/outlined/road.svg?raw';
+import satelliteAlt from '@material-symbols/svg-400/outlined/satellite_alt.svg?raw';
 import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
 import tableChart from '@material-symbols/svg-400/outlined/table_chart.svg?raw';
 import thermometer from '@material-symbols/svg-400/outlined/thermometer.svg?raw';
@@ -58,6 +59,7 @@ export const ICON_SVG = {
   progress_activity: progressActivity,
   refresh,
   road,
+  satellite_alt: satelliteAlt,
   schedule,
   table_chart: tableChart,
   thermometer,
