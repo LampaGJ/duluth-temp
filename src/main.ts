@@ -5,6 +5,7 @@ import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
 import { byId } from './ui/dom';
+import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { bindSources } from './ui/sources';
@@ -85,6 +86,7 @@ async function main(): Promise<void> {
 
   // ---- panels that do not need the terrain --------------------------------------
 
+  hydrateIcons(document);
   bindTitle(store, () => void refreshSnapshot());
   bindControls(store);
   bindLegend(store);

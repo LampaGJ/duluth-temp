@@ -29,6 +29,8 @@ Every feed is read by your browser, live, with no key and no server of ours in b
 
 Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.
 
+Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.
+
 ### How readings are treated
 
 - A reading older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.

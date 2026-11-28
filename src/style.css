@@ -155,7 +155,8 @@ body {
 .sources {
   grid-area: sources;
   align-self: end;
-  max-height: 60vh;
+  /* Kept short so an open sources list leaves room for the detail card above it. */
+  max-height: 36vh;
   overflow: auto;
 }
 .compass {
@@ -199,6 +200,44 @@ p {
 }
 a {
   color: var(--accent);
+}
+/* Bundled Material Symbols: inline SVG, sized to the text beside it. */
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  vertical-align: -0.24em;
+  margin-right: 0.35em;
+  fill: currentColor;
+}
+.check .icon,
+.field-label .icon {
+  color: var(--muted);
+  margin-right: 0;
+}
+.field-label .icon {
+  margin-right: 0.3em;
+}
+.close .icon {
+  display: block;
+  margin: 0;
+}
+.kv dt .icon,
+.mini-table .icon {
+  color: var(--muted);
+}
+.icon.spin {
+  animation: icon-spin 0.9s linear infinite;
+}
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon.spin {
+    animation: none;
+  }
 }
 summary {
   cursor: pointer;
@@ -439,21 +478,24 @@ output {
 }
 .source-row {
   display: grid;
-  grid-template-columns: 10px 1fr;
+  grid-template-columns: 16px 1fr;
   gap: 2px 8px;
 }
-.dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: var(--muted);
+.status {
+  display: inline-flex;
+  margin-top: 1px;
+  color: var(--muted);
 }
-.dot.ok {
-  background: var(--ok);
+.status .icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }
-.dot.error {
-  background: var(--bad);
+.status.ok {
+  color: var(--ok);
+}
+.status.error {
+  color: var(--bad);
 }
 .source-row .detail-line {
   grid-column: 2;

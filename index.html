@@ -31,11 +31,11 @@
         <p id="summary" class="summary">Reading stations…</p>
         <p id="updated" class="muted"></p>
         <p id="notice" class="notice" role="status" hidden></p>
-        <button id="refresh" type="button" class="btn">Refresh</button>
+        <button id="refresh" type="button" class="btn"><span data-icon="refresh"></span><span id="refresh-label">Refresh</span></button>
       </header>
 
       <details class="panel controls" id="controls" open>
-        <summary>Controls</summary>
+        <summary><span data-icon="tune"></span>Controls</summary>
         <div class="controls-body">
           <div class="field">
             <span class="field-label" id="unit-label">Temperature unit</span>
@@ -44,12 +44,12 @@
               <button type="button" data-unit="C" aria-pressed="false">°C</button>
             </div>
           </div>
-          <label class="check"><input type="checkbox" id="layer-agency" checked /> Agency stations</label>
-          <label class="check"><input type="checkbox" id="layer-citizen" checked /> Citizen stations</label>
-          <label class="check"><input type="checkbox" id="layer-water" checked /> Water temperature</label>
-          <label class="check"><input type="checkbox" id="layer-model" /> Model estimate layer</label>
+          <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
+          <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
+          <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temperature</label>
+          <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate layer</label>
           <div class="field">
-            <label for="exaggeration" class="field-label">Vertical exaggeration <output id="exaggeration-value" for="exaggeration">2.5×</output></label>
+            <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">2.5×</output></label>
             <input type="range" id="exaggeration" min="1" max="5" step="0.5" value="2.5" />
           </div>
         </div>
@@ -60,7 +60,7 @@
       <div class="bl">
         <section class="panel legend" id="legend" aria-label="Colour legend"></section>
         <details class="panel table-panel" id="table-panel">
-          <summary>All readings as a table</summary>
+          <summary><span data-icon="table_chart"></span>All readings as a table</summary>
           <div class="table-wrap" id="table-wrap"></div>
         </details>
       </div>
@@ -77,7 +77,7 @@
       </div>
 
       <details class="panel sources" id="sources">
-        <summary id="sources-summary">Sources</summary>
+        <summary><span data-icon="database"></span><span id="sources-summary">Sources</span></summary>
         <div id="sources-body" class="sources-body"></div>
       </details>
     </div>

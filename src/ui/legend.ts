@@ -2,6 +2,7 @@ import { STALE_AFTER_MIN, SUSPECT_DELTA_C } from '../contract';
 import { makeChip } from '../scene/pins';
 import { append, byId, clear, el } from './dom';
 import { formatClock } from './format';
+import { icon } from './icons';
 import { scaleFor, type AppState, type AppStore } from './state';
 
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -48,7 +49,7 @@ export function bindLegend(store: AppStore): void {
     );
 
     clear(root);
-    append(root, [el('div', { class: 'muted' }, `Air temperature, ${unitName}`), ramp, labels, key, modelNote(s)]);
+    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, modelNote(s)]);
   };
 
   render(store.get());

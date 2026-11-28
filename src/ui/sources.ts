@@ -1,9 +1,14 @@
 import { byId, clear, el } from './dom';
 import { formatClock } from './format';
+import { icon } from './icons';
 import type { AppState, AppStore } from './state';
 import { sourcesSummary } from './summary';
 
 /** The sources panel: one row per source, the model provider, and the attributions. */
+/** Working and failed differ in shape (circle with a tick, triangle with a mark), not only in colour. */
+const statusMark = (ok: boolean) =>
+  el('span', { class: `status ${ok ? 'ok' : 'error'}`, role: 'img', 'aria-label': ok ? 'working' : 'failed' }, icon(ok ? 'check_circle' : 'warning'));
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -19,7 +24,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el(
           'div',
           { class: 'source-row' },
-          el('span', { class: `dot ${src.status}`, role: 'img', 'aria-label': src.status === 'ok' ? 'working' : 'failed' }),
+          statusMark(src.status === 'ok'),
           el('a', { href: src.homepage, target: '_blank', rel: 'noopener noreferrer' }, src.label),
           el(
             'span',
@@ -36,7 +41,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el(
           'div',
           { class: 'source-row' },
-          el('span', { class: 'dot ok', role: 'img', 'aria-label': 'working' }),
+          statusMark(true),
           el('a', { href: s.field.homepage, target: '_blank', rel: 'noopener noreferrer' }, `${s.field.provider} (model estimate)`),
           el('span', { class: 'detail-line' }, `Grid of ${s.field.cols} × ${s.field.rows} estimates, valid ${formatClock(s.field.validAt, true)}`),
         ),
@@ -46,7 +51,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el(
           'div',
           { class: 'source-row' },
-          el('span', { class: 'dot error', role: 'img', 'aria-label': 'failed' }),
+          statusMark(false),
           el('span', null, 'Model estimate provider'),
           el('span', { class: 'error-line' }, s.fieldError ?? 'The model estimate could not be loaded.'),
         ),

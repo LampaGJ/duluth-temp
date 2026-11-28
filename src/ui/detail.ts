@@ -11,6 +11,7 @@ import {
   formatTemp,
   metresToFeet,
 } from './format';
+import { icon, type IconName } from './icons';
 import { nearestStations } from './nearest';
 import type { AppState, AppStore } from './state';
 
@@ -30,6 +31,11 @@ type PointState =
 
 const OPERATOR_LABEL = { government: 'Government agency', research: 'Research institution', citizen: 'Citizen station (unverified)' } as const;
 
+const KIND_ICON = { air: 'air', water: 'water_drop', pavement: 'road' } as const satisfies Record<string, IconName>;
+
+/** A definition-list label with its icon. */
+const term = (iconName: IconName, text: string) => el('dt', null, icon(iconName), text);
+
 const metresAndFeet = (m: number) => `${Math.round(m)} m (${Math.round(metresToFeet(m))} ft)`;
 
 /** The detail card for the selected station or clicked point. */
@@ -41,18 +47,19 @@ export function bindDetail(deps: DetailDeps): void {
   const sourceLabel = (s: AppState, id: string) => s.snapshot?.sources.find((x) => x.source === id)?.label ?? id;
 
   const closeButton = () => {
-    const b = el('button', { type: 'button', class: 'close', 'aria-label': 'Close details' }, '×');
+    const b = el('button', { type: 'button', class: 'close', 'aria-label': 'Close details' }, icon('close'));
     b.addEventListener('click', deps.clearSelection);
     return b;
   };
 
   const coordsRow = (lat: number, lon: number): Child[] => {
-    const copy = el('button', { type: 'button', class: 'copy' }, 'Copy');
+    const copyLabel = el('span', null, 'Copy');
+    const copy = el('button', { type: 'button', class: 'copy' }, icon('content_copy'), copyLabel);
     copy.addEventListener('click', async () => {
       const ok = await copyText(formatCoordsPlain(lat, lon));
-      copy.textContent = ok ? 'Copied' : 'Copy failed';
+      copyLabel.textContent = ok ? 'Copied' : 'Copy failed';
       setTimeout(() => {
-        copy.textContent = 'Copy';
+        copyLabel.textContent = 'Copy';
       }, 1500);
     });
     return [el('span', null, formatCoords(lat, lon), ' '), copy];
@@ -62,24 +69,25 @@ export function bindDetail(deps: DetailDeps): void {
     el(
       'a',
       { href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`, target: '_blank', rel: 'noopener noreferrer' },
+      icon('map'),
       'Open location in OpenStreetMap',
     );
 
   const terrainRow = (lat: number, lon: number): Child[] => {
     const m = deps.frame?.elevationAt(lon, lat) ?? null;
-    return ['Terrain elevation', m === null ? 'not available' : metresAndFeet(m)].map((t, i) => (i === 0 ? el('dt', null, t) : el('dd', null, t)));
+    return [term('landscape', 'Terrain elevation'), el('dd', null, m === null ? 'not available' : metresAndFeet(m))];
   };
 
   const stationCard = (s: AppState, station: Station) => {
     const h = station.headline;
     const kv = el('dl', { class: 'kv' });
-    const add = (k: string, ...v: Child[]) => kv.append(el('dt', null, k), el('dd', null, ...v));
-    add('Kind', h.kind === 'water' ? 'Water' : h.kind === 'air' ? 'Air' : 'Pavement');
-    add('Measured', formatClock(h.observedAt, true), ' (', el('span', { 'data-age': h.observedAt }, formatAge(h.observedAt, s.now)), ')');
-    add('GPS', ...coordsRow(station.lat, station.lon));
-    add('Station elevation', station.stationElevM === null ? 'not reported by the source' : `${metresAndFeet(station.stationElevM)}, as the source reports it`);
+    const add = (i: IconName, k: string, ...v: Child[]) => kv.append(term(i, k), el('dd', null, ...v));
+    add(KIND_ICON[h.kind], 'Kind', h.kind === 'water' ? 'Water' : h.kind === 'air' ? 'Air' : 'Pavement');
+    add('schedule', 'Measured', formatClock(h.observedAt, true), ' (', el('span', { 'data-age': h.observedAt }, formatAge(h.observedAt, s.now)), ')');
+    add('my_location', 'GPS', ...coordsRow(station.lat, station.lon));
+    add('altitude', 'Station elevation', station.stationElevM === null ? 'not reported by the source' : `${metresAndFeet(station.stationElevM)}, as the source reports it`);
     append(kv, terrainRow(station.lat, station.lon));
-    add('Operator', OPERATOR_LABEL[station.operator], ' · network ', h.network);
+    add('badge', 'Operator', OPERATOR_LABEL[station.operator], ' · network ', h.network);
 
     const readings = el(
       'table',
@@ -92,7 +100,7 @@ export function bindDetail(deps: DetailDeps): void {
           el(
             'tr',
             null,
-            el('td', null, r.kind),
+            el('td', null, icon(KIND_ICON[r.kind]), r.kind),
             el('td', null, formatTemp(r.tempC, s.unit, 1)),
             el('td', null, formatClock(r.observedAt, false)),
             el('td', null, sourceLabel(s, r.source)),
@@ -115,7 +123,7 @@ export function bindDetail(deps: DetailDeps): void {
             `Suspect: this reading differs from its nearest neighbours by more than ${SUSPECT_DELTA_C} °C. It is marked with ? and left out of the colour scale and the low and high figures.`,
           )
         : null,
-      el('p', null, el('a', { href: h.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, `Check this reading at ${sourceLabel(s, h.source)}`)),
+      el('p', null, el('a', { href: h.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('open_in_new'), `Check this reading at ${sourceLabel(s, h.source)}`)),
       el('h2', null, station.readings.length === 1 ? 'Reading' : `All ${station.readings.length} readings`),
       readings,
       el('p', null, osmLink(station.lat, station.lon)),
@@ -124,7 +132,7 @@ export function bindDetail(deps: DetailDeps): void {
 
   const pointCard = (s: AppState, lat: number, lon: number) => {
     const kv = el('dl', { class: 'kv' });
-    kv.append(el('dt', null, 'GPS'), el('dd', null, ...coordsRow(lat, lon)));
+    kv.append(term('my_location', 'GPS'), el('dd', null, ...coordsRow(lat, lon)));
     append(kv, terrainRow(lat, lon));
 
     let estimate: HTMLElement;
@@ -151,10 +159,10 @@ export function bindDetail(deps: DetailDeps): void {
       : el('p', { class: 'muted' }, 'No station has a fresh air reading right now.');
 
     return [
-      el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, 'Point estimate'), closeButton()),
+      el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, icon('pin_drop'), 'Point estimate'), closeButton()),
       kv,
       estimate,
-      el('p', null, 'No sensor is at this exact spot. The nearest measurements are:'),
+      el('p', null, icon('near_me'), 'No sensor is at this exact spot. The nearest measurements are:'),
       list,
       el('p', null, osmLink(lat, lon)),
     ];
