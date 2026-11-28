@@ -63,22 +63,22 @@ describe.each(entries)('$name', (entry) => {
   });
 
   it('has only the two blue values, and zeros for cover and height where there is no lidar answer; water has no cover', () => {
+    // Count the offending pixels and assert once: an `expect` per pixel (hundreds of thousands
+    // of calls) took over 5 s on the build server and timed the test out.
     const waterLimit = innerMeta.waterLevelM + 1;
+    let badBlue = 0;
+    let valueWithoutAnswer = 0;
+    let coverOnWater = 0;
     for (let p = 0; p < png.width * png.height; p++) {
       const r = png.data[p * 4] as number;
       const g = png.data[p * 4 + 1] as number;
       const b = png.data[p * 4 + 2] as number;
-      expect(b === 0 || b === 255).toBe(true);
-      if (b === 0) {
-        expect(r).toBe(0);
-        expect(g).toBe(0);
-      }
+      if (b !== 0 && b !== 255) badBlue++;
+      if (b === 0 && (r !== 0 || g !== 0)) valueWithoutAnswer++;
       const metres = terrariumMetres(elev.data[p * 4] as number, elev.data[p * 4 + 1] as number, elev.data[p * 4 + 2] as number);
-      if (metres <= waterLimit) {
-        expect(r).toBe(0);
-        expect(g).toBe(0);
-      }
+      if (metres <= waterLimit && (r !== 0 || g !== 0)) coverOnWater++;
     }
+    expect({ badBlue, valueWithoutAnswer, coverOnWater }).toEqual({ badBlue: 0, valueWithoutAnswer: 0, coverOnWater: 0 });
   });
 
   it('agrees with the statistics the manifest records for it', () => {

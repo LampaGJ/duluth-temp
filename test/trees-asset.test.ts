@@ -82,17 +82,22 @@ describe('the committed tree bake', () => {
     const hx = frame.widthKm / 2 + 0.2;
     const hz = frame.depthKm / 2 + 0.2;
     const radius = outer.meta.discRadiusInnerWidths * frame.widthKm;
+    // Count offenders and assert once: an `expect` per tree is slow enough on the build server to risk the time limit.
+    let outsideInner = 0;
+    let outsideDisc = 0;
+    let badHeight = 0;
+    const discLimit = 0.88 * radius + 0.3 * Math.SQRT2 + 1e-6;
     for (let i = 0; i < records.count; i++) {
       const w = treeWorldXZ(frame, header.box.grid, (records.x[i] as number) / 65535, (records.y[i] as number) / 65535);
       if (i < header.counts.inner) {
-        expect(Math.abs(w.x)).toBeLessThanOrEqual(hx);
-        expect(Math.abs(w.z)).toBeLessThanOrEqual(hz);
-      } else {
-        expect(Math.hypot(w.x, w.z)).toBeLessThanOrEqual(0.88 * radius + 0.3 * Math.SQRT2 + 1e-6);
+        if (Math.abs(w.x) > hx || Math.abs(w.z) > hz) outsideInner++;
+      } else if (Math.hypot(w.x, w.z) > discLimit) {
+        outsideDisc++;
       }
-      expect(records.heightM[i]).toBeGreaterThanOrEqual(4);
-      expect(records.heightM[i]).toBeLessThanOrEqual(35);
+      const h = records.heightM[i] as number;
+      if (h < 4 || h > 35) badHeight++;
     }
+    expect({ outsideInner, outsideDisc, badHeight }).toEqual({ outsideInner: 0, outsideDisc: 0, badHeight: 0 });
   });
 
   it('draws within the triangle budget, with every tree on land above the lake', () => {
@@ -104,13 +109,16 @@ describe('the committed tree bake', () => {
     expect(layer.stats.triangles).toBe(expected);
     expect(layer.stats.triangles).toBeLessThanOrEqual(1_600_000);
     const water = inner.meta.waterLevelM as number;
+    let atOrBelowLake = 0;
+    let zeroScale = 0;
     for (const mesh of layer.group.children as import('three').InstancedMesh[]) {
       const arr = mesh.instanceMatrix.array;
       for (let s = 0; s < mesh.count; s++) {
         const y = arr[s * 16 + 13] as number;
-        expect(y / 5).toBeGreaterThan(water / 1000);
-        expect(arr[s * 16]).toBeGreaterThan(0);
+        if (!(y / 5 > water / 1000)) atOrBelowLake++;
+        if (!((arr[s * 16] as number) > 0)) zeroScale++;
       }
     }
+    expect({ atOrBelowLake, zeroScale }).toEqual({ atOrBelowLake: 0, zeroScale: 0 });
   });
 });
