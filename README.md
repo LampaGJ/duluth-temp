@@ -1,0 +1,78 @@
+# Duluth temperature map
+
+A single-purpose page: a 3D elevation map of Duluth, Minnesota, with the live temperature at every public weather station in the area, each pinned at its GPS coordinates.
+
+**Live site:** https://lampagj.github.io/duluth-temp/
+
+Duluth climbs about 250 metres from the Lake Superior shore to the top of the hill in under three kilometres, and the lake keeps the shore cooler in summer and milder in winter. One number for "the temperature in Duluth" hides that. This page shows every reading it can find, where it was taken.
+
+## What you see
+
+- The terrain of greater Duluth and Superior, WI, in 3D. Drag to orbit, scroll to zoom.
+- One pin per station, coloured by temperature. Square pins are agency stations, round pins are privately owned citizen stations, `≈` marks a water temperature.
+- Click a pin for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
+- Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
+- A table of every reading, for people who would rather read than orbit.
+
+## Where the data comes from
+
+Every feed is read by your browser, live, with no key and no server of ours in between.
+
+| Source | What it adds | Operator |
+|---|---|---|
+| [National Weather Service API](https://www.weather.gov/documentation/services-web-api) | Airports, plus citizen stations that report through CWOP/APRS | Government and citizen |
+| [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) | MnDOT and WisDOT road sensors (air and pavement), river gauges, fire-weather stations | Government and research |
+| [Ambient Weather Network](https://ambientweather.net/) | About 100 privately owned backyard stations | Citizen |
+| [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/stationhome.html?id=9099064) | The Duluth harbor gauge: air and water temperature | Government |
+| [USGS Water Services](https://waterservices.usgs.gov/) | River water temperature | Government |
+| [Open-Meteo](https://open-meteo.com/) | The model estimate layer and the click-anywhere estimate (CC BY 4.0) | Weather model, not a measurement |
+
+Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.
+
+### How readings are treated
+
+- A reading older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
+- A reading more than 10 °C away from the median of its five nearest neighbours is marked with a `?` and kept out of the colour scale. It is still shown.
+- The same station seen through two sources becomes one pin that lists both readings. Nothing is merged away.
+- The Sources panel shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
+- Citizen station readings are unverified. A sensor on a sunny wall reads high.
+
+### What is not included, and why
+
+Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic each refuse a request without a private key, and a static public page cannot keep a key secret. See [issue #3](https://github.com/LampaGJ/duluth-temp/issues/3).
+
+## Run it
+
+```sh
+npm install
+npm run dev        # local dev server
+npm test           # unit tests
+npm run build      # type-check and build to dist/
+```
+
+Requires Node 22.18 or later.
+
+Three committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
+
+```sh
+npm run build:terrain                          # public/terrain/duluth.png + duluth.json
+npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
+npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
+```
+
+## How it is put together
+
+- `src/contract.ts` is the one shared contract between the data layer and the map.
+- `src/data/` reads each feed, parses it with a [Zod](https://zod.dev/) schema at the boundary, and merges readings into stations.
+- `src/scene/` is the [three.js](https://threejs.org/) terrain, pins and labels. `src/ui/` is the panels. No UI framework.
+- `.github/workflows/pages.yml` tests, builds and deploys to GitHub Pages on every push to `main`.
+
+## Read more
+
+- [What it does](docs/public/what-it-does.md)
+- [How we built it](docs/public/how-we-built-it.md)
+- [The Claude Code setup behind it](docs/public/claude-code-setup.md)
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). Data belongs to its sources; follow their terms when you reuse it.
