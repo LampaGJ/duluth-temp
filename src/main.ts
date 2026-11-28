@@ -1,0 +1,191 @@
+import './style.css';
+import { loadModelField, loadPointEstimate, loadSnapshot } from './data';
+import { MapScene } from './scene/mapScene';
+import { loadTerrain, type TerrainData } from './scene/terrain';
+import { bindControls } from './ui/controls';
+import { bindDetail } from './ui/detail';
+import { byId } from './ui/dom';
+import { bindLegend } from './ui/legend';
+import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
+import { bindSources } from './ui/sources';
+import { createAppStore, scaleFor, type AppState } from './ui/state';
+import { filterStations } from './ui/summary';
+import { bindTable } from './ui/table';
+import { bindTitle } from './ui/title';
+
+const TICK_MS = 30_000;
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+function webglAvailable(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function main(): Promise<void> {
+  const store = createAppStore();
+  let scene: MapScene | null = null;
+  let lastSnapshotAttempt: number | null = null;
+  let lastFieldAttempt: number | null = null;
+  let snapshotInFlight = false;
+  let fieldInFlight = false;
+
+  // ---- data refresh ---------------------------------------------------------
+
+  async function refreshSnapshot(): Promise<void> {
+    if (snapshotInFlight) return;
+    snapshotInFlight = true;
+    lastSnapshotAttempt = Date.now();
+    store.set({ loading: true });
+    try {
+      const snapshot = await loadSnapshot();
+      store.set({ snapshot, loading: false, refreshError: null, now: new Date() });
+    } catch (err) {
+      // loadSnapshot should not reject, but if it does the old snapshot stays on screen.
+      const had = store.get().snapshot;
+      store.set({
+        loading: false,
+        refreshError: `The update failed (${errorText(err)}). ${had ? 'Showing the previous readings.' : 'No readings are available yet.'}`,
+      });
+    } finally {
+      snapshotInFlight = false;
+    }
+  }
+
+  async function refreshField(): Promise<void> {
+    if (fieldInFlight) return;
+    fieldInFlight = true;
+    lastFieldAttempt = Date.now();
+    if (!store.get().field) store.set({ fieldStatus: 'loading', fieldError: null });
+    try {
+      const field = await loadModelField();
+      store.set({ field, fieldStatus: 'ready', fieldError: null });
+    } catch (err) {
+      // Keep an older field on screen if there is one; otherwise report the failure.
+      if (!store.get().field) store.set({ fieldStatus: 'error', fieldError: errorText(err) });
+    } finally {
+      fieldInFlight = false;
+    }
+  }
+
+  function tick(): void {
+    const s = store.get();
+    store.set({ now: new Date() });
+    const now = Date.now();
+    if (isDue(now, lastSnapshotAttempt, SNAPSHOT_EVERY_MS, document.hidden)) void refreshSnapshot();
+    if (s.layers.model && isDue(now, lastFieldAttempt, MODEL_EVERY_MS, document.hidden)) void refreshField();
+  }
+
+  // ---- panels that do not need the terrain --------------------------------------
+
+  bindTitle(store, () => void refreshSnapshot());
+  bindControls(store);
+  bindLegend(store);
+  bindTable(store, (key) => store.set({ selection: { kind: 'station', key } }));
+  void refreshSnapshot();
+
+  // ---- terrain -----------------------------------------------------------------
+
+  let terrain: TerrainData | null = null;
+  let terrainError: string | null = null;
+  try {
+    terrain = await loadTerrain();
+  } catch (err) {
+    terrainError = errorText(err);
+  }
+
+  bindSources(store, terrain?.meta.attribution ?? null);
+  bindDetail({
+    store,
+    frame: terrain?.frame ?? null,
+    loadPointEstimate,
+    selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
+    clearSelection: () => store.set({ selection: null }),
+  });
+
+  // ---- 3D view ------------------------------------------------------------------
+
+  const message = byId('stage-message');
+  const tableDetails = byId<HTMLDetailsElement>('table-panel');
+  const needle = byId('compass-needle');
+  const showFallback = (text: string, view: AppState['view']) => {
+    message.textContent = text;
+    message.hidden = false;
+    tableDetails.open = true;
+    store.set({ view, viewError: text });
+  };
+
+  if (!terrain) {
+    showFallback(`The terrain map could not be loaded (${terrainError}). The readings are in the table below.`, 'failed');
+  } else if (!webglAvailable()) {
+    showFallback('Your browser could not start WebGL, so the 3D map is unavailable. The readings are in the table below.', 'no-webgl');
+  } else {
+    try {
+      scene = new MapScene(byId('stage'), terrain, {
+        onSelectStation: (key) => store.set({ selection: { kind: 'station', key } }),
+        onSelectPoint: (lat, lon) => store.set({ selection: { kind: 'point', lat, lon } }),
+        onHover: () => {},
+        onViewBearing: (deg) => needle.setAttribute('transform', `rotate(${(-deg).toFixed(1)} 24 24)`),
+      });
+      store.set({ view: 'ready' });
+    } catch (err) {
+      scene = null;
+      showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table below.`, 'failed');
+    }
+  }
+
+  // ---- keep the scene in step with the state ------------------------------------
+
+  const syncPins = (s: AppState) => {
+    if (!scene) return;
+    const stations = filterStations(s.snapshot?.stations ?? [], s.layers);
+    const unplaced = scene.setStations(stations, scaleFor(s), s.unit, s.now);
+    const prev = store.get().unplaced;
+    if (unplaced.length !== prev.length || unplaced.some((u, i) => u.key !== prev[i]?.key)) store.set({ unplaced });
+  };
+  const syncModel = (s: AppState) => {
+    scene?.setModel(s.layers.model && s.field ? s.field : null, scaleFor(s));
+  };
+
+  if (scene) {
+    scene.setExaggeration(store.get().exaggeration);
+    syncPins(store.get());
+    syncModel(store.get());
+    store.subscribe((n, p) => {
+      if (!scene) return;
+      const filtersChanged =
+        n.layers.agency !== p.layers.agency || n.layers.citizen !== p.layers.citizen || n.layers.water !== p.layers.water;
+      if (n.snapshot !== p.snapshot || n.unit !== p.unit || filtersChanged) syncPins(n);
+      if (n.exaggeration !== p.exaggeration) scene.setExaggeration(n.exaggeration);
+      if (n.selection !== p.selection) scene.setSelection(n.selection);
+      const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
+      if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
+    });
+  }
+
+  // The model layer is fetched the first time it is switched on.
+  store.subscribe((n, p) => {
+    if (n.layers.model && !p.layers.model && (!n.field || isDue(Date.now(), lastFieldAttempt, MODEL_EVERY_MS, document.hidden))) {
+      void refreshField();
+    }
+  });
+
+  // ---- keyboard, timers, visibility ---------------------------------------------
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && store.get().selection) store.set({ selection: null });
+  });
+  setInterval(tick, TICK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tick();
+  });
+}
+
+void main();

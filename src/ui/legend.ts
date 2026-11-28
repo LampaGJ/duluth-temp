@@ -1,0 +1,82 @@
+import { STALE_AFTER_MIN, SUSPECT_DELTA_C } from '../contract';
+import { makeChip } from '../scene/pins';
+import { append, byId, clear, el } from './dom';
+import { formatClock } from './format';
+import { scaleFor, type AppState, type AppStore } from './state';
+
+const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** The colour ramp and the chip-style key. */
+export function bindLegend(store: AppStore): void {
+  const root = byId('legend');
+
+  const render = (s: AppState) => {
+    const scale = scaleFor(s);
+    const mid = (scale.min + scale.max) / 2;
+    const unitName = s.unit === 'F' ? '°F' : '°C';
+    const ramp = el('div', { class: 'ramp', role: 'img', 'aria-label': `Colour scale from ${tidy(scale.min)} to ${tidy(scale.max)} ${unitName}` });
+    ramp.style.background = scale.cssGradient();
+    const labels = el(
+      'div',
+      { class: 'ramp-labels' },
+      el('span', null, `${tidy(scale.min)}°`),
+      el('span', null, `${tidy(mid)}°`),
+      el('span', null, `${tidy(scale.max)}°`),
+    );
+    if (scale.freezingFraction !== null) {
+      const tick = el('span', { class: 'freeze' });
+      tick.style.left = `${scale.freezingFraction * 100}%`;
+      ramp.appendChild(tick);
+      // The freezing label sits above the ramp so it never collides with the low/middle/high labels below it.
+      const edge = scale.freezingFraction < 0.15 ? ' at-start' : scale.freezingFraction > 0.85 ? ' at-end' : '';
+      const label = el('span', { class: `freeze-label${edge}` }, s.unit === 'F' ? '32° freezing' : '0° freezing');
+      label.style.left = `${scale.freezingFraction * 100}%`;
+      ramp.appendChild(label);
+      ramp.classList.add('has-freeze');
+    }
+
+    const sample = scale.hexAtDisplay(mid);
+    const item = (chip: HTMLElement, text: string) => el('span', { class: 'key-item' }, chip, text);
+    const key = el(
+      'div',
+      { class: 'key' },
+      item(makeChip({ variant: 'agency', text: '38°', scaleHex: sample }), 'square = agency'),
+      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample }), 'round = citizen'),
+      item(makeChip({ variant: 'water', text: '38°', scaleHex: sample }), '\u2248 = water'),
+      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample, stale: true }), `dimmed = older than ${STALE_AFTER_MIN} min`),
+      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample, suspect: true }), `? = differs from neighbours by over ${SUSPECT_DELTA_C} °C`),
+    );
+
+    clear(root);
+    append(root, [el('div', { class: 'muted' }, `Air temperature, ${unitName}`), ramp, labels, key, modelNote(s)]);
+  };
+
+  render(store.get());
+  store.subscribe((n, p) => {
+    if (
+      n.snapshot !== p.snapshot ||
+      n.unit !== p.unit ||
+      n.layers.model !== p.layers.model ||
+      n.fieldStatus !== p.fieldStatus ||
+      n.field !== p.field
+    ) {
+      render(n);
+    }
+  });
+}
+
+/** Words for the ground colouring: always names it an estimate. */
+function modelNote(s: AppState): HTMLElement | null {
+  if (!s.layers.model) return null;
+  if (s.fieldStatus === 'loading' || (s.fieldStatus === 'idle' && !s.field)) {
+    return el('div', { class: 'muted' }, 'Model estimate layer: loading the estimate…');
+  }
+  if (s.fieldStatus === 'error' || !s.field) {
+    return el('div', { class: 'notice' }, `Model estimate layer: the estimate could not be loaded${s.fieldError ? ` (${s.fieldError})` : ''}.`);
+  }
+  return el(
+    'div',
+    { class: 'muted' },
+    `Ground colour is a model estimate (${s.field.provider}, valid ${formatClock(s.field.validAt, true)}), not a measurement.`,
+  );
+}

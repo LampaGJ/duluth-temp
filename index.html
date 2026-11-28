@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duluth temperature map — live readings on 3D terrain</title>
+    <meta
+      name="description"
+      content="A 3D elevation map of greater Duluth, Minnesota with live temperature readings from about 125 public weather stations, pinned where each station stands."
+    />
+    <meta name="theme-color" content="#0b1014" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1014'/%3E%3Cpath d='M4 24 11 12l5 7 5-10 7 15z' fill='%235cc8ff'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <noscript>
+      <p class="noscript">
+        The Duluth temperature map needs JavaScript to draw the 3D terrain and read the live weather stations. Please turn
+        JavaScript on and reload.
+      </p>
+    </noscript>
+
+    <div id="stage" class="stage"></div>
+    <div id="stage-message" class="stage-message" role="status" hidden></div>
+
+    <div class="overlay">
+      <header class="panel title" id="title">
+        <h1>Duluth temperature map</h1>
+        <p id="summary" class="summary">Reading stations…</p>
+        <p id="updated" class="muted"></p>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <button id="refresh" type="button" class="btn">Refresh</button>
+      </header>
+
+      <details class="panel controls" id="controls" open>
+        <summary>Controls</summary>
+        <div class="controls-body">
+          <div class="field">
+            <span class="field-label" id="unit-label">Temperature unit</span>
+            <div class="seg" role="group" aria-labelledby="unit-label">
+              <button type="button" data-unit="F" aria-pressed="true">°F</button>
+              <button type="button" data-unit="C" aria-pressed="false">°C</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="layer-agency" checked /> Agency stations</label>
+          <label class="check"><input type="checkbox" id="layer-citizen" checked /> Citizen stations</label>
+          <label class="check"><input type="checkbox" id="layer-water" checked /> Water temperature</label>
+          <label class="check"><input type="checkbox" id="layer-model" /> Model estimate layer</label>
+          <div class="field">
+            <label for="exaggeration" class="field-label">Vertical exaggeration <output id="exaggeration-value" for="exaggeration">2.5×</output></label>
+            <input type="range" id="exaggeration" min="1" max="5" step="0.5" value="2.5" />
+          </div>
+        </div>
+      </details>
+
+      <aside class="panel detail" id="detail" aria-live="polite" aria-label="Selected station or point" hidden></aside>
+
+      <div class="bl">
+        <section class="panel legend" id="legend" aria-label="Colour legend"></section>
+        <details class="panel table-panel" id="table-panel">
+          <summary>All readings as a table</summary>
+          <div class="table-wrap" id="table-wrap"></div>
+        </details>
+      </div>
+
+      <div class="compass" id="compass" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44">
+          <circle cx="24" cy="24" r="22" fill="rgba(16,22,27,0.86)" stroke="rgba(255,255,255,0.14)" />
+          <g class="needle" id="compass-needle">
+            <polygon points="24,11 29,25 24,22 19,25" fill="#5cc8ff" />
+            <polygon points="24,39 29,25 24,28 19,25" fill="#93a1ad" />
+            <text x="24" y="9" text-anchor="middle" font-size="7" font-weight="700" fill="#e6edf2">N</text>
+          </g>
+        </svg>
+      </div>
+
+      <details class="panel sources" id="sources">
+        <summary id="sources-summary">Sources</summary>
+        <div id="sources-body" class="sources-body"></div>
+      </details>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

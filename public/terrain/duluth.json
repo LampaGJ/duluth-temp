@@ -1,0 +1,120 @@
+{
+  "zoom": 11,
+  "originPx": {
+    "x": 127503,
+    "y": 184512
+  },
+  "width": 875,
+  "height": 745,
+  "bounds": {
+    "west": -92.45063781738281,
+    "east": -91.84982299804688,
+    "south": 46.59992125316104,
+    "north": 46.950262242185616
+  },
+  "encoding": "terrarium",
+  "minElevM": 177.8,
+  "maxElevM": 467.07,
+  "waterLevelM": 183.5,
+  "tiles": [
+    {
+      "z": 11,
+      "x": 498,
+      "y": 720,
+      "sha256": "01b5312a546c2e1490c5ce10c286d0ac6f57babb4ab5abf4d9ec8fbdf74f38e8"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 721,
+      "sha256": "7661f26184847c469e5310ff0659c1dd213bd0a009617b3e92ed0b637de6f775"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 722,
+      "sha256": "f1bd35575d8406a769ea9de4c7a2738112332fd2e5a06600fd1440d9abb86137"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 723,
+      "sha256": "7966a379eb5586df55bd99b72a77d5ba1bd46181492c5d1f13928a70f0853c27"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 720,
+      "sha256": "fd34c7ff8c4b64850fb0cb594ea77c554e702758748f18e4d4a12c5504e595b7"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 721,
+      "sha256": "b5bf8368c9ceaab5038401117c3a0dd5a88061cfb96f77954c37adff5ed2eed5"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 722,
+      "sha256": "e8fb07163074fa52b6f4f80945cc0cc04a18c84b2f6c53dd614936636f67a326"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 723,
+      "sha256": "d568450c7b764f8071810e27767478f0bb78ca07b2db6f7578cdbc7858f89731"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 720,
+      "sha256": "e6dfd5ccda226074713d850d74b8ee77727f999f1c51f5856868e38b90296dba"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 721,
+      "sha256": "91d895dfd3736ed78024e90667edb42c4c42e433e1eb4650755ac0e285673fee"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 722,
+      "sha256": "b5ecb8b542f15ddf6525dd71bd86a0816ca4d266086a8f0d6c0f0ba8340c9c97"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 723,
+      "sha256": "3b302be9b94e48e0507ceafc1afa6a501bc57fc98014f2e224289694336cb25b"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 720,
+      "sha256": "675ef7782cb5fc979d9db9390d2d375ca526035a3bff6a5d7abffb723c9deaa7"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 721,
+      "sha256": "0bab39f9545383b000690eae21bfc286f542179985f19919736539c309889d70"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 722,
+      "sha256": "9b1ab7c6dfddd2f2df6884c936b344ddb28b9393032b2c2ce2d4b7b529bb3cbd"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 723,
+      "sha256": "fb93b4fd56c38ef1946ecf7017c0c53c2963b8a0c8633399e7d7593db4c12861"
+    }
+  ],
+  "outputSha256": "d4c75ac461d4c2c9942003e43ca8a600bd5f5144f37c93a8b6a71e80b51566d3",
+  "source": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+  "attribution": "Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources."
+}
