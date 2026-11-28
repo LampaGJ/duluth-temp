@@ -1,7 +1,14 @@
-/* Dark, calm, instrument-like. Panels float over a full-viewport canvas. */
+/* Dark, calm, instrument-like panels float over a full-screen map under a sky-blue background. */
 
 :root {
   --bg: #0b1014;
+  /* The page and scene background: what shows past the map's faded rim and behind the browser's own bars. */
+  --sky: #87ceeb;
+  /* The device's safe areas (notch, status bar, home indicator). The map runs under them; controls stay clear. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --panel: rgba(16, 22, 27, 0.86);
   --border: rgba(255, 255, 255, 0.08);
   --text: #e6edf2;
@@ -21,7 +28,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--sky);
   color: var(--text);
   font: 14px/1.45 var(--font);
   font-variant-numeric: tabular-nums;
@@ -50,6 +57,8 @@ body {
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  /* Mobile Safari tints its own top and bottom bars from the background colour of full-width fixed elements. */
+  background-color: var(--sky);
 }
 
 .stage .gl {
@@ -94,27 +103,33 @@ body {
    animated; without that (or with reduced motion) `.veil--plain` does a plain fade. The lift
    time matches VEIL_LIFT_MS in veil.ts. */
 .veil {
-  position: fixed;
+  /* Absolute, not fixed: mobile Safari tints its own top and bottom bars from full-screen FIXED
+     elements at first paint and does not re-tint when they go away, so a fixed black veil left the
+     bars black for good (measured in iOS 26.5 Simulator Safari). The page does not scroll, so an
+     absolute box over the viewport covers the same area. */
+  position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  --veil-open: 0%;
-  /* Solid black until the lift starts; the gradient alone drew nothing in WebKit while both of
-     its stops sat at or below 0%. The clear centre reaches 70% of the way to the black edge. */
-  background-color: #000;
-  background-image: radial-gradient(circle farthest-corner at 50% 50%, rgba(0, 0, 0, 0) calc(var(--veil-open) * 0.7), #000 var(--veil-open));
+  /* Starts just above 0%: WebKit draws nothing for the radial gradient while both stops sit at 0%. */
+  --veil-open: 1%;
+  /* A solid layer keeps the veil fully black until the lift starts; then only the vignette remains,
+     whose clear centre reaches 70% of the way to the black edge. */
+  background-image:
+    radial-gradient(circle farthest-corner at 50% 50%, rgba(0, 0, 0, 0) calc(var(--veil-open) * 0.7), #000 var(--veil-open)),
+    linear-gradient(#000, #000);
   transition:
     --veil-open 1500ms cubic-bezier(0.3, 0.1, 0.25, 1),
     opacity 500ms ease-out 1000ms;
 }
 .veil.is-lifting {
   --veil-open: 150%;
-  background-color: transparent;
+  background-image: radial-gradient(circle farthest-corner at 50% 50%, rgba(0, 0, 0, 0) calc(var(--veil-open) * 0.7), #000 var(--veil-open));
   opacity: 0;
 }
 .veil--plain,
 .veil--plain.is-lifting {
-  background: #000;
+  background-image: linear-gradient(#000, #000);
   transition: opacity 1500ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -164,7 +179,8 @@ body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: '. detail';
-  padding: calc(var(--gap) + var(--ctl) + var(--gap)) var(--gap) var(--gap);
+  padding: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap)) calc(var(--safe-right) + var(--gap))
+    calc(var(--safe-bottom) + var(--gap)) calc(var(--safe-left) + var(--gap));
   pointer-events: none;
 }
 
@@ -196,8 +212,8 @@ body {
 .menu-btn {
   position: fixed;
   z-index: 40;
-  top: var(--gap);
-  left: var(--gap);
+  top: calc(var(--safe-top) + var(--gap));
+  left: calc(var(--safe-left) + var(--gap));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,9 +243,9 @@ body {
 .notice-strip {
   position: fixed;
   z-index: 40;
-  top: var(--gap);
-  left: calc(var(--gap) + var(--ctl) + var(--gap));
-  right: calc(var(--gap) + var(--ctl) + var(--gap));
+  top: calc(var(--safe-top) + var(--gap));
+  left: calc(var(--safe-left) + var(--gap) + var(--ctl) + var(--gap));
+  right: calc(var(--safe-right) + var(--gap) + var(--ctl) + var(--gap));
   width: fit-content;
   margin: 0 auto;
   padding: 6px 12px;
@@ -241,14 +257,14 @@ body {
 .drawer {
   position: fixed;
   z-index: 40;
-  top: calc(var(--gap) + var(--ctl) + 6px);
-  left: var(--gap);
+  top: calc(var(--safe-top) + var(--gap) + var(--ctl) + 6px);
+  left: calc(var(--safe-left) + var(--gap));
   width: 360px;
-  max-width: calc(100vw - 2 * var(--gap));
+  max-width: calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right));
   overflow: auto;
   overscroll-behavior: contain;
-  max-height: calc(100vh - var(--ctl) - 6px - 2 * var(--gap));
-  max-height: calc(100dvh - var(--ctl) - 6px - 2 * var(--gap));
+  max-height: calc(100vh - var(--ctl) - 6px - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100dvh - var(--ctl) - 6px - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom));
 }
 .drawer[hidden] {
   display: none;
@@ -276,8 +292,8 @@ body {
 }
 .compass {
   position: fixed;
-  top: var(--gap);
-  right: var(--gap);
+  top: calc(var(--safe-top) + var(--gap));
+  right: calc(var(--safe-right) + var(--gap));
   width: var(--ctl);
   height: var(--ctl);
   pointer-events: none;
@@ -776,14 +792,14 @@ output {
     --gap: 8px;
   }
   .drawer {
-    right: var(--gap);
+    right: calc(var(--safe-right) + var(--gap));
     width: auto;
   }
   .detail {
     position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
+    left: calc(var(--safe-left) + 8px);
+    right: calc(var(--safe-right) + 8px);
+    bottom: calc(var(--safe-bottom) + 8px);
     z-index: 30;
     max-height: 52vh;
     border-radius: 14px 14px 10px 10px;

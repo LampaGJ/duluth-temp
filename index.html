@@ -2,13 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Duluth temperature map — live readings on 3D terrain</title>
     <meta
       name="description"
       content="A 3D elevation map of greater Duluth, Minnesota with live temperature readings from about 125 public weather stations, pinned where each station stands."
     />
-    <meta name="theme-color" content="#0b1014" />
+    <meta name="theme-color" content="#87ceeb" />
+    <!-- Added to a phone's Home Screen, the page runs without browser bars and the map fills the whole screen. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Duluth temps" />
+    <!-- The sky colour is set before the style sheet loads, so the first paint and the browser's own bars use it. Keep in step with --sky in src/style.css. -->
+    <style>
+      html,
+      body {
+        background-color: #87ceeb;
+      }
+    </style>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1014'/%3E%3Cpath d='M4 24 11 12l5 7 5-10 7 15z' fill='%235cc8ff'/%3E%3C/svg%3E"

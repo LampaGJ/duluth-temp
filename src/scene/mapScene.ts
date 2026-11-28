@@ -49,7 +49,8 @@ import { TreeLayer, type TreeData } from './trees';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
-const BACKGROUND = '#0b1014';
+/** Fallback for the scene background; the page's `--sky` custom property is the source of truth. */
+const BACKGROUND = '#87ceeb';
 const SKIRT_COLOR = '#151c22';
 const CLICK_SLOP_PX = 5;
 const LABEL_PASS_MS = 150;
@@ -153,7 +154,9 @@ export class MapScene {
     this.labelRenderer.domElement.setAttribute('aria-hidden', 'true');
     container.appendChild(this.labelRenderer.domElement);
 
-    this.scene.background = new Color(BACKGROUND);
+    // The same sky blue as the page behind the browser's bars, so the map's faded rim blends into it.
+    const sky = getComputedStyle(document.documentElement).getPropertyValue('--sky').trim();
+    this.scene.background = new Color(sky || BACKGROUND);
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
