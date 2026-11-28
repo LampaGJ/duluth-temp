@@ -1,0 +1,31 @@
+{
+  "observations": {
+    "KDLH": {
+      "properties": {
+        "timestamp": "2026-11-28T16:00:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 3
+        }
+      }
+    },
+    "AR992": {
+      "properties": {
+        "timestamp": "2026-11-28T15:45:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 2.22
+        }
+      }
+    },
+    "MN046": {
+      "properties": {
+        "timestamp": "2026-11-28T15:45:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": null
+        }
+      }
+    }
+  }
+}

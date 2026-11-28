@@ -1,0 +1,42 @@
+{
+  "value": {
+    "timeSeries": [
+      {
+        "sourceInfo": {
+          "siteName": "ST. LOUIS RIVER AT SCANLON, MN",
+          "siteCode": [
+            {
+              "value": "04024000",
+              "network": "NWIS",
+              "agencyCode": "USGS"
+            }
+          ],
+          "geoLocation": {
+            "geogLocation": {
+              "latitude": 46.703511,
+              "longitude": -92.418378
+            }
+          }
+        },
+        "variable": {
+          "variableCode": [
+            {
+              "value": "00010"
+            }
+          ],
+          "noDataValue": -999999
+        },
+        "values": [
+          {
+            "value": [
+              {
+                "value": "0.5",
+                "dateTime": "2026-11-28T10:00:00.000-06:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

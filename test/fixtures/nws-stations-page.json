@@ -1,0 +1,55 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          -87.85,
+          43.1
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "45013",
+        "name": "ATW20 - Atwater Park",
+        "elevation": {
+          "value": 132.2832
+        },
+        "provider": ""
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          -87.1,
+          44.1
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "45210",
+        "name": "Rawley Point East",
+        "elevation": {
+          "value": 174.9552
+        },
+        "provider": ""
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          -92,
+          46.7
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "45217",
+        "name": "Buoy 45217",
+        "elevation": {
+          "value": 1.037179536e+38
+        },
+        "provider": ""
+      }
+    }
+  ],
+  "pagination": {
+    "next": "https://api.weather.gov/stations?state%5B0%5D=MN&state%5B1%5D=WI&limit=3&cursor=eyJzIjozfQ%3D%3D"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "capturedOn": "2026-11-28",
+  "note": "Written by scripts/capture-fixtures.mjs. Never edit by hand; run the script again.",
+  "files": [
+    "nws-stations-page.json",
+    "nws-observations.json",
+    "iem-currents.json",
+    "ambient-devices.json",
+    "coops-air.json",
+    "coops-water.json",
+    "usgs-iv.json",
+    "openmeteo-grid.json",
+    "openmeteo-point.json",
+    "manifest.json"
+  ]
+}

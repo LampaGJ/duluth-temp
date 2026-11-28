@@ -1,0 +1,56 @@
+{
+  "data": [
+    {
+      "station": "DLH",
+      "name": "DULUTH",
+      "network": "MN_ASOS",
+      "lat": 46.84208,
+      "lon": -92.19364,
+      "utc_valid": "2026-11-28T15:55:00Z",
+      "tmpf": 38,
+      "tsf0": null,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null
+    },
+    {
+      "station": "MN046",
+      "name": "Anderson Road TH 53 Mile Post 5.5",
+      "network": "MN_RWIS",
+      "lat": 46.7948,
+      "lon": -92.157,
+      "utc_valid": "2026-11-28T15:20:00Z",
+      "tmpf": 35.96001,
+      "tsf0": 32.89999,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null
+    },
+    {
+      "station": "DULM5",
+      "name": "Duluth  MN - 9099064",
+      "network": "MN_DCP",
+      "lat": 46.776,
+      "lon": -92.092,
+      "utc_valid": "2026-11-28T16:00:00Z",
+      "tmpf": null,
+      "tsf0": null,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null
+    },
+    {
+      "station": "PKBW3",
+      "name": "Superior - Pokegama",
+      "network": "WI_DCP",
+      "lat": 46.6769,
+      "lon": -92.1461,
+      "utc_valid": "2026-11-28T15:00:00Z",
+      "tmpf": 33.73,
+      "tsf0": null,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null
+    }
+  ]
+}

@@ -1,0 +1,377 @@
+{
+  "capturedOn": "2026-11-28",
+  "bounds": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "nws": [
+    {
+      "id": "45217",
+      "name": "Buoy 45217",
+      "lat": 46.7,
+      "lon": -92,
+      "elevM": null,
+      "provider": ""
+    },
+    {
+      "id": "A4038",
+      "name": "Duluth-WDSE",
+      "lat": 46.8183,
+      "lon": -92.0892,
+      "elevM": 349.9104,
+      "provider": ""
+    },
+    {
+      "id": "A4039",
+      "name": "West Duluth",
+      "lat": 46.74389,
+      "lon": -92.16695,
+      "elevM": 199.0344,
+      "provider": ""
+    },
+    {
+      "id": "AR992",
+      "name": "KA0TMW Hermantown",
+      "lat": 46.85867,
+      "lon": -92.21833,
+      "elevM": 426.390816,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "AW294",
+      "name": "KB1YTR-1 DULUTH",
+      "lat": 46.80367,
+      "lon": -92.12733,
+      "elevM": 393.99972,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "COOPDLH",
+      "name": "DULUTH INTL AP",
+      "lat": 46.8369,
+      "lon": -92.1833,
+      "elevM": 436.7784,
+      "provider": ""
+    },
+    {
+      "id": "DULM5",
+      "name": "Duluth",
+      "lat": 46.7757,
+      "lon": -92.092,
+      "elevM": 185.3184,
+      "provider": "MARITIME"
+    },
+    {
+      "id": "E8511",
+      "name": "EW8511 Esko",
+      "lat": 46.6985,
+      "lon": -92.33933,
+      "elevM": 361.730544,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "F0850",
+      "name": "FW0850 Duluth",
+      "lat": 46.80417,
+      "lon": -92.07067,
+      "elevM": 208.839816,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "F2111",
+      "name": "FW2111 Duluth",
+      "lat": 46.83083,
+      "lon": -92.0445,
+      "elevM": 251.289312,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "F9787",
+      "name": "FW9787 French River",
+      "lat": 46.91045,
+      "lon": -91.89241,
+      "elevM": 240.590832,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "G2704",
+      "name": "GW2704 SUPERIOR",
+      "lat": 46.65937,
+      "lon": -92.10301,
+      "elevM": 83.000088,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "G7141",
+      "name": "GW7141 DULUTH",
+      "lat": 46.779,
+      "lon": -92.09067,
+      "elevM": 200.000616,
+      "provider": "APRSWXNET"
+    },
+    {
+      "id": "KDLH",
+      "name": "Duluth International Airport",
+      "lat": 46.84347,
+      "lon": -92.1866,
+      "elevM": 434.9496,
+      "provider": "ASOS-HFM"
+    },
+    {
+      "id": "KDYT",
+      "name": "Duluth - Sky Harbor Airport",
+      "lat": 46.72452,
+      "lon": -92.04448,
+      "elevM": 185.0136,
+      "provider": "OTHER-MTR"
+    },
+    {
+      "id": "KSUW",
+      "name": "Richard I. Bong Airport",
+      "lat": 46.68335,
+      "lon": -92.09254,
+      "elevM": 203.9112,
+      "provider": "OTHER-MTR"
+    },
+    {
+      "id": "MN046",
+      "name": "T.H.53 - Anderson Road - MP 5.5",
+      "lat": 46.79476,
+      "lon": -92.15696,
+      "elevM": 394.1064,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN080",
+      "name": "I-35 - Thompson Hill - MP 247",
+      "lat": 46.71653,
+      "lon": -92.249,
+      "elevM": 401.1168,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN081",
+      "name": "I-535 - Blatnik Bridge - MP0.5",
+      "lat": 46.74691,
+      "lon": -92.09952,
+      "elevM": 184.0992,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN082",
+      "name": "I-35 - Garfield Ave - MP 255",
+      "lat": 46.77147,
+      "lon": -92.11545,
+      "elevM": 185.0136,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN091",
+      "name": "T.H.53 - Twig - MP 20",
+      "lat": 46.9238,
+      "lon": -92.41302,
+      "elevM": 409.956,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN094",
+      "name": "T.H.210 - Jay Cooke - MP 224.9",
+      "lat": 46.66919,
+      "lon": -92.31818,
+      "elevM": 238.0488,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN095",
+      "name": "I-535 - Blatnik South Abutment",
+      "lat": 46.73457,
+      "lon": -92.0976,
+      "elevM": 184.0992,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "MN171",
+      "name": "U.S.53 - Piedmont Ave - MP 2.7",
+      "lat": 46.77138,
+      "lon": -92.13752,
+      "elevM": 267.9192,
+      "provider": "MesoWest"
+    },
+    {
+      "id": "NDBCDULM5",
+      "name": "9099064 - Duluth, MN",
+      "lat": 46.776,
+      "lon": -92.092,
+      "elevM": 186.001152,
+      "provider": ""
+    },
+    {
+      "id": "NDBCPKBW3",
+      "name": "Pokegama Bay, Lake Superior Reserve, WI",
+      "lat": 46.672,
+      "lon": -92.136,
+      "elevM": 189.000384,
+      "provider": ""
+    },
+    {
+      "id": "PKBW3",
+      "name": "NERRS METEOROLOGICAL SITE LAKE SUPERIOR  POKEGAMA BAY",
+      "lat": 46.67694,
+      "lon": -92.14611,
+      "elevM": 184.0992,
+      "provider": "MARITIME"
+    },
+    {
+      "id": "SCNM5",
+      "name": "ST LOUIS RIVER AT SCANLON",
+      "lat": 46.70333,
+      "lon": -92.41861,
+      "elevM": 334.9752,
+      "provider": "HADS"
+    }
+  ],
+  "iem": [
+    {
+      "id": "DLH",
+      "network": "MN_ASOS",
+      "name": "DULUTH",
+      "lat": 46.84208,
+      "lon": -92.19364
+    },
+    {
+      "id": "DLHM5",
+      "network": "MN_DCP",
+      "name": "Duluth WFO",
+      "lat": 46.8368,
+      "lon": -92.2108
+    },
+    {
+      "id": "DULM5",
+      "network": "MN_DCP",
+      "name": "Duluth  MN - 9099064",
+      "lat": 46.776,
+      "lon": -92.092
+    },
+    {
+      "id": "DYT",
+      "network": "MN_ASOS",
+      "name": "DULUTH (SKY HARB",
+      "lat": 46.72186,
+      "lon": -92.04344
+    },
+    {
+      "id": "MN046",
+      "network": "MN_RWIS",
+      "name": "Anderson Road TH 53 Mile Post 5.5",
+      "lat": 46.7948,
+      "lon": -92.157
+    },
+    {
+      "id": "MN080",
+      "network": "MN_RWIS",
+      "name": "Thompson Hill I-35 Mile Post 248",
+      "lat": 46.7165298462,
+      "lon": -92.2490005493
+    },
+    {
+      "id": "MN081",
+      "network": "MN_RWIS",
+      "name": "Blatnik Bridge",
+      "lat": 46.7469100952,
+      "lon": -92.0995178223
+    },
+    {
+      "id": "MN082",
+      "network": "MN_RWIS",
+      "name": "I-35 and Garfield Avenue",
+      "lat": 46.7718,
+      "lon": -92.115
+    },
+    {
+      "id": "MN091",
+      "network": "MN_RWIS",
+      "name": "Twig MN-53 Mile Post 21",
+      "lat": 46.9240684509,
+      "lon": -92.4130706787
+    },
+    {
+      "id": "MN094",
+      "network": "MN_RWIS",
+      "name": "T.H.210 - Jay Cooke - MP 224",
+      "lat": 46.66919,
+      "lon": -92.31818
+    },
+    {
+      "id": "MN095",
+      "network": "MN_RWIS",
+      "name": "Blatnick Bridge South Abutment",
+      "lat": 46.7341,
+      "lon": -92.0971
+    },
+    {
+      "id": "MN171",
+      "network": "MN_RWIS",
+      "name": "U.S.53 - Piedmont Ave - MP 2.7 ",
+      "lat": 46.7713813782,
+      "lon": -92.1375198364
+    },
+    {
+      "id": "PKBW3",
+      "network": "WI_DCP",
+      "name": "Superior - Pokegama",
+      "lat": 46.6769,
+      "lon": -92.1461
+    },
+    {
+      "id": "SCAM5",
+      "network": "MN_DCP",
+      "name": "ST. LOUIS RIVER DAM AT SCANLON",
+      "lat": 46.7086,
+      "lon": -92.4169
+    },
+    {
+      "id": "SCNM5",
+      "network": "MN_DCP",
+      "name": "St. Louis River  AT Scanlon",
+      "lat": 46.7033,
+      "lon": -92.4186
+    },
+    {
+      "id": "SOSW3",
+      "network": "WI_DCP",
+      "name": "Superior",
+      "lat": 46.6333329998,
+      "lon": -92.0938889999
+    },
+    {
+      "id": "SUCM5",
+      "network": "MN_DCP",
+      "name": "SUCKER RIVER",
+      "lat": 46.9306,
+      "lon": -91.8583
+    },
+    {
+      "id": "SUW",
+      "network": "WI_ASOS",
+      "name": "SUPERIOR",
+      "lat": 46.68972,
+      "lon": -92.09466
+    },
+    {
+      "id": "SWTW3",
+      "network": "WI_COOP",
+      "name": "Superior 2ENE - WWTP",
+      "lat": 46.727,
+      "lon": -92.072
+    },
+    {
+      "id": "WRLM5",
+      "network": "MN_DCP",
+      "name": "WILD RICE LAKE DAM",
+      "lat": 46.9094,
+      "lon": -92.1625
+    }
+  ]
+}
