@@ -116,3 +116,62 @@ export function textColorFor(bg: string | RGB): '#000000' | '#ffffff' {
   const contrastBlack = (L + 0.05) / 0.05;
   return contrastBlack >= contrastWhite ? '#000000' : '#ffffff';
 }
+
+/** WCAG AA contrast for normal-size text. */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+function contrastRatio(a: RGB, b: RGB): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+function rgbToHsl([r, g, b]: RGB): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === rn ? ((gn - bn) / d) % 6 : max === gn ? (bn - rn) / d + 2 : (rn - gn) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const ch = (v: number) => Math.min(255, Math.max(0, Math.round((v + m) * 255)));
+  return [ch(r), ch(g), ch(b)];
+}
+
+/**
+ * A scale colour made fit for text drawn over `background` (the dark water colour of the terrain painter):
+ * lightened, hue and saturation kept, until its WCAG contrast ratio against the background is at least
+ * {@link MIN_TEXT_CONTRAST}. A colour that already passes comes back unchanged.
+ */
+export function legibleTextColor(rgb: RGB, background: RGB, minContrast = MIN_TEXT_CONTRAST): [number, number, number] {
+  const same: [number, number, number] = [rgb[0], rgb[1], rgb[2]];
+  if (contrastRatio(rgb, background) >= minContrast) return same;
+  const [h, s, l0] = rgbToHsl(rgb);
+  const at = (l: number) => hslToRgb(h, s, l);
+  // Contrast rises with HSL lightness, and white always passes against a dark background. Bisect to the smallest lightness that does.
+  let lo = l0;
+  let hi = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (contrastRatio(at(mid), background) >= minContrast) hi = mid;
+    else lo = mid;
+  }
+  // 8-bit rounding can land a hair under the target; step up until it does not.
+  let out = at(hi);
+  for (let l = hi; contrastRatio(out, background) < minContrast && l < 1; ) {
+    l = Math.min(1, l + 0.002);
+    out = at(l);
+  }
+  return out;
+}

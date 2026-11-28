@@ -493,63 +493,65 @@ output {
   align-items: center;
   gap: 5px;
 }
-.legend .chip {
+.legend .value {
   margin: 0;
 }
 
-/* ---- chips (pin labels and legend key) ---------------------------------- */
+/* ---- values (pin labels and legend key) ---------------------------------- */
 
+/* Each station is its temperature alone: bold text in the scale colour (set inline, lightened where it
+   would be dim over water), centred on the ground point. The outline is a layered text-shadow: eight
+   1px offsets plus a soft blur, which draws the same in Safari and Chrome for HTML text.
+   Sizes here match VALUE_FONT_PX and ACTIVE_FONT_PX in src/scene/labelBox.ts. */
 .pin-label {
   pointer-events: none;
 }
-.chip {
+.value {
+  --halo: #060a0d;
   display: inline-block;
-  box-sizing: border-box;
-  min-width: 34px;
-  margin-bottom: 9px;
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  background: var(--chip-bg, #888);
-  color: var(--chip-fg, #000);
-  font: 600 12px/16px var(--font);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-}
-.chip--agency {
-  border-radius: 0;
-  border-color: #fff;
-}
-.chip--citizen {
-  border-radius: 999px;
-}
-.chip--water {
-  border-radius: 6px;
-}
-.chip.is-stale {
-  opacity: 0.55;
-  border-style: dashed;
-}
-.chip--citizen.is-stale,
-.chip--water.is-stale {
-  border-color: var(--chip-fg);
-}
-.chip.is-suspect {
-  background: transparent;
   color: var(--text);
-  border-color: var(--chip-edge, #fff);
-  border-width: 1.5px;
-  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  font: 800 14px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow:
+    -1px -1px 0 var(--halo), 0 -1px 0 var(--halo), 1px -1px 0 var(--halo), -1px 0 0 var(--halo),
+    1px 0 0 var(--halo), -1px 1px 0 var(--halo), 0 1px 0 var(--halo), 1px 1px 0 var(--halo),
+    0 0 4px var(--halo), 0 0 6px var(--halo);
 }
-.chip.is-selected,
-.chip.is-hover {
-  box-shadow: 0 0 0 2px var(--accent);
+/* Agency station: a thin underline in the value's own colour. Delete this one rule to drop the cue. */
+.value--agency {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+.value.is-stale {
+  opacity: 0.55;
+}
+/* A suspect reading is left out of the scale, so it is drawn in the plain text colour. */
+.value.is-suspect {
+  color: var(--text);
+}
+/* Selected and hovered: larger, with an accent outline outside the dark one. */
+.value.is-selected,
+.value.is-hover {
+  font-size: 18px;
+  line-height: 20px;
   position: relative;
   z-index: 2;
+  text-shadow:
+    -1px -1px 0 var(--halo), 0 -1px 0 var(--halo), 1px -1px 0 var(--halo), -1px 0 0 var(--halo),
+    1px 0 0 var(--halo), -1px 1px 0 var(--halo), 0 1px 0 var(--halo), 1px 1px 0 var(--halo),
+    -2px -2px 0 var(--accent), 0 -2px 0 var(--accent), 2px -2px 0 var(--accent), -2px 0 0 var(--accent),
+    2px 0 0 var(--accent), -2px 2px 0 var(--accent), 0 2px 0 var(--accent), 2px 2px 0 var(--accent),
+    0 0 8px var(--accent);
+}
+.value.is-stale.is-selected,
+.value.is-stale.is-hover {
+  opacity: 0.85;
 }
 .pin-ring {
-  width: 22px;
-  height: 22px;
+  width: 44px;
+  height: 44px;
   border: 2px solid var(--accent);
   border-radius: 50%;
   box-shadow: 0 0 6px rgba(92, 200, 255, 0.7);
@@ -780,12 +782,6 @@ output {
     max-height: 52vh;
     border-radius: 14px 14px 10px 10px;
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .chip {
-    transition: box-shadow 0.12s ease;
   }
 }
 

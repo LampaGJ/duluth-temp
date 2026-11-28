@@ -3,12 +3,16 @@ import {
   createColorScale,
   FALLBACK_DOMAIN_C,
   hexToRgb,
+  legibleTextColor,
+  MIN_TEXT_CONTRAST,
   relativeLuminance,
+  type RGB,
   rgbToHex,
   SCALE_STOPS,
   scaleDomain,
   textColorFor,
 } from '../../src/scene/colorScale';
+import { WATER_RGB } from '../../src/scene/shade';
 
 describe('stops', () => {
   it('has the 11 specified stops, cold to hot', () => {
@@ -111,5 +115,72 @@ describe('textColorFor', () => {
     expect(relativeLuminance([0, 0, 0])).toBe(0);
     expect(relativeLuminance([255, 255, 255])).toBeCloseTo(1, 6);
     expect(relativeLuminance([255, 0, 0])).toBeCloseTo(0.2126, 4);
+  });
+});
+
+describe('legibleTextColor', () => {
+  const contrast = (a: RGB, b: RGB) => {
+    const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const hue = ([r, g, b]: RGB) => {
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    if (d === 0) return 0;
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  const hueGap = (a: RGB, b: RGB) => {
+    const d = Math.abs(hue(a) - hue(b));
+    return Math.min(d, 360 - d);
+  };
+
+  it('lifts the darkest blue and the darkest red of the scale to at least 4.5:1 against the water colour', () => {
+    for (const stop of [SCALE_STOPS[0], SCALE_STOPS[10]]) {
+      const rgb = hexToRgb(stop);
+      expect(contrast(rgb, WATER_RGB)).toBeLessThan(MIN_TEXT_CONTRAST); // the test only means something if the input fails
+      const out = legibleTextColor(rgb, WATER_RGB);
+      expect(contrast(out, WATER_RGB)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    }
+  });
+
+  it('gives every stop of the scale, and every colour between them, at least 4.5:1', () => {
+    const scale = createColorScale([-20, 40], 'C');
+    for (let v = scale.min; v <= scale.max; v += 0.5) {
+      const out = legibleTextColor(scale.rgbAtDisplay(v), WATER_RGB);
+      expect(contrast(out, WATER_RGB)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    }
+  });
+
+  it('returns a colour that already passes unchanged', () => {
+    for (const hex of ['#ffffbf', '#e0f3f8', '#abd9e9', '#fee090']) {
+      const rgb = hexToRgb(hex);
+      expect(legibleTextColor(rgb, WATER_RGB)).toEqual(rgb);
+    }
+  });
+
+  it('keeps the hue of the colour it lightens', () => {
+    for (const stop of SCALE_STOPS) {
+      const rgb = hexToRgb(stop);
+      expect(hueGap(legibleTextColor(rgb, WATER_RGB), rgb)).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('is deterministic and returns whole 0..255 channels', () => {
+    const rgb = hexToRgb('#313695');
+    const a = legibleTextColor(rgb, WATER_RGB);
+    expect(legibleTextColor(rgb, WATER_RGB)).toEqual(a);
+    for (const v of a) {
+      expect(Number.isInteger(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(255);
+    }
+  });
+
+  it('only ever lightens', () => {
+    for (const stop of SCALE_STOPS) {
+      const rgb = hexToRgb(stop);
+      expect(relativeLuminance(legibleTextColor(rgb, WATER_RGB))).toBeGreaterThanOrEqual(relativeLuminance(rgb));
+    }
   });
 });

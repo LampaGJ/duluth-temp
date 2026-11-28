@@ -1,7 +1,8 @@
 /** Greedy label declutter. Pure: positions in, the set of labels to keep out. */
 
-export const LABEL_W = 46;
-export const LABEL_H = 22;
+/** Default box: a bare value such as `45\u00b0` at rest. Stations pass their own size (see labelBox.ts); place names are wider. */
+export const LABEL_W = 32;
+export const LABEL_H = 18;
 
 export interface LabelCandidate {
   id: string;
@@ -12,7 +13,7 @@ export interface LabelCandidate {
   rank: number;
   /** Breaks rank ties; lower wins (use the reading's age in minutes). */
   tieBreak: number;
-  /** Box size; defaults to 46 x 22. */
+  /** Box size; defaults to {@link LABEL_W} x {@link LABEL_H}. */
   w?: number;
   h?: number;
   /** False when the anchor is behind the camera or off-screen. */

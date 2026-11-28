@@ -1,34 +1,19 @@
 /**
- * Station pins: a stem, a round head and a label chip for every station that
- * passes the layer filters. Stems and heads are one draw call each; labels are
- * CSS2D elements so they stay crisp and selectable by the declutter pass.
+ * Station values: for every station that passes the layer filters, its temperature as bold text coloured by
+ * the scale, centred on the station's ground point. There is no dot, stem or box. The values are CSS2D
+ * elements, so they stay crisp; the declutter pass decides which are shown, and the same pass's boxes
+ * answer hover and click.
  */
 
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Group,
-  LineBasicMaterial,
-  LineSegments,
-  Points,
-  ShaderMaterial,
-  Vector3,
-} from 'three';
+import { Group, Vector3 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Station } from '../contract';
 import type { TerrainFrame } from '../geo';
 import { formatTemp, type Unit } from '../ui/format';
-import { hexToRgb, textColorFor, type ColorScale } from './colorScale';
+import { hexToRgb, legibleTextColor, rgbToHex, type ColorScale } from './colorScale';
 import { labelRank, type LabelCandidate } from './declutter';
-
-/** Height of every stem above its ground point, km. Not exaggerated. */
-export const STEM_KM = 0.35;
-/** Head dot diameter, CSS px. */
-export const HEAD_PX = 9;
-/** Screen px from a head's centre up to the middle of its label box. */
-export const LABEL_LIFT_PX = 20;
-const WATER_CHIP_BG = '#0e3a55';
-const WATER_CHIP_FG = '#d8f1ff';
+import { ACTIVE_FONT_PX, labelBoxSize, pickLabel, valueLabelText, VALUE_FONT_PX, type PickBox, type ValueSpec } from './labelBox';
+import { WATER_RGB } from './shade';
 
 export interface ScreenPoint {
   x: number;
@@ -43,120 +28,68 @@ interface Entry {
   groundKm: number;
   x: number;
   z: number;
-  head: Vector3;
+  /** The station's ground point in world space; the value is centred on it. */
+  anchor: Vector3;
   label: CSS2DObject;
-  chip: HTMLElement;
+  value: HTMLElement;
+  /** The text on screen, kept for sizing the label box. */
+  text: string;
+  /** True while the declutter pass keeps this value on screen; only a shown value can be hit. */
+  shown: boolean;
   ageMin: number;
 }
 
-const HEAD_VERT = /* glsl */ `
-  attribute vec3 aColor;
-  attribute float aKind;
-  uniform float uSize;
-  varying vec3 vColor;
-  varying float vKind;
-  void main() {
-    vColor = aColor;
-    vKind = aKind;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize;
-  }
-`;
-
-// Colours are written to the attribute as plain sRGB 0..1 and output untouched.
-const HEAD_FRAG = /* glsl */ `
-  varying vec3 vColor;
-  varying float vKind;
-  void main() {
-    vec2 p = gl_PointCoord * 2.0 - 1.0;
-    vec3 fill = vColor;
-    float edge;
-    if (vKind > 0.5) {
-      float d = abs(p.x) + abs(p.y);
-      if (d > 1.0) discard;
-      fill = vec3(0.3608, 0.7843, 1.0);
-      edge = smoothstep(0.66, 0.78, d);
-    } else {
-      float d = length(p);
-      if (d > 1.0) discard;
-      edge = smoothstep(0.68, 0.8, d);
-    }
-    gl_FragColor = vec4(mix(fill, vec3(1.0), edge), 1.0);
-  }
-`;
-
-export interface ChipSpec {
-  variant: 'agency' | 'citizen' | 'water';
-  /** The temperature text, e.g. `38\u00b0`. The chip adds the `\u2248` prefix or `?` suffix itself. */
-  text: string;
+export interface ValueLabelSpec extends ValueSpec {
   /** The scale colour for this temperature. */
   scaleHex: string;
   stale?: boolean;
-  suspect?: boolean;
 }
 
-/** One label chip. Styling lives in style.css (`.chip`); also used by the legend key. */
-export function makeChip(spec: ChipSpec): HTMLElement {
-  const chip = document.createElement('div');
-  chip.className = `chip chip--${spec.variant}`;
-  if (spec.variant === 'water') {
-    chip.textContent = `\u2248 ${spec.text}`;
-    chip.style.setProperty('--chip-bg', WATER_CHIP_BG);
-    chip.style.setProperty('--chip-fg', WATER_CHIP_FG);
-  } else if (spec.suspect) {
-    chip.textContent = `${spec.text}?`;
-    chip.classList.add('is-suspect');
-    chip.style.setProperty('--chip-bg', 'transparent');
-    chip.style.setProperty('--chip-fg', '#e6edf2');
-    chip.style.setProperty('--chip-edge', spec.scaleHex);
-  } else {
-    chip.textContent = spec.text;
-    chip.style.setProperty('--chip-bg', spec.scaleHex);
-    chip.style.setProperty('--chip-fg', textColorFor(spec.scaleHex));
-  }
-  if (spec.stale) chip.classList.add('is-stale');
-  return chip;
+/** The scale colour made legible over the dark water colour (see {@link legibleTextColor}). */
+export function legibleHex(scaleHex: string): string {
+  return rgbToHex(legibleTextColor(hexToRgb(scaleHex), WATER_RGB));
 }
 
-function buildChip(station: Station, scale: ColorScale, unit: Unit): { wrapper: HTMLElement; chip: HTMLElement } {
+/**
+ * One value label. Styling lives in style.css (`.value`); the legend key uses this too, so the key cannot
+ * drift from the map. A suspect reading is left out of the scale, so it keeps the plain text colour.
+ */
+export function makeValueLabel(spec: ValueLabelSpec): HTMLElement {
+  const value = document.createElement('div');
+  value.className = `value value--${spec.variant}`;
+  value.textContent = valueLabelText(spec);
+  if (spec.suspect && spec.variant !== 'water') value.classList.add('is-suspect');
+  else value.style.color = legibleHex(spec.scaleHex);
+  if (spec.stale) value.classList.add('is-stale');
+  return value;
+}
+
+function buildValue(station: Station, scale: ColorScale, unit: Unit): { wrapper: HTMLElement; value: HTMLElement; text: string } {
   const h = station.headline;
-  const chip = makeChip({
+  const spec: ValueLabelSpec = {
     variant: h.kind === 'water' ? 'water' : station.operator === 'citizen' ? 'citizen' : 'agency',
     text: formatTemp(h.tempC, unit, 0),
     scaleHex: scale.hexAtC(h.tempC),
     stale: station.stale,
     suspect: station.suspect,
-  });
+  };
+  const value = makeValueLabel(spec);
   const wrapper = document.createElement('div');
   wrapper.className = 'pin-label';
-  wrapper.appendChild(chip);
-  return { wrapper, chip };
+  wrapper.appendChild(value);
+  return { wrapper, value, text: valueLabelText(spec) };
 }
 
 export class PinLayer {
   readonly group = new Group();
   private entries: Entry[] = [];
   private byKey = new Map<string, Entry>();
-  private stems: LineSegments | null = null;
-  private heads: Points | null = null;
-  private readonly stemMaterial = new LineBasicMaterial({ color: '#cfd8de', transparent: true, opacity: 0.6 });
-  private readonly headMaterial: ShaderMaterial;
   private readonly ring: CSS2DObject;
   private exaggeration = 2.5;
   private selectedKey: string | null = null;
   private hoveredKey: string | null = null;
 
-  constructor(
-    private readonly frame: TerrainFrame,
-    pixelRatio: number,
-  ) {
-    this.headMaterial = new ShaderMaterial({
-      uniforms: { uSize: { value: HEAD_PX * pixelRatio } },
-      vertexShader: HEAD_VERT,
-      fragmentShader: HEAD_FRAG,
-      transparent: true,
-      depthWrite: false,
-    });
+  constructor(private readonly frame: TerrainFrame) {
     const ringEl = document.createElement('div');
     ringEl.className = 'pin-ring';
     this.ring = new CSS2DObject(ringEl);
@@ -164,11 +97,7 @@ export class PinLayer {
     this.group.add(this.ring);
   }
 
-  setPixelRatio(pixelRatio: number): void {
-    (this.headMaterial.uniforms.uSize as { value: number }).value = HEAD_PX * pixelRatio;
-  }
-
-  /** Rebuild the pins for these stations. Returns the stations that fall outside the baked terrain. */
+  /** Rebuild the values for these stations. Returns the stations that fall outside the baked terrain. */
   setData(stations: readonly Station[], scale: ColorScale, unit: Unit, now: Date): Station[] {
     for (const e of this.entries) this.group.remove(e.label);
     this.entries = [];
@@ -181,9 +110,9 @@ export class PinLayer {
         continue;
       }
       const w = this.frame.lonLatToWorld(station.lon, station.lat);
-      const { wrapper, chip } = buildChip(station, scale, unit);
+      const { wrapper, value, text } = buildValue(station, scale, unit);
       const label = new CSS2DObject(wrapper);
-      label.center.set(0.5, 1);
+      label.center.set(0.5, 0.5);
       this.group.add(label);
       const observed = Date.parse(station.headline.observedAt);
       const entry: Entry = {
@@ -191,72 +120,28 @@ export class PinLayer {
         groundKm: elev / 1000,
         x: w.x,
         z: w.z,
-        head: new Vector3(),
+        anchor: new Vector3(),
         label,
-        chip,
+        value,
+        text,
+        shown: true,
         ageMin: Number.isNaN(observed) ? Infinity : (now.getTime() - observed) / 60_000,
       };
       this.entries.push(entry);
       this.byKey.set(station.key, entry);
     }
-    this.rebuildGeometry(scale);
+    this.layout();
     this.applyFlags();
     return unplaced;
   }
 
-  private rebuildGeometry(scale: ColorScale): void {
-    if (this.stems) {
-      this.group.remove(this.stems);
-      this.stems.geometry.dispose();
-    }
-    if (this.heads) {
-      this.group.remove(this.heads);
-      this.heads.geometry.dispose();
-    }
-    const n = this.entries.length;
-    const stemPos = new Float32Array(n * 6);
-    const headPos = new Float32Array(n * 3);
-    const headColor = new Float32Array(n * 3);
-    const headKind = new Float32Array(n);
-    this.entries.forEach((e, i) => {
-      const [r, g, b] = hexToRgb(scale.hexAtC(e.station.headline.tempC));
-      headColor[i * 3] = r / 255;
-      headColor[i * 3 + 1] = g / 255;
-      headColor[i * 3 + 2] = b / 255;
-      headKind[i] = e.station.headline.kind === 'water' ? 1 : 0;
-    });
-    const stemGeo = new BufferGeometry();
-    stemGeo.setAttribute('position', new BufferAttribute(stemPos, 3));
-    const headGeo = new BufferGeometry();
-    headGeo.setAttribute('position', new BufferAttribute(headPos, 3));
-    headGeo.setAttribute('aColor', new BufferAttribute(headColor, 3));
-    headGeo.setAttribute('aKind', new BufferAttribute(headKind, 1));
-    this.stems = new LineSegments(stemGeo, this.stemMaterial);
-    this.heads = new Points(headGeo, this.headMaterial);
-    // Positions change with the exaggeration slider; skip bounding-sphere upkeep for ~125 items.
-    this.stems.frustumCulled = false;
-    this.heads.frustumCulled = false;
-    this.heads.renderOrder = 2;
-    this.group.add(this.stems, this.heads);
-    this.layout();
-  }
-
-  /** Recompute every pin position for the current exaggeration. */
+  /** Recompute every anchor for the current exaggeration. */
   private layout(): void {
-    if (!this.stems || !this.heads) return;
-    const stemPos = (this.stems.geometry.getAttribute('position') as BufferAttribute).array as Float32Array;
-    const headPos = (this.heads.geometry.getAttribute('position') as BufferAttribute).array as Float32Array;
-    this.entries.forEach((e, i) => {
-      // A hair above the surface so the stem does not z-fight with the terrain.
-      const groundY = e.groundKm * this.exaggeration + 0.004;
-      const headY = groundY + STEM_KM;
-      stemPos.set([e.x, groundY, e.z, e.x, headY, e.z], i * 6);
-      headPos.set([e.x, headY, e.z], i * 3);
-      e.head.set(e.x, headY, e.z);
-      e.label.position.copy(e.head);
-    });
-    (this.stems.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    (this.heads.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
+    for (const e of this.entries) {
+      // A hair above the surface so the ground point does not z-fight with the terrain.
+      e.anchor.set(e.x, e.groundKm * this.exaggeration + 0.004, e.z);
+      e.label.position.copy(e.anchor);
+    }
     this.updateRing();
   }
 
@@ -278,30 +163,39 @@ export class PinLayer {
 
   private applyFlags(): void {
     for (const e of this.entries) {
-      e.chip.classList.toggle('is-selected', e.station.key === this.selectedKey);
-      e.chip.classList.toggle('is-hover', e.station.key === this.hoveredKey);
+      e.value.classList.toggle('is-selected', e.station.key === this.selectedKey);
+      e.value.classList.toggle('is-hover', e.station.key === this.hoveredKey);
     }
   }
 
   private updateRing(): void {
     const e = this.selectedKey ? this.byKey.get(this.selectedKey) : undefined;
     this.ring.visible = !!e;
-    if (e) this.ring.position.copy(e.head);
+    if (e) this.ring.position.copy(e.anchor);
   }
 
   has(key: string): boolean {
     return this.byKey.has(key);
   }
 
-  /** Label candidates for the declutter pass, anchored above each head. */
+  /** The text box a value takes on screen: larger while selected or hovered. */
+  private boxOf(e: Entry): { w: number; h: number } {
+    const active = e.station.key === this.selectedKey || e.station.key === this.hoveredKey;
+    return labelBoxSize(e.text, active ? ACTIVE_FONT_PX : VALUE_FONT_PX);
+  }
+
+  /** Label candidates for the declutter pass, centred on each station's ground point. */
   candidates(project: Projector): LabelCandidate[] {
     return this.entries.map((e) => {
-      const p = project(e.head);
+      const p = project(e.anchor);
       const key = e.station.key;
+      const { w, h } = this.boxOf(e);
       return {
         id: key,
         x: p.x,
-        y: p.y - LABEL_LIFT_PX,
+        y: p.y,
+        w,
+        h,
         rank: labelRank(e.station, key === this.selectedKey, key === this.hoveredKey),
         tieBreak: e.ageMin,
         onScreen: p.onScreen,
@@ -310,23 +204,23 @@ export class PinLayer {
   }
 
   applyKept(kept: ReadonlySet<string>): void {
-    for (const e of this.entries) e.label.visible = kept.has(e.station.key);
+    for (const e of this.entries) {
+      e.shown = kept.has(e.station.key);
+      e.label.visible = e.shown;
+    }
   }
 
-  /** The head nearest to a screen point, if one lies within `maxPx`. */
-  nearestHead(project: Projector, sx: number, sy: number, maxPx: number): string | null {
-    let best: string | null = null;
-    let bestD = maxPx;
+  /** The shown value under a screen point, if any. A value the declutter pass hid cannot be hit. */
+  pick(project: Projector, sx: number, sy: number): string | null {
+    const boxes: PickBox[] = [];
     for (const e of this.entries) {
-      const p = project(e.head);
+      if (!e.shown) continue;
+      const p = project(e.anchor);
       if (!p.onScreen) continue;
-      const d = Math.hypot(p.x - sx, p.y - sy);
-      if (d <= bestD) {
-        bestD = d;
-        best = e.station.key;
-      }
+      const { w, h } = this.boxOf(e);
+      boxes.push({ id: e.station.key, x: p.x, y: p.y, w, h });
     }
-    return best;
+    return pickLabel(boxes, sx, sy);
   }
 
   get count(): number {
@@ -336,10 +230,6 @@ export class PinLayer {
   dispose(): void {
     for (const e of this.entries) this.group.remove(e.label);
     this.group.remove(this.ring);
-    this.stems?.geometry.dispose();
-    this.heads?.geometry.dispose();
-    this.stemMaterial.dispose();
-    this.headMaterial.dispose();
     this.entries = [];
     this.byKey.clear();
   }

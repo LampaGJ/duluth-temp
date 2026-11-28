@@ -41,7 +41,6 @@ const SKIRT_COLOR = '#151c22';
 const START_DISTANCE_KM = 40;
 const START_BEARING_DEG = 125;
 const START_ELEVATION_DEG = 32;
-const HOVER_RADIUS_PX = 14;
 const CLICK_SLOP_PX = 5;
 const LABEL_PASS_MS = 150;
 /** Far enough to see the whole disc (diameter about 140 km) from the farthest zoom-out. */
@@ -161,7 +160,7 @@ export class MapScene {
     this.terrainGroup.scale.y = this.exaggeration;
     this.scene.add(this.terrainGroup);
 
-    this.pins = new PinLayer(frame, dpr);
+    this.pins = new PinLayer(frame);
     this.places = new PlaceLayer(frame, this.exaggeration);
     this.scene.add(this.pins.group, this.places.group);
 
@@ -457,7 +456,7 @@ export class MapScene {
     if (ev.buttons !== 0) return; // dragging the camera
     const p = this.localPoint(ev);
     this.camera.updateMatrixWorld();
-    this.setHovered(this.pins.nearestHead(this.project, p.x, p.y, HOVER_RADIUS_PX));
+    this.setHovered(this.pins.pick(this.project, p.x, p.y));
   };
 
   private onPointerLeave = (): void => {
@@ -475,7 +474,7 @@ export class MapScene {
     const p = this.localPoint(ev);
     if (Math.hypot(p.x - down.x, p.y - down.y) >= CLICK_SLOP_PX) return;
     this.camera.updateMatrixWorld();
-    const key = this.pins.nearestHead(this.project, p.x, p.y, HOVER_RADIUS_PX);
+    const key = this.pins.pick(this.project, p.x, p.y);
     if (key) {
       this.handlers.onSelectStation(key);
       return;

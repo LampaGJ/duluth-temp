@@ -10,8 +10,8 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 
 - The terrain of greater Duluth and Superior, WI, in 3D. Drag to orbit, scroll to zoom.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
-- One pin per station, with a label coloured by temperature (blue for cold, red for hot). Square-cornered labels are agency stations, pill-shaped labels are privately owned citizen stations, and `≈` marks a water temperature.
-- Click a pin for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
+- One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
+- Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
 - One slim bar at the top with the temperature range, a refresh button and a menu button. The menu holds the colour legend, the controls, the Sources list and a table of every reading, for people who would rather read than orbit.
 

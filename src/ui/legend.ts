@@ -1,5 +1,5 @@
 import { STALE_AFTER_MIN, SUSPECT_DELTA_C } from '../contract';
-import { makeChip } from '../scene/pins';
+import { makeValueLabel } from '../scene/pins';
 import { append, byId, clear, el } from './dom';
 import { formatClock } from './format';
 import { icon } from './icons';
@@ -7,7 +7,7 @@ import { scaleFor, type AppState, type AppStore } from './state';
 
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** The colour ramp and the chip-style key. */
+/** The colour ramp and the key to the value styles on the map. */
 export function bindLegend(store: AppStore): void {
   const root = byId('legend');
 
@@ -37,15 +37,15 @@ export function bindLegend(store: AppStore): void {
     }
 
     const sample = scale.hexAtDisplay(mid);
-    const item = (chip: HTMLElement, text: string) => el('span', { class: 'key-item' }, chip, text);
+    const item = (mark: HTMLElement, text: string) => el('span', { class: 'key-item' }, mark, text);
     const key = el(
       'div',
       { class: 'key' },
-      item(makeChip({ variant: 'agency', text: '38°', scaleHex: sample }), 'square = agency'),
-      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample }), 'round = citizen'),
-      item(makeChip({ variant: 'water', text: '38°', scaleHex: sample }), '\u2248 = water'),
-      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample, stale: true }), `dimmed = older than ${STALE_AFTER_MIN} min`),
-      item(makeChip({ variant: 'citizen', text: '38°', scaleHex: sample, suspect: true }), `? = differs from neighbours by over ${SUSPECT_DELTA_C} °C`),
+      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample }), 'plain = citizen'),
+      item(makeValueLabel({ variant: 'agency', text: '38°', scaleHex: sample }), 'underlined = agency'),
+      item(makeValueLabel({ variant: 'water', text: '38°', scaleHex: sample }), '\u2248 = water'),
+      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, stale: true }), `dimmed = older than ${STALE_AFTER_MIN} min`),
+      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, suspect: true }), `? = differs from neighbours by over ${SUSPECT_DELTA_C} °C`),
     );
 
     clear(root);

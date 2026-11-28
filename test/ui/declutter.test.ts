@@ -11,9 +11,9 @@ const c = (id: string, x: number, y: number, rank: number, tieBreak = 0, extra: 
 });
 
 describe('declutter', () => {
-  it('uses 46 x 22 px boxes', () => {
-    expect(LABEL_W).toBe(46);
-    expect(LABEL_H).toBe(22);
+  it('defaults to a 32 x 18 px box, the size of a bare value such as 45\u00b0', () => {
+    expect(LABEL_W).toBe(32);
+    expect(LABEL_H).toBe(18);
   });
 
   it('keeps everything that does not overlap', () => {

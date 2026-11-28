@@ -13,8 +13,8 @@ Duluth sits on a steep hill beside Lake Superior. The ground climbs about 250 me
 ## What you can do
 
 - **Look at the land in 3D.** Drag to turn the map. Scroll to zoom in and out.
-- **See every station at once.** Each station is a pin placed at its GPS position. GPS stands for Global Positioning System, the satellite system that gives a latitude and longitude. A pin is a short stem topped by a dot and a temperature label. The label colour follows the temperature, from blue for cold to red for hot, except water labels, which are always dark blue.
-- **Tell the kinds of station apart.** A square-cornered label marks a station run by a government agency. A pill-shaped label marks a privately owned station, such as a weather kit in someone's backyard. A label that starts with a wave-like mark (`≈`) shows a water temperature, not an air temperature.
+- **See every station at once.** Each station is a pin placed at its GPS position. GPS stands for Global Positioning System, the satellite system that gives a latitude and longitude. A pin here is simply the temperature itself, printed in bold at that position. Its colour follows the temperature, from blue for cold to red for hot. Where pins would overlap, some hide until you zoom in; the table still lists every reading.
+- **Tell the kinds of station apart.** An underlined value marks a station run by a government agency. A plain value marks a privately owned station, such as a weather kit in someone's backyard. A value that starts with a wave-like mark (`≈`) shows a water temperature, not an air temperature.
 - **Read the details.** Click a pin to open a card. It shows the reading, when it was taken, the GPS coordinates, the station's height above sea level as its source reports it, the height of the ground on the page's own map, and a link back to the place the number came from.
 - **Ask about a spot with no station.** Click bare ground. The page asks a weather model for an estimate at that exact point. It shows the three nearest real measurements next to it, so you can compare.
 - **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius. It remembers your choice in your own browser.
@@ -37,7 +37,7 @@ You now have two real measurements and one labelled guess, each with its positio
 ## How the page treats the numbers
 
 - **Old readings fade.** A label whose reading is older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
-- **Odd readings are flagged, not hidden.** The page compares each station with up to five fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its label gets a `?` and an outline. It stays on the map but does not affect the colour scale or the low and high figures.
+- **Odd readings are flagged, not hidden.** The page compares each station with up to five fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its value gets a `?` and loses its colour. It stays on the map but does not affect the colour scale or the low and high figures.
 - **One station, one pin.** If two feeds report the same physical station, the page shows one pin that lists both readings.
 - **Failures are visible.** A feed that is down says so in the Sources list. It never looks like a feed that found nothing.
 
