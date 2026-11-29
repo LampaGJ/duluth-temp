@@ -100,6 +100,12 @@ describe('every kind is an area for the place phrase and the table', () => {
     expect(placePhrase(at(10, 10), hoods)).toBe('in Duluth Heights');
     expect(toQuantisedPx(GRID, at(10, 10).lon, at(10, 10).lat).xQ).toBe(10 * Q);
   });
+  it('reads naturally for a district with "in the" and for a hill or a point with "on"', () => {
+    const craft = { neighborhoods: [OFFICIAL, { ...UNOFFICIAL, label: 'Craft District', prep: 'in the' as const }, TOWN], grid: GRID };
+    expect(placePhrase(at(50, 50), craft)).toBe('in the Craft District');
+    const point = { neighborhoods: [OFFICIAL, { ...UNOFFICIAL, label: "Rice's Point", prep: 'on' as const }, TOWN], grid: GRID };
+    expect(placePhrase(at(50, 50), point)).toBe("on Rice's Point");
+  });
   it('lists the kinds in groups, official first, each by name, and says which kind a row is', () => {
     const rows = hoodTableRows(LIST, [], 'C');
     expect(rows.map((r) => [r.kind, r.name])).toEqual([

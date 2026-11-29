@@ -37,9 +37,11 @@ describe('baked areas', () => {
     expect(label('Lincoln Park')).toBe('Lincoln Park');
   });
 
-  it('adds the three unofficial areas and the towns, with ids that cannot meet', () => {
-    expect(ofKind('unofficial').map((n) => n.label).sort()).toEqual(['Airport', 'Canal Park', 'Miller Hill']);
-    expect(ofKind('unofficial').map((n) => n.id).sort()).toEqual([1001, 1002, 1003]);
+  it('adds the 15 unofficial areas (the airport and 14 districts) and the towns, with ids that cannot meet', () => {
+    expect(ofKind('unofficial').map((n) => n.label).sort()).toEqual(
+      ['Airpark', 'Airport', 'Canal Park', 'Craft District', 'Fremont and Indian Point', 'Goat Hill', 'HART District', 'Harbor Highlands', 'Medical District', 'Miller Creek', 'Miller Hill', 'Observation Hill', 'Parkwood', "Rice's Point", 'RiverWest'].sort(),
+    );
+    expect(ofKind('unofficial').map((n) => n.id).sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, i) => 1001 + i));
     const towns = ofKind('town');
     expect(towns.length).toBeGreaterThanOrEqual(15);
     expect(towns.filter((n) => n.id < 1_000_000).map((n) => n.name)).toEqual([]); // a Census GEOID has 7 to 10 digits
@@ -108,7 +110,7 @@ describe('baked areas', () => {
       }
     }
     expect(data.counts).toMatchObject({ neighborhoods: data.neighborhoods.length, polygons, rings, points });
-    expect(data.counts.byKind).toEqual({ unofficial: 3, official: 31, 'town-neighborhood': 9, town: ofKind('town').length });
+    expect(data.counts.byKind).toEqual({ unofficial: 15, official: 31, 'town-neighborhood': 9, town: ofKind('town').length });
   });
 
   it('records each source with its pinned input hashes, the credit and the licence', () => {
@@ -118,8 +120,10 @@ describe('baked areas', () => {
     expect(named('airport')).toMatchObject({ kind: 'unofficial', credit: 'OpenStreetMap contributors', licence: 'ODbL' });
     expect(named('towns')).toMatchObject({ kind: 'town', credit: 'US Census Bureau TIGERweb', licence: 'public domain' });
     expect(named('towns')?.inputs).toHaveLength(3);
-    expect(named('authored')).toMatchObject({ kind: 'unofficial', author: 'claude-sonnet-5-5 (2026-11-29)', capturedOn: '2026-11-29' });
-    expect(named('authored')?.credit).toBe('Area outlines for Miller Hill and Canal Park drawn for this map');
+    expect(named('districts')).toMatchObject({ kind: 'unofficial', author: 'claude-opus-5-5 (2026-11-29)', capturedOn: '2026-11-29' });
+    expect(named('districts')?.credit).toBe('District outlines drawn for this map between street intersections taken from OpenStreetMap (OpenStreetMap contributors, ODbL)');
+    expect(named('districts')?.inputs.map((i) => i.file)).toEqual(['data/authored/areas-v2.json', 'data/raw/areas-streets-osm.json']);
+    expect(named('authored')).toBeUndefined(); // data/authored/areas-v1.geojson is no longer read
   });
 
   it('was baked from the pinned raw files and the authored file, by the committed scripts (staleness gate)', () => {
@@ -173,6 +177,8 @@ describe('files added under data/', () => {
     'data/raw/areas-towns-cousub.geojson',
     'data/raw/areas-superior-neighborhoods.geojson',
     'data/authored/areas-v1.geojson',
+    'data/authored/areas-v2.json',
+    'data/raw/areas-streets-osm.json',
   ];
   it('carry no email address, account name or edit record', () => {
     const forbidden = /@|_user|created_|edited|uid|changeset|timestamp/;

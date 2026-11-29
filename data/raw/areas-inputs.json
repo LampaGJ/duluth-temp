@@ -62,6 +62,25 @@
       "features": 9,
       "credit": "City of Superior and Douglas County, Wisconsin GIS",
       "licence": "none published"
+    },
+    {
+      "file": "data/raw/areas-streets-osm.json",
+      "description": "OpenStreetMap named highway ways used by the district outlines of data/authored/areas-v2.json, via Overpass (id, name and highway tags, geometry)",
+      "server": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:120];\nway[\"highway\"][\"name\"~\"^(Airport Road|Berkeley Road|Burning Tree Road|Decker Road|East 10th Street|East 13th Street|East 2nd Street|East 4th Street|East Central Entrance|East Harbor Highlands Drive|East Superior Street|Front Street|Garfield Avenue|Grand Avenue|Haines Road|Hanford Avenue|Harbor Drive|Joshua Avenue|Krueger Road|Mall Drive|Mall Entrance|Maple Grove Road|Mesaba Avenue|Miller Trunk Highway|Morris Thomas Road|North 10th Avenue East|North 10th Avenue West|North 12th Avenue West|North 14th Avenue West|North 22nd Avenue West|North 4th Avenue East|North Lake Avenue|North Robin Avenue|Palisade Drive|Piedmont Avenue|Railroad Street|Red Rock Trail|Redruth Street|Rice Lake Road|Riverside Drive|Riverwest Drive|Silver Fox Circle|South 3rd Avenue East|South 63rd Avenue West|South 64th Avenue West|South 75th Avenue West|South Lake Avenue|South Robin Avenue|Sundby Road|Swan Lake Road|Trinity Road|Walnut Street|West 10th Street|West 12th Street|West 1st Street|West 2nd Street|West 4th Street|West 5th Street|West 7th Street|West Arrowhead Road|West Central Entrance|West Michigan Street|West Morgan Street|West Page Street|West Railroad Street|West Skyline Parkway|West Superior Street|Yosemite Avenue)$\"](46.7,-92.215,46.845,-92.08);\nout tags geom;\n",
+      "box": {
+        "west": -92.215,
+        "east": -92.08,
+        "south": 46.7,
+        "north": 46.845
+      },
+      "databaseSnapshot": "2026-11-29T19:59:21Z",
+      "capturedOn": "2026-11-29",
+      "bytes": 292170,
+      "sha256": "9152feeb3e1ac1cad4f397af08600aa70adcef20157b1329609a2862da642071",
+      "features": 649,
+      "credit": "OpenStreetMap contributors",
+      "licence": "ODbL"
     }
   ]
 }

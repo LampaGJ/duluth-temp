@@ -3,7 +3,10 @@
 //   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-inputs.json),
 //           the pinned area captures data/raw/areas-airport-osm.json and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/areas-inputs.json),
 //           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/areas-inputs.json),
-//           the authored outlines data/authored/areas-v1.geojson (Miller Hill, Canal Park; its sha256 goes into the output header),
+//           the authored district definition data/authored/areas-v2.json (14 districts, Canal Park and Miller Hill among them, each a ring of street
+//           intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is
+//           resolved against (sha256 checked against data/raw/areas-inputs.json). data/authored/areas-v1.geojson, the earlier traced outlines of Miller
+//           Hill and Canal Park, stays in the repository unedited and is no longer read,
 //           public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water)
 //   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each)
 //   effect: reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are
@@ -15,7 +18,7 @@
 //   node scripts/build-neighborhoods.mjs
 //
 // KINDS AND PRECEDENCE. Every area has a `kind`: `official` (the City's 31 neighborhoods), `unofficial` (inside Duluth, drawn over the official polygon
-// under it: the airport, Miller Hill, Canal Park), `town-neighborhood` (a neighborhood of a town outside Duluth: the 9 of Superior, WI, which replace the single
+// under it: the airport and the 14 districts of data/authored/areas-v2.json), `town-neighborhood` (a neighborhood of a town outside Duluth: the 9 of Superior, WI, which replace the single
 // Superior area) or `town` (outside Duluth: a place or a township from the Census). KIND_PRECEDENCE below is the ONE place
 // the order is defined: a point belongs to the area of the lowest rank that holds it (rank = the index of its kind), so a more specific area wins over the
 // area it sits in. The page reads the rank from each area and never knows the order itself. A new kind is added to KIND_PRECEDENCE before the kind it
@@ -48,7 +51,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { clipRingToRect, landRemainder, parseAirportFile, parseAuthoredAreas, parseSuperiorNeighborhoods, parseTigerAreas, poleExcluding, ringWithinRing, superiorNeighborhoodLabel } from './lib/areas.mjs';
+import { clipRingToRect, landRemainder, parseAirportFile, parseSuperiorNeighborhoods, parseTigerAreas, poleExcluding, ringWithinRing, superiorNeighborhoodLabel } from './lib/areas.mjs';
+import { overlapAreaKm2, parseDistrictDefinition, parseStreetFile, resolveRing, ringSelfIntersects } from './lib/districts.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import {
@@ -83,12 +87,34 @@ const rankOfKind = (kind) => {
   return rank;
 };
 
-/** The ids of the unofficial areas, by the key the source gives them. A new unofficial area needs an id here (the bake stops without one). */
+/**
+ * The ids of the unofficial areas, by the key the source gives them. A new unofficial area needs an id here (the bake stops without one).
+ * Fixed and never reused: 1001 to 1003 are the first three; 1004 and up are the districts added with data/authored/areas-v2.json, in the
+ * order the maintainer's request listed them. A new district takes the next free number at the end.
+ */
 const UNOFFICIAL_IDS = new Map([
   ['airport', 1001],
   ['canal-park', 1002],
   ['miller-hill', 1003],
+  ['craft-district', 1004],
+  ['hart-district', 1005],
+  ['medical-district', 1006],
+  ['goat-hill', 1007],
+  ['observation-hill', 1008],
+  ['rices-point', 1009],
+  ['miller-creek', 1010],
+  ['parkwood', 1011],
+  ['harbor-highlands', 1012],
+  ['airpark', 1013],
+  ['fremont-indian-point', 1014],
+  ['riverwest', 1015],
 ]);
+/** A `cross` vertex whose two streets come within this many metres counts as their meeting (a shared node, or a way that stops short). */
+const CROSS_SNAP_M = 15;
+/** Two unofficial areas may share more than this much ground only by mistake: the bake stops. Neighbours that share an edge share none. */
+const SLIVER_KM2 = 0.005;
+/** Sampling step of that overlap measure, in pixels of the grid (about 13 m). */
+const OVERLAP_STEP_PX = 0.25;
 /** A neighborhood of a town takes the id 2000 plus its source OBJECTID (1 to 999): above the unofficial ids (1001 and up) and below every Census GEOID (7 digits or more). */
 const TOWN_NEIGHBORHOOD_ID_BASE = 2000;
 /** The town whose neighborhoods the City of Superior's layer gives; its single area gives way (see `replaces` below). */
@@ -104,9 +130,13 @@ const WATER_ABOVE_M = 0.6;
 /** Sampling step of the remainder measure, in pixels of the grid (about 13 m). */
 const REMAINDER_STEP_PX = 0.25;
 
-/** The authored file in use. It is never edited: a change is a new version file, and this name moves to it. */
-const AUTHORED_FILE = 'data/authored/areas-v1.geojson';
-const AUTHORED_CREDIT = 'Area outlines for Miller Hill and Canal Park drawn for this map';
+/**
+ * The authored district definition in use. It is never edited: a change is a new version file, and this name moves to it.
+ * data/authored/areas-v1.geojson (Miller Hill and Canal Park traced by eye) stays in the repository unedited and is no longer read.
+ */
+const AUTHORED_FILE = 'data/authored/areas-v2.json';
+const STREET_FILE = 'data/raw/areas-streets-osm.json';
+const AUTHORED_CREDIT = 'District outlines drawn for this map between street intersections taken from OpenStreetMap';
 
 /** Display names that differ from the City's `NAME`; every other name is shown as it is. */
 const LABELS = new Map([
@@ -159,15 +189,36 @@ function airportSource() {
   return { source, drafts };
 }
 
-function authoredSource() {
+/**
+ * The districts: each outline is a ring of street intersections (and a few explicit points on shores and lot edges) from the authored
+ * definition, resolved against the pinned OpenStreetMap street capture (scripts/lib/districts.mjs). A pair of streets that does not meet
+ * within CROSS_SNAP_M stops the bake, naming the district and the pair; so does a ring that crosses itself (checked in pixels below).
+ */
+function districtSource() {
   const bytes = readFileSync(here(AUTHORED_FILE));
-  const data = parseAuthoredAreas(bytes.toString('utf8'));
-  const drafts = data.features.map((f) => {
-    const id = UNOFFICIAL_IDS.get(f.properties.key);
-    if (id === undefined) throw new Error(`authored area ${f.properties.key} has no id in UNOFFICIAL_IDS`);
-    return { id, name: f.properties.name, label: f.properties.name, kind: 'unofficial', prep: 'in', geoPolys: [f.geometry.coordinates] };
+  const data = parseDistrictDefinition(bytes.toString('utf8'));
+  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const entry = manifest.files.find((e) => e.file === STREET_FILE);
+  if (!entry) throw new Error(`data/raw/areas-inputs.json has no entry for ${STREET_FILE}`);
+  const ways = parseStreetFile(pinned(entry.file, entry).toString('utf8')).elements;
+  const drafts = data.districts.map((d) => {
+    const id = UNOFFICIAL_IDS.get(d.key);
+    if (id === undefined) throw new Error(`district ${d.key} has no id in UNOFFICIAL_IDS`);
+    const ring = resolveRing(d, ways, CROSS_SNAP_M);
+    return { id, name: d.label, label: d.label, kind: 'unofficial', prep: d.prep, geoPolys: [[[...ring, ring[0]]]] };
   });
-  const source = { name: 'authored', kind: 'unofficial', inputs: [{ file: AUTHORED_FILE, sha256: sha256(bytes) }], capturedOn: data.date, credit: AUTHORED_CREDIT, licence: 'MIT (this repository)', author: data.author };
+  const source = {
+    name: 'districts',
+    kind: 'unofficial',
+    inputs: [
+      { file: AUTHORED_FILE, sha256: sha256(bytes) },
+      { file: entry.file, sha256: entry.sha256 },
+    ],
+    capturedOn: data.date,
+    credit: `${AUTHORED_CREDIT} (${entry.credit}, ${entry.licence})`,
+    licence: 'MIT (this repository)',
+    author: data.author,
+  };
   return { source, drafts };
 }
 
@@ -252,7 +303,7 @@ function superiorNeighborhoodSource() {
 }
 
 /** Every source of polygons. Add a source here and the rest of the bake takes its areas like any other. */
-const SOURCES = [officialSource, airportSource, authoredSource, townSource, superiorNeighborhoodSource];
+const SOURCES = [officialSource, airportSource, districtSource, townSource, superiorNeighborhoodSource];
 
 // ---- the grid ------------------------------------------------------------------------------------------------------------
 
@@ -315,6 +366,20 @@ for (const d of drafts) {
     // A polygon whose outer ring has nothing inside the frame is gone; a hole clipped away entirely is gone too.
     if (outer && outer.length >= 3) d.pxPolys.push([outer, ...holes.filter((r) => r.length >= 3)]);
   }
+}
+
+// The unofficial areas: no ring may cross itself, and no two may share more than a sliver of ground (they all have the same rank, so an
+// overlap would leave the owner of a point to the order of the file).
+{
+  const unofficial = drafts.filter((d) => d.kind === 'unofficial');
+  for (const d of unofficial) for (const rings of d.pxPolys) if (ringSelfIntersects(rings[0])) throw new Error(`unofficial area ${d.name}: its outline crosses itself`);
+  for (let i = 0; i < unofficial.length; i++)
+    for (let j = i + 1; j < unofficial.length; j++)
+      for (const a of unofficial[i].pxPolys)
+        for (const b of unofficial[j].pxPolys) {
+          const km2 = overlapAreaKm2(a[0], b[0], kmPerPx, OVERLAP_STEP_PX);
+          if (km2 > SLIVER_KM2) throw new Error(`unofficial areas ${unofficial[i].name} and ${unofficial[j].name} overlap by ${round(km2, 4)} km2 (limit ${SLIVER_KM2})`);
+        }
 }
 
 // A town with too little of itself inside the frame is left out, before anything is cut from or by it.
@@ -457,7 +522,7 @@ for (const d of drafts) {
 // ---- write ----------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-neighborhoods.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-neighborhoods.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/districts.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
 
 const ringCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.length, 0), 0);
 const pointCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.reduce((u, r) => u + r.length / 2, 0), 0), 0);

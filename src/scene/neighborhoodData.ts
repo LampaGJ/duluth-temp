@@ -45,6 +45,9 @@ const PolygonSchema = z.array(FlatRingSchema).min(1, { error: 'a polygon needs a
  */
 export const AREA_KINDS = ['official', 'unofficial', 'town-neighborhood', 'town'] as const;
 export type AreaKind = (typeof AREA_KINDS)[number];
+/** The prepositions an area may ask for (the bake writes one per area; the authored districts choose theirs in data/authored/areas-v2.json). */
+export const AREA_PREPS = ['in', 'at the', 'in the', 'on'] as const;
+export type AreaPrep = (typeof AREA_PREPS)[number];
 /** The rank of an area baked without one (data from before the kinds existed): the rank the bake gives an official neighborhood. */
 export const OFFICIAL_RANK = 1;
 
@@ -58,8 +61,8 @@ const NeighborhoodSchema = z.object({
   kind: z.enum(AREA_KINDS),
   /** Precedence: the lowest rank holding a point owns it. Written by the bake from its `KIND_PRECEDENCE`. */
   rank: z.int().min(0),
-  /** The word before the label in a sentence about a place: "in Hermantown", "at the Airport". */
-  prep: z.enum(['in', 'at the']),
+  /** The words before the label in a sentence about a place: "in Hermantown", "at the Airport", "in the Craft District", "on Rice's Point". */
+  prep: z.enum(AREA_PREPS),
   polygons: z.array(PolygonSchema).min(1, { error: 'a neighborhood needs a polygon' }),
   areaKm2: z.number().positive(),
   /** The pole of inaccessibility of the largest polygon (the interior point farthest from the outline), in quanta. */
@@ -108,7 +111,7 @@ export type NeighborhoodsJson = z.infer<typeof NeighborhoodsJsonSchema>;
  * One area. `kind`, `rank` and `prep` may be left out by code that builds an area by hand (older tests, helpers): the area then
  * counts as an official neighborhood. The baked file always carries all three.
  */
-export type Neighborhood = Omit<z.infer<typeof NeighborhoodSchema>, 'kind' | 'rank' | 'prep'> & { kind?: AreaKind; rank?: number; prep?: 'in' | 'at the' };
+export type Neighborhood = Omit<z.infer<typeof NeighborhoodSchema>, 'kind' | 'rank' | 'prep'> & { kind?: AreaKind; rank?: number; prep?: AreaPrep };
 /** One polygon: the outer ring first, then holes; each ring flat `[x0, y0, x1, ...]` in quanta. */
 export type FlatPolygon = number[][];
 

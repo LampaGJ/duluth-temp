@@ -23,7 +23,7 @@ export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Plan
 
 /** The credit for the unofficial areas and the towns; shown in the Sources list. */
 export const AREAS_CREDIT =
-  'Airport outline: OpenStreetMap contributors (ODbL). Town and township boundaries: US Census Bureau TIGERweb (public domain). Superior neighborhood boundaries: City of Superior and Douglas County, Wisconsin GIS. Area outlines for Miller Hill and Canal Park drawn for this map.';
+  'Airport outline: OpenStreetMap contributors (ODbL). Town and township boundaries: US Census Bureau TIGERweb (public domain). Superior neighborhood boundaries: City of Superior and Douglas County, Wisconsin GIS. District outlines (Canal Park, Miller Hill, the Craft District and the other unofficial districts) drawn for this map between street intersections taken from OpenStreetMap contributors (ODbL).';
 
 /** The credit for the highways, railroads, bridges and airport runways; shown in the Sources list. */
 export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL).';
