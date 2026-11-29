@@ -122,12 +122,34 @@ export function parseFix(raw: unknown): Fix | null {
 /** Why there is no position: no GPS support in this browser, no answer in time, or the device could not tell. */
 export type UnavailableReason = 'no-support' | 'timeout' | 'position-unavailable';
 
+/**
+ * A refusal that arrives this soon after the request (ms) cannot have waited for a person to read and answer a prompt:
+ * the device or the browser refused without showing one. A person needs more than half a second to answer.
+ */
+export const QUICK_REFUSAL_MS = 600;
+
+/** After this long (ms) with no answer, the card suggests the phone may not have asked at all. */
+export const SLOW_ASK_MS = 6000;
+
+/** `not-asked`: the device refused without a prompt. `declined`: a person answered a prompt, now or earlier. */
+export type RefusalKind = 'not-asked' | 'declined';
+
+/** Which refusal it was, from how long it took to arrive after the request. */
+export function refusalKind(afterMs: number): RefusalKind {
+  return afterMs < QUICK_REFUSAL_MS ? 'not-asked' : 'declined';
+}
+
+/** What the browser's permissions API says about location; `unknown` when it said something else or failed. */
+export type GeoPermission = 'granted' | 'prompt' | 'denied' | 'unknown';
+
 /** What "my location" is doing. A fix is kept in memory only. */
 export type LocationState =
   | { status: 'idle' }
-  | { status: 'asking' }
+  /** `permission` is what the browser reports, once its answer is in; `slow` is set when no answer came in `SLOW_ASK_MS`. */
+  | { status: 'asking'; permission?: GeoPermission; slow?: boolean }
   | { status: 'tracking'; lon: number; lat: number; accuracyM: number; at: number }
-  | { status: 'denied' }
+  /** `afterMs` is the time from the request to the refusal; see `refusalKind`. */
+  | { status: 'denied'; afterMs: number; permission?: GeoPermission }
   | { status: 'unavailable'; reason: UnavailableReason }
   /** A fix that falls outside the inner map; the position is kept. */
   | { status: 'outside'; lon: number; lat: number; accuracyM: number; at: number };
@@ -138,6 +160,11 @@ export interface GeoApi {
   clearWatch(id: number): void;
 }
 
+/** The part of `navigator.permissions` the controller uses, so a test can pass a fake. */
+export interface PermissionsApi {
+  query(descriptor: { name: 'geolocation' }): Promise<{ state: string }>;
+}
+
 export interface LocatorOptions {
   /** `navigator.geolocation`, or null when the browser has none. */
   api: GeoApi | null;
@@ -145,6 +172,8 @@ export interface LocatorOptions {
   contains(lon: number, lat: number): boolean;
   /** The clock, in ms; stamps each fix with the time it arrived. */
   now(): number;
+  /** `navigator.permissions`, when the browser has it. Its answer is shown on the card; it never delays the request. */
+  permissions?: PermissionsApi;
   onChange(state: LocationState): void;
   /** Runs `fn` after `ms`; returns a function that cancels it. Defaults to `setTimeout`. */
   schedule?(fn: () => void, ms: number): () => void;
@@ -177,6 +206,9 @@ export function createLocator(opts: LocatorOptions): Locator {
   /** Identifies the running watch; a callback from an older one is ignored. */
   let session: object | null = null;
   let cancelHide: (() => void) | null = null;
+  let cancelSlow: (() => void) | null = null;
+  /** Identifies the current try, so a permission answer from an earlier try is dropped. */
+  let attempt: object | null = null;
 
   const set = (next: LocationState) => {
     state = next;
@@ -191,11 +223,24 @@ export function createLocator(opts: LocatorOptions): Locator {
     watchId = null;
     cancelHide?.();
     cancelHide = null;
+    cancelSlow?.();
+    cancelSlow = null;
   };
 
   const fail = (reason: UnavailableReason) => {
     endWatch();
     set({ status: 'unavailable', reason });
+  };
+
+  /** The browser's permission for location, or null when it has no permissions API. Never throws. */
+  const readPermission = async (): Promise<GeoPermission | null> => {
+    if (!opts.permissions) return null;
+    try {
+      const { state: answer } = await opts.permissions.query({ name: 'geolocation' });
+      return answer === 'granted' || answer === 'prompt' || answer === 'denied' ? answer : 'unknown';
+    } catch {
+      return 'unknown';
+    }
   };
 
   const start = () => {
@@ -206,10 +251,15 @@ export function createLocator(opts: LocatorOptions): Locator {
     }
     const mine = {};
     session = mine;
+    attempt = mine;
+    let permission: GeoPermission | null = null;
+    const requestedAt = opts.now();
     set({ status: 'asking' });
     watchId = opts.api.watchPosition(
       (position) => {
         if (session !== mine) return;
+        cancelSlow?.();
+        cancelSlow = null;
         const fix = parseFix(position);
         if (!fix) {
           if (!hasFix()) fail('position-unavailable'); // a good fix is never thrown away for one bad reading
@@ -222,7 +272,7 @@ export function createLocator(opts: LocatorOptions): Locator {
         if (session !== mine) return;
         if (error.code === PERMISSION_DENIED) {
           endWatch();
-          set({ status: 'denied' });
+          set({ status: 'denied', afterMs: opts.now() - requestedAt, ...(permission ? { permission } : {}) });
         } else if (!hasFix()) {
           fail(error.code === TIMEOUT ? 'timeout' : 'position-unavailable');
         }
@@ -230,11 +280,22 @@ export function createLocator(opts: LocatorOptions): Locator {
       },
       WATCH_OPTIONS,
     );
+    // Only after the request is made, so it stays inside the tap's own turn.
+    cancelSlow = schedule(() => {
+      if (session !== mine || state.status !== 'asking') return;
+      set({ ...state, slow: true });
+    }, SLOW_ASK_MS);
+    void readPermission().then((answer) => {
+      if (answer === null || attempt !== mine) return;
+      permission = answer;
+      if (state.status === 'asking' || state.status === 'denied') set({ ...state, permission: answer });
+    });
   };
 
   const stop = () => {
     if (state.status === 'idle') return;
     endWatch();
+    attempt = null;
     set({ status: 'idle' });
   };
 

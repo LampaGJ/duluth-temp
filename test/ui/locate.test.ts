@@ -3,13 +3,18 @@ import type { Station } from '../../src/contract';
 import {
   ELEVATION_WEIGHT,
   GRADE,
+  HIDDEN_STOP_MS,
+  QUICK_REFUSAL_MS,
+  SLOW_ASK_MS,
   WATCH_OPTIONS,
   createLocator,
   locateCost,
   nearestByCost,
   parseFix,
+  refusalKind,
   type GeoApi,
   type LocationState,
+  type PermissionsApi,
 } from '../../src/ui/locate';
 
 // ---- the nearest rule ----------------------------------------------------------------------------------------
@@ -163,7 +168,7 @@ describe('parseFix', () => {
 
 const INSIDE = (lon: number, lat: number) => lat > 46.5 && lat < 47.1 && lon > -92.4 && lon < -91.8;
 
-function harness(opts: { api?: GeoApi | null } = {}) {
+function harness(opts: { api?: GeoApi | null; permissions?: PermissionsApi } = {}) {
   let t = 1_000_000;
   const log: string[] = [];
   const states: LocationState[] = [];
@@ -184,6 +189,7 @@ function harness(opts: { api?: GeoApi | null } = {}) {
   };
   const locator = createLocator({
     api: opts.api === undefined ? api : opts.api,
+    ...(opts.permissions ? { permissions: opts.permissions } : {}),
     contains: INSIDE,
     now: () => t,
     onChange: (s) => states.push(s),
@@ -251,7 +257,7 @@ describe('createLocator', () => {
     const h = harness();
     h.locator.start();
     h.fail(1);
-    expect(h.last()).toEqual({ status: 'denied' });
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0 });
     expect(h.log).toContain('clear 7');
   });
 
@@ -300,7 +306,7 @@ describe('createLocator', () => {
     h.locator.start();
     h.fix(46.8, -92.1);
     h.fail(1);
-    expect(h.last()).toEqual({ status: 'denied' });
+    expect(h.last()?.status).toBe('denied');
   });
 
   it('toggles: a tap while tracking stops, and the next tap starts again', () => {
@@ -361,13 +367,15 @@ describe('createLocator', () => {
     h.locator.start();
     h.fix(46.8, -92.1);
     h.locator.setHidden(true);
-    expect(h.timers.map((t) => t.ms)).toEqual([60_000]);
+    const hide = () => h.timers.filter((t) => t.ms === HIDDEN_STOP_MS);
+    expect(hide().length).toBe(1);
+    expect(hide()[0]?.live).toBe(true);
     h.locator.setHidden(false);
-    expect(h.timers[0]?.live).toBe(false);
+    expect(hide()[0]?.live).toBe(false);
     expect(h.locator.state().status).toBe('tracking');
     h.locator.setHidden(true);
-    expect(h.timers[1]?.live).toBe(true);
-    h.timers[1]?.fn();
+    expect(hide()[1]?.live).toBe(true);
+    hide()[1]?.fn();
     expect(h.last()).toEqual({ status: 'idle' });
     expect(h.log).toContain('clear 7');
   });
@@ -393,5 +401,187 @@ describe('createLocator', () => {
       Object.assign(console, orig);
     }
     expect(seen).toEqual([]);
+  });
+});
+
+// ---- telling the two refusals apart --------------------------------------------------------------------------
+
+describe('refusalKind', () => {
+  it('calls a refusal under the quick limit "not-asked" and a slower one "declined"', () => {
+    expect(QUICK_REFUSAL_MS).toBe(600);
+    expect(refusalKind(0)).toBe('not-asked');
+    expect(refusalKind(599)).toBe('not-asked');
+    expect(refusalKind(600)).toBe('declined');
+    expect(refusalKind(5000)).toBe('declined');
+  });
+});
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+describe('createLocator: how long a refusal took', () => {
+  it('puts the wait on "denied": none for an instant refusal, 4 s for a slow one', () => {
+    const quick = harness();
+    quick.locator.start();
+    quick.fail(1);
+    expect(quick.last()).toEqual({ status: 'denied', afterMs: 0 });
+    const slow = harness();
+    slow.locator.start();
+    slow.advance(4000);
+    slow.fail(1);
+    expect(slow.last()).toEqual({ status: 'denied', afterMs: 4000 });
+  });
+
+  it("measures each try from that try's own start", () => {
+    const h = harness();
+    h.locator.start();
+    h.advance(9000);
+    h.locator.stop();
+    h.locator.start();
+    h.advance(120);
+    h.fail(1);
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 120 });
+  });
+});
+
+describe('createLocator: the permission the browser reports', () => {
+  const answering = (state: string): PermissionsApi => ({ query: () => Promise.resolve({ state }) });
+
+  it('asks for the geolocation permission and keeps the answer on the state', async () => {
+    const seen: unknown[] = [];
+    for (const state of ['granted', 'prompt', 'denied'] as const) {
+      const h = harness({
+        permissions: {
+          query: (d) => {
+            seen.push(d);
+            return Promise.resolve({ state });
+          },
+        },
+      });
+      h.locator.start();
+      await flush();
+      expect(h.locator.state()).toEqual({ status: 'asking', permission: state });
+    }
+    expect(seen).toEqual(Array(3).fill({ name: 'geolocation' }));
+  });
+
+  it('reports "unknown" for an answer it does not know and for a query that throws or rejects', async () => {
+    const odd = harness({ permissions: answering('something-new') });
+    odd.locator.start();
+    await flush();
+    expect(odd.locator.state()).toEqual({ status: 'asking', permission: 'unknown' });
+    const throws = harness({
+      permissions: {
+        query: () => {
+          throw new TypeError('not supported');
+        },
+      },
+    });
+    throws.locator.start();
+    await flush();
+    expect(throws.locator.state()).toEqual({ status: 'asking', permission: 'unknown' });
+    const rejects = harness({ permissions: { query: () => Promise.reject(new Error('no')) } });
+    rejects.locator.start();
+    await flush();
+    expect(rejects.locator.state()).toEqual({ status: 'asking', permission: 'unknown' });
+  });
+
+  it('leaves the state as it was when the browser has no permissions API', async () => {
+    const h = harness();
+    h.locator.start();
+    await flush();
+    expect(h.locator.state()).toEqual({ status: 'asking' });
+  });
+
+  it('starts the watch in the same tick as start(), before the query, even if the query never answers', () => {
+    const log: string[] = [];
+    const h = harness({
+      permissions: {
+        query: () => {
+          log.push('query');
+          return new Promise(() => undefined);
+        },
+      },
+    });
+    h.locator.start();
+    expect(h.log.length).toBe(1);
+    expect(h.log[0]?.startsWith('watch')).toBe(true);
+    expect(log).toEqual(['query']);
+    expect(h.locator.state()).toEqual({ status: 'asking' });
+  });
+
+  it('puts a late answer on a refusal that already arrived', async () => {
+    const h = harness({ permissions: answering('denied') });
+    h.locator.start();
+    h.advance(50);
+    h.fail(1);
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 50 });
+    await flush();
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 50, permission: 'denied' });
+  });
+
+  it('ignores an answer that arrives after a stop or after the next try began', async () => {
+    const late: { resolve?: (v: { state: string }) => void } = {};
+    const h = harness({ permissions: { query: () => new Promise((r) => (late.resolve = r)) } });
+    h.locator.start();
+    h.locator.stop();
+    const before = h.states.length;
+    late.resolve?.({ state: 'granted' });
+    await flush();
+    expect(h.states.length).toBe(before);
+    expect(h.locator.state()).toEqual({ status: 'idle' });
+  });
+
+  it('forgets the old answer when a new try starts', async () => {
+    const h = harness({ permissions: answering('denied') });
+    h.locator.start();
+    h.fail(1);
+    await flush();
+    h.locator.start();
+    expect(h.last()).toEqual({ status: 'asking' });
+  });
+});
+
+describe('createLocator: a long wait for an answer', () => {
+  const slowTimers = (h: ReturnType<typeof harness>) => h.timers.filter((t) => t.ms === SLOW_ASK_MS);
+
+  it('marks the ask as slow once SLOW_ASK_MS has passed with no answer, not before', () => {
+    expect(SLOW_ASK_MS).toBe(6000);
+    const h = harness();
+    h.locator.start();
+    expect(slowTimers(h).length).toBe(1);
+    expect(h.last()).toEqual({ status: 'asking' });
+    slowTimers(h)[0]?.fn();
+    expect(h.last()).toEqual({ status: 'asking', slow: true });
+  });
+
+  it('keeps the permission answer when the ask turns slow', async () => {
+    const h = harness({ permissions: { query: () => Promise.resolve({ state: 'prompt' }) } });
+    h.locator.start();
+    await flush();
+    slowTimers(h)[0]?.fn();
+    expect(h.last()).toEqual({ status: 'asking', permission: 'prompt', slow: true });
+  });
+
+  it('cancels the slow mark on a fix, a refusal and a stop', () => {
+    const fixed = harness();
+    fixed.locator.start();
+    fixed.fix(46.8, -92.1);
+    expect(slowTimers(fixed)[0]?.live).toBe(false);
+    const refused = harness();
+    refused.locator.start();
+    refused.fail(1);
+    expect(slowTimers(refused)[0]?.live).toBe(false);
+    const stopped = harness();
+    stopped.locator.start();
+    stopped.locator.stop();
+    expect(slowTimers(stopped)[0]?.live).toBe(false);
+  });
+
+  it('does not mark a late slow timer after the state moved on', () => {
+    const h = harness();
+    h.locator.start();
+    h.fix(46.8, -92.1);
+    slowTimers(h)[0]?.fn();
+    expect(h.last()?.status).toBe('tracking');
   });
 });

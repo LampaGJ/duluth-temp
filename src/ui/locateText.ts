@@ -7,7 +7,7 @@ import { haversineKm, bearingDeg } from '../geo';
 import { compassWord } from '../data/wind';
 import { DOWNTOWN } from '../scene/hoods';
 import { formatAge, formatTemp, metresToFeet, type Unit } from './format';
-import type { LocationState, NearestByCost, UnavailableReason } from './locate';
+import { refusalKind, type GeoPermission, type LocationState, type NearestByCost, type UnavailableReason } from './locate';
 
 /** The one line of small print on every card. */
 export const PRIVACY_NOTE = 'Your position stays on this device.';
@@ -25,8 +25,32 @@ export interface CardStation {
   headline: Pick<Station['headline'], 'tempC'>;
 }
 
+/** The kind of device, which decides where the settings are. */
+export type Platform = 'ios' | 'android' | 'other';
+
+/**
+ * The device's platform from its user agent and touch points. An iPad in desktop mode reports as a Mac, so a "Mac"
+ * with more than one touch point is an iPad.
+ */
+export function platformOf(userAgent: string, maxTouchPoints: number): Platform {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return 'ios';
+  if (/Macintosh/.test(userAgent) && maxTouchPoints > 1) return 'ios';
+  if (/Android/.test(userAgent)) return 'android';
+  return 'other';
+}
+
+/** `iPad` for an iPad (old agent, or a touch "Mac"), else `iPhone`. Only read when `platformOf` says `ios`. */
+export function iosDeviceOf(userAgent: string, maxTouchPoints: number): 'iPhone' | 'iPad' {
+  if (/iPad/.test(userAgent)) return 'iPad';
+  return /Macintosh/.test(userAgent) && maxTouchPoints > 1 ? 'iPad' : 'iPhone';
+}
+
 export interface CardInput {
   state: LocationState;
+  /** Where the settings are; `other` when not given. */
+  platform?: Platform;
+  /** The word for an iOS device; `iPhone` when not given. */
+  device?: 'iPhone' | 'iPad';
   unit: Unit;
   /** The clock, ms. */
   now: number;
@@ -41,6 +65,10 @@ export interface CardInput {
 export interface CardContent {
   /** One sentence per line, in order. */
   lines: string[];
+  /** Steps to take, shown as a numbered list under the lines; empty when there are none. */
+  steps: string[];
+  /** Small print about what the browser reports (under a refusal); null when there is none. */
+  detail: string | null;
   /** The station the "Show station" button selects; null when there is none to show. */
   stationKey: string | null;
   /** The small print. */
@@ -93,7 +121,65 @@ const UNAVAILABLE_TEXT: Record<UnavailableReason, string> = {
   'position-unavailable': 'Your device could not work out where it is. Try again with a clearer view of the sky, or tap the button to retry.',
 };
 
-const DENIED_TEXT = 'Location is turned off for this page. To use it, allow location for this site in your browser settings, then tap the button again.';
+/** The line shown under "Finding your position…" once `SLOW_ASK_MS` has passed. */
+export const SLOW_ASK_LINE =
+  'If your phone did not ask for permission, location may be turned off for the browser. Tap the button to stop, check the settings, and try again.';
+
+const DECLINED_TEXT =
+  'You chose not to share your location. To change that, allow location for this site in your browser settings, then tap the button again.';
+
+const IOS_SITE_STEP = 'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.';
+
+const RELOAD_STEP = 'Reload this page and tap the button again.';
+
+/** The browser's own word for its permission, in plain words. */
+export function permissionWords(permission: GeoPermission | undefined): string {
+  switch (permission) {
+    case 'granted':
+      return 'granted';
+    case 'prompt':
+      return 'not decided';
+    case 'denied':
+      return 'blocked';
+    default:
+      return 'not available';
+  }
+}
+
+/** The text of a refusal: the lead lines and the steps, by how it arrived and where the settings are. */
+function refusalText(afterMs: number, platform: Platform, device: 'iPhone' | 'iPad'): { lines: string[]; steps: string[] } {
+  if (refusalKind(afterMs) === 'declined') {
+    return { lines: platform === 'ios' && device === 'iPhone' ? [DECLINED_TEXT, IOS_SITE_STEP] : [DECLINED_TEXT], steps: [] };
+  }
+  switch (platform) {
+    case 'ios':
+      return {
+        lines: [`Your ${device} refused without asking, so location is turned off for Safari or for this site.`],
+        steps: [
+          'Open Settings, then Privacy & Security, then Location Services. Turn Location Services on.',
+          'In the same list, open Safari Websites and choose Ask Next Time Or When I Share.',
+          IOS_SITE_STEP,
+          RELOAD_STEP,
+        ],
+      };
+    case 'android':
+      return {
+        lines: ['Your phone refused without asking, so location is turned off for the browser or for this site.'],
+        steps: [
+          'Tap the lock or tune icon in the address bar, then Permissions, then Location, and choose Allow.',
+          "If Location cannot be changed there, turn Location on in the phone's settings.",
+          RELOAD_STEP,
+        ],
+      };
+    case 'other':
+      return {
+        lines: [
+          "Your browser refused without asking, so location is blocked for this site. Allow location for this site in the browser's site settings, then tap the button again.",
+        ],
+        steps: [],
+      };
+  }
+}
 
 /** "You are in …": the place phrase as a sentence. A distance from downtown names the city. */
 const whereLine = (place: string): string => `You are ${place.endsWith(' of downtown') ? `${place} Duluth` : place}.`;
@@ -108,8 +194,15 @@ function nearestLine(n: NearestByCost<CardStation>, unit: Unit): string {
 /** The card for a state, or null while idle (the card is hidden). */
 export function cardContent(input: CardInput): CardContent | null {
   const { state } = input;
-  const make = (lines: string[], tone: CardContent['tone'] = 'info', stationKey: string | null = null): CardContent => ({
+  const make = (
+    lines: string[],
+    tone: CardContent['tone'] = 'info',
+    stationKey: string | null = null,
+    extra: { steps?: string[]; detail?: string | null } = {},
+  ): CardContent => ({
     lines,
+    steps: extra.steps ?? [],
+    detail: extra.detail ?? null,
     stationKey,
     privacy: PRIVACY_NOTE,
     tone,
@@ -118,9 +211,12 @@ export function cardContent(input: CardInput): CardContent | null {
     case 'idle':
       return null;
     case 'asking':
-      return make(['Finding your position…']);
-    case 'denied':
-      return make([DENIED_TEXT], 'problem');
+      return make(state.slow ? ['Finding your position…', SLOW_ASK_LINE] : ['Finding your position…']);
+    case 'denied': {
+      const { lines, steps } = refusalText(state.afterMs, input.platform ?? 'other', input.device ?? 'iPhone');
+      const detail = `Browser reports: location permission ${permissionWords(state.permission)}.`;
+      return make(lines, 'problem', null, { steps, detail });
+    }
     case 'unavailable':
       return make([UNAVAILABLE_TEXT[state.reason]], 'problem');
     case 'outside':

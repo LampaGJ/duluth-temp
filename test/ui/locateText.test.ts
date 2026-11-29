@@ -3,6 +3,9 @@ import type { LocationState, NearestByCost } from '../../src/ui/locate';
 import {
   PRIVACY_NOTE,
   SAME_HEIGHT_M,
+  iosDeviceOf,
+  permissionWords,
+  platformOf,
   accuracyWords,
   ageLine,
   cardContent,
@@ -100,13 +103,86 @@ describe('cardContent', () => {
     expect(cardContent(input({ state: { status: 'asking' } }))?.lines).toEqual(['Finding your position…']);
   });
 
-  it('tells a person who refused how to turn location on, in the words of the brief', () => {
-    const c = cardContent(input({ state: { status: 'denied' } }));
-    expect(c?.lines).toEqual([
-      'Location is turned off for this page. To use it, allow location for this site in your browser settings, then tap the button again.',
+  it('shows only the first line while the ask is young, and adds the slow-ask line after the wait', () => {
+    expect(cardContent(input({ state: { status: 'asking' } }))?.lines).toEqual(['Finding your position…']);
+    expect(cardContent(input({ state: { status: 'asking', slow: true } }))?.lines).toEqual([
+      'Finding your position…',
+      'If your phone did not ask for permission, location may be turned off for the browser. Tap the button to stop, check the settings, and try again.',
     ]);
+  });
+
+  it('tells a person the phone refused without asking, with the iPhone steps as a numbered list', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 40, permission: 'denied' }, platform: 'ios', device: 'iPhone' }));
+    expect(c?.lines).toEqual(['Your iPhone refused without asking, so location is turned off for Safari or for this site.']);
+    expect(c?.steps).toEqual([
+      'Open Settings, then Privacy & Security, then Location Services. Turn Location Services on.',
+      'In the same list, open Safari Websites and choose Ask Next Time Or When I Share.',
+      'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.',
+      'Reload this page and tap the button again.',
+    ]);
+    expect(c?.detail).toBe('Browser reports: location permission blocked.');
     expect(c?.tone).toBe('problem');
     expect(c?.stationKey).toBeNull();
+  });
+
+  it('says "iPad" for an iPad', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 40 }, platform: 'ios', device: 'iPad' }));
+    expect(c?.lines).toEqual(['Your iPad refused without asking, so location is turned off for Safari or for this site.']);
+    expect(c?.steps.length).toBe(4);
+  });
+
+  it('gives the Chrome steps on Android for a refusal without a prompt', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 40, permission: 'prompt' }, platform: 'android' }));
+    expect(c?.lines).toEqual(['Your phone refused without asking, so location is turned off for the browser or for this site.']);
+    expect(c?.steps).toEqual([
+      'Tap the lock or tune icon in the address bar, then Permissions, then Location, and choose Allow.',
+      "If Location cannot be changed there, turn Location on in the phone's settings.",
+      'Reload this page and tap the button again.',
+    ]);
+    expect(c?.detail).toBe('Browser reports: location permission not decided.');
+  });
+
+  it('gives one plain sentence on any other browser for a refusal without a prompt', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 40, permission: 'granted' }, platform: 'other' }));
+    expect(c?.lines).toEqual([
+      "Your browser refused without asking, so location is blocked for this site. Allow location for this site in the browser's site settings, then tap the button again.",
+    ]);
+    expect(c?.steps).toEqual([]);
+    expect(c?.detail).toBe('Browser reports: location permission granted.');
+  });
+
+  it('tells a person who answered the prompt what they chose, and adds the Safari site setting on an iPhone', () => {
+    const declined = 'You chose not to share your location. To change that, allow location for this site in your browser settings, then tap the button again.';
+    const other = cardContent(input({ state: { status: 'denied', afterMs: 3000, permission: 'denied' }, platform: 'other' }));
+    expect(other?.lines).toEqual([declined]);
+    expect(other?.steps).toEqual([]);
+    const ios = cardContent(input({ state: { status: 'denied', afterMs: 3000 }, platform: 'ios', device: 'iPhone' }));
+    expect(ios?.lines).toEqual([declined, 'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.']);
+    const android = cardContent(input({ state: { status: 'denied', afterMs: 3000 }, platform: 'android' }));
+    expect(android?.lines).toEqual([declined]);
+  });
+
+  it('draws the line between the two refusals at the quick limit', () => {
+    const lines = (afterMs: number) => cardContent(input({ state: { status: 'denied', afterMs }, platform: 'other' }))?.lines[0] ?? '';
+    expect(lines(599)).toMatch(/refused without asking/);
+    expect(lines(600)).toMatch(/You chose not to share/);
+  });
+
+  it('turns the browser permission into words', () => {
+    expect(permissionWords('granted')).toBe('granted');
+    expect(permissionWords('prompt')).toBe('not decided');
+    expect(permissionWords('denied')).toBe('blocked');
+    expect(permissionWords('unknown')).toBe('not available');
+    expect(permissionWords(undefined)).toBe('not available');
+  });
+
+  it('puts no list and no browser line on the other cards', () => {
+    const states: LocationState[] = [{ status: 'asking' }, { status: 'unavailable', reason: 'timeout' }, tracking()];
+    for (const state of states) {
+      const c = cardContent(input({ state }));
+      expect(c?.steps).toEqual([]);
+      expect(c?.detail).toBeNull();
+    }
   });
 
   it('gives each reason for no position in plain words', () => {
@@ -174,12 +250,33 @@ describe('cardContent', () => {
     expect(PRIVACY_NOTE).toBe('Your position stays on this device.');
     const states: LocationState[] = [
       { status: 'asking' },
-      { status: 'denied' },
+      { status: 'denied', afterMs: 40 },
       { status: 'unavailable', reason: 'timeout' },
       tracking(),
       { status: 'outside', lon: -93, lat: 45, accuracyM: 5, at: NOW },
     ];
     const notes = states.map((state) => cardContent(input({ state }))?.privacy);
     expect(notes).toEqual(states.map(() => PRIVACY_NOTE));
+  });
+});
+
+describe('platformOf', () => {
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const IPAD_AS_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+
+  it('finds an iPhone, an iPad that reports as a Mac with touch, an Android phone and a desktop Mac', () => {
+    expect(platformOf(IPHONE, 5)).toBe('ios');
+    expect(platformOf(IPAD_AS_MAC, 5)).toBe('ios');
+    expect(platformOf(ANDROID, 5)).toBe('android');
+    expect(platformOf(IPAD_AS_MAC, 0)).toBe('other');
+    expect(platformOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36', 0)).toBe('other');
+  });
+
+  it('names the iOS device: iPad for an old iPad agent and for a touch Mac, iPhone otherwise', () => {
+    expect(iosDeviceOf(IPHONE, 5)).toBe('iPhone');
+    expect(iosDeviceOf(IPAD_AS_MAC, 5)).toBe('iPad');
+    expect(iosDeviceOf('Mozilla/5.0 (iPad; CPU OS 12_0 like Mac OS X) AppleWebKit/605.1.15', 5)).toBe('iPad');
+    expect(iosDeviceOf(IPAD_AS_MAC, 0)).toBe('iPhone');
   });
 });

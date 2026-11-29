@@ -401,6 +401,7 @@ async function main(): Promise<void> {
       api: (typeof navigator !== 'undefined' ? (navigator.geolocation as GeoApi | undefined) : undefined) ?? null,
       contains: (lon, lat) => frame.contains(lon, lat),
       now: () => Date.now(),
+      ...(typeof navigator !== 'undefined' && navigator.permissions ? { permissions: navigator.permissions } : {}),
       onChange: (location) => store.set({ location }),
     });
     bindLocateUi({
@@ -408,6 +409,7 @@ async function main(): Promise<void> {
       locator,
       elevationAt: (lon, lat) => (scene ? scene.elevationAt(lon, lat) : frame.elevationAt(lon, lat)),
       selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
+      environment: { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints },
     });
     const narrowScreen = window.matchMedia('(max-width: 719px)');
     let focused = false; // the view moves to the person once per run, on the first fix inside the map

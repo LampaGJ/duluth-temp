@@ -6,7 +6,7 @@ import { placePhrase } from '../scene/hoods';
 import { byId, clear, el } from './dom';
 import { icon } from './icons';
 import { nearestByCost, type LocationState, type Locator } from './locate';
-import { cardContent, type CardContent } from './locateText';
+import { cardContent, iosDeviceOf, platformOf, type CardContent } from './locateText';
 import type { AppState, AppStore } from './state';
 
 export interface LocateUiDeps {
@@ -16,6 +16,8 @@ export interface LocateUiDeps {
   elevationAt(lon: number, lat: number): number | null;
   /** Select a station (opens its detail panel). */
   selectStation(key: string): void;
+  /** The browser's user agent and touch points, which tell the card where the settings are; omitted means "other". */
+  environment?: { userAgent: string; maxTouchPoints: number };
 }
 
 /** What the button shows and says for a state. */
@@ -43,6 +45,11 @@ export function bindLocateUi(deps: LocateUiDeps): void {
   const card = byId('locate-card');
   let structure = '';
   let lines: HTMLElement[] = [];
+  let steps: HTMLElement[] = [];
+  let detail: HTMLElement | null = null;
+  const env = deps.environment;
+  const platform = env ? platformOf(env.userAgent, env.maxTouchPoints) : 'other';
+  const device = env ? iosDeviceOf(env.userAgent, env.maxTouchPoints) : 'iPhone';
 
   button.addEventListener('click', () => locator.toggle());
 
@@ -59,7 +66,7 @@ export function bindLocateUi(deps: LocateUiDeps): void {
   const contentFor = (s: AppState): CardContent | null => {
     const state = s.location;
     if (state.status === 'idle') return null;
-    if (state.status !== 'tracking') return cardContent({ state, unit: s.unit, now: s.now.getTime(), place: '', groundM: null, nearest: null });
+    if (state.status !== 'tracking') return cardContent({ state, platform, device, unit: s.unit, now: s.now.getTime(), place: '', groundM: null, nearest: null });
     const at = { lon: state.lon, lat: state.lat };
     return cardContent({
       state,
@@ -78,12 +85,16 @@ export function bindLocateUi(deps: LocateUiDeps): void {
     card.append(el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, icon('my_location'), 'My location'), close));
     lines = content.lines.map((text) => el('p', { class: 'locate-line', 'aria-live': isQuiet(text) ? 'off' : null }, text));
     card.append(...lines);
+    steps = content.steps.map((text) => el('li', {}, text));
+    if (steps.length > 0) card.append(el('ol', { class: 'locate-steps' }, ...steps));
     if (content.stationKey !== null) {
       const key = content.stationKey;
       const show = el('button', { type: 'button', class: 'btn' }, icon('near_me'), 'Show station');
       show.addEventListener('click', () => deps.selectStation(key));
       card.append(el('p', { class: 'locate-actions' }, show));
     }
+    detail = content.detail === null ? null : el('p', { class: 'locate-note muted' }, content.detail);
+    if (detail) card.append(detail);
     card.append(el('p', { class: 'locate-note muted' }, content.privacy));
   };
 
@@ -95,9 +106,11 @@ export function bindLocateUi(deps: LocateUiDeps): void {
       clear(card);
       structure = '';
       lines = [];
+      steps = [];
+      detail = null;
       return;
     }
-    const next = `${content.tone}|${content.lines.length}|${content.stationKey ?? ''}|${content.lines.map(isQuiet).join()}`;
+    const next = `${content.tone}|${content.lines.length}|${content.steps.length}|${content.detail === null ? 0 : 1}|${content.stationKey ?? ''}|${content.lines.map(isQuiet).join()}`;
     if (next !== structure) {
       structure = next;
       build(content);
@@ -108,6 +121,11 @@ export function bindLocateUi(deps: LocateUiDeps): void {
       const node = lines[i];
       if (node && node.textContent !== text) node.textContent = text;
     });
+    content.steps.forEach((text, i) => {
+      const node = steps[i];
+      if (node && node.textContent !== text) node.textContent = text;
+    });
+    if (detail && content.detail !== null && detail.textContent !== content.detail) detail.textContent = content.detail;
   };
 
   renderButton(store.get().location);
