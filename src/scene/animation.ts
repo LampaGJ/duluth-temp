@@ -15,6 +15,11 @@ export interface AnimatedLayer {
 /** The time a layer is held at under reduced motion, seconds (a still, gently curved pose for the flags). */
 export const REDUCED_MOTION_TIME = 1.3;
 
+/** Whether the ticker should run: a shown animated layer, a visible page, and motion allowed. */
+export function shouldTick(s: { anyActive: boolean; hidden: boolean; reduced: boolean }): boolean {
+  return s.anyActive && !s.hidden && !s.reduced;
+}
+
 export interface TickerDeps {
   requestRender(): void;
   raf?: (cb: (ms: number) => void) => unknown;
@@ -44,7 +49,7 @@ export function createTicker(deps: TickerDeps): Ticker {
   let handle: unknown = null;
   let disposed = false;
 
-  const wanted = (): boolean => !disposed && !reduced() && !hidden() && [...layers].some((l) => l.active);
+  const wanted = (): boolean => !disposed && shouldTick({ anyActive: [...layers].some((l) => l.active), hidden: hidden(), reduced: reduced() });
   const frame = (ms: number): void => {
     handle = null;
     if (!wanted()) return;

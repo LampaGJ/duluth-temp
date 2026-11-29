@@ -86,7 +86,7 @@ function linesNote(s: AppState): HTMLElement | null {
 /** One line on the neighborhood shading, while it is shown. */
 function hoodNote(s: AppState): HTMLElement | null {
   if (!s.layers.hoods || s.hoodsStatus !== 'ready') return null;
-  return el('div', { class: 'muted' }, 'Shaded area = neighborhood average. Striped grey = no readings there.');
+  return el('div', { class: 'muted' }, 'Flag = neighborhood name and average; it points where the wind blows. Grey = no readings there.');
 }
 
 /** Words for the ground colouring: always names it an estimate. */

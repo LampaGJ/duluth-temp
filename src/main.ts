@@ -15,7 +15,7 @@ import { bindLegend } from './ui/legend';
 import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { bindSources } from './ui/sources';
 import { bindTreeStatus } from './ui/treeStatus';
-import { createAppStore, hoodAveragesFor, scaleFor, type AppState } from './ui/state';
+import { createAppStore, hoodAveragesFor, hoodWindFor, scaleFor, type AppState } from './ui/state';
 import { filterStations } from './ui/summary';
 import { bindTable } from './ui/table';
 import { bindHoodsTable } from './ui/hoodsTable';
@@ -221,6 +221,14 @@ async function main(): Promise<void> {
   const syncHoods = (s: AppState) => {
     scene?.setHoodAverages(hoodAveragesFor(s), scaleFor(s), s.unit);
   };
+  // The flags' wind: the station winds, and the model wind grid when the model field happens to be loaded.
+  let syncedWind: Map<number, unknown> | null = null;
+  const syncWind = (s: AppState) => {
+    const wind = hoodWindFor(s);
+    if (wind === syncedWind) return;
+    syncedWind = wind;
+    scene?.setHoodWind(wind);
+  };
   const syncModel = (s: AppState) => {
     scene?.setModel(s.layers.model && s.field ? s.field : null, scaleFor(s));
   };
@@ -246,6 +254,7 @@ async function main(): Promise<void> {
       if (n.layers.lines !== p.layers.lines) scene.setLinesVisible(n.layers.lines);
       if (n.layers.buildings !== p.layers.buildings) scene.setBuildingsVisible(n.layers.buildings);
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || n.hoodsData !== p.hoodsData) syncHoods(n);
+      if (n.snapshot !== p.snapshot || n.hoodsData !== p.hoodsData || n.field !== p.field) syncWind(n);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
@@ -317,7 +326,7 @@ async function main(): Promise<void> {
   }
 
   if (terrain) {
-    // The neighborhood outlines: fills in the ground and names on it. A failure is one warning; the switch says so.
+    // The neighborhoods: fills in the ground and a flag on a pole for each. A failure is one warning; the switch says so.
     loadNeighborhoods(terrain.meta)
       .then((file) => {
         const made = scene?.setNeighborhoods(file.neighborhoods);

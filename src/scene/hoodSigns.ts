@@ -1,8 +1,8 @@
 /**
  * Neighborhood signs: one flag on a pole per neighborhood, standing on the ground at its anchor, after the venue flags of the
  * maintainer's `homegrown` map (`../homegrown/index.html`, `makeFabricMesh` at :1624, the pole assembly at :1731-1825, the
- * wind and cloth animation at :3383-3525). Same public surface as `HoodLabelLayer` (hoodLabels.ts), plus `setWind`,
- * `setExaggeration` and `update`, and it is an `AnimatedLayer` for the ticker in animation.ts.
+ * wind and cloth animation at :3383-3525). It replaced the flat ground labels, keeping their surface (`group`, `setAverages`,
+ * `setVisible`, `atlas`, `triangles`, `dispose`), plus `setWind`, `setObstacles`, `setExaggeration` and `update`, and it is an `AnimatedLayer` for the ticker in animation.ts.
  *
  * Unlike the reference, which turns every flag to face the camera, each flag here is a wind indicator (the maintainer's
  * instruction on issue #32): it streams downwind of its pole on the neighborhood's measured wind, with the reference's yaw
@@ -38,6 +38,7 @@ import {
 } from 'three';
 import type { TerrainFrame } from '../geo';
 import { windToVector } from '../data/wind';
+import { structureExaggeration } from './structures';
 import { formatTemp, type Unit } from '../ui/format';
 import type { AnimatedLayer } from './animation';
 import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
@@ -76,7 +77,7 @@ const ROPE_R = 0.03;
 /** Target on-screen height of the whole cloth canvas, CSS px. */
 export const SIGN_TARGET_PX = 40;
 /** World-size clamps of the cloth height, km: close up not a pinhead, from afar not a billboard hiding the city. */
-export const CLOTH_MIN_KM = 0.03;
+export const CLOTH_MIN_KM = 0.07;
 export const CLOTH_MAX_KM = 0.42;
 /** Pole clearance under the cloth's hoist (cloth centre minus its half height and bob room), km: clears the trees. */
 export const POLE_MIN_KM = 0.12;
@@ -176,6 +177,40 @@ export function poleClearanceKm(id: number): number {
   return POLE_MIN_KM + (level / 11) * (POLE_MAX_KM - POLE_MIN_KM);
 }
 
+/** Pole clearance above the tallest nearby building's drawn top, km. */
+export const OBSTACLE_MARGIN_KM = 0.04;
+/** Buildings within this distance of an anchor raise its pole, km. */
+export const OBSTACLE_RADIUS_KM = 0.15;
+
+/**
+ * The pole's clearance under the cloth, km: its id-varied height in the open, or the drawn top of the tallest building near the
+ * anchor (`obstacleM` true metres, times the structure exaggeration) plus a margin, whichever is higher. The shader does the same.
+ */
+export function poleClearanceFor(baseKm: number, obstacleM: number, structExag: number): number {
+  return obstacleM > 0 ? Math.max(baseKm, (obstacleM / 1000) * structExag + OBSTACLE_MARGIN_KM) : baseKm;
+}
+
+/** The tallest building (true metres) within `radiusKm` of each anchor, by id; 0 when none. Anchors and buildings in grid pixels. */
+export function tallestBuildingNear(
+  anchors: readonly { id: number; x: number; y: number }[],
+  records: { count: number; x: ArrayLike<number>; y: ArrayLike<number>; heightM: ArrayLike<number> },
+  radiusKm: number,
+  kmPerPx: number,
+): Map<number, number> {
+  const r2 = (radiusKm / kmPerPx) ** 2;
+  const out = new Map<number, number>();
+  for (const a of anchors) {
+    let top = 0;
+    for (let i = 0; i < records.count; i++) {
+      const dx = (records.x[i] as number) - a.x;
+      const dy = (records.y[i] as number) - a.y;
+      if (dx * dx + dy * dy <= r2) top = Math.max(top, records.heightM[i] as number);
+    }
+    out.set(a.id, top);
+  }
+  return out;
+}
+
 /** A per-id phase offset, radians, so neighbours do not wave in step. */
 export function phaseOffset(id: number): number {
   const x = Math.sin(id * 12.9898) * 43758.5453;
@@ -186,8 +221,12 @@ export function phaseOffset(id: number): number {
 export const DEFAULT_HEADING = 0;
 /** Seconds a flag takes to swing to a new heading. */
 export const HEAD_BLEND_S = 1.5;
-/** The fly end's sag in calm air, radians below the horizontal (a shear, so the hoist edge stays on the pole). */
-export const DROOP_MAX = 1.35;
+/**
+ * The fly end's sag in calm air, radians below the horizontal (a shear, so the hoist edge stays on the pole). With the
+ * reference's gravity droop on top, a calm flag hangs about 40 to 45 degrees below level: a very light breeze, never limp,
+ * so its name stays readable.
+ */
+export const DROOP_MAX = 0.65;
 
 /**
  * The yaw that streams a flag downwind: toward `fromDeg + 180`. three's yaw turns local +x to (cos h, 0, -sin h), and world
@@ -446,15 +485,20 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   return { cloth, parts, meshes: 2 };
 }
 
+/** The marker `MapScene` looks for in a failed program's source, to hide only the flags. */
+export const HOOD_SIGN_SHADER_MARKER = 'DULUTH_HOOD_SIGNS';
+
 // ---- shaders --------------------------------------------------------------------------------------------------------
 
 const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 /** The flag's pose, shared by both meshes. Every constant is the reference's; see the TS constants above for the lines. */
 const POSE_GLSL = /* glsl */ `
+#define ${HOOD_SIGN_SHADER_MARKER} 1
 uniform float uTime;
 uniform float uExag;
 uniform float uPxK;
+uniform float uStructExag;
 attribute vec3 aAnchor;
 attribute vec4 aFlag;
 attribute vec2 aWind;
@@ -467,6 +511,7 @@ const float TARGET_PX = ${f(SIGN_TARGET_PX)};
 const float CLOTH_MIN_KM = ${f(CLOTH_MIN_KM)};
 const float CLOTH_MAX_KM = ${f(CLOTH_MAX_KM)};
 const float PHASE_PER_KM = ${f(PHASE_PER_KM)};
+const float OBSTACLE_MARGIN_KM = ${f(OBSTACLE_MARGIN_KM)};
 const float HEAD_BLEND_S = ${f(HEAD_BLEND_S)};
 const float DROOP_MAX = ${f(DROOP_MAX)};
 float sS;
@@ -487,7 +532,9 @@ float sGust;
 void signPose() {
   float t = uTime;
   sPole = vec3(aAnchor.x, aAnchor.y * uExag, aAnchor.z);
-  vec3 hoist = sPole + vec3(0.0, aFlag.x, 0.0);
+  // poleClearanceFor: the id-varied height, or over the tallest nearby building (aFlag.w, true metres).
+  float clear = aFlag.w > 0.0 ? max(aFlag.x, aFlag.w * 0.001 * uStructExag + OBSTACLE_MARGIN_KM) : aFlag.x;
+  vec3 hoist = sPole + vec3(0.0, clear, 0.0);
   sS = clamp(TARGET_PX * distance(cameraPosition, hoist) * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
   // The downwind heading, swinging the short way from the previous one over HEAD_BLEND_S (headingFor, blendHeading).
   float turn = mod(aHead.y - aHead.x + PI, 2.0 * PI) - PI;
@@ -504,7 +551,7 @@ void signPose() {
   sLuff = pow(max(0.0, 1.0 - sStrength * 2.0), 2.0);
   float vert = clamp(sin(t * 0.55 + sPhase * 1.3) * 0.15 - sLuff * 0.3, -RING_PLAY, RING_PLAY);
   sGap = 0.22 + sin(t * 0.8 + sPhase * 0.9) * 0.06;
-  sCenterY = sPole.y + aFlag.x + CENTER_ABOVE * sS;
+  sCenterY = sPole.y + clear + CENTER_ABOVE * sS;
   sCapY = sCenterY + CAP_ABOVE * sS;
   sFlagPos = vec3(sPole.x + sRight.x * sGap * sS, sCenterY + vert * sS, sPole.z + sRight.y * sGap * sS);
   // index.html:3512: the gust pulse, scaled by the measured gust ratio.
@@ -693,7 +740,7 @@ export class HoodSignLayer implements AnimatedLayer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly texture: CanvasTexture;
-  private readonly uniforms: { uTime: { value: number }; uExag: { value: number }; uPxK: { value: number } };
+  private readonly uniforms: { uTime: { value: number }; uExag: { value: number }; uPxK: { value: number }; uStructExag: { value: number } };
   private rgbAtC: ((c: number) => readonly [number, number, number]) | undefined;
   private lastMeans: readonly NeighborhoodMean[] = [];
   private lastUnit: Unit = 'F';
@@ -755,11 +802,12 @@ export class HoodSignLayer implements AnimatedLayer {
     });
     this.triangles = ((geo.cloth.getIndex()?.count ?? 0) + (geo.parts.getIndex()?.count ?? 0)) / 3;
 
-    this.uniforms = { uTime: { value: 0 }, uExag: { value: options.exaggeration ?? 5 }, uPxK: { value: 0.0015 } };
+    const exag = options.exaggeration ?? 5;
+    this.uniforms = { uTime: { value: 0 }, uExag: { value: exag }, uPxK: { value: 0.0015 }, uStructExag: { value: structureExaggeration(exag) } };
     const multisampled = options.multisampled === true;
     // The uniform objects are shared, so one write moves both meshes.
     const clothMat = new ShaderMaterial({
-      uniforms: { uTime: this.uniforms.uTime, uExag: this.uniforms.uExag, uPxK: this.uniforms.uPxK, uMap: { value: this.texture } },
+      uniforms: { ...this.uniforms, uMap: { value: this.texture } },
       vertexShader: CLOTH_VERT,
       fragmentShader: CLOTH_FRAG,
       defines: multisampled ? {} : { SIGN_HARD_EDGE: 1 },
@@ -844,9 +892,22 @@ export class HoodSignLayer implements AnimatedLayer {
     for (const a of [...winds, ...heads]) a.needsUpdate = true;
   }
 
+  /** The tallest building near each sign (true metres, by id; `tallestBuildingNear`): its pole rises over it. */
+  setObstacles(byId: ReadonlyMap<number, number>): void {
+    const geos = [this.cloth.geometry, this.parts.geometry];
+    const flags = geos.map((g) => g.getAttribute('aFlag') as BufferAttribute);
+    for (const e of this.entries) {
+      const m = byId.get(e.id) ?? 0;
+      for (let k = e.cloth[0]; k < e.cloth[0] + e.cloth[1]; k++) (flags[0] as BufferAttribute).setW(k, m);
+      for (let k = e.parts[0]; k < e.parts[0] + e.parts[1]; k++) (flags[1] as BufferAttribute).setW(k, m);
+    }
+    for (const a of flags) a.needsUpdate = true;
+  }
+
   /** The terrain's vertical exaggeration: each pole's base sits at ground x f; the sign itself does not stretch. */
   setExaggeration(f: number): void {
     this.uniforms.uExag.value = f;
+    this.uniforms.uStructExag.value = structureExaggeration(f);
   }
 
   /** The animation time, seconds. */

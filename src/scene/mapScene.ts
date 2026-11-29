@@ -1,6 +1,6 @@
 /**
- * The three.js map: renderer, camera, controls, terrain, pins, labels, picking.
- * Renders on demand: a frame is drawn only when the camera, data or labels change.
+ * The three.js map: renderer, camera, controls, terrain, pins, labels, neighborhood flags, picking.
+ * Renders on demand: a frame is drawn only when the camera, data or labels change, or while the flags are shown and animate.
  */
 
 import {
@@ -49,9 +49,11 @@ import { TREE_SHADER_MARKER, TreeLayer, lightDirection, treeAffine, type TreeDat
 import { FOREST_SHADER_MARKER, canopyGridMismatch, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
 import { applyGroundStages } from './groundStages';
 import { HOOD_SHADER_MARKER, makeHoodUniforms, makeOverlayTarget, paintOverlay, type HoodUniforms, type OverlayTarget } from './hoodOverlay';
-import { HoodLabelLayer } from './hoodLabels';
+import { HOOD_SIGN_SHADER_MARKER, HoodSignLayer, OBSTACLE_RADIUS_KM, tallestBuildingNear } from './hoodSigns';
+import { createTicker } from './animation';
+import type { HoodWind } from './hoods';
 import { overlayStyles } from './hoods';
-import type { Neighborhood, NeighborhoodMean } from './neighborhoodData';
+import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer';
 import type { LinesJson } from './lineData';
 import type { BuildingData } from './buildingData';
@@ -135,8 +137,14 @@ export class MapScene {
   private forest: { inner: CanopyMap; innerUniforms: ForestUniforms; outer: CanopyMap | null; outerApplied: boolean } | null = null;
   /** The neighborhood overlay's uniforms, shared by the inner ground and the tree sprites. */
   private readonly hoodUniforms: HoodUniforms = makeHoodUniforms();
-  /** The neighborhoods, their overlay canvas and their ground labels, once loaded. */
-  private hoods: { list: readonly Neighborhood[]; overlay: OverlayTarget; labels: HoodLabelLayer; painted: string } | null = null;
+  /** The neighborhoods, their overlay canvas and their flags, once loaded. */
+  private hoods: { list: readonly Neighborhood[]; overlay: OverlayTarget; labels: HoodSignLayer; painted: string } | null = null;
+  /** The building records, kept so the flags' poles can rise over the tallest building near each anchor. */
+  private buildingRecords: BuildingData['records'] | null = null;
+  /** False once the flag shaders failed to compile: the flags stay hidden, the fills stay. */
+  private signsOk = true;
+  /** Animates the flags only while they are shown and the page is visible; the map otherwise renders on demand. */
+  private readonly ticker = createTicker({ requestRender: () => this.requestRender() });
   /** False once the overlay stage failed to compile: the ground goes on without it. */
   private hoodStageOk = true;
   private hoodsVisible = true;
@@ -315,6 +323,7 @@ export class MapScene {
     this.places.setExaggeration(f);
     this.trees?.setExaggeration(f);
     this.buildings?.setExaggeration(f);
+    this.hoods?.labels.setExaggeration(f);
     this.forestSwitches.uExag.value = f;
     // Keep the ground under the camera target where it was on screen.
     const dy = this.controls.target.y * (f / prev) - this.controls.target.y;
@@ -484,21 +493,26 @@ export class MapScene {
   }
 
   /**
-   * Add the neighborhoods: the overlay canvas the inner ground composites, and the names on the ground. Called once. The fills
-   * and the average lines come with `setHoodAverages`. Returns the texture bytes allocated, for the record.
+   * Add the neighborhoods: the overlay canvas the inner ground composites, and a flag on a pole for each. Called once. The fills
+   * and the averages on the flags come with `setHoodAverages`, the wind with `setHoodWind`. Returns the texture bytes allocated, for the record.
    */
   setNeighborhoods(list: readonly Neighborhood[]): { overlay: [number, number]; labelAtlas: { width: number; height: number; bytes: number }; labelTriangles: number } | null {
     if (this.disposed || this.hoods) return null;
     const caps = this.renderer.capabilities;
     const overlay = makeOverlayTarget(this.terrain.meta.width, this.terrain.meta.height, caps.maxTextureSize, caps.getMaxAnisotropy());
-    const labels = new HoodLabelLayer(this.terrain.frame, this.terrain.heights, this.step, list, caps.getMaxAnisotropy());
-    labels.setVisible(this.hoodsVisible);
-    this.terrainGroup.add(labels.group);
+    const gl = this.renderer.getContext();
+    const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
+    const labels = new HoodSignLayer(this.terrain.frame, this.terrain.heights, this.step, list, caps.getMaxAnisotropy(), { multisampled, exaggeration: this.exaggeration });
+    labels.setVisible(this.hoodsVisible && this.signsOk);
+    // The flags make their own world positions (the terrain group's vertical scale would stretch them), so they join the scene.
+    this.scene.add(labels.group);
+    this.ticker.add(labels);
+    this.hoods = { list, overlay, labels, painted: '' };
+    this.raiseFlagsOverBuildings();
     const a = treeAffine(this.terrain.frame, this.terrain.meta);
     this.hoodUniforms.uHoodMap.value = overlay.texture;
     this.hoodUniforms.uHoodOrigin.value.set(a.origin[0], a.origin[1]);
     this.hoodUniforms.uHoodSpan.value.set(a.span[0], a.span[1]);
-    this.hoods = { list, overlay, labels, painted: '' };
     this.hoodUniforms.uHoodOn.value = this.hoodsVisible ? 1 : 0;
     this.applyInnerStages();
     this.requestRender();
@@ -515,7 +529,7 @@ export class MapScene {
       paintOverlay(h.overlay, h.list, styles);
       h.painted = sig;
     }
-    h.labels.setAverages(means, unit);
+    h.labels.setAverages(means, unit, (c) => scale.rgbAtC(c));
     this.requestRender();
   }
 
@@ -523,7 +537,13 @@ export class MapScene {
   setHoodsVisible(on: boolean): void {
     this.hoodsVisible = on;
     this.hoodUniforms.uHoodOn.value = on && this.hoods ? 1 : 0;
-    this.hoods?.labels.setVisible(on);
+    this.hoods?.labels.setVisible(on && this.signsOk);
+    this.requestRender();
+  }
+
+  /** The wind at each neighborhood (`windByNeighborhood`): the flags stream downwind with its strength. */
+  setHoodWind(wind: ReadonlyMap<number, HoodWind>): void {
+    this.hoods?.labels.setWind(wind);
     this.requestRender();
   }
 
@@ -571,8 +591,17 @@ export class MapScene {
     layer.setVisible(this.buildingsVisible && this.buildingsOk);
     this.scene.add(layer.group);
     this.buildings = layer;
+    this.buildingRecords = data.records;
+    this.raiseFlagsOverBuildings();
     this.requestRender();
     return { total: data.records.count, bytesPerBuilding: layer.stats.bytesPerBuilding };
+  }
+
+  /** Each flag's pole clears the tallest building near its anchor, once both the flags and the buildings are loaded. */
+  private raiseFlagsOverBuildings(): void {
+    if (!this.hoods || !this.buildingRecords) return;
+    const anchors = this.hoods.list.map((n) => ({ id: n.id, x: n.anchor.x / NEIGHBORHOOD_QUANTUM, y: n.anchor.y / NEIGHBORHOOD_QUANTUM }));
+    this.hoods.labels.setObstacles(tallestBuildingNear(anchors, this.buildingRecords, OBSTACLE_RADIUS_KM, this.terrain.frame.kmPerPx));
   }
 
   /** Show the buildings (true) or hide them (false). They stay in memory, so turning them back on needs no download. */
@@ -636,6 +665,7 @@ export class MapScene {
     this.pins.dispose();
     this.places.dispose();
     this.trees?.dispose();
+    this.ticker.dispose();
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
     this.lines?.dispose();
@@ -673,6 +703,14 @@ export class MapScene {
       this.linesOk = false;
       this.lines?.setVisible(false);
       this.handlers.onLinesShaderError?.(first);
+      this.requestRender();
+      return;
+    }
+    if (source.includes(HOOD_SIGN_SHADER_MARKER)) {
+      // Not a blank map: hide the flags, keep the fills, and say why.
+      console.warn(`The neighborhood flags were turned off (their shader did not compile on this device: ${first}).`);
+      this.signsOk = false;
+      this.hoods?.labels.setVisible(false);
       this.requestRender();
       return;
     }

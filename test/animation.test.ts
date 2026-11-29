@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REDUCED_MOTION_TIME, createTicker, type AnimatedLayer } from '../src/scene/animation';
+import { REDUCED_MOTION_TIME, createTicker, shouldTick, type AnimatedLayer } from '../src/scene/animation';
 
 function harness(opts: { reduced?: boolean } = {}) {
   const frames: ((ms: number) => void)[] = [];
@@ -69,5 +69,18 @@ describe('animation ticker', () => {
     expect(h.frames.length).toBe(0);
     expect(l.times).toEqual([REDUCED_MOTION_TIME]);
     expect(h.renders()).toBe(1);
+  });
+});
+
+describe('shouldTick', () => {
+  it('runs only with a shown layer, a visible page and motion allowed', () => {
+    const cases: [boolean, boolean, boolean, boolean][] = [
+      [true, false, false, true],
+      [false, false, false, false],
+      [true, true, false, false],
+      [true, false, true, false],
+    ];
+    const wrong = cases.filter(([anyActive, hidden, reduced, want]) => shouldTick({ anyActive, hidden, reduced }) !== want);
+    expect(wrong).toEqual([]);
   });
 });

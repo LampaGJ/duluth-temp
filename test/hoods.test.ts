@@ -1,24 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Snapshot, Station } from '../src/contract';
+import type { ModelField, Snapshot, Station } from '../src/contract';
+import { hoodWindFor } from '../src/ui/state';
 import {
-  LETTER_MAX_KM,
   atlasUv,
   packAtlas,
   type AtlasRect,
-  LETTER_MIN_KM,
-  buildLabelStrip,
   hoodAverages,
-  hoodLabelSize,
-  hoodLabelText,
   hoodTableRows,
   meshHeightM,
   overlayStyles,
   placePhrase,
-  splitName,
-  stripAxes,
-  stripSegments,
   windByNeighborhood,
 } from '../src/scene/hoods';
 import { FILL_ALPHA, FILL_LIGHT, NO_DATA_ALPHA, RELIEF_MAX, RELIEF_MIN, RELIEF_REF_LUM, fillPaint, paintOverlay } from '../src/scene/hoodOverlay';
@@ -74,80 +67,6 @@ describe('hoodAverages', () => {
     const waterStation = { ...water, headline: { ...water.headline, kind: 'water' as const } };
     const stations = [station('a', DT.lon, DT.lat, 2), station('s', DT.lon, DT.lat, 20, { stale: true }), station('q', DT.lon, DT.lat, 20, { suspect: true }), waterStation];
     expect(hoodAverages(hoods, stations, GRID)[0]).toEqual({ id: 1, count: 1, meanC: 2 });
-  });
-});
-
-describe('label text', () => {
-  it('splits a name at the space nearest its middle', () => {
-    expect(splitName('PIEDMONT HEIGHTS')).toEqual(['PIEDMONT', 'HEIGHTS']);
-    expect(splitName('LAKESIDE')).toBeNull();
-  });
-  it('gives the average in the current unit, or no line without one', () => {
-    expect(hoodLabelText(['DOWNTOWN'], 5, 'F')).toEqual({ nameLines: ['DOWNTOWN'], avgLine: 'AVG 41°' });
-    expect(hoodLabelText(['DOWNTOWN'], 5, 'C').avgLine).toBe('AVG 5°');
-    expect(hoodLabelText(['DOWNTOWN'], -3.4, 'C').avgLine).toBe('AVG −3°');
-    expect(hoodLabelText(['DOWNTOWN'], null, 'F').avgLine).toBeNull();
-  });
-});
-
-describe('hoodLabelSize', () => {
-  it('writes the name in capitals and sizes it to the room', () => {
-    const s = hoodLabelSize('Lakeside', 3, 1.5);
-    expect(s.nameLines).toEqual(['LAKESIDE']);
-    expect(s.widthKm).toBeLessThanOrEqual(3);
-    expect(s.heightKm).toBeLessThanOrEqual(1.5);
-  });
-  it('caps the letters in a big area and floors them in a tiny one', () => {
-    expect(hoodLabelSize('Ely', 40, 40).letterKm).toBe(LETTER_MAX_KM);
-    expect(hoodLabelSize('Very Long Neighborhood Name', 0.3, 0.1).letterKm).toBe(LETTER_MIN_KM);
-  });
-  it('puts a long name on two lines when the room is short and deep', () => {
-    expect(hoodLabelSize('Piedmont Heights', 1.2, 1.5).nameLines).toEqual(['PIEDMONT', 'HEIGHTS']);
-    expect(hoodLabelSize('Piedmont Heights', 6, 0.5).nameLines).toEqual(['PIEDMONT HEIGHTS']);
-  });
-  it('fits every real neighborhood label inside its room unless the floor forces it', () => {
-    const file = JSON.parse(readFileSync(join(__dirname, '..', 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')) as { neighborhoods: Neighborhood[] };
-    let bad = 0;
-    for (const n of file.neighborhoods) {
-      const s = hoodLabelSize(n.label, n.lengthKm, n.widthKm);
-      const fits = s.widthKm <= n.lengthKm && s.heightKm <= n.widthKm;
-      if (!(fits || s.letterKm === LETTER_MIN_KM)) bad++;
-    }
-    expect(bad).toBe(0);
-  });
-});
-
-describe('buildLabelStrip', () => {
-  const ground = (x: number, z: number) => 0.2 + 0.05 * Math.sin(x * 3) + 0.03 * z;
-  const spec = { cx: 1, cz: -2, angleDeg: 30, widthKm: 2, heightKm: 0.6, cols: 40, rows: 3, groundKm: ground, liftKm: 0.004 };
-  const strip = buildLabelStrip(spec);
-  it('has (cols + 1) x (rows + 1) vertices and two triangles per cell', () => {
-    expect(strip.positions.length).toBe(41 * 4 * 3);
-    expect(strip.index.length).toBe(40 * 3 * 6);
-  });
-  it('puts every vertex at the ground under it plus the lift', () => {
-    let bad = 0;
-    for (let k = 0; k < strip.positions.length; k += 3) {
-      const x = strip.positions[k] as number;
-      const y = strip.positions[k + 1] as number;
-      const z = strip.positions[k + 2] as number;
-      if (!(Math.abs(y - ground(x, z) - 0.004) < 1e-5)) bad++;
-    }
-    expect(bad).toBe(0);
-  });
-  it('runs along angleDeg, clockwise from east (toward +z, the south), with the letters\' top toward the north', () => {
-    const p = strip.positions;
-    const last = 40 * 3; // the end of the top row
-    const dx = (p[last] as number) - (p[0] as number);
-    const dz = (p[last + 2] as number) - (p[2] as number);
-    expect(Math.atan2(dz, dx) * (180 / Math.PI)).toBeCloseTo(30, 4);
-    expect(Math.hypot(dx, dz)).toBeCloseTo(2, 4);
-    expect(stripAxes(0).up).toEqual([0, -1]);
-    expect(strip.uvs[1]).toBe(1); // the first row is the top of the letters
-  });
-  it('takes about one segment per ground cell', () => {
-    expect(stripSegments(2, 0.3, 0.1)).toEqual({ cols: 20, rows: 3 });
-    expect(stripSegments(0.1, 0.05, 0.1)).toEqual({ cols: 4, rows: 2 });
   });
 });
 
@@ -247,7 +166,7 @@ describe('label atlas', () => {
     expect(packAtlas([{ w: 3000, h: 10 }], 2048)).toBeNull();
     expect(packAtlas(sizes, 256)).toBeNull();
   });
-  it('maps a strip\'s corners to its rectangle', () => {
+  it('maps a cloth\'s corners to its rectangle', () => {
     const r = { x: 10, y: 20, w: 100, h: 50 };
     expect(atlasUv(r, 200, 100, 0, 1)).toEqual([0.05, 0.8]);
     const [u, v] = atlasUv(r, 200, 100, 1, 0);
@@ -314,5 +233,21 @@ describe('paintOverlay without strokes', () => {
   it('keeps the no-data look faint: well under a fill', () => {
     expect(NO_DATA_ALPHA).toBeLessThan(FILL_ALPHA * 0.5);
     expect(NO_DATA_ALPHA).toBeGreaterThan(0);
+  });
+});
+
+describe('hoodWindFor (the wind the flags get)', () => {
+  const hoodsData = { neighborhoods: [hoodAround(1, 'Downtown', DT.lon, DT.lat)], grid: GRID };
+  const withWind = station('A', DT.lon, DT.lat, 0, { wind: { speedMs: 4, gustMs: null, fromDeg: 270, observedAt: '2026-01-15T16:00:00Z' } });
+  const snapshot = { stations: [withWind] } as unknown as Snapshot;
+  it('recomputes only when the snapshot, the outlines or the model field change', () => {
+    const a = hoodWindFor({ snapshot, hoodsData, field: null });
+    expect(a.get(1)).toEqual({ speedMs: 4, fromDeg: 270, gustMs: null });
+    expect(hoodWindFor({ snapshot, hoodsData, field: null })).toBe(a);
+    const field = { cols: 1, rows: 1, lats: [DT.lat], lons: [DT.lon], wind: { speedMs: [9], fromDeg: [0], gustMs: [null] } } as unknown as ModelField;
+    expect(hoodWindFor({ snapshot, hoodsData, field })).not.toBe(a);
+  });
+  it('is empty without the outlines', () => {
+    expect(hoodWindFor({ snapshot, hoodsData: null, field: null }).size).toBe(0);
   });
 });

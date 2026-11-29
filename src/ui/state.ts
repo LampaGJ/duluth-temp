@@ -1,5 +1,5 @@
 import type { ModelField, Snapshot, Station } from '../contract';
-import { hoodAverages, type HoodLookup } from '../scene/hoods';
+import { hoodAverages, windByNeighborhood, type HoodLookup, type HoodWind } from '../scene/hoods';
 import type { NeighborhoodMean } from '../scene/neighborhoodData';
 import { createColorScale, type ColorScale } from '../scene/colorScale';
 import type { Selection } from '../scene/mapScene';
@@ -120,6 +120,21 @@ export function scaleFor(state: Pick<AppState, 'snapshot' | 'unit'>): ColorScale
 }
 
 let lastHoods: { snapshot: Snapshot | null; data: HoodLookup; means: NeighborhoodMean[] } | null = null;
+
+let lastWind: { snapshot: Snapshot | null; data: HoodLookup; field: ModelField | null; wind: Map<number, HoodWind> } | null = null;
+
+/**
+ * The wind at each neighborhood for the flags (`windByNeighborhood`): the stations, then the model wind grid when the model
+ * field is loaded (it is fetched only while the model layer is on; no extra request is made for the flags). Cached until the
+ * snapshot, the outlines or the field change, so the caller can compare identities. Empty without outlines.
+ */
+export function hoodWindFor(state: Pick<AppState, 'snapshot' | 'hoodsData' | 'field'>): Map<number, HoodWind> {
+  if (lastWind && lastWind.snapshot === state.snapshot && lastWind.data === state.hoodsData && lastWind.field === state.field) return lastWind.wind;
+  const d = state.hoodsData;
+  const wind = d ? windByNeighborhood(d.neighborhoods, state.snapshot?.stations ?? [], d.grid, state.field) : new Map<number, HoodWind>();
+  lastWind = { snapshot: state.snapshot, data: d, field: state.field, wind };
+  return wind;
+}
 
 /** Each neighborhood's average of the colour scale's readings (cached until the snapshot or the outlines change); [] without outlines. */
 export function hoodAveragesFor(state: Pick<AppState, 'snapshot' | 'hoodsData'>): NeighborhoodMean[] {

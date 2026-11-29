@@ -12,7 +12,10 @@ import {
   FABRIC_H,
   NAME_FONT_PX,
   POLE_MAX_KM,
+  OBSTACLE_MARGIN_KM,
   POLE_MIN_KM,
+  poleClearanceFor,
+  tallestBuildingNear,
   ROPE_INDICES,
   ROPE_VERTS,
   SIGN_TARGET_PX,
@@ -98,6 +101,20 @@ describe('poles', () => {
   });
 });
 
+describe('pole clearance over buildings', () => {
+  it('keeps the id-varied height in the open and clears the tallest building near the anchor, at its drawn height', () => {
+    expect(poleClearanceFor(0.15, 0, 3)).toBe(0.15);
+    expect(poleClearanceFor(0.15, 75, 3)).toBeCloseTo(0.075 * 3 + OBSTACLE_MARGIN_KM, 9);
+    expect(poleClearanceFor(0.3, 20, 3)).toBe(0.3);
+  });
+  it('finds the tallest building within the radius of each anchor', () => {
+    const recs = { count: 3, x: Float32Array.of(10, 11, 50), y: Float32Array.of(10, 10, 50), heightM: Float32Array.of(30, 80, 200) };
+    const out = tallestBuildingNear([{ id: 7, x: 10, y: 10 }, { id: 8, x: 100, y: 100 }], recs, 0.1, 0.017);
+    expect(out.get(7)).toBe(80);
+    expect(out.get(8)).toBe(0);
+  });
+});
+
 describe('on-screen size', () => {
   // A 45 degree field of view on a 900 px tall canvas.
   const pxK = (2 * Math.tan((45 * Math.PI) / 360)) / 900;
@@ -160,7 +177,14 @@ describe('droop', () => {
   it('hangs the fly end near the pole in calm air and stands it straight out at full strength', () => {
     expect(droopAngle(0)).toBe(DROOP_MAX);
     expect(droopAngle(1)).toBe(0);
-    expect(DROOP_MAX).toBeGreaterThan(1.2);
+    // Calm air: the shear plus the reference's gravity droop (-0.6 at the fly end) stays within 50 degrees below level for any
+    // cloth from 3 to 8 reference units long, so a name stays readable; and it is never limp (at least 25 degrees).
+    let tooLimp = 0;
+    for (let fw = 3; fw <= 8; fw += 0.5) {
+      const deg = (Math.atan2(Math.sin(DROOP_MAX) * fw + 0.6, Math.cos(DROOP_MAX) * fw) * 180) / Math.PI;
+      if (deg > 50 || deg < 25) tooLimp++;
+    }
+    expect(tooLimp).toBe(0);
     expect(droopAngle(0.5)).toBeGreaterThan(0);
     expect(droopAngle(0.5)).toBeLessThan(DROOP_MAX / 2);
   });
