@@ -1,7 +1,8 @@
 import { STALE_AFTER_MIN } from '../contract';
 import { byId, clear, el } from './dom';
-import { formatClock, formatCoords, formatTemp } from './format';
+import { formatClock, formatCoords, formatTemp, formatWindCompact } from './format';
 import type { AppState, AppStore } from './state';
+import { POSITION_SHORT_NOTE } from './summary';
 
 const OPERATOR = { government: 'Government', research: 'Research', citizen: 'Citizen' } as const;
 
@@ -28,8 +29,9 @@ export function bindTable(store: AppStore, selectStation: (key: string) => void)
       const tr = el(
         'tr',
         { class: st.key === selectedKey ? 'is-selected' : null },
-        el('td', null, nameBtn),
+        el('td', null, nameBtn, st.positionNotSet ? el('span', { class: 'pos-note' }, POSITION_SHORT_NOTE) : null),
         el('td', null, formatTemp(h.tempC, s.unit, 1), flags.length ? ` (${flags.join('; ')})` : ''),
+        el('td', null, formatWindCompact(st.wind, s.unit)),
         el('td', null, h.kind === 'water' ? 'Water' : 'Air'),
         el('td', null, formatClock(h.observedAt, true)),
         el('td', null, st.lat.toFixed(5)),
@@ -49,7 +51,7 @@ export function bindTable(store: AppStore, selectStation: (key: string) => void)
         el(
           'thead',
           null,
-          el('tr', null, ...['Name', 'Temperature', 'Kind', 'Measured', 'Latitude', 'Longitude', 'Operator', 'Source'].map((t) => el('th', { scope: 'col' }, t))),
+          el('tr', null, ...['Name', 'Temperature', 'Wind', 'Kind', 'Measured', 'Latitude', 'Longitude', 'Operator', 'Source'].map((t) => el('th', { scope: 'col' }, t))),
         ),
         body,
       ),

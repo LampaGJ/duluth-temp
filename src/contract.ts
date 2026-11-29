@@ -115,6 +115,12 @@ export interface WindCounts {
   droppedGust: number;
 }
 
+/** How many of a source's stations stand at a position that is probably a default (see `Station.positionNotSet`). */
+export interface PositionCounts {
+  /** Stations this source places at a default or shared position; they are left out of neighborhood averages. */
+  notSet: number;
+}
+
 /** The outcome of reading one source once. A failed source is reported, never silently empty. */
 export interface SourceReport {
   source: SourceId;
@@ -129,6 +135,11 @@ export interface SourceReport {
   counts: SourceCounts;
   /** Wind counts. Absent for a source that carries no wind (USGS) and for a source that failed. */
   windCounts?: WindCounts;
+  /**
+   * Stations of this source whose position is not set. Added after merging (`withPositionCounts` in
+   * src/data/position.ts); absent when no station of this source is affected, so a source with none carries nothing.
+   */
+  positionCounts?: PositionCounts;
   readings: Reading[];
 }
 
@@ -158,6 +169,14 @@ export interface Station {
    * station), or null. Absent and null both mean "no wind".
    */
   wind?: Wind | null;
+  /**
+   * True when the position is probably a default and not where the station stands: its coordinates equal a known
+   * default point (such as the centre of Duluth), or other stations with different names report exactly the same
+   * coordinates (`classifyPositions` in src/data/position.ts). The station still shows and its temperature still
+   * counts for the colour scale and the low and high figures, but it is left out of neighborhood averages and
+   * neighborhood wind, and no place is named for it. Absent means the position is believed; only ever set to true.
+   */
+  positionNotSet?: boolean;
 }
 
 export interface SnapshotSummary {

@@ -13,6 +13,7 @@ import {
   type Station,
   type Wind,
 } from '../contract';
+import { classifyPositions } from './position';
 import { distanceKm } from './util';
 
 /** Which source's position, name, elevation and operator win when several describe one station. */
@@ -102,7 +103,8 @@ export function buildStations(reports: readonly SourceReport[], now: Date): Stat
   drafts.sort((a, b) => compareText(a.key, b.key));
 
   const suspect = findSuspects(drafts);
-  return drafts.map((d) => ({ ...d, suspect: suspect.has(d.key) }));
+  const unset = classifyPositions(drafts);
+  return drafts.map((d) => ({ ...d, suspect: suspect.has(d.key), ...(unset.has(d.key) ? { positionNotSet: true } : {}) }));
 }
 
 /** True for a station whose headline is a fresh air reading: it may judge and be judged. */

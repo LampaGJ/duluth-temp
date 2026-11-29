@@ -46,6 +46,10 @@ export function bindLegend(store: AppStore): void {
       item(makeValueLabel({ variant: 'water', text: '38°', scaleHex: sample }), '\u2248 = water'),
       item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, stale: true }), `dimmed = older than ${STALE_AFTER_MIN} min`),
       item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, suspect: true }), `? = differs from neighbours by over ${SUSPECT_DELTA_C} °C`),
+      // Only while a station on the map has it, so the key stays short on a day with none.
+      s.snapshot?.stations.some((st) => st.positionNotSet)
+        ? item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, positionNotSet: true }), 'dashed frame = position not set')
+        : null,
     );
 
     clear(root);

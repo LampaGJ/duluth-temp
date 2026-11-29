@@ -2,7 +2,7 @@ import { byId, clear, el } from './dom';
 import { formatClock } from './format';
 import { icon } from './icons';
 import type { AppState, AppStore } from './state';
-import { sourcesSummary } from './summary';
+import { positionCountsSentence, sourcesSummary, windCountsSentence } from './summary';
 
 /** The sources panel: one row per source, the model provider, and the attributions. */
 /** Working and failed differ in shape (circle with a tick, triangle with a mark), not only in colour. */
@@ -35,6 +35,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
 
     for (const src of sources) {
       const c = src.counts;
+      const positionCount = positionCountsSentence(src.positionCounts);
       body.appendChild(
         el(
           'div',
@@ -46,6 +47,8 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
             { class: 'detail-line' },
             `${src.readings.length} readings · ${c.withoutTemperature} without temperature · ${c.unreachable} unreachable · ${c.expired} expired`,
           ),
+          src.windCounts ? el('span', { class: 'detail-line' }, windCountsSentence(src.windCounts)) : null,
+          positionCount ? el('span', { class: 'detail-line' }, positionCount) : null,
           src.error ? el('span', { class: 'error-line' }, src.error) : null,
         ),
       );

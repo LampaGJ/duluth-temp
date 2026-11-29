@@ -1,6 +1,7 @@
 // loadSnapshot: read all five station sources at once and merge them.
 import type { SourceId, Snapshot } from '../contract';
 import { buildStations, summarise } from './merge';
+import { withPositionCounts } from './position';
 import { fetchAmbient } from './sources/ambient';
 import { failureReport } from './sources/common';
 import { fetchCoops } from './sources/coops';
@@ -23,9 +24,10 @@ export async function loadSnapshot(now: Date = new Date()): Promise<Snapshot> {
     fetchCoops(now),
     fetchUsgs(now),
   ]);
-  const sources = settled.map((result, i) =>
+  const reports = settled.map((result, i) =>
     result.status === 'fulfilled' ? result.value : failureReport(SOURCE_ORDER[i]!, now, result.reason),
   );
-  const stations = buildStations(sources, now);
+  const stations = buildStations(reports, now);
+  const sources = withPositionCounts(reports, stations);
   return { generatedAt: now.toISOString(), sources, stations, summary: summarise(stations) };
 }

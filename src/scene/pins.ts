@@ -44,6 +44,8 @@ export interface ValueLabelSpec extends ValueSpec {
   /** The scale colour for this temperature. */
   scaleHex: string;
   stale?: boolean;
+  /** The station's position is a default, not where it stands: drawn with a dashed frame (`.is-unplaced`). */
+  positionNotSet?: boolean;
 }
 
 /** The scale colour made legible over the dark water colour (see {@link legibleTextColor}). */
@@ -62,6 +64,7 @@ export function makeValueLabel(spec: ValueLabelSpec): HTMLElement {
   if (spec.suspect && spec.variant !== 'water') value.classList.add('is-suspect');
   else value.style.color = legibleHex(spec.scaleHex);
   if (spec.stale) value.classList.add('is-stale');
+  if (spec.positionNotSet) value.classList.add('is-unplaced');
   return value;
 }
 
@@ -73,6 +76,7 @@ function buildValue(station: Station, scale: ColorScale, unit: Unit): { wrapper:
     scaleHex: scale.hexAtC(h.tempC),
     stale: station.stale,
     suspect: station.suspect,
+    positionNotSet: station.positionNotSet === true,
   };
   const value = makeValueLabel(spec);
   const wrapper = document.createElement('div');

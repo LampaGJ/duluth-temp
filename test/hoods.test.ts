@@ -70,6 +70,25 @@ describe('hoodAverages', () => {
   });
 });
 
+describe('stations whose position is not set', () => {
+  const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat)];
+  it('are left out of the neighborhood average and its count, though they stay in the data', () => {
+    const stations = [station('a', DT.lon, DT.lat, 2), station('d', DT.lon, DT.lat, 30, { positionNotSet: true })];
+    expect(hoodAverages(hoods, stations, GRID)).toEqual([{ id: 1, count: 1, meanC: 2 }]);
+  });
+  it('leave a neighborhood with only such stations without an average', () => {
+    expect(hoodAverages(hoods, [station('d', DT.lon, DT.lat, 30, { positionNotSet: true })], GRID)).toEqual([{ id: 1, count: 0, meanC: null }]);
+  });
+  it('are left out of the neighborhood wind, inside and as the nearest-station fallback', () => {
+    const windy = (key: string, lon: number, lat: number, speedMs: number, extra: Partial<Station> = {}): Station =>
+      station(key, lon, lat, 0, { wind: { speedMs, gustMs: null, fromDeg: 90, observedAt: '2026-01-15T16:00:00Z' }, ...extra });
+    const inside = windByNeighborhood(hoods, [windy('A', DT.lon, DT.lat, 4), windy('D', DT.lon, DT.lat, 20, { positionNotSet: true })], GRID);
+    expect(inside.get(1)?.speedMs).toBe(4);
+    const onlyUnset = windByNeighborhood(hoods, [windy('D', DT.lon, DT.lat, 20, { positionNotSet: true })], GRID);
+    expect(onlyUnset.has(1)).toBe(false);
+  });
+});
+
 describe('meshHeightM', () => {
   // 5 x 3 grid, step 2: mesh vertices at columns 0, 2, 4 and rows 0, 2; heights = column index x 10.
   const w = 5;

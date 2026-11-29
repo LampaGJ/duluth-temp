@@ -16,10 +16,12 @@ import { PLACES } from './places';
 
 /**
  * The mean of the colour scale's readings (fresh, non-suspect air headlines: `airHeadlineStations`) inside each neighborhood,
- * in the order given. A neighborhood with no reading has `meanC` null.
+ * leaving out stations whose position is not set, in the order given. A neighborhood with no reading has `meanC` null.
  */
 export function hoodAverages(neighborhoods: readonly Neighborhood[], stations: readonly Station[], grid: GridIdentity): NeighborhoodMean[] {
-  const readings = airHeadlineStations(stations).map((s) => ({ ...toQuantisedPx(grid, s.lon, s.lat), tempC: s.headline.tempC }));
+  const readings = airHeadlineStations(stations)
+    .filter((s) => !s.positionNotSet) // a default position says nothing about this neighborhood
+    .map((s) => ({ ...toQuantisedPx(grid, s.lon, s.lat), tempC: s.headline.tempC }));
   return meanByNeighborhood(neighborhoods, readings);
 }
 
@@ -212,7 +214,7 @@ export function meanFromDeg(winds: readonly { speedMs: number; fromDeg: number |
 /**
  * The wind at each neighborhood, by id: the stations with wind inside it (speeds and gusts by mean, direction by vector mean),
  * else the nearest station with a direction within `WIND_NEAR_KM` of its anchor, else the nearest cell of the model wind grid
- * when one is given, else no entry. Pure.
+ * when one is given, else no entry. Stations whose position is not set are left out. Pure.
  */
 export function windByNeighborhood(
   neighborhoods: readonly Neighborhood[],
@@ -221,7 +223,7 @@ export function windByNeighborhood(
   modelWind?: ModelWindField | null,
 ): Map<number, HoodWind> {
   const windy = stations
-    .filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind)
+    .filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind && !s.positionNotSet)
     .map((s) => ({ s, q: toQuantisedPx(grid, s.lon, s.lat) }));
   const cells: { q: { xQ: number; yQ: number }; w: HoodWind }[] = [];
   const mw = modelWind?.wind;

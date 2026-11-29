@@ -1,4 +1,6 @@
 /** Pure display formatting. Temperatures arrive in Celsius; units and time zones are applied here only. */
+import type { Wind } from '../contract';
+import { beaufortScale, compassWord, msToMph } from '../data/wind';
 
 export type Unit = 'F' | 'C';
 
@@ -81,3 +83,55 @@ export function formatClock(iso: string, withZone: boolean): string {
   // Newer ICU puts a narrow no-break space before AM/PM; use a plain space.
   return clockFormat(withZone).format(new Date(t)).replace(/[  ]/g, ' ');
 }
+
+// ---------------------------------------------------------------------------
+// Wind. Speeds arrive in metres per second; the page's unit switch picks miles or kilometres per hour.
+// ---------------------------------------------------------------------------
+
+export type WindUnit = 'mph' | 'km/h';
+
+/** The parts of a wind the compact forms read; a neighborhood's wind fits too. */
+type WindLike = Pick<Wind, 'speedMs' | 'fromDeg'> & { gustMs?: number | null };
+
+/** The wind unit that goes with the page's temperature unit: mph with Fahrenheit, km/h with Celsius. The one place this is decided. */
+export const windUnit = (unit: Unit): WindUnit => (unit === 'F' ? 'mph' : 'km/h');
+
+/** A wind speed (m/s) as a whole number in the unit the page shows. */
+const windSpeedIn = (ms: number, unit: Unit): number => Math.round(unit === 'F' ? msToMph(ms) : ms * 3.6);
+
+/** `13 mph` or `22 km/h`, from metres per second. */
+export const formatWindSpeed = (ms: number, unit: Unit): string => `${windSpeedIn(ms, unit)} ${windUnit(unit)}`;
+
+/**
+ * The station detail's wind line: `Wind: 13 mph from the north-west, gusts 20 mph (moderate breeze)`, `Wind: calm`, or
+ * `Wind: 4 mph, direction not reported (light breeze)`. A gust that rounds to the same number as the speed is left out.
+ */
+export function formatWindLine(wind: Pick<Wind, 'speedMs' | 'fromDeg' | 'gustMs'>, unit: Unit): string {
+  const { force, word } = beaufortScale(wind.speedMs);
+  if (force === 0) return 'Wind: calm';
+  const from = compassWord(wind.fromDeg);
+  const gusts = wind.gustMs !== null && windSpeedIn(wind.gustMs, unit) > windSpeedIn(wind.speedMs, unit) ? `, gusts ${formatWindSpeed(wind.gustMs, unit)}` : '';
+  const where = from === null ? ', direction not reported' : ` from the ${from}`;
+  return `Wind: ${formatWindSpeed(wind.speedMs, unit)}${where}${gusts} (${word})`;
+}
+
+/** True when the wind was measured more than 10 minutes before or after the temperature, so the wind gets its own age. */
+export function windAgeDiffers(windObservedAt: string, tempObservedAt: string): boolean {
+  const w = Date.parse(windObservedAt);
+  const t = Date.parse(tempObservedAt);
+  if (Number.isNaN(w) || Number.isNaN(t)) return false;
+  return Math.abs(w - t) > 10 * 60_000;
+}
+
+/** `13 mph NW`, `13 mph` with no direction, `calm`, and an empty string when there is no wind. */
+export function formatWindCompact(wind: WindLike | null | undefined, unit: Unit): string {
+  if (!wind) return '';
+  if (beaufortScale(wind.speedMs).force === 0) return 'calm';
+  const from = compassWord(wind.fromDeg);
+  const abbreviation = from === null ? '' : ` ${from.split('-').map((p) => p.charAt(0).toUpperCase()).join('')}`;
+  return `${formatWindSpeed(wind.speedMs, unit)}${abbreviation}`;
+}
+
+/** A neighborhood's wind for its table: the compact form, or `no wind data`. */
+export const formatHoodWind = (wind: WindLike | null | undefined, unit: Unit): string =>
+  wind ? formatWindCompact(wind, unit) : 'no wind data';

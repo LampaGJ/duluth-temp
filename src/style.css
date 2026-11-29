@@ -642,6 +642,12 @@ output {
 .value.is-suspect {
   color: var(--text);
 }
+/* A station that reports a default position: a dashed frame says "drawn here, but this spot is a guess". */
+.value.is-unplaced {
+  outline: 2px dashed currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
 /* Selected and hovered: larger, with an accent outline outside the dark one. */
 .value.is-selected,
 .value.is-hover {
@@ -826,8 +832,34 @@ output {
 .readings-table td {
   white-space: nowrap;
 }
+/* On a phone the name and the temperature note may wrap, so Wind stays near the left edge instead of far off to the right. */
+.readings-table td:first-child {
+  max-width: 11em;
+  white-space: normal;
+}
+.readings-table td:nth-child(2) {
+  white-space: normal;
+}
+.readings-table .link-btn {
+  white-space: normal;
+}
+/* The neighborhood table has a Wind column too: a little less padding keeps all four columns in a phone-width view. */
+#hoods-wrap .readings-table th,
+#hoods-wrap .readings-table td {
+  padding-left: 3px;
+  padding-right: 3px;
+}
 .readings-table tbody tr {
   cursor: pointer;
+}
+/* A short note under a station name: its own line, so the name column is no wider for it. */
+.pos-note {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.wind-line {
+  margin: 2px 0 6px;
 }
 .readings-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.05);

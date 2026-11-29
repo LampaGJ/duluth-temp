@@ -9,11 +9,14 @@ import {
   formatCoordsPlain,
   formatDistance,
   formatTemp,
+  formatWindLine,
   metresToFeet,
+  windAgeDiffers,
 } from './format';
 import { icon, type IconName } from './icons';
 import { nearestStations } from './nearest';
 import type { AppState, AppStore } from './state';
+import { positionNote } from './summary';
 
 export interface DetailDeps {
   store: AppStore;
@@ -109,10 +112,23 @@ export function bindDetail(deps: DetailDeps): void {
       ),
     );
 
+    // One line of wind in words; its own age only when it was measured well apart from the temperature. No wind, no line.
+    const w = station.wind;
+    const windLine = w
+      ? el(
+          'p',
+          { class: 'wind-line' },
+          formatWindLine(w, s.unit),
+          ...(windAgeDiffers(w.observedAt, h.observedAt) ? [', measured ', el('span', { 'data-age': w.observedAt }, formatAge(w.observedAt, s.now))] : []),
+        )
+      : null;
+
     return [
       el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, station.name), closeButton()),
       el('div', { class: 'big-temp' }, formatBothUnits(h.tempC)),
+      windLine,
       kv,
+      station.positionNotSet ? el('p', { class: 'note' }, positionNote(station)) : null,
       station.stale
         ? el('p', { class: 'note' }, `Stale: this reading is older than ${STALE_AFTER_MIN} minutes, so its label is dimmed on the map.`)
         : null,
