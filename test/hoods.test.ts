@@ -19,8 +19,9 @@ import {
   splitName,
   stripAxes,
   stripSegments,
+  windByNeighborhood,
 } from '../src/scene/hoods';
-import { FILL_LIGHT, RELIEF_MAX, RELIEF_MIN, RELIEF_REF_LUM, fillPaint } from '../src/scene/hoodOverlay';
+import { FILL_ALPHA, FILL_LIGHT, NO_DATA_ALPHA, RELIEF_MAX, RELIEF_MIN, RELIEF_REF_LUM, fillPaint, paintOverlay } from '../src/scene/hoodOverlay';
 import { toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
 import { titleLine } from '../src/ui/summary';
 
@@ -263,5 +264,55 @@ describe('fillPaint', () => {
     expect(typical[2]).toBeCloseTo(0.8 * FILL_LIGHT, 6);
     expect(fillPaint([0, 0, 0], hood)[2]).toBeCloseTo(0.8 * RELIEF_MIN * FILL_LIGHT, 6);
     expect(fillPaint([1, 1, 1], hood)[2]).toBeCloseTo(0.8 * RELIEF_MAX * FILL_LIGHT, 6);
+  });
+});
+
+describe('windByNeighborhood', () => {
+  const windAt = (key: string, lon: number, lat: number, speedMs: number, fromDeg: number | null, gustMs: number | null = null): Station =>
+    station(key, lon, lat, 0, { wind: { speedMs, gustMs, fromDeg, observedAt: '2026-01-15T16:00:00Z' } });
+  const close = (x: number | null | undefined, want: number) => Math.abs((((x ?? NaN) - want + 540) % 360) - 180) < 1e-6;
+  it('averages the stations inside as vectors: 350 and 10 degrees give 0, not 180; speeds and gusts are means', () => {
+    const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat)];
+    const out = windByNeighborhood(hoods, [windAt('A', DT.lon, DT.lat, 4, 350, 8), windAt('B', DT.lon + 0.0005, DT.lat, 6, 10)], GRID);
+    expect(out.get(1)?.speedMs).toBe(5);
+    expect(out.get(1)?.gustMs).toBe(8);
+    expect(close(out.get(1)?.fromDeg, 0)).toBe(true);
+  });
+  it('falls back to the nearest station with a direction within 5 km, then the model grid, then none', () => {
+    const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat, 10)];
+    const near = windByNeighborhood(hoods, [windAt('F', HILL.lon, HILL.lat + 0.01, 9, 90), windAt('N', HILL.lon, HILL.lat, 3, 200, 5), windAt('C', DT.lon + 0.01, DT.lat, 7, null)], GRID);
+    expect(near.get(1)).toEqual({ speedMs: 3, fromDeg: 200, gustMs: 5 });
+    const far = [windAt('Z', DT.lon + 0.2, DT.lat + 0.2, 3, 90)];
+    expect(windByNeighborhood(hoods, far, GRID).has(1)).toBe(false);
+    const model = {
+      cols: 2, rows: 1, lats: [DT.lat], lons: [DT.lon - 0.3, DT.lon + 0.001],
+      wind: { speedMs: [1, 8], fromDeg: [0, 270], gustMs: [null, 12] },
+    };
+    expect(windByNeighborhood(hoods, far, GRID, model).get(1)).toEqual({ speedMs: 8, fromDeg: 270, gustMs: 12 });
+  });
+});
+
+describe('paintOverlay without strokes', () => {
+  function fakeTarget(): { target: Parameters<typeof paintOverlay>[0]; calls: string[]; fills: unknown[] } {
+    const calls: string[] = [];
+    const fills: unknown[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (o, k) => (k in o ? o[k as string] : (...a: unknown[]) => { calls.push(String(k)); if (k === 'fill') fills.push(o.fillStyle); return a.length < 0 ? null : undefined; }),
+      set: (o, k, v) => { o[k as string] = v; return true; },
+    });
+    const target = { canvas: { width: 100, height: 100 }, ctx, texture: { needsUpdate: false }, scale: 2 } as unknown as Parameters<typeof paintOverlay>[0];
+    return { target, calls, fills };
+  }
+  it('fills every neighborhood once and draws no outline', () => {
+    const hoods = [hoodAround(1, 'A', DT.lon, DT.lat), hoodAround(2, 'B', HILL.lon, HILL.lat)];
+    const { target, calls, fills } = fakeTarget();
+    paintOverlay(target, hoods, [{ id: 1, fill: [200, 10, 10] }, { id: 2, fill: null }]);
+    expect(calls.filter((c) => c === 'stroke' || c === 'strokeRect').length).toBe(0);
+    expect(fills.length).toBe(2);
+    expect(fills[0]).toBe(`rgba(200, 10, 10, ${FILL_ALPHA})`);
+  });
+  it('keeps the no-data look faint: well under a fill', () => {
+    expect(NO_DATA_ALPHA).toBeLessThan(FILL_ALPHA * 0.5);
+    expect(NO_DATA_ALPHA).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,966 @@
+/**
+ * Neighborhood signs: one flag on a pole per neighborhood, standing on the ground at its anchor, after the venue flags of the
+ * maintainer's `homegrown` map (`../homegrown/index.html`, `makeFabricMesh` at :1624, the pole assembly at :1731-1825, the
+ * wind and cloth animation at :3383-3525). Same public surface as `HoodLabelLayer` (hoodLabels.ts), plus `setWind`,
+ * `setExaggeration` and `update`, and it is an `AnimatedLayer` for the ticker in animation.ts.
+ *
+ * Unlike the reference, which turns every flag to face the camera, each flag here is a wind indicator (the maintainer's
+ * instruction on issue #32): it streams downwind of its pole on the neighborhood's measured wind, with the reference's yaw
+ * flutter as a wobble around that heading, droops toward the pole as the wind falls, and its text reads from both sides.
+ *
+ * Two draw calls for every sign: all cloths in one mesh sharing one atlas canvas, all poles, ball caps, rings and ropes in a
+ * second. All motion is in the vertex shaders, from per-flag attributes (anchor, pole clearance, phase, cloth width, wind) and
+ * uniforms (time, exaggeration, pixel size), so nothing runs per frame on the CPU but setting the time. A new heading blends
+ * in over `HEAD_BLEND_S` in the shader (an attribute pair and a start time), and the size follows the distance to the camera
+ * so the cloth holds a steady height on screen between two world-size clamps.
+ *
+ * Positions are world km computed in the shader; the parent group's transform is NOT applied (the terrain group's vertical
+ * exaggeration would stretch the signs), so the group may sit in the terrain group or the scene. Not pickable.
+ */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  CylinderGeometry,
+  DoubleSide,
+  FrontSide,
+  Group,
+  Mesh,
+  PerspectiveCamera,
+  ShaderMaterial,
+  SRGBColorSpace,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  type Camera,
+  type WebGLRenderer,
+} from 'three';
+import type { TerrainFrame } from '../geo';
+import { windToVector } from '../data/wind';
+import { formatTemp, type Unit } from '../ui/format';
+import type { AnimatedLayer } from './animation';
+import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
+import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
+
+// ---- reference constants (homegrown index.html; reference units: the cloth is FABRIC_H tall) ----------------------------
+
+/** Cloth height, reference units (index.html:1774). */
+export const FABRIC_H = 1.4;
+/** Cloth segments along its length (index.html:1622). */
+export const FABRIC_SEGS = 20;
+/** Pole radius, 4 sides (index.html:1734). */
+const POLE_R = 0.05;
+/** Ball cap radius (index.html:1780). */
+const CAP_R = 0.22;
+/** Ring torus major and tube radius (index.html:1790). */
+const RING_MAJOR = 0.12;
+const RING_TUBE = 0.025;
+/** Ring rest heights, +- this share of the cloth height (index.html:1796, :1803). */
+const RING_BASE = 0.32;
+/** Pole above the cloth centre: half the cloth plus 0.2 (index.html:1775). */
+const CAP_ABOVE = FABRIC_H * 0.5 + 0.2;
+/** Ring play: the cloth's vertical bob is clamped to it (index.html:1442). */
+const RING_PLAY = 0.095;
+/** Eyelet inset from the hoist edge, for the rings (index.html:1462). */
+const EYELET_X = 0.12;
+/** Wave amplitude, speed and frequency (index.html:3383-3385). */
+export const WAVE_AMP = 0.35;
+export const WAVE_SPEED = 3.8;
+export const WAVE_FREQ = 5.5;
+/** Rope, a 4-sided tube; the reference's 2 px `Line2` (index.html:1809) at the target size. */
+const ROPE_R = 0.03;
+
+// ---- this map's own constants ----------------------------------------------------------------------------------------
+
+/** Target on-screen height of the whole cloth canvas, CSS px. */
+export const SIGN_TARGET_PX = 40;
+/** World-size clamps of the cloth height, km: close up not a pinhead, from afar not a billboard hiding the city. */
+export const CLOTH_MIN_KM = 0.03;
+export const CLOTH_MAX_KM = 0.42;
+/** Pole clearance under the cloth's hoist (cloth centre minus its half height and bob room), km: clears the trees. */
+export const POLE_MIN_KM = 0.12;
+export const POLE_MAX_KM = 0.26;
+/** Cloth centre above the clearance point, reference units: half the cloth plus the ring play and droop room. */
+const CENTER_ABOVE = FABRIC_H * 0.5 + 0.15;
+/** The reference phases its flags by position along the wind (index.html:3419) in its own units; km scaled to match. */
+const PHASE_PER_KM = 1.0;
+/** Wind strength for a sign without a wind measurement: a light breeze. */
+export const DEFAULT_WIND_STRENGTH = 0.35;
+/** Speed at and above which the flag is at full strength, m/s; below `CALM_MS` it is calm (0); light air floors at 0.12. */
+export const FULL_WIND_MS = 12;
+const CALM_MS = 0.3;
+const LIGHT_AIR_FLOOR = 0.12;
+/** Atlas pixels per cloth CSS pixel, largest atlas side, and padding around each cloth (mipmap bleed). */
+export const ATLAS_K = 1.5;
+export const ATLAS_MAX = 2048;
+const ATLAS_PAD = 4;
+/** The page's UI font stack (src/style.css `--font`) at weight 700; the reference's Space Grotesk is not loaded here. */
+const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const NAME_FONT_PX = 22;
+export const AVG_FONT_PX = 16;
+const CHIP_PX = 10;
+const CHIP_GAP = 5;
+/** Reference cloth colours (index.html:1642-1697). */
+const CLOTH = '#c4b8a4';
+const BORDER = '#f0ece4';
+const STITCH = '#8a7e6e';
+const BRASS = '#c4a44a';
+const INK = '#2a2420';
+
+// ---- pure pieces ----------------------------------------------------------------------------------------------------
+
+/** Wind speed to the reference's `windStrength` 0..1: calm 0, light air at least 0.12, full at `FULL_WIND_MS`; null: a light default. */
+export function windStrength(speedMs: number | null): number {
+  if (speedMs === null) return DEFAULT_WIND_STRENGTH;
+  if (speedMs < CALM_MS) return 0;
+  return Math.min(1, Math.max(LIGHT_AIR_FLOOR, speedMs / FULL_WIND_MS));
+}
+
+/** Scale of the reference's gust term (index.html:3512): 1 at a typical gust ratio of 1.5 or with no gust, 0 to 2. */
+export function gustScale(speedMs: number, gustMs: number | null): number {
+  if (gustMs === null || speedMs <= 0) return 1;
+  return Math.min(2, Math.max(0, (gustMs / speedMs - 1) / 0.5));
+}
+
+export interface SignText {
+  name: string;
+  /** The average in the unit, e.g. `41°`; null without one. */
+  avg: string | null;
+  /** The scale colour (0..255) of the chip before the average; null without one. */
+  chip: readonly [number, number, number] | null;
+}
+
+export function signText(label: string, meanC: number | null, unit: Unit, rgbAtC?: (c: number) => readonly [number, number, number]): SignText {
+  if (meanC === null) return { name: label, avg: null, chip: null };
+  const rgb = rgbAtC ? rgbAtC(meanC) : ([150, 150, 150] as const);
+  return { name: label, avg: formatTemp(meanC, unit), chip: [rgb[0], rgb[1], rgb[2]] };
+}
+
+/** A rough text width for a bold sans at `fontPx`, for tests and as a fallback; the class measures the real text. */
+export function estimateTextPx(text: string, fontPx: number): number {
+  return Math.ceil(text.length * fontPx * 0.62);
+}
+
+export interface ClothLayout {
+  padL: number;
+  padR: number;
+  tail: number;
+  /** The cloth (fabric) size, CSS px. */
+  fw: number;
+  fh: number;
+  /** Its canvas with the margin the reference keeps (fw + 12, fh + 8). */
+  cw: number;
+  ch: number;
+  fx: number;
+  fy: number;
+  stripW: number;
+}
+
+/**
+ * The reference's cloth layout (index.html:1628-1640) for a name line `nameW` px wide and the average block (chip, gap, text)
+ * `avgW` px wide; always tall enough for both lines, so a new average never resizes the cloth.
+ */
+export function clothLayout(nameW: number, avgW: number): ClothLayout {
+  const padL = 28;
+  const padR = 18;
+  const tail = 14;
+  const fh = 64;
+  const fw = Math.max(nameW, avgW) + padL + padR + tail;
+  return { padL, padR, tail, fw, fh, cw: fw + 12, ch: fh + 8, fx: 2, fy: 4, stripW: 12 };
+}
+
+/** Pole clearance by neighborhood id: the reference's prime scatter `((idx * 3.17) % 11)` (index.html:1770), 11 levels. */
+export function poleClearanceKm(id: number): number {
+  const level = (Math.abs(id) * 3.17) % 11; // 0 <= level < 11
+  return POLE_MIN_KM + (level / 11) * (POLE_MAX_KM - POLE_MIN_KM);
+}
+
+/** A per-id phase offset, radians, so neighbours do not wave in step. */
+export function phaseOffset(id: number): number {
+  const x = Math.sin(id * 12.9898) * 43758.5453;
+  return (x - Math.floor(x)) * Math.PI * 2;
+}
+
+/** Heading (yaw, radians; 0 flies east, pi/2 north) of a flag before any wind arrives: east, downwind of the prevailing westerly. */
+export const DEFAULT_HEADING = 0;
+/** Seconds a flag takes to swing to a new heading. */
+export const HEAD_BLEND_S = 1.5;
+/** The fly end's sag in calm air, radians below the horizontal (a shear, so the hoist edge stays on the pole). */
+export const DROOP_MAX = 1.35;
+
+/**
+ * The yaw that streams a flag downwind: toward `fromDeg + 180`. three's yaw turns local +x to (cos h, 0, -sin h), and world
+ * -z is north, so h = atan2(north, east) of the wind vector. With no direction, the last heading stays.
+ */
+export function headingFor(fromDeg: number | null, last: number): number {
+  if (fromDeg === null) return last;
+  const v = windToVector(1, fromDeg);
+  return Math.atan2(v.north, v.east);
+}
+
+/** The heading at `now` of a turn from `from` to `to` started at `start`, the short way round; the shader does the same. */
+export function blendHeading(from: number, to: number, start: number, now: number): number {
+  const k = Math.min(1, Math.max(0, (now - start) / HEAD_BLEND_S));
+  return from + shortTurn(from, to) * k;
+}
+
+/** The signed turn from `from` to `to`, within -pi..pi. */
+function shortTurn(from: number, to: number): number {
+  const d = (to - from) % (2 * Math.PI);
+  return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
+}
+
+/** The geometric sag of the fly end for a wind strength: `DROOP_MAX` in calm air, none at full strength; the shader mirrors it. */
+export function droopAngle(strength: number): number {
+  return DROOP_MAX * Math.max(0, 1 - strength) ** 1.5;
+}
+
+/** Back faces: u mirrored inside the text box [t0, t1] (cloth fractions) only, so the text reads and the pennant keeps its shape. */
+export function mirrorTextU(u: number, t0: number, t1: number): number {
+  return u >= t0 && u <= t1 ? t0 + t1 - u : u;
+}
+
+/**
+ * Km per reference unit at a distance `distKm` from the camera: the cloth is `SIGN_TARGET_PX` tall on screen, clamped to
+ * `CLOTH_MIN_KM`..`CLOTH_MAX_KM`. `pxK` is the world size of one CSS pixel at unit distance, `2 tan(fov / 2) / heightPx`.
+ * The shader's `sS` does the same.
+ */
+export function signScale(distKm: number, pxK: number): number {
+  return Math.min(CLOTH_MAX_KM, Math.max(CLOTH_MIN_KM, SIGN_TARGET_PX * distKm * pxK)) / FABRIC_H;
+}
+
+/** Luffing below half strength (index.html:3439). */
+export function luffing(strength: number): number {
+  return Math.max(0, 1 - strength * 2) ** 2;
+}
+
+const gustAt = (t: number, phase: number, gs: number): number => 1 + 0.9 * gs * Math.max(0, Math.sin(t * 0.4 + phase * 0.3)) ** 4;
+
+/** The cloth's billow toward the viewer at u (0 hoist, 1 fly), index.html:3505-3516; mirrored by the shader. */
+export function rippleZ(u: number, t: number, phase: number, strength: number, gs: number): number {
+  const dynAmp = WAVE_AMP * (0.6 + 0.5 * Math.sin(t * 0.23 + 1.1)) * strength;
+  const dynSpeed = WAVE_SPEED * (0.7 + 0.4 * Math.sin(t * 0.17 + 2.3));
+  const dynFreq = WAVE_FREQ * (0.8 + 0.3 * Math.sin(t * 0.13 + 3.7));
+  return Math.sin(u * dynFreq - t * dynSpeed + phase) * u * u * dynAmp * gustAt(t, phase, gs) * (1 - luffing(strength) * 0.7);
+}
+
+/** The cloth's lift and droop at u (index.html:3518-3522); mirrored by the shader. */
+export function windLift(u: number, t: number, phase: number, strength: number, gs: number): number {
+  const liftSpeed = 2.1 * (0.7 + 0.4 * Math.sin(t * 0.19 + 0.5));
+  const lift = Math.sin(u * 3.5 - t * liftSpeed + phase * 0.8) * u * u * 0.4 * gustAt(t, phase, gs) * strength;
+  return lift - u * u * luffing(strength) * 0.6;
+}
+
+// ---- geometry -------------------------------------------------------------------------------------------------------
+
+export interface SignSpec {
+  id: number;
+  /** Anchor, world km. */
+  x: number;
+  z: number;
+  /** Ground height, km before the exaggeration. */
+  groundKm: number;
+  /** Cloth width, reference units. */
+  fabricW: number;
+  /** The cloth's atlas box: u0 left, u1 right, v0 bottom, v1 top. */
+  uv: { u0: number; v0: number; u1: number; v1: number };
+  /** The text box across the cloth, fractions 0..1 from the hoist; mirrored on the back. Default none. */
+  textU?: readonly [number, number];
+}
+
+const PART_POLE = 0;
+const PART_CAP = 1;
+const PART_RING_TOP = 2;
+const PART_RING_BOT = 3;
+const PART_ROPE = 4;
+
+/** Rope: 3 segments (cap, top ring, bottom ring, pole base), each a 4-sided tube of 8 vertices and 8 triangles. */
+export const ROPE_VERTS = 3 * 8;
+export const ROPE_INDICES = 3 * 4 * 6;
+
+interface Template {
+  position: ArrayLike<number>;
+  normal: ArrayLike<number>;
+  index: ArrayLike<number>;
+  part: number;
+  /** Per vertex: rope segment and end, else 0. */
+  seg?: ArrayLike<number>;
+  end?: ArrayLike<number>;
+}
+
+function fromThree(g: BufferGeometry, part: number): Template {
+  const idx = g.getIndex();
+  if (!idx) throw new Error('expected an indexed template');
+  return { position: g.getAttribute('position').array, normal: g.getAttribute('normal').array, index: idx.array, part };
+}
+
+function ropeTemplate(): Template {
+  const position: number[] = [];
+  const normal: number[] = [];
+  const seg: number[] = [];
+  const end: number[] = [];
+  const index: number[] = [];
+  const corners = [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ] as const;
+  for (let s = 0; s < 3; s++) {
+    const base = position.length / 3;
+    for (let e = 0; e < 2; e++) {
+      for (const [cx, cy] of corners) {
+        position.push(cx * ROPE_R, cy * ROPE_R, 0);
+        normal.push(cx, cy, 0);
+        seg.push(s);
+        end.push(e);
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = base + k;
+      const b = base + ((k + 1) % 4);
+      index.push(a, a + 4, b, b, a + 4, b + 4);
+    }
+  }
+  return { position, normal, index, part: PART_ROPE, seg, end };
+}
+
+let templates: Template[] | null = null;
+function partTemplates(): Template[] {
+  if (templates) return templates;
+  const pole = new CylinderGeometry(POLE_R, POLE_R, 1, 4, 1, true);
+  pole.translate(0, 0.5, 0); // y 0..1: the shader stretches it from the ground to the cap
+  const cap = new SphereGeometry(CAP_R, 12, 8);
+  const ring = new TorusGeometry(RING_MAJOR, RING_TUBE, 10, 18);
+  templates = [fromThree(pole, PART_POLE), fromThree(cap, PART_CAP), fromThree(ring, PART_RING_TOP), fromThree(ring, PART_RING_BOT), ropeTemplate()];
+  return templates;
+}
+
+/** Vertex and index counts of one sign's pole parts. */
+export function partTemplateCounts(): { pole: { verts: number; indices: number }; totalVerts: number; totalIndices: number } {
+  const t = partTemplates();
+  const p = t[0] as Template;
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const x of t) {
+    totalVerts += x.position.length / 3;
+    totalIndices += x.index.length;
+  }
+  return { pole: { verts: p.position.length / 3, indices: p.index.length }, totalVerts, totalIndices };
+}
+
+/** Per-flag attribute values: anchor (x, ground km, z), flag (clearance km, phase offset, cloth width, 0). */
+function flagAttrs(s: SignSpec): { anchor: [number, number, number]; flag: [number, number, number, number] } {
+  return { anchor: [s.x, s.groundKm, s.z], flag: [poleClearanceKm(s.id), phaseOffset(s.id), s.fabricW, 0] };
+}
+
+/** The two geometries for all signs: cloths, and poles with caps, rings and ropes. Wind starts at the light default. */
+export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGeometry; parts: BufferGeometry; meshes: 2 } {
+  // Cloth: a (FABRIC_SEGS + 1) x 2 grid per flag, x 0..fabricW from the hoist, y centred.
+  const nx = FABRIC_SEGS + 1;
+  const cv = specs.length * nx * 2;
+  const cPos = new Float32Array(cv * 3);
+  const cUv = new Float32Array(cv * 2);
+  const cAnchor = new Float32Array(cv * 3);
+  const cFlag = new Float32Array(cv * 4);
+  const cWind = new Float32Array(cv * 2);
+  const cHead = new Float32Array(cv * 3);
+  const cText = new Float32Array(cv * 4);
+  const cIdx = new Uint32Array(specs.length * FABRIC_SEGS * 6);
+  let v = 0;
+  let ii = 0;
+  for (const s of specs) {
+    const a = flagAttrs(s);
+    const base = v;
+    for (let j = 0; j < 2; j++) {
+      for (let i = 0; i < nx; i++) {
+        const u = i / FABRIC_SEGS;
+        cPos.set([u * s.fabricW, (j === 0 ? 0.5 : -0.5) * FABRIC_H, 0], v * 3);
+        cUv.set([s.uv.u0 + u * (s.uv.u1 - s.uv.u0), j === 0 ? s.uv.v1 : s.uv.v0], v * 2);
+        cAnchor.set(a.anchor, v * 3);
+        cFlag.set(a.flag, v * 4);
+        cWind.set([DEFAULT_WIND_STRENGTH, 1], v * 2);
+        cHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
+        cText.set([s.textU?.[0] ?? 0, s.textU?.[1] ?? 0, s.uv.u0, s.uv.u1], v * 4);
+        v++;
+      }
+    }
+    for (let i = 0; i < FABRIC_SEGS; i++) {
+      const p = base + i;
+      const q = p + nx;
+      cIdx.set([p, q, p + 1, p + 1, q, q + 1], ii);
+      ii += 6;
+    }
+  }
+  const cloth = new BufferGeometry();
+  cloth.setAttribute('position', new BufferAttribute(cPos, 3));
+  cloth.setAttribute('uv', new BufferAttribute(cUv, 2));
+  cloth.setAttribute('aAnchor', new BufferAttribute(cAnchor, 3));
+  cloth.setAttribute('aFlag', new BufferAttribute(cFlag, 4));
+  cloth.setAttribute('aWind', new BufferAttribute(cWind, 2));
+  cloth.setAttribute('aHead', new BufferAttribute(cHead, 3));
+  cloth.setAttribute('aText', new BufferAttribute(cText, 4));
+  cloth.setIndex(new BufferAttribute(cIdx, 1));
+
+  const t = partTemplates();
+  const counts = partTemplateCounts();
+  const pv = specs.length * counts.totalVerts;
+  const pPos = new Float32Array(pv * 3);
+  const pNor = new Float32Array(pv * 3);
+  const pAnchor = new Float32Array(pv * 3);
+  const pFlag = new Float32Array(pv * 4);
+  const pWind = new Float32Array(pv * 2);
+  const pPart = new Float32Array(pv * 3);
+  const pHead = new Float32Array(pv * 3);
+  const pIdx = new Uint32Array(specs.length * counts.totalIndices);
+  v = 0;
+  ii = 0;
+  for (const s of specs) {
+    const a = flagAttrs(s);
+    for (const tp of t) {
+      const base = v;
+      const n = tp.position.length / 3;
+      for (let k = 0; k < n; k++) {
+        pPos.set([tp.position[k * 3] as number, tp.position[k * 3 + 1] as number, tp.position[k * 3 + 2] as number], v * 3);
+        pNor.set([tp.normal[k * 3] as number, tp.normal[k * 3 + 1] as number, tp.normal[k * 3 + 2] as number], v * 3);
+        pAnchor.set(a.anchor, v * 3);
+        pFlag.set(a.flag, v * 4);
+        pWind.set([DEFAULT_WIND_STRENGTH, 1], v * 2);
+        pHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
+        pPart.set([tp.part, tp.seg ? (tp.seg[k] as number) : 0, tp.end ? (tp.end[k] as number) : 0], v * 3);
+        v++;
+      }
+      for (let k = 0; k < tp.index.length; k++) pIdx[ii++] = (tp.index[k] as number) + base;
+    }
+  }
+  const parts = new BufferGeometry();
+  parts.setAttribute('position', new BufferAttribute(pPos, 3));
+  parts.setAttribute('normal', new BufferAttribute(pNor, 3));
+  parts.setAttribute('aAnchor', new BufferAttribute(pAnchor, 3));
+  parts.setAttribute('aFlag', new BufferAttribute(pFlag, 4));
+  parts.setAttribute('aWind', new BufferAttribute(pWind, 2));
+  parts.setAttribute('aPart', new BufferAttribute(pPart, 3));
+  parts.setAttribute('aHead', new BufferAttribute(pHead, 3));
+  parts.setIndex(new BufferAttribute(pIdx, 1));
+  return { cloth, parts, meshes: 2 };
+}
+
+// ---- shaders --------------------------------------------------------------------------------------------------------
+
+const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+/** The flag's pose, shared by both meshes. Every constant is the reference's; see the TS constants above for the lines. */
+const POSE_GLSL = /* glsl */ `
+uniform float uTime;
+uniform float uExag;
+uniform float uPxK;
+attribute vec3 aAnchor;
+attribute vec4 aFlag;
+attribute vec2 aWind;
+attribute vec3 aHead;
+const float FABRIC_H = ${f(FABRIC_H)};
+const float RING_PLAY = ${f(RING_PLAY)};
+const float CENTER_ABOVE = ${f(CENTER_ABOVE)};
+const float CAP_ABOVE = ${f(CAP_ABOVE)};
+const float TARGET_PX = ${f(SIGN_TARGET_PX)};
+const float CLOTH_MIN_KM = ${f(CLOTH_MIN_KM)};
+const float CLOTH_MAX_KM = ${f(CLOTH_MAX_KM)};
+const float PHASE_PER_KM = ${f(PHASE_PER_KM)};
+const float HEAD_BLEND_S = ${f(HEAD_BLEND_S)};
+const float DROOP_MAX = ${f(DROOP_MAX)};
+float sS;
+vec3 sPole;
+float sCenterY;
+float sCapY;
+float sHead;
+float sDroop;
+float sRotY;
+vec2 sRight;
+vec3 sFlagPos;
+float sStrength;
+float sLuff;
+float sGap;
+float sFlutter;
+float sPhase;
+float sGust;
+void signPose() {
+  float t = uTime;
+  sPole = vec3(aAnchor.x, aAnchor.y * uExag, aAnchor.z);
+  vec3 hoist = sPole + vec3(0.0, aFlag.x, 0.0);
+  sS = clamp(TARGET_PX * distance(cameraPosition, hoist) * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
+  // The downwind heading, swinging the short way from the previous one over HEAD_BLEND_S (headingFor, blendHeading).
+  float turn = mod(aHead.y - aHead.x + PI, 2.0 * PI) - PI;
+  sHead = aHead.x + turn * clamp((t - aHead.z) / HEAD_BLEND_S, 0.0, 1.0);
+  sRight = vec2(cos(sHead), -sin(sHead));
+  // index.html:3419: flags downwind of others get the wave slightly later (here along the real wind) plus a per-flag offset.
+  sPhase = dot(aAnchor.xz, sRight) * PHASE_PER_KM + aFlag.y;
+  // index.html:3427-3431: local turbulence and the hoist flutter, here a wobble about the downwind heading.
+  sStrength = clamp(aWind.x + sin(t * 2.5 + sPhase * 4.0) * 0.08, 0.0, 1.0);
+  sFlutter = sin(t * 1.3 + sPhase * 2.1) * 0.35 * sStrength;
+  sRotY = sHead + sFlutter;
+  sDroop = DROOP_MAX * pow(max(0.0, 1.0 - sStrength), 1.5);
+  // index.html:3439-3452: luffing, the bob clamped to the ring play, the sway of the gap to the pole.
+  sLuff = pow(max(0.0, 1.0 - sStrength * 2.0), 2.0);
+  float vert = clamp(sin(t * 0.55 + sPhase * 1.3) * 0.15 - sLuff * 0.3, -RING_PLAY, RING_PLAY);
+  sGap = 0.22 + sin(t * 0.8 + sPhase * 0.9) * 0.06;
+  sCenterY = sPole.y + aFlag.x + CENTER_ABOVE * sS;
+  sCapY = sCenterY + CAP_ABOVE * sS;
+  sFlagPos = vec3(sPole.x + sRight.x * sGap * sS, sCenterY + vert * sS, sPole.z + sRight.y * sGap * sS);
+  // index.html:3512: the gust pulse, scaled by the measured gust ratio.
+  sGust = 1.0 + 0.9 * aWind.y * pow(max(0.0, sin(t * 0.4 + sPhase * 0.3)), 4.0);
+}
+`;
+
+const CLOTH_VERT = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+${POSE_GLSL}
+const float WAVE_AMP = ${f(WAVE_AMP)};
+const float WAVE_SPEED = ${f(WAVE_SPEED)};
+const float WAVE_FREQ = ${f(WAVE_FREQ)};
+attribute vec4 aText;
+varying vec2 vUv;
+varying float vLocalU;
+varying vec4 vText;
+void main() {
+  signPose();
+  float t = uTime;
+  float u = position.x / aFlag.z;
+  // index.html:3505-3516: the billow.
+  float dynAmp = WAVE_AMP * (0.6 + 0.5 * sin(t * 0.23 + 1.1)) * sStrength;
+  float dynSpeed = WAVE_SPEED * (0.7 + 0.4 * sin(t * 0.17 + 2.3));
+  float dynFreq = WAVE_FREQ * (0.8 + 0.3 * sin(t * 0.13 + 3.7));
+  float z = sin(u * dynFreq - t * dynSpeed + sPhase) * u * u * dynAmp * sGust * (1.0 - sLuff * 0.7);
+  // index.html:3518-3522: lift and gravity droop.
+  float liftSpeed = 2.1 * (0.7 + 0.4 * sin(t * 0.19 + 0.5));
+  float y = position.y + sin(u * 3.5 - t * liftSpeed + sPhase * 0.8) * u * u * 0.4 * sGust * sStrength - u * u * sLuff * 0.6;
+  // The droop: a shear that sags the fly end toward the ground as the wind falls, the hoist edge staying on the pole.
+  float x = position.x * cos(sDroop);
+  y -= position.x * sin(sDroop);
+  float c = cos(sRotY);
+  float s = sin(sRotY);
+  vec3 local = vec3(x * c + z * s, y, -x * s + z * c);
+  vUv = uv;
+  vLocalU = u;
+  vText = aText;
+  gl_Position = projectionMatrix * viewMatrix * vec4(sFlagPos + local * sS, 1.0);
+  #include <logdepthbuf_vertex>
+}
+`;
+
+const CLOTH_FRAG = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D uMap;
+varying vec2 vUv;
+varying float vLocalU;
+varying vec4 vText;
+void main() {
+  #include <logdepthbuf_fragment>
+  // Back faces read too: u mirrored inside the text box only (mirrorTextU), so the pennant keeps its shape.
+  vec2 st = vUv;
+  if (!gl_FrontFacing && vLocalU >= vText.x && vLocalU <= vText.y) {
+    st.x = mix(vText.z, vText.w, vText.x + vText.y - vLocalU);
+  }
+  vec4 c = texture2D(uMap, st);
+  // The back is a little darker, so the cloth has two sides.
+  c.rgb *= gl_FrontFacing ? 1.0 : 0.82;
+#ifdef SIGN_HARD_EDGE
+  if (c.a < 0.5) discard;
+  gl_FragColor = vec4(c.rgb / max(c.a, 1e-4), 1.0);
+#else
+  if (c.a < 0.02) discard;
+  gl_FragColor = vec4(c.rgb / max(c.a, 1e-4), c.a);
+#endif
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const PARTS_VERT = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+${POSE_GLSL}
+const float RING_BASE = ${f(RING_BASE)};
+const float RING_MAJOR = ${f(RING_MAJOR)};
+const float EYELET_X = ${f(EYELET_X)};
+const float EYE_TOP = ${f(RING_BASE * FABRIC_H)};
+attribute vec3 aPart;
+varying vec3 vNormalW;
+varying float vRope;
+mat3 rotX(float a) { float c = cos(a); float s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
+mat3 rotZ(float a) { float c = cos(a); float s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
+vec3 ringCentre(float eyY) {
+  return vec3(sFlagPos.x + sRight.x * EYELET_X * sS, sFlagPos.y + eyY * sS, sFlagPos.z + sRight.y * EYELET_X * sS);
+}
+void main() {
+  signPose();
+  float t = uTime;
+  float part = aPart.x;
+  vec3 p;
+  vec3 n = normal;
+  vRope = 0.0;
+  if (part < 0.5) {
+    p = sPole + vec3(position.x * sS, position.y * (sCapY - sPole.y), position.z * sS);
+  } else if (part < 1.5) {
+    p = vec3(sPole.x, sCapY, sPole.z) + position * sS;
+  } else if (part < 3.5) {
+    // index.html:3456-3481: rings at the eyelets, tilted by the bob against the halyard, rocked by the flutter, jangling.
+    float top = step(part, 2.5);
+    float eyY = mix(-EYE_TOP, EYE_TOP, top);
+    vec3 c = ringCentre(eyY);
+    float vertDiff = (c.y - (sCenterY + mix(-RING_BASE, RING_BASE, top) * FABRIC_H * sS)) / sS;
+    float tilt = atan(vertDiff * 1.5, max(0.15, sGap));
+    float jangle = mix(sin(t * 7.5 + sPhase * 3.1 + 1.7) * 0.05, sin(t * 9.0 + sPhase * 2.3) * 0.06, top) * sStrength;
+    mat3 r = rotX(PI * 0.5 + sFlutter * 0.6) * rotZ(tilt + jangle);
+    p = c + r * position * sS;
+    n = r * normal;
+  } else {
+    // index.html:3484-3493: the halyard from the cap through the pole side of each ring to the pole base.
+    vRope = 1.0;
+    vec3 p0 = vec3(sPole.x, sCapY, sPole.z);
+    vec3 rt = ringCentre(EYE_TOP);
+    vec3 rb = ringCentre(-EYE_TOP);
+    vec3 p1 = rt - vec3(sRight.x, 0.0, sRight.y) * RING_MAJOR * sS;
+    vec3 p2 = rb - vec3(sRight.x, 0.0, sRight.y) * RING_MAJOR * sS;
+    vec3 p3 = sPole;
+    vec3 a = aPart.y < 0.5 ? p0 : (aPart.y < 1.5 ? p1 : p2);
+    vec3 b = aPart.y < 0.5 ? p1 : (aPart.y < 1.5 ? p2 : p3);
+    vec3 dir = normalize(b - a + vec3(0.0, 1e-6, 0.0));
+    vec3 side1 = normalize(cross(dir, abs(dir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 side2 = cross(dir, side1);
+    vec3 off = side1 * position.x + side2 * position.y;
+    p = mix(a, b, aPart.z) + off * sS;
+    n = normalize(off + vec3(0.0, 1e-6, 0.0));
+  }
+  vNormalW = n;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  #include <logdepthbuf_vertex>
+}
+`;
+
+const PARTS_FRAG = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vNormalW;
+varying float vRope;
+void main() {
+  #include <logdepthbuf_fragment>
+  // Polished light metal (index.html:1731, 0xe0e0e0) with a fixed key light and a highlight; the rope is 0x111111 (:1809).
+  vec3 n = normalize(vNormalW);
+  vec3 l = normalize(vec3(-0.4, 0.8, 0.45));
+  float diff = max(dot(n, l), 0.0);
+  float spec = pow(max(dot(reflect(-l, n), vec3(0.0, 1.0, 0.0)), 0.0), 12.0);
+  vec3 metal = vec3(0.745) * (0.38 + 0.55 * diff) + vec3(0.5) * spec;
+  vec3 rope = vec3(0.0056);
+  gl_FragColor = vec4(mix(metal, rope, vRope), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+// ---- the layer ----------------------------------------------------------------------------------------------------------
+
+interface SignEntry {
+  id: number;
+  label: string;
+  rect: AtlasRect;
+  layout: ClothLayout;
+  /** The drawn text's key; undefined before the first draw. */
+  drawn: string | undefined;
+  /** The heading turn in progress: from, to (radians), start (shader time, s). */
+  head: [number, number, number];
+  /** Vertex ranges (start, count) of this sign in the cloth and parts geometries. */
+  cloth: [number, number];
+  parts: [number, number];
+}
+
+export interface HoodSignOptions {
+  /** Whether the drawing buffer is multisampled (alpha to coverage); see `trees.ts`. */
+  multisampled?: boolean;
+  exaggeration?: number;
+}
+
+export class HoodSignLayer implements AnimatedLayer {
+  readonly group = new Group();
+  readonly cloth: Mesh<BufferGeometry, ShaderMaterial>;
+  readonly parts: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Triangles of all signs, for the report. */
+  readonly triangles: number;
+  onActiveChange?: () => void;
+  private readonly entries: SignEntry[] = [];
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly texture: CanvasTexture;
+  private readonly uniforms: { uTime: { value: number }; uExag: { value: number }; uPxK: { value: number } };
+  private rgbAtC: ((c: number) => readonly [number, number, number]) | undefined;
+  private lastMeans: readonly NeighborhoodMean[] = [];
+  private lastUnit: Unit = 'F';
+  /** Wall clock (ms) of the last `update`; a heading change while the clock stands (reduced motion, hidden) is instant. */
+  private lastUpdateWall = -Infinity;
+
+  constructor(frame: TerrainFrame, heights: Float32Array, meshStep: number, neighborhoods: readonly Neighborhood[], anisotropy: number, options: HoodSignOptions = {}) {
+    const { width, height } = frame.meta;
+    const probe = document.createElement('canvas').getContext('2d');
+    if (!probe) throw new Error('2D canvas is not available to draw the neighborhood signs');
+    const measure = (text: string, px: number): number => {
+      probe.font = `700 ${px}px ${FONT}`;
+      return Math.ceil(probe.measureText(text).width);
+    };
+    const avgW = CHIP_PX + CHIP_GAP + Math.max(measure('-00°', AVG_FONT_PX), measure('100°', AVG_FONT_PX));
+    const layouts = neighborhoods.map((n) => clothLayout(measure(n.label, NAME_FONT_PX), avgW));
+    const packed = packAtlas(
+      layouts.map((l) => ({ w: Math.ceil(l.cw * ATLAS_K), h: Math.ceil(l.ch * ATLAS_K) })),
+      ATLAS_MAX,
+      ATLAS_PAD,
+    );
+    if (!packed) throw new Error('the neighborhood signs do not fit one texture');
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = packed.width;
+    this.canvas.height = packed.height;
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas is not available to draw the neighborhood signs');
+    this.ctx = ctx;
+    this.texture = new CanvasTexture(this.canvas);
+    this.texture.colorSpace = SRGBColorSpace;
+    this.texture.anisotropy = anisotropy;
+    this.texture.premultiplyAlpha = true;
+
+    const specs: SignSpec[] = neighborhoods.map((n, i) => {
+      const rect = packed.rects[i] as AtlasRect;
+      const l = layouts[i] as ClothLayout;
+      const x = (n.anchor.x / NEIGHBORHOOD_QUANTUM - width / 2) * frame.kmPerPx;
+      const z = (n.anchor.y / NEIGHBORHOOD_QUANTUM - height / 2) * frame.kmPerPx;
+      const groundKm = meshHeightM(heights, width, height, meshStep, n.anchor.x / NEIGHBORHOOD_QUANTUM, n.anchor.y / NEIGHBORHOOD_QUANTUM) / 1000;
+      const [u0, v0] = atlasUv(rect, packed.width, packed.height, 0, 0);
+      const [u1, v1] = atlasUv(rect, packed.width, packed.height, 1, 1);
+      const textU: [number, number] = [(l.fx + l.padL - 2) / l.cw, (l.fx + l.fw - l.tail - l.padR + 2) / l.cw];
+      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H, uv: { u0, v0, u1, v1 }, textU };
+    });
+    const geo = buildSignGeometry(specs);
+    const counts = partTemplateCounts();
+    const clothPer = (FABRIC_SEGS + 1) * 2;
+    neighborhoods.forEach((n, i) => {
+      this.entries.push({
+        id: n.id,
+        label: n.label,
+        rect: packed.rects[i] as AtlasRect,
+        layout: layouts[i] as ClothLayout,
+        drawn: undefined,
+        head: [DEFAULT_HEADING, DEFAULT_HEADING, -1e6],
+        cloth: [i * clothPer, clothPer],
+        parts: [i * counts.totalVerts, counts.totalVerts],
+      });
+    });
+    this.triangles = ((geo.cloth.getIndex()?.count ?? 0) + (geo.parts.getIndex()?.count ?? 0)) / 3;
+
+    this.uniforms = { uTime: { value: 0 }, uExag: { value: options.exaggeration ?? 5 }, uPxK: { value: 0.0015 } };
+    const multisampled = options.multisampled === true;
+    // The uniform objects are shared, so one write moves both meshes.
+    const clothMat = new ShaderMaterial({
+      uniforms: { uTime: this.uniforms.uTime, uExag: this.uniforms.uExag, uPxK: this.uniforms.uPxK, uMap: { value: this.texture } },
+      vertexShader: CLOTH_VERT,
+      fragmentShader: CLOTH_FRAG,
+      defines: multisampled ? {} : { SIGN_HARD_EDGE: 1 },
+      side: DoubleSide,
+      depthTest: true,
+      depthWrite: true,
+    });
+    clothMat.alphaToCoverage = multisampled;
+    const partsMat = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: PARTS_VERT, fragmentShader: PARTS_FRAG, side: FrontSide });
+    this.cloth = new Mesh(geo.cloth, clothMat);
+    this.parts = new Mesh(geo.parts, partsMat);
+    for (const m of [this.cloth, this.parts]) {
+      m.frustumCulled = false; // positions are made in the shader
+      m.raycast = () => {}; // never picked
+    }
+    // The pixel size follows the camera's field of view and the canvas height: one uniform write per frame, no per-sign work.
+    const size = new Vector2();
+    this.parts.onBeforeRender = (renderer: WebGLRenderer, _scene, camera: Camera) => {
+      const fov = camera instanceof PerspectiveCamera ? camera.fov : 45;
+      renderer.getSize(size);
+      this.uniforms.uPxK.value = (2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, size.y);
+    };
+    this.cloth.onBeforeRender = this.parts.onBeforeRender;
+    this.group.add(this.parts, this.cloth);
+  }
+
+  get active(): boolean {
+    return this.group.visible;
+  }
+
+  /** Write each sign's average and chip; only a sign whose text changed is redrawn. `rgbAtC` is the colour scale for the chip. */
+  setAverages(means: readonly NeighborhoodMean[], unit: Unit, rgbAtC?: (c: number) => readonly [number, number, number]): void {
+    if (rgbAtC) this.rgbAtC = rgbAtC;
+    this.lastMeans = means;
+    this.lastUnit = unit;
+    const byId = new Map(means.map((m) => [m.id, m.meanC]));
+    let changed = false;
+    for (const e of this.entries) {
+      const text = signText(e.label, byId.get(e.id) ?? null, unit, this.rgbAtC);
+      const key = `${text.name}|${text.avg ?? ''}|${text.chip ? text.chip.join(',') : ''}`;
+      if (key === e.drawn) continue;
+      e.drawn = key;
+      drawCloth(this.ctx, e.rect, e.layout, text);
+      changed = true;
+    }
+    if (changed) this.texture.needsUpdate = true;
+  }
+
+  /** Set the chip colour scale and redraw with the last averages. */
+  setColorScale(rgbAtC: (c: number) => readonly [number, number, number]): void {
+    this.setAverages(this.lastMeans, this.lastUnit, rgbAtC);
+  }
+
+  /**
+   * The measured wind per neighborhood id: speed drives the strength, gust the gust term, `fromDeg` (where the wind blows FROM)
+   * the heading, which swings over `HEAD_BLEND_S` while animating. A sign without an entry, or without a direction, keeps its
+   * heading; without an entry it flies at `DEFAULT_WIND_STRENGTH`.
+   */
+  setWind(byNeighborhoodId: ReadonlyMap<number | string, { speedMs: number; fromDeg: number | null; gustMs: number | null }>): void {
+    const geos = [this.cloth.geometry, this.parts.geometry];
+    const winds = geos.map((g) => g.getAttribute('aWind') as BufferAttribute);
+    const heads = geos.map((g) => g.getAttribute('aHead') as BufferAttribute);
+    const now = this.uniforms.uTime.value;
+    const animating = performance.now() - this.lastUpdateWall < 1000;
+    for (const e of this.entries) {
+      const w = byNeighborhoodId.get(e.id) ?? byNeighborhoodId.get(String(e.id)) ?? null;
+      const s = w ? windStrength(w.speedMs) : DEFAULT_WIND_STRENGTH;
+      const g = w ? gustScale(w.speedMs, w.gustMs) : 1;
+      const current = blendHeading(e.head[0], e.head[1], e.head[2], now);
+      const target = headingFor(w?.fromDeg ?? null, e.head[1]);
+      e.head = animating ? [current, target, now] : [target, target, -1e6];
+      for (let m = 0; m < 2; m++) {
+        const range = m === 0 ? e.cloth : e.parts;
+        const wa = winds[m] as BufferAttribute;
+        const ha = heads[m] as BufferAttribute;
+        for (let k = range[0]; k < range[0] + range[1]; k++) {
+          wa.setXY(k, s, g);
+          ha.setXYZ(k, e.head[0], e.head[1], e.head[2]);
+        }
+      }
+    }
+    for (const a of [...winds, ...heads]) a.needsUpdate = true;
+  }
+
+  /** The terrain's vertical exaggeration: each pole's base sits at ground x f; the sign itself does not stretch. */
+  setExaggeration(f: number): void {
+    this.uniforms.uExag.value = f;
+  }
+
+  /** The animation time, seconds. */
+  update(timeSeconds: number): void {
+    this.uniforms.uTime.value = timeSeconds;
+    this.lastUpdateWall = performance.now();
+  }
+
+  setVisible(on: boolean): void {
+    if (this.group.visible === on) return;
+    this.group.visible = on;
+    this.onActiveChange?.();
+  }
+
+  /** Atlas size and bytes, for the report. */
+  get atlas(): { width: number; height: number; bytes: number } {
+    return { width: this.canvas.width, height: this.canvas.height, bytes: this.canvas.width * this.canvas.height * 4 };
+  }
+
+  dispose(): void {
+    this.cloth.geometry.dispose();
+    this.cloth.material.dispose();
+    this.parts.geometry.dispose();
+    this.parts.material.dispose();
+    this.texture.dispose();
+  }
+}
+
+/** The reference's cloth (index.html:1639-1698) in the sign's atlas rectangle, with the name and the average with its chip. */
+function drawCloth(ctx: CanvasRenderingContext2D, rect: AtlasRect, l: ClothLayout, text: SignText): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.clip();
+  ctx.setTransform(rect.w / l.cw, 0, 0, rect.h / l.ch, rect.x, rect.y);
+  const { fx, fy, fw, fh, tail, stripW } = l;
+  const outline = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + fw - tail, fy);
+    ctx.lineTo(fx + fw, fy + fh / 2);
+    ctx.lineTo(fx + fw - tail, fy + fh);
+    ctx.lineTo(fx, fy + fh);
+  };
+  ctx.fillStyle = CLOTH;
+  outline();
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 8;
+  ctx.lineJoin = 'round';
+  outline();
+  ctx.stroke();
+  ctx.fillStyle = BORDER;
+  ctx.fillRect(fx, fy, stripW, fh);
+  ctx.strokeStyle = STITCH;
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([2.5, 2.5]);
+  ctx.beginPath();
+  ctx.moveTo(fx + 1.5, fy);
+  ctx.lineTo(fx + 1.5, fy + fh);
+  ctx.moveTo(fx + stripW - 1.5, fy);
+  ctx.lineTo(fx + stripW - 1.5, fy + fh);
+  ctx.moveTo(fx, fy + 0.3);
+  ctx.lineTo(fx + stripW, fy + 0.3);
+  ctx.moveTo(fx, fy + fh - 0.3);
+  ctx.lineTo(fx + stripW, fy + fh - 0.3);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const line = (s: string, px: number, cy: number, x: number): void => {
+    ctx.font = `700 ${px}px ${FONT}`;
+    const m = ctx.measureText(s);
+    const gh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    ctx.fillText(s, x, cy + m.actualBoundingBoxAscent - gh / 2);
+  };
+  const x0 = fx + l.padL;
+  if (text.avg === null) {
+    line(text.name, NAME_FONT_PX, fy + fh / 2, x0);
+  } else {
+    line(text.name, NAME_FONT_PX, fy + fh * 0.34, x0);
+    const cy = fy + fh * 0.72;
+    if (text.chip) {
+      ctx.fillStyle = `rgb(${text.chip[0]}, ${text.chip[1]}, ${text.chip[2]})`;
+      ctx.fillRect(x0, cy - CHIP_PX / 2, CHIP_PX, CHIP_PX);
+      ctx.strokeStyle = 'rgba(42, 36, 32, 0.6)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, cy - CHIP_PX / 2 + 0.5, CHIP_PX - 1, CHIP_PX - 1);
+      ctx.fillStyle = INK;
+    }
+    line(text.avg, AVG_FONT_PX, cy, x0 + CHIP_PX + CHIP_GAP);
+  }
+
+  // Brass eyelets punched through the cloth.
+  const eyX = fx + stripW / 2;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const eyY of [fy + fh * 0.2, fy + fh * 0.8]) {
+    ctx.beginPath();
+    ctx.arc(eyX, eyY, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = BRASS;
+  ctx.lineWidth = 1.5;
+  for (const eyY of [fy + fh * 0.2, fy + fh * 0.8]) {
+    ctx.beginPath();
+    ctx.arc(eyX, eyY, 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}

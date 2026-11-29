@@ -4,10 +4,11 @@
  */
 
 import { bearingDeg, haversineKm } from '../geo';
-import type { Station } from '../contract';
+import type { ModelField, Station } from '../contract';
+import { windToVector } from '../data/wind';
 import { formatTemp, type Unit } from '../ui/format';
 import { airHeadlineStations } from '../ui/summary';
-import { meanByNeighborhood, neighborhoodAt, toQuantisedPx, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
+import { NEIGHBORHOOD_QUANTUM, meanByNeighborhood, neighborhoodAt, pointInPolygons, toQuantisedPx, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import type { GridIdentity } from './photo';
 import { PLACES } from './places';
 
@@ -192,7 +193,7 @@ export function meshHeightM(heights: Float32Array, width: number, height: number
 
 export interface HoodStyle {
   id: number;
-  /** The scale colour of the average (0..255), or null for the no-data look (outline and hatch). */
+  /** The scale colour of the average (0..255), or null for the faint no-data wash. */
   fill: readonly [number, number, number] | null;
 }
 
@@ -304,4 +305,108 @@ export function packAtlas(sizes: readonly { w: number; h: number }[], maxSide: n
 /** A strip's (u, v) (v = 1 at the top of the letters) mapped into its rectangle of an atlas drawn with v = 1 at the canvas top. */
 export function atlasUv(r: AtlasRect, atlasW: number, atlasH: number, u: number, v: number): [number, number] {
   return [(r.x + u * r.w) / atlasW, 1 - (r.y + (1 - v) * r.h) / atlasH];
+}
+
+// ---- wind per neighborhood ---------------------------------------------------------------------------------
+
+/** A neighborhood with no station inside takes the nearest station with a wind direction within this distance of its anchor, km. */
+export const WIND_NEAR_KM = 5;
+
+export interface HoodWind {
+  /** Mean sustained speed, m/s. */
+  speedMs: number;
+  /** Where the wind blows FROM, degrees (meteorological), from the vector mean; null when no source gave a direction. */
+  fromDeg: number | null;
+  /** Mean gust of the sources that report one; null when none does. */
+  gustMs: number | null;
+}
+
+/** The parts of `ModelField` the wind fallback reads. */
+export type ModelWindField = Pick<ModelField, 'cols' | 'rows' | 'lats' | 'lons' | 'wind'>;
+
+/** Metres per global pixel of a Web Mercator grid at a latitude. */
+const metresPerPx = (zoom: number, lat: number): number => (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (256 * 2 ** zoom);
+
+const mean = (xs: readonly number[]): number => {
+  let sum = 0;
+  for (const x of xs) sum += x;
+  return sum / xs.length;
+};
+
+/** The direction of a set of winds, averaged as vectors (never as degrees); null when none has a direction or they cancel. */
+export function meanFromDeg(winds: readonly { speedMs: number; fromDeg: number | null }[]): number | null {
+  let east = 0;
+  let north = 0;
+  let any = false;
+  for (const w of winds) {
+    if (w.fromDeg === null) continue;
+    // Unit vectors, so a strong and a weak station weigh alike on direction.
+    const v = windToVector(1, w.fromDeg);
+    east += v.east;
+    north += v.north;
+    any = true;
+  }
+  if (!any || Math.hypot(east, north) < 1e-9) return null;
+  // The vector points where the wind blows TO; FROM is the opposite.
+  const deg = (Math.atan2(-east, -north) * 180) / Math.PI;
+  return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * The wind at each neighborhood, by id: the stations with wind inside it (speeds and gusts by mean, direction by vector mean),
+ * else the nearest station with a direction within `WIND_NEAR_KM` of its anchor, else the nearest cell of the model wind grid
+ * when one is given, else no entry. Pure.
+ */
+export function windByNeighborhood(
+  neighborhoods: readonly Neighborhood[],
+  stations: readonly Station[],
+  grid: GridIdentity,
+  modelWind?: ModelWindField | null,
+): Map<number, HoodWind> {
+  const windy = stations
+    .filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind)
+    .map((s) => ({ s, q: toQuantisedPx(grid, s.lon, s.lat) }));
+  const cells: { q: { xQ: number; yQ: number }; w: HoodWind }[] = [];
+  const mw = modelWind?.wind;
+  if (modelWind && mw) {
+    for (let r = 0; r < modelWind.rows; r++) {
+      for (let c = 0; c < modelWind.cols; c++) {
+        const k = r * modelWind.cols + c;
+        const speedMs = mw.speedMs[k];
+        if (speedMs === undefined) continue;
+        cells.push({ q: toQuantisedPx(grid, modelWind.lons[c] ?? 0, modelWind.lats[r] ?? 0), w: { speedMs, fromDeg: mw.fromDeg[k] ?? null, gustMs: mw.gustMs[k] ?? null } });
+      }
+    }
+  }
+  const out = new Map<number, HoodWind>();
+  for (const n of neighborhoods) {
+    const inside = windy.filter((w) => pointInPolygons(w.q.xQ, w.q.yQ, n.polygons));
+    if (inside.length > 0) {
+      const gusts = inside.map((w) => w.s.wind.gustMs).filter((g): g is number => g !== null);
+      out.set(n.id, {
+        speedMs: mean(inside.map((w) => w.s.wind.speedMs)),
+        fromDeg: meanFromDeg(inside.map((w) => w.s.wind)),
+        gustMs: gusts.length > 0 ? mean(gusts) : null,
+      });
+      continue;
+    }
+    let best: { km: number; w: (typeof windy)[number] } | null = null;
+    for (const w of windy) {
+      if (w.s.wind.fromDeg === null) continue;
+      const dq = Math.hypot(w.q.xQ - n.anchor.x, w.q.yQ - n.anchor.y) / NEIGHBORHOOD_QUANTUM;
+      const km = (dq * metresPerPx(grid.zoom, w.s.lat)) / 1000;
+      if (km <= WIND_NEAR_KM && (!best || km < best.km)) best = { km, w };
+    }
+    if (best) {
+      out.set(n.id, { speedMs: best.w.s.wind.speedMs, fromDeg: best.w.s.wind.fromDeg, gustMs: best.w.s.wind.gustMs });
+      continue;
+    }
+    let cell: { d: number; w: HoodWind } | null = null;
+    for (const c of cells) {
+      const d = Math.hypot(c.q.xQ - n.anchor.x, c.q.yQ - n.anchor.y);
+      if (!cell || d < cell.d) cell = { d, w: c.w };
+    }
+    if (cell) out.set(n.id, { ...cell.w });
+  }
+  return out;
 }

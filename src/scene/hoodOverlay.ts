@@ -1,10 +1,10 @@
 /**
  * The neighborhood overlay: one RGBA canvas over the inner grid with every neighborhood's fill (the scale colour of its average),
- * the no-data hatch and the outlines, composited by the inner ground's fragment shader after the forest stage (see
+ * and the faint no-data wash (no outlines), composited by the inner ground's fragment shader after the forest stage (see
  * groundStages.ts), and mixed into the tree sprites at their foot (trees.ts), so both follow the terrain and cost no geometry.
  *
- * The canvas encodes two kinds of paint by alpha: a fill or hatch is painted at most `FILL_ALPHA`, an outline at 1. The shader
- * draws a fill as a tint that keeps the ground's own light and dark (photo, hillshade, crowns) and an outline as flat colour.
+ * Everything is painted at most `FILL_ALPHA`. The shader draws it as a tint that keeps the ground's own light and dark (photo,
+ * hillshade, crowns); its flat-colour branch for alpha near 1 (outlines, no longer painted) stays for any later use.
  */
 
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector2, type Texture } from 'three';
@@ -164,58 +164,23 @@ function tracePolygons(ctx: CanvasRenderingContext2D, n: Neighborhood, k: number
   }
 }
 
-let hatch: CanvasPattern | null = null;
-function hatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
-  if (hatch) return hatch;
-  const c = document.createElement('canvas');
-  c.width = 12;
-  c.height = 12;
-  const g = c.getContext('2d');
-  if (!g) return `rgba(225, 229, 233, ${FILL_ALPHA * 0.5})`;
-  g.fillStyle = `rgba(200, 205, 210, ${FILL_ALPHA * 0.2})`;
-  g.fillRect(0, 0, 12, 12);
-  g.strokeStyle = `rgba(235, 238, 242, ${FILL_ALPHA * 0.4})`;
-  g.lineWidth = 2;
-  g.beginPath();
-  for (const o of [-12, 0, 12]) {
-    g.moveTo(o, 12);
-    g.lineTo(o + 12, 0);
-  }
-  g.stroke();
-  hatch = ctx.createPattern(c, 'repeat');
-  return hatch ?? `rgba(225, 229, 233, ${FILL_ALPHA * 0.5})`;
-}
+/**
+ * Alpha of the no-data look in the canvas: a plain, faint neutral wash, far under a fill, so a neighborhood without readings
+ * reads as "no data" (greyed, not coloured) without an outline and without a pattern.
+ */
+export const NO_DATA_ALPHA = FILL_ALPHA * 0.18;
+export const NO_DATA_WASH = `rgba(214, 218, 222, ${NO_DATA_ALPHA})`;
 
-/** Outline widths in canvas pixels at overlay scale 3 (about 17 m a pixel): the dark line, and the light line inside it. */
-const DARK_PX = 3;
-const LIGHT_PX = 1.5;
-
-/** Paint every neighborhood: fill or hatch, then a dark outline with a thin light line inside. */
+/** Paint every neighborhood's fill, or the faint no-data wash. No outlines: neighbours of one colour read as one area. */
 export function paintOverlay(target: OverlayTarget, neighborhoods: readonly Neighborhood[], styles: readonly HoodStyle[]): void {
   const { ctx, canvas, scale: k } = target;
   const byId = new Map(styles.map((s) => [s.id, s]));
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const w = k / 3;
   for (const n of neighborhoods) {
     const fill = byId.get(n.id)?.fill ?? null;
     tracePolygons(ctx, n, k);
-    ctx.fillStyle = fill ? `rgba(${fill[0]}, ${fill[1]}, ${fill[2]}, ${FILL_ALPHA})` : hatchPattern(ctx);
+    ctx.fillStyle = fill ? `rgba(${fill[0]}, ${fill[1]}, ${fill[2]}, ${FILL_ALPHA})` : NO_DATA_WASH;
     ctx.fill('evenodd');
-    // The light line: a wide stroke clipped to the inside, so it shows only inside the dark one.
-    ctx.save();
-    ctx.clip('evenodd');
-    ctx.strokeStyle = 'rgb(240, 244, 247)';
-    ctx.lineWidth = (DARK_PX + 2 * LIGHT_PX) * w;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.strokeStyle = 'rgb(16, 20, 24)';
-  ctx.lineWidth = DARK_PX * w;
-  ctx.lineJoin = 'round';
-  for (const n of neighborhoods) {
-    tracePolygons(ctx, n, k);
-    ctx.stroke();
   }
   target.texture.needsUpdate = true;
 }
