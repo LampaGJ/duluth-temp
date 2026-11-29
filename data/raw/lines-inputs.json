@@ -1,0 +1,55 @@
+{
+  "format": "duluth-lines-inputs",
+  "version": 1,
+  "capturedOn": "2026-11-28",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "files": [
+    {
+      "file": "data/raw/lines-roads-primary.geojson",
+      "description": "TIGERweb primary roads (layer 2)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/2/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
+      "bytes": 131244,
+      "sha256": "1d2cb5036dd28568c250db30cb1c7f34c82fe057908d2c1f9c7c061d10abbc03",
+      "features": 14,
+      "credit": "US Census Bureau TIGER/Line",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/lines-roads-secondary.geojson",
+      "description": "TIGERweb secondary roads (layer 6)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/6/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
+      "bytes": 520103,
+      "sha256": "01b0fb27d1485fdd9549762173ed36cb76e5e18d2808e47f3b64349f43077879",
+      "features": 103,
+      "credit": "US Census Bureau TIGER/Line",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/lines-rail.geojson",
+      "description": "TIGERweb railroads (layer 9)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/9/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
+      "bytes": 449523,
+      "sha256": "ffbfb1fc4d706f6234ab34d885f82286c1d509fb10b50369a2501f3e9f8a7c2d",
+      "features": 583,
+      "credit": "US Census Bureau TIGER/Line",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/lines-bridges-osm.json",
+      "description": "OpenStreetMap bridge ways via Overpass",
+      "server": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:90];\n(\n  way[\"bridge\"][\"bridge\"!=\"no\"][\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|secondary|tertiary)$\"](46.6,-92.45,46.95,-91.85);\n  way[\"bridge\"][\"bridge\"!=\"no\"][\"railway\"~\"^(rail|narrow_gauge|preserved)$\"](46.6,-92.45,46.95,-91.85);\n);\nout geom tags;\n",
+      "bytes": 250805,
+      "sha256": "57d25b6843e3f2ee1bb93c8826f0d5170a659647be13c49da34d5e7f3079e05a",
+      "features": 327,
+      "credit": "OpenStreetMap contributors",
+      "licence": "ODbL"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// @manipulation capture-lines
+//   in:     three US Census TIGERweb responses (primary roads, secondary roads, railroads) and one OpenStreetMap Overpass response
+//           (bridge ways: roads from motorway to tertiary, and railways), all for the map box west -92.45, east -91.85, south 46.60, north 46.95
+//   out:    data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson, lines-bridges-osm.json (the response bytes, unchanged)
+//           + data/raw/lines-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence)
+//   effect: preserves (the raw bytes are written exactly as received; each response is parsed with a Zod 4 schema first, and nothing is written if any does not fit)
+// @pocTriage: not a throwaway. This is the committed, replayable capture behind `npm run build:lines`.
+//
+//   node scripts/capture-lines.mjs --date YYYY-MM-DD [--update]
+//
+// The date is required and goes into the manifest; this script never reads the clock. The services can change without notice, so if
+// any newly fetched file differs from the committed one the script STOPS before writing anything unless `--update` is passed. (An
+// Overpass answer carries the time of its database snapshot in its header, so it differs on every run: re-capturing needs `--update`.)
+// Overpass is flaky (502 and 504 are common): at most 3 attempts in all, alternating between the main server and one mirror, with a
+// fixed 5 s wait between them, then the script stops with a plain message. Never edit a raw file by hand: change this script and run it again.
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mjs';
+import { parseOverpassBridges, parseTigerLines } from './lib/geojson.mjs';
+
+const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
+const TIGER_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
+const tigerUrl = (layer) =>
+  `${TIGER_BASE}/${layer}/query?geometry=${BOX.west},${BOX.south},${BOX.east},${BOX.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson`;
+
+const OVERPASS_SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS_ATTEMPTS = 3;
+const OVERPASS_WAIT_MS = 5000;
+const bboxText = `${BOX.south},${BOX.west},${BOX.north},${BOX.east}`;
+const OVERPASS_QUERY = `[out:json][timeout:90];
+(
+  way["bridge"]["bridge"!="no"]["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|secondary|tertiary)$"](${bboxText});
+  way["bridge"]["bridge"!="no"]["railway"~"^(rail|narrow_gauge|preserved)$"](${bboxText});
+);
+out geom tags;
+`;
+
+const TIGER_CREDIT = 'US Census Bureau TIGER/Line';
+const TIGER_LICENCE = 'public domain';
+const OSM_CREDIT = 'OpenStreetMap contributors';
+const OSM_LICENCE = 'ODbL';
+
+const root = new URL('../data/raw/', import.meta.url);
+const rawPath = (name) => fileURLToPath(new URL(name, root));
+
+const { date, update } = captureArgs(process.argv.slice(2), 'usage: node scripts/capture-lines.mjs --date YYYY-MM-DD [--update]');
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchOverpass() {
+  const body = `data=${encodeURIComponent(OVERPASS_QUERY)}`;
+  const failures = [];
+  for (let attempt = 0; attempt < OVERPASS_ATTEMPTS; attempt++) {
+    const server = OVERPASS_SERVERS[attempt % OVERPASS_SERVERS.length];
+    try {
+      const bytes = await fetchBytes(server, { method: 'POST', body, timeoutMs: 120000 });
+      parseOverpassBridges(bytes.toString('utf8')); // a partial answer (a `remark`) counts as a failed attempt
+      return { bytes, server };
+    } catch (err) {
+      failures.push(`attempt ${attempt + 1} (${server}): ${err instanceof Error ? err.message : String(err)}`);
+      console.warn(failures[failures.length - 1]);
+      if (attempt + 1 < OVERPASS_ATTEMPTS) await sleep(OVERPASS_WAIT_MS);
+    }
+  }
+  console.error(`STOP: Overpass did not give a complete answer in ${OVERPASS_ATTEMPTS} attempts. Nothing was written. Try again later.\n${failures.join('\n')}`);
+  process.exit(1);
+}
+
+const files = [];
+for (const [name, layer, label] of [
+  ['lines-roads-primary.geojson', 2, 'TIGERweb primary roads (layer 2)'],
+  ['lines-roads-secondary.geojson', 6, 'TIGERweb secondary roads (layer 6)'],
+  ['lines-rail.geojson', 9, 'TIGERweb railroads (layer 9)'],
+]) {
+  const url = tigerUrl(layer);
+  const bytes = await fetchBytes(url);
+  const parsed = parseTigerLines(bytes.toString('utf8'));
+  files.push({ name, label, source: { url }, bytes, features: parsed.features.length, credit: TIGER_CREDIT, licence: TIGER_LICENCE });
+  console.log(`fetched ${name}: ${bytes.length} bytes, ${parsed.features.length} features`);
+}
+{
+  const { bytes, server } = await fetchOverpass();
+  const parsed = parseOverpassBridges(bytes.toString('utf8'));
+  files.push({
+    name: 'lines-bridges-osm.json',
+    label: 'OpenStreetMap bridge ways via Overpass',
+    source: { server, query: OVERPASS_QUERY },
+    bytes,
+    features: parsed.elements.length,
+    credit: OSM_CREDIT,
+    licence: OSM_LICENCE,
+  });
+  console.log(`fetched lines-bridges-osm.json: ${bytes.length} bytes, ${parsed.elements.length} ways, from ${server}`);
+}
+
+const states = files.map((f) => ({ f, pinned: comparePinned(rawPath(f.name), f.bytes) }));
+const differing = states.filter((s) => s.pinned.state === 'differs');
+if (differing.length > 0 && !update) {
+  for (const { f, pinned } of differing) {
+    console.error(`differs: data/raw/${f.name} (committed sha256 ${pinned.committedSha256}, fetched ${sha256(f.bytes)})`);
+  }
+  console.error('STOP: newly fetched bytes differ from the committed files. Nothing was written. Look at the difference, then pass --update to re-pin.');
+  process.exit(1);
+}
+
+mkdirSync(fileURLToPath(root), { recursive: true });
+for (const f of files) writeFileSync(rawPath(f.name), f.bytes);
+const manifest = {
+  format: 'duluth-lines-inputs',
+  version: 1,
+  capturedOn: date,
+  box: BOX,
+  userAgent: 'duluth-temp-map/0.1 (static demo)',
+  files: files.map((f) => ({
+    file: `data/raw/${f.name}`,
+    description: f.label,
+    ...f.source,
+    bytes: f.bytes.length,
+    sha256: sha256(f.bytes),
+    features: f.features,
+    credit: f.credit,
+    licence: f.licence,
+  })),
+};
+writeFileSync(rawPath('lines-inputs.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+for (const s of states) console.log(`wrote data/raw/${s.f.name} (${s.pinned.state})`);
+console.log('wrote data/raw/lines-inputs.json');

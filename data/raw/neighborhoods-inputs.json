@@ -1,0 +1,13 @@
+{
+  "format": "duluth-neighborhoods-inputs",
+  "version": 1,
+  "url": "https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson",
+  "capturedOn": "2026-11-28",
+  "file": "data/raw/neighborhoods.geojson",
+  "bytes": 1186448,
+  "sha256": "1f4a24de27a9aa786ffdc956bc7a64ddda1f9fb622abec51316e3cefcd821de0",
+  "features": 31,
+  "credit": "City of Duluth Planning Division",
+  "licence": "CC BY-NC-ND",
+  "userAgent": "duluth-temp-map/0.1 (static demo)"
+}

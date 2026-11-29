@@ -33,6 +33,8 @@ Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from US
 
 Aerial photo on the land: USGS National Agriculture Imagery Program (NAIP), public domain, fetched once from the USGS NAIPPlus image service and committed. Lake Superior keeps a painted colour, because the photo mosaic has seams and gaps over open water.
 
+Neighborhood outlines: City of Duluth Planning Division (item licence field: CC BY-NC-ND), fetched once from the City's ArcGIS Online service and committed. Highways and railroads: US Census Bureau TIGER/Line, public domain. Bridges: OpenStreetMap contributors, ODbL. Both are fetched once and committed under `data/raw/`.
+
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.
 
 ### How readings are treated
@@ -68,6 +70,10 @@ npm run build:trees                            # public/terrain/duluth-trees.bin
 npm run build:canopy-map                       # public/terrain/duluth-canopy.png + .json, duluth-outer-canopy.png + .json (forest texture)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
+npm run capture:neighborhoods -- --date YYYY-MM-DD # data/raw/neighborhoods.geojson (City of Duluth neighborhood outlines)
+npm run build:neighborhoods                    # public/terrain/duluth-neighborhoods.json (outlines in grid pixels, with label placement)
+npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json (TIGER roads and rail, OpenStreetMap bridges)
+npm run build:lines                            # public/terrain/duluth-lines.json (highways, rail by operator, bridges, water spans)
 ```
 
 ## How it is put together
