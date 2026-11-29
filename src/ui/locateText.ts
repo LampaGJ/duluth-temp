@@ -7,7 +7,7 @@ import { haversineKm, bearingDeg } from '../geo';
 import { compassWord } from '../data/wind';
 import { DOWNTOWN } from '../scene/hoods';
 import { formatAge, formatTemp, metresToFeet, type Unit } from './format';
-import { refusalKind, type GeoPermission, type LocationState, type NearestByCost, type UnavailableReason } from './locate';
+import { refusalKind, type BrowserError, type GeoPermission, type LocationState, type NearestByCost, type UnavailableReason } from './locate';
 
 /** The one line of small print on every card. */
 export const PRIVACY_NOTE = 'Your position stays on this device.';
@@ -69,6 +69,8 @@ export interface CardContent {
   steps: string[];
   /** Small print about what the browser reports (under a refusal); null when there is none. */
   detail: string | null;
+  /** Small print with the browser's own error (`Safari said: "User denied Geolocation" (code 1)`); null when it gave none. Plain text. */
+  errorNote: string | null;
   /** The station the "Show station" button selects; null when there is none to show. */
   stationKey: string | null;
   /** The small print. */
@@ -146,10 +148,56 @@ export function permissionWords(permission: GeoPermission | undefined): string {
   }
 }
 
-/** The text of a refusal: the lead lines and the steps, by how it arrived and where the settings are. */
-function refusalText(afterMs: number, platform: Platform, device: 'iPhone' | 'iPad'): { lines: string[]; steps: string[] } {
+/** The iOS system step, worded for a site that is already allowed: the phone's own switch for Safari decides. */
+const IOS_SYSTEM_STEP =
+  'Open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
+
+/** The same step, as the second one after the per-site step. */
+const IOS_SYSTEM_STEP_AFTER_SITE =
+  'If it still refuses, open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
+
+/** The per-site step when the site itself is set to Deny. */
+const IOS_SITE_DENY_STEP = 'In Safari, tap "aA" or the page menu in the address bar, then Website Settings, and set Location to Ask or Allow.';
+
+/** The permission in the words used when two answers are compared: `allowed`, `not decided`, `blocked`. */
+function permissionPhrase(permission: GeoPermission | undefined): string {
+  return permission === 'granted' ? 'allowed' : permissionWords(permission);
+}
+
+/**
+ * The "Browser reports" line. One answer reads `location permission blocked.`; when the answer from before the request
+ * differs from the one after it, both are named: `allowed before the request, blocked after it.`
+ */
+export function permissionDetail(before: GeoPermission | undefined, after: GeoPermission | undefined): string {
+  if (before === undefined || before === after) return `Browser reports: location permission ${permissionWords(after)}.`;
+  if (after === undefined) return `Browser reports: location permission ${permissionPhrase(before)} before the request.`;
+  return `Browser reports: location permission ${permissionPhrase(before)} before the request, ${permissionPhrase(after)} after it.`;
+}
+
+/** The text of a refusal: the lead lines and the steps, by how it arrived, what the browser reports and where the settings are. */
+function refusalText(
+  afterMs: number,
+  platform: Platform,
+  device: 'iPhone' | 'iPad',
+  permission: GeoPermission | undefined,
+): { lines: string[]; steps: string[] } {
   if (refusalKind(afterMs) === 'declined') {
     return { lines: platform === 'ios' && device === 'iPhone' ? [DECLINED_TEXT, IOS_SITE_STEP] : [DECLINED_TEXT], steps: [] };
+  }
+  if (platform === 'ios' && permission === 'granted') {
+    // The site is allowed, so only the phone's own switch for Safari can have refused.
+    return {
+      lines: [`Your ${device} refused without asking. This site is allowed to use location, but the phone's location switch for Safari is off.`],
+      steps: [IOS_SYSTEM_STEP, RELOAD_STEP],
+    };
+  }
+  if (platform === 'ios' && permission === 'denied') {
+    return {
+      // Safari also reports "denied" after the request when the phone's own switch refused it (checked in the iOS 26.5
+      // Simulator with location revoked), so the line names both causes; the steps take the site first, then the phone.
+      lines: [`Your ${device} refused without asking. Safari reports location as blocked: this site is set to Deny, or the phone's location switch for Safari is off.`],
+      steps: [IOS_SITE_DENY_STEP, IOS_SYSTEM_STEP_AFTER_SITE, RELOAD_STEP],
+    };
   }
   switch (platform) {
     case 'ios':
@@ -191,6 +239,17 @@ function nearestLine(n: NearestByCost<CardStation>, unit: Unit): string {
   return `Nearest reading: ${temp} at ${n.station.name}, ${distanceWords(n.horizontalM)} ${dir} and ${heightWords(n.elevDiffM)}.`;
 }
 
+/**
+ * What the browser said, for the small print: `Safari said: "User denied Geolocation" (code 1)`. `Safari` on an Apple
+ * phone or tablet, `The browser` elsewhere. Null when it gave neither a message nor a code.
+ */
+export function errorNoteOf(error: BrowserError, platform: Platform): string | null {
+  const who = platform === 'ios' ? 'Safari' : 'The browser';
+  const code = error.code === undefined ? '' : `code ${error.code}`;
+  if (error.message !== undefined) return `${who} said: "${error.message}"${code ? ` (${code})` : ''}`;
+  return code ? `${who} said: ${code}` : null;
+}
+
 /** The card for a state, or null while idle (the card is hidden). */
 export function cardContent(input: CardInput): CardContent | null {
   const { state } = input;
@@ -198,11 +257,12 @@ export function cardContent(input: CardInput): CardContent | null {
     lines: string[],
     tone: CardContent['tone'] = 'info',
     stationKey: string | null = null,
-    extra: { steps?: string[]; detail?: string | null } = {},
+    extra: { steps?: string[]; detail?: string | null; errorNote?: string | null } = {},
   ): CardContent => ({
     lines,
     steps: extra.steps ?? [],
     detail: extra.detail ?? null,
+    errorNote: extra.errorNote ?? null,
     stationKey,
     privacy: PRIVACY_NOTE,
     tone,
@@ -213,12 +273,15 @@ export function cardContent(input: CardInput): CardContent | null {
     case 'asking':
       return make(state.slow ? ['Finding your position…', SLOW_ASK_LINE] : ['Finding your position…']);
     case 'denied': {
-      const { lines, steps } = refusalText(state.afterMs, input.platform ?? 'other', input.device ?? 'iPhone');
-      const detail = `Browser reports: location permission ${permissionWords(state.permission)}.`;
-      return make(lines, 'problem', null, { steps, detail });
+      const platform = input.platform ?? 'other';
+      // The answer from before the request words the card; Safari reports "denied" after any refusal, so the answer
+      // from after it cannot tell a blocked site from a phone whose own location switch is off.
+      const { lines, steps } = refusalText(state.afterMs, platform, input.device ?? 'iPhone', state.permissionBefore ?? state.permission);
+      const detail = permissionDetail(state.permissionBefore, state.permission);
+      return make(lines, 'problem', null, { steps, detail, errorNote: errorNoteOf(state, platform) });
     }
     case 'unavailable':
-      return make([UNAVAILABLE_TEXT[state.reason]], 'problem');
+      return make([UNAVAILABLE_TEXT[state.reason]], 'problem', null, { errorNote: errorNoteOf(state, input.platform ?? 'other') });
     case 'outside':
       return make([outsideLine(state.lon, state.lat)]);
     case 'tracking': {

@@ -112,7 +112,7 @@ describe('cardContent', () => {
   });
 
   it('tells a person the phone refused without asking, with the iPhone steps as a numbered list', () => {
-    const c = cardContent(input({ state: { status: 'denied', afterMs: 40, permission: 'denied' }, platform: 'ios', device: 'iPhone' }));
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 40, permission: 'prompt' }, platform: 'ios', device: 'iPhone' }));
     expect(c?.lines).toEqual(['Your iPhone refused without asking, so location is turned off for Safari or for this site.']);
     expect(c?.steps).toEqual([
       'Open Settings, then Privacy & Security, then Location Services. Turn Location Services on.',
@@ -120,9 +120,117 @@ describe('cardContent', () => {
       'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.',
       'Reload this page and tap the button again.',
     ]);
-    expect(c?.detail).toBe('Browser reports: location permission blocked.');
+    expect(c?.detail).toBe('Browser reports: location permission not decided.');
     expect(c?.tone).toBe('problem');
     expect(c?.stationKey).toBeNull();
+  });
+
+  it('keeps both steps, system step first, when the permission is undecided or unknown and the refusal was instant', () => {
+    const both = [
+      'Open Settings, then Privacy & Security, then Location Services. Turn Location Services on.',
+      'In the same list, open Safari Websites and choose Ask Next Time Or When I Share.',
+      'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.',
+      'Reload this page and tap the button again.',
+    ];
+    const stepsFor = (permission?: 'prompt' | 'unknown') =>
+      cardContent(input({ state: { status: 'denied', afterMs: 40, ...(permission ? { permission } : {}) }, platform: 'ios', device: 'iPhone' }))?.steps;
+    expect([stepsFor('prompt'), stepsFor('unknown'), stepsFor()]).toEqual([both, both, both]);
+  });
+
+  it('says the site is allowed but the phone switch for Safari is off, system step first, when permission is granted and the refusal was instant', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 5, permission: 'granted' }, platform: 'ios', device: 'iPhone' }));
+    expect(c?.lines).toEqual([
+      "Your iPhone refused without asking. This site is allowed to use location, but the phone's location switch for Safari is off.",
+    ]);
+    expect(c?.steps).toEqual([
+      'Open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.',
+      'Reload this page and tap the button again.',
+    ]);
+    expect(c?.detail).toBe('Browser reports: location permission granted.');
+    expect(c?.tone).toBe('problem');
+  });
+
+  it('says Safari reports location as blocked, site step first, when permission is denied and the refusal was instant', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 5, permission: 'denied' }, platform: 'ios', device: 'iPad' }));
+    expect(c?.lines).toEqual([
+      "Your iPad refused without asking. Safari reports location as blocked: this site is set to Deny, or the phone's location switch for Safari is off.",
+    ]);
+    expect(c?.steps).toEqual([
+      'In Safari, tap "aA" or the page menu in the address bar, then Website Settings, and set Location to Ask or Allow.',
+      'If it still refuses, open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.',
+      'Reload this page and tap the button again.',
+    ]);
+    expect(c?.detail).toBe('Browser reports: location permission blocked.');
+  });
+
+  it('words an instant refusal by the answer read BEFORE the request: allowed beforehand means the phone switch is off', () => {
+    const c = cardContent(input({ state: { status: 'denied', afterMs: 762, permissionBefore: 'granted', permission: 'denied', code: 1, message: 'User denied Geolocation' }, platform: 'ios', device: 'iPhone' }));
+    expect(c?.lines).toEqual([
+      "Your iPhone refused without asking. This site is allowed to use location, but the phone's location switch for Safari is off.",
+    ]);
+    expect(c?.steps).toEqual([
+      'Open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.',
+      'Reload this page and tap the button again.',
+    ]);
+    expect(c?.detail).toBe('Browser reports: location permission allowed before the request, blocked after it.');
+    expect(c?.errorNote).toBe('Safari said: "User denied Geolocation" (code 1)');
+  });
+
+  it('puts both answers in plain words when they differ, and one answer when they agree or only one is known', () => {
+    const detail = (state: Partial<Extract<LocationState, { status: 'denied' }>>) =>
+      cardContent(input({ state: { status: 'denied', afterMs: 5, ...state }, platform: 'ios' }))?.detail;
+    expect(detail({ permissionBefore: 'prompt', permission: 'denied' })).toBe('Browser reports: location permission not decided before the request, blocked after it.');
+    expect(detail({ permissionBefore: 'denied', permission: 'granted' })).toBe('Browser reports: location permission blocked before the request, allowed after it.');
+    expect(detail({ permissionBefore: 'granted', permission: 'granted' })).toBe('Browser reports: location permission granted.');
+    expect(detail({ permissionBefore: 'granted' })).toBe('Browser reports: location permission allowed before the request.');
+    expect(detail({ permission: 'denied' })).toBe('Browser reports: location permission blocked.');
+    expect(detail({})).toBe('Browser reports: location permission not available.');
+  });
+
+  it('uses the answer before the request for the wording even when the answer after it is another', () => {
+    const lines = (before: 'granted' | 'prompt' | 'denied') =>
+      cardContent(input({ state: { status: 'denied', afterMs: 5, permissionBefore: before, permission: 'denied' }, platform: 'ios' }))?.lines[0];
+    expect(lines('granted')).toMatch(/This site is allowed to use location/);
+    expect(lines('denied')).toMatch(/Safari reports location as blocked/);
+    expect(lines('prompt')).toMatch(/so location is turned off for Safari or for this site/);
+  });
+
+  it('falls back to the answer after the request when none was read before it', () => {
+    const lines = cardContent(input({ state: { status: 'denied', afterMs: 5, permission: 'granted' }, platform: 'ios' }))?.lines[0];
+    expect(lines).toMatch(/This site is allowed to use location/);
+  });
+
+  it('keeps the slow-refusal wording whatever the permission says', () => {
+    const lines = (permission: 'granted' | 'denied') =>
+      cardContent(input({ state: { status: 'denied', afterMs: 3000, permission }, platform: 'ios', device: 'iPhone' }))?.lines;
+    expect(lines('granted')).toEqual(lines('denied'));
+    expect(lines('granted')?.[0]).toMatch(/You chose not to share/);
+  });
+
+  it('leaves the Android and other-browser wording as it was for each permission answer', () => {
+    const lines = (platform: 'android' | 'other', permission: 'granted' | 'denied') =>
+      cardContent(input({ state: { status: 'denied', afterMs: 40, permission }, platform }))?.lines;
+    expect(lines('android', 'granted')).toEqual(lines('android', 'denied'));
+    expect(lines('other', 'granted')).toEqual(lines('other', 'denied'));
+    expect(lines('android', 'granted')?.[0]).toMatch(/^Your phone refused without asking/);
+    expect(lines('other', 'granted')?.[0]).toMatch(/^Your browser refused without asking/);
+  });
+
+  it('shows what the browser said under the "Browser reports" line, as plain text with the code', () => {
+    const note = (state: LocationState, platform?: 'ios' | 'android' | 'other') => cardContent(input({ state, ...(platform ? { platform } : {}) }))?.errorNote;
+    expect(note({ status: 'denied', afterMs: 5, permission: 'granted', code: 1, message: 'User denied Geolocation' }, 'ios')).toBe(
+      'Safari said: "User denied Geolocation" (code 1)',
+    );
+    expect(note({ status: 'denied', afterMs: 5, code: 1, message: 'User denied Geolocation' }, 'android')).toBe('The browser said: "User denied Geolocation" (code 1)');
+    expect(note({ status: 'denied', afterMs: 5, code: 1 }, 'ios')).toBe('Safari said: code 1');
+    expect(note({ status: 'denied', afterMs: 5, message: '<b>x</b>' }, 'ios')).toBe('Safari said: "<b>x</b>"');
+    expect(note({ status: 'denied', afterMs: 5 }, 'ios')).toBeNull();
+  });
+
+  it('shows the browser error on the failure card too, with no "Browser reports" line', () => {
+    const c = cardContent(input({ state: { status: 'unavailable', reason: 'timeout', code: 3, message: 'Timeout expired' }, platform: 'ios' }));
+    expect(c?.errorNote).toBe('Safari said: "Timeout expired" (code 3)');
+    expect(c?.detail).toBeNull();
   });
 
   it('says "iPad" for an iPad', () => {
@@ -164,8 +272,9 @@ describe('cardContent', () => {
 
   it('draws the line between the two refusals at the quick limit', () => {
     const lines = (afterMs: number) => cardContent(input({ state: { status: 'denied', afterMs }, platform: 'other' }))?.lines[0] ?? '';
-    expect(lines(599)).toMatch(/refused without asking/);
-    expect(lines(600)).toMatch(/You chose not to share/);
+    expect(lines(762)).toMatch(/refused without asking/); // a cold first refusal measured in iOS Safari
+    expect(lines(1499)).toMatch(/refused without asking/);
+    expect(lines(1500)).toMatch(/You chose not to share/);
   });
 
   it('turns the browser permission into words', () => {
@@ -182,6 +291,7 @@ describe('cardContent', () => {
       const c = cardContent(input({ state }));
       expect(c?.steps).toEqual([]);
       expect(c?.detail).toBeNull();
+      expect(c?.errorNote).toBeNull();
     }
   });
 

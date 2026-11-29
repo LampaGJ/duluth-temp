@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Station } from '../../src/contract';
 import {
   ELEVATION_WEIGHT,
+  FALLBACK_OPTIONS,
   GRADE,
   HIDDEN_STOP_MS,
+  LOW_ACCURACY_WATCH_OPTIONS,
+  MESSAGE_MAX,
   QUICK_REFUSAL_MS,
   SLOW_ASK_MS,
   WATCH_OPTIONS,
@@ -168,23 +171,40 @@ describe('parseFix', () => {
 
 const INSIDE = (lon: number, lat: number) => lat > 46.5 && lat < 47.1 && lon > -92.4 && lon < -91.8;
 
-function harness(opts: { api?: GeoApi | null; permissions?: PermissionsApi } = {}) {
+type GeoError = { code: number; message?: string };
+
+/**
+ * `fallback` says what the one-shot request (`getCurrentPosition`) does when the controller makes it: `echo` (the default)
+ * fails at once with the error the watch just gave, so a test of a refusal sees the refusal; `manual` leaves it pending
+ * for the test to answer with `currentFix` or `currentFail`.
+ */
+function harness(opts: { api?: GeoApi | null; permissions?: PermissionsApi; fallback?: 'echo' | 'manual' } = {}) {
   let t = 1_000_000;
   const log: string[] = [];
   const states: LocationState[] = [];
   let ok: ((p: unknown) => void) | null = null;
-  let err: ((e: { code: number }) => void) | null = null;
+  let err: ((e: GeoError) => void) | null = null;
+  let lastWatchError: GeoError = { code: 0 };
+  const current: { options: object; ok: (p: unknown) => void; err: (e: GeoError) => void }[] = [];
   let nextId = 7;
   const timers: { fn: () => void; ms: number; live: boolean }[] = [];
   const api: GeoApi = {
     watchPosition(success, error, options) {
       ok = success;
-      err = error;
+      err = (e) => {
+        lastWatchError = e;
+        error(e);
+      };
       log.push(`watch ${JSON.stringify(options)}`);
       return nextId++;
     },
     clearWatch(id) {
       log.push(`clear ${id}`);
+    },
+    getCurrentPosition(success, error, options) {
+      log.push(`current ${JSON.stringify(options)}`);
+      current.push({ options, ok: success, err: error });
+      if ((opts.fallback ?? 'echo') === 'echo') error(lastWatchError);
     },
   };
   const locator = createLocator({
@@ -207,7 +227,10 @@ function harness(opts: { api?: GeoApi | null; permissions?: PermissionsApi } = {
     states,
     timers,
     fix: (lat: number, lon: number, accuracy = 10) => ok?.({ coords: { latitude: lat, longitude: lon, accuracy } }),
-    fail: (code: number) => err?.({ code }),
+    fail: (code: number, message?: string) => err?.(message === undefined ? { code } : { code, message }),
+    current,
+    currentFix: (lat: number, lon: number, accuracy = 10) => current.at(-1)?.ok({ coords: { latitude: lat, longitude: lon, accuracy } }),
+    currentFail: (code: number, message?: string) => current.at(-1)?.err(message === undefined ? { code } : { code, message }),
     advance: (ms: number) => {
       t += ms;
     },
@@ -257,7 +280,7 @@ describe('createLocator', () => {
     const h = harness();
     h.locator.start();
     h.fail(1);
-    expect(h.last()).toEqual({ status: 'denied', afterMs: 0 });
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, code: 1 });
     expect(h.log).toContain('clear 7');
   });
 
@@ -408,11 +431,22 @@ describe('createLocator', () => {
 
 describe('refusalKind', () => {
   it('calls a refusal under the quick limit "not-asked" and a slower one "declined"', () => {
-    expect(QUICK_REFUSAL_MS).toBe(600);
+    expect(QUICK_REFUSAL_MS).toBe(1500);
     expect(refusalKind(0)).toBe('not-asked');
-    expect(refusalKind(599)).toBe('not-asked');
-    expect(refusalKind(600)).toBe('declined');
+    expect(refusalKind(1499)).toBe('not-asked');
+    expect(refusalKind(1500)).toBe('declined');
     expect(refusalKind(5000)).toBe('declined');
+  });
+
+  it('counts a cold first refusal (762 ms measured in iOS Safari) as refused without asking', () => {
+    expect(refusalKind(762)).toBe('not-asked');
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.advance(762);
+    h.fail(1, 'User denied Geolocation');
+    expect(h.log.filter((l) => l.startsWith('current')).length).toBe(1); // the fallback is made: the refusal was instant
+    h.currentFail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 762, code: 1, message: 'User denied Geolocation' });
   });
 });
 
@@ -423,12 +457,12 @@ describe('createLocator: how long a refusal took', () => {
     const quick = harness();
     quick.locator.start();
     quick.fail(1);
-    expect(quick.last()).toEqual({ status: 'denied', afterMs: 0 });
+    expect(quick.last()).toEqual({ status: 'denied', afterMs: 0, code: 1 });
     const slow = harness();
     slow.locator.start();
     slow.advance(4000);
     slow.fail(1);
-    expect(slow.last()).toEqual({ status: 'denied', afterMs: 4000 });
+    expect(slow.last()).toEqual({ status: 'denied', afterMs: 4000, code: 1 });
   });
 
   it("measures each try from that try's own start", () => {
@@ -439,7 +473,7 @@ describe('createLocator: how long a refusal took', () => {
     h.locator.start();
     h.advance(120);
     h.fail(1);
-    expect(h.last()).toEqual({ status: 'denied', afterMs: 120 });
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 120, code: 1 });
   });
 });
 
@@ -461,7 +495,8 @@ describe('createLocator: the permission the browser reports', () => {
       await flush();
       expect(h.locator.state()).toEqual({ status: 'asking', permission: state });
     }
-    expect(seen).toEqual(Array(3).fill({ name: 'geolocation' }));
+    // Each locator asks twice: once when it is created (before any request), once after the request is made.
+    expect(seen).toEqual(Array(6).fill({ name: 'geolocation' }));
   });
 
   it('reports "unknown" for an answer it does not know and for a query that throws or rejects', async () => {
@@ -502,10 +537,11 @@ describe('createLocator: the permission the browser reports', () => {
         },
       },
     });
+    expect(log).toEqual(['query']); // the early query, made when the locator was created
     h.locator.start();
     expect(h.log.length).toBe(1);
     expect(h.log[0]?.startsWith('watch')).toBe(true);
-    expect(log).toEqual(['query']);
+    expect(log).toEqual(['query', 'query']); // the query after the request
     expect(h.locator.state()).toEqual({ status: 'asking' });
   });
 
@@ -514,9 +550,9 @@ describe('createLocator: the permission the browser reports', () => {
     h.locator.start();
     h.advance(50);
     h.fail(1);
-    expect(h.last()).toEqual({ status: 'denied', afterMs: 50 });
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 50, code: 1 });
     await flush();
-    expect(h.last()).toEqual({ status: 'denied', afterMs: 50, permission: 'denied' });
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 50, code: 1, permission: 'denied' });
   });
 
   it('ignores an answer that arrives after a stop or after the next try began', async () => {
@@ -538,6 +574,133 @@ describe('createLocator: the permission the browser reports', () => {
     await flush();
     h.locator.start();
     expect(h.last()).toEqual({ status: 'asking' });
+  });
+});
+
+describe('createLocator: the permission read before the request', () => {
+  /** A permissions API whose status object can change state and fire `change`, as a browser's does. */
+  const watched = (...answers: string[]) => {
+    const listeners: (() => void)[] = [];
+    let queries = 0;
+    const status = {
+      state: answers[0] ?? 'prompt',
+      addEventListener: (_type: 'change', fn: () => void) => {
+        listeners.push(fn);
+      },
+    };
+    const api: PermissionsApi = {
+      query: () => {
+        status.state = answers[Math.min(queries, answers.length - 1)] ?? 'prompt';
+        queries += 1;
+        return Promise.resolve(status);
+      },
+    };
+    return {
+      api,
+      listeners,
+      set: (state: string) => {
+        status.state = state;
+        for (const fn of listeners) fn();
+      },
+      queries: () => queries,
+    };
+  };
+
+  it('asks once when the locator is created, before any tap and before any request', async () => {
+    const p = watched('granted');
+    const h = harness({ permissions: p.api });
+    expect(p.queries()).toBe(1);
+    expect(h.log).toEqual([]);
+    await flush();
+    expect(p.queries()).toBe(1);
+  });
+
+  it('puts the answer read before the request on a refusal, next to the answer read after it', async () => {
+    const p = watched('granted', 'denied'); // allowed on the page, then "denied" once the request was refused
+    const h = harness({ permissions: p.api });
+    await flush();
+    h.locator.start();
+    h.advance(5);
+    h.fail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 5, permissionBefore: 'granted', code: 1, message: 'User denied Geolocation' });
+    await flush();
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 5, permissionBefore: 'granted', permission: 'denied', code: 1, message: 'User denied Geolocation' });
+  });
+
+  it('still makes the request in the tap itself, with the early answer in hand or not', async () => {
+    const pending = harness({ permissions: { query: () => new Promise(() => undefined) } });
+    pending.locator.start();
+    expect(pending.log.length).toBe(1);
+    expect(pending.log[0]?.startsWith('watch')).toBe(true);
+    const answered = harness({ permissions: watched('granted').api });
+    await flush();
+    answered.locator.start();
+    expect(answered.log.length).toBe(1);
+    expect(answered.log[0]?.startsWith('watch')).toBe(true);
+  });
+
+  it('leaves the early answer off when it had not arrived by the tap, and falls back to the answer after the request', async () => {
+    const p = watched('granted', 'denied');
+    const h = harness({ permissions: p.api });
+    h.locator.start(); // same tick as creation: the early answer has not arrived
+    h.fail(1);
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, code: 1 });
+    await flush();
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, permission: 'denied', code: 1 });
+  });
+
+  it('does not keep an early answer of "unknown", for a failed query or a word it does not know', async () => {
+    const odd = harness({ permissions: watched('something-new').api });
+    const rejects = harness({ permissions: { query: () => Promise.reject(new Error('no')) } });
+    await flush();
+    for (const h of [odd, rejects]) {
+      h.locator.start();
+      h.fail(1);
+      expect(h.last()).toEqual({ status: 'denied', afterMs: 0, code: 1 });
+    }
+  });
+
+  it('takes a later change of the permission for the next tap', async () => {
+    const p = watched('prompt', 'prompt', 'granted');
+    const h = harness({ permissions: p.api });
+    await flush();
+    p.set('granted'); // for example the person allowed the site in the page menu
+    h.locator.start();
+    h.fail(1);
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, permissionBefore: 'granted', code: 1 });
+  });
+
+  it('ignores the "denied" that the refusal itself causes, so the next tap still reads the answer from before it', async () => {
+    const p = watched('granted', 'denied', 'denied');
+    const h = harness({ permissions: p.api });
+    await flush();
+    h.locator.start();
+    h.fail(1); // the browser now reports "denied" and fires change
+    p.set('denied');
+    await flush();
+    h.locator.toggle();
+    h.fail(1);
+    const s = h.last();
+    expect(s?.status === 'denied' ? s.permissionBefore : null).toBe('granted');
+  });
+
+  it('works when the status object has no change event', async () => {
+    const h = harness({ permissions: { query: () => Promise.resolve({ state: 'granted' }) } });
+    await flush();
+    h.locator.start();
+    h.fail(1);
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, permissionBefore: 'granted', code: 1 });
+  });
+
+  it('carries the early answer into a refusal that follows a failed fallback, with the first timing', async () => {
+    const h = harness({ fallback: 'manual', permissions: watched('granted', 'denied').api });
+    await flush();
+    h.locator.start();
+    h.advance(762);
+    h.fail(1, 'User denied Geolocation');
+    h.advance(300);
+    h.currentFail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 762, permissionBefore: 'granted', code: 1, message: 'User denied Geolocation' });
   });
 });
 
@@ -583,5 +746,250 @@ describe('createLocator: a long wait for an answer', () => {
     h.fix(46.8, -92.1);
     slowTimers(h)[0]?.fn();
     expect(h.last()?.status).toBe('tracking');
+  });
+});
+
+// ---- the browser's own error -----------------------------------------------------------------------------------
+
+describe('createLocator: the error the browser gave', () => {
+  it('keeps the numeric code and the message on a refusal', () => {
+    const h = harness();
+    h.locator.start();
+    h.advance(4000);
+    h.fail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 4000, code: 1, message: 'User denied Geolocation' });
+  });
+
+  it('keeps the code and message on a failure to find a position', () => {
+    const timeout = harness();
+    timeout.locator.start();
+    timeout.fail(3, 'Timeout expired');
+    expect(timeout.last()).toEqual({ status: 'unavailable', reason: 'timeout', code: 3, message: 'Timeout expired' });
+    const lost = harness();
+    lost.locator.start();
+    lost.fail(2, 'Position update is unavailable');
+    expect(lost.last()).toEqual({ status: 'unavailable', reason: 'position-unavailable', code: 2, message: 'Position update is unavailable' });
+  });
+
+  it('trims the message, caps it at 120 characters, and leaves markup as plain text', () => {
+    expect(MESSAGE_MAX).toBe(120);
+    const long = harness();
+    long.locator.start();
+    long.advance(4000);
+    long.fail(1, `  ${'x'.repeat(200)}  `);
+    const state = long.last();
+    expect(state?.status === 'denied' ? state.message : null).toBe('x'.repeat(120));
+    const markup = harness();
+    markup.locator.start();
+    markup.advance(4000);
+    markup.fail(1, ' <b>"hi"</b> & <img src=x onerror=alert(1)> ');
+    const kept = markup.last();
+    expect(kept?.status === 'denied' ? kept.message : null).toBe('<b>"hi"</b> & <img src=x onerror=alert(1)>');
+  });
+
+  it('leaves out a message that is empty, blank or not a string, and a code that is not a whole number', () => {
+    const odd: unknown[] = ['', '   ', 42, null, { text: 'no' }];
+    let withMessage = 0;
+    for (const message of odd) {
+      const h = harness();
+      h.locator.start();
+      h.advance(4000);
+      // The harness passes the value straight through, as a browser object would.
+      h.fail(1, message as string);
+      const s = h.last();
+      if (s?.status === 'denied' && 'message' in s) withMessage += 1;
+    }
+    expect(withMessage).toBe(0);
+    const bad = harness();
+    bad.locator.start();
+    bad.advance(4000);
+    bad.fail(Number.NaN, 'x');
+    const s = bad.last();
+    expect(s?.status === 'unavailable' && 'code' in s).toBe(false);
+  });
+
+  it('puts a message with control characters on the card as one clean line', () => {
+    const h = harness();
+    h.locator.start();
+    h.advance(4000);
+    h.fail(1, 'line one\nline two\u0000end');
+    const s = h.last();
+    expect(s?.status === 'denied' ? s.message : null).toBe('line one line two end');
+  });
+
+  it('never writes the error message to the console', () => {
+    const seen: unknown[][] = [];
+    const orig = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+    for (const k of Object.keys(orig) as (keyof typeof orig)[]) console[k] = (...a: unknown[]) => void seen.push(a);
+    try {
+      const h = harness();
+      h.locator.start();
+      h.fail(1, 'User denied Geolocation');
+      const slow = harness();
+      slow.locator.start();
+      slow.advance(5000);
+      slow.fail(1, 'User denied Geolocation');
+    } finally {
+      Object.assign(console, orig);
+    }
+    expect(seen).toEqual([]);
+  });
+});
+
+// ---- the one fallback request ----------------------------------------------------------------------------------
+
+describe('createLocator: one fallback request after an instant refusal', () => {
+  const currentCalls = (h: ReturnType<typeof harness>) => h.log.filter((l) => l.startsWith('current'));
+
+  it('asks for a low-accuracy, old-enough position once, and keeps asking meanwhile', () => {
+    expect(FALLBACK_OPTIONS).toEqual({ enableHighAccuracy: false, maximumAge: 600_000, timeout: 10_000 });
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.advance(5);
+    h.fail(1, 'User denied Geolocation');
+    expect(currentCalls(h)).toEqual([`current ${JSON.stringify(FALLBACK_OPTIONS)}`]);
+    expect(h.last()).toEqual({ status: 'asking' });
+    expect(h.log).toContain('clear 7');
+  });
+
+  it('turns a fix from the fallback into a normal fix and watches again with the low-accuracy options', () => {
+    expect(LOW_ACCURACY_WATCH_OPTIONS).toEqual({ enableHighAccuracy: false, maximumAge: 30_000, timeout: 20_000 });
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.advance(5);
+    h.fail(1, 'User denied Geolocation');
+    h.advance(20);
+    h.currentFix(46.82, -92.06, 40);
+    expect(h.last()).toEqual({ status: 'tracking', lon: -92.06, lat: 46.82, accuracyM: 40, at: 1_000_025 });
+    expect(h.log.filter((l) => l.startsWith('watch'))).toEqual([`watch ${JSON.stringify(WATCH_OPTIONS)}`, `watch ${JSON.stringify(LOW_ACCURACY_WATCH_OPTIONS)}`]);
+    h.advance(1000);
+    h.fix(46.821, -92.061, 12);
+    expect(h.last()).toEqual({ status: 'tracking', lon: -92.061, lat: 46.821, accuracyM: 12, at: 1_001_025 });
+    h.locator.stop();
+    expect(h.log).toContain('clear 8');
+  });
+
+  it('calls a fallback fix outside the inner map "outside"', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.fail(1);
+    h.currentFix(44.98, -93.26, 30);
+    expect(h.last()?.status).toBe('outside');
+  });
+
+  it('shows the refusal when the fallback fails: the first error timing, the latest error code and message', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.advance(5);
+    h.fail(1, 'User denied Geolocation');
+    h.advance(900);
+    h.currentFail(1, 'Origin does not have permission to use Geolocation service');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 5, code: 1, message: 'Origin does not have permission to use Geolocation service' });
+    expect(refusalKind(5)).toBe('not-asked');
+  });
+
+  it('shows the refusal with the later error even when the fallback fails for another reason', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.advance(5);
+    h.fail(1, 'User denied Geolocation');
+    h.currentFail(3, 'Timeout expired');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 5, code: 3, message: 'Timeout expired' });
+  });
+
+  it('keeps the browser permission answer on the refusal that follows a failed fallback', async () => {
+    const h = harness({ fallback: 'manual', permissions: { query: () => Promise.resolve({ state: 'granted' }) } });
+    h.locator.start();
+    await flush();
+    h.fail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'asking', permission: 'granted' });
+    h.currentFail(1, 'User denied Geolocation');
+    expect(h.last()).toEqual({ status: 'denied', afterMs: 0, permission: 'granted', code: 1, message: 'User denied Geolocation' });
+  });
+
+  it('makes no fallback request after a slow refusal, a timeout, a lost signal or a fix', () => {
+    const slow = harness({ fallback: 'manual' });
+    slow.locator.start();
+    slow.advance(QUICK_REFUSAL_MS);
+    slow.fail(1);
+    const timeout = harness({ fallback: 'manual' });
+    timeout.locator.start();
+    timeout.fail(3);
+    const lost = harness({ fallback: 'manual' });
+    lost.locator.start();
+    lost.fail(2);
+    const fixed = harness({ fallback: 'manual' });
+    fixed.locator.start();
+    fixed.fix(46.8, -92.1);
+    expect([slow, timeout, lost, fixed].map((h) => currentCalls(h).length)).toEqual([0, 0, 0, 0]);
+    expect(slow.last()?.status).toBe('denied');
+  });
+
+  it('makes the request exactly once, however many more errors the old watch or the fallback sends', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.fail(1);
+    h.fail(1);
+    h.currentFail(1);
+    h.currentFail(1);
+    h.fail(1);
+    expect(currentCalls(h).length).toBe(1);
+    expect(h.states.filter((s) => s.status === 'denied').length).toBe(1);
+  });
+
+  it('does not loop: an instant refusal from the second watch shows the refusal and asks nothing more', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.fail(1);
+    h.currentFix(46.8, -92.1);
+    h.fail(1, 'User denied Geolocation');
+    expect(currentCalls(h).length).toBe(1);
+    expect(h.last()?.status).toBe('denied');
+  });
+
+  it('starts a fresh fallback allowance on the next tap', () => {
+    const h = harness();
+    h.locator.toggle();
+    h.fail(1);
+    expect(h.last()?.status).toBe('denied');
+    h.locator.toggle();
+    h.fail(1);
+    expect(currentCalls(h).length).toBe(2);
+  });
+
+  it('ignores the fallback answer after a stop', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.fail(1);
+    h.locator.stop();
+    const before = h.states.length;
+    h.currentFix(46.8, -92.1);
+    h.currentFail(1);
+    expect(h.states.length).toBe(before);
+    expect(h.locator.state()).toEqual({ status: 'idle' });
+    expect(h.log.filter((l) => l.startsWith('watch')).length).toBe(1);
+  });
+
+  it('lets a tap while the fallback is pending cancel the try', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.toggle();
+    h.fail(1);
+    h.locator.toggle();
+    expect(h.last()).toEqual({ status: 'idle' });
+  });
+
+  it('puts a bad fallback position down as unavailable, with no second watch', () => {
+    const h = harness({ fallback: 'manual' });
+    h.locator.start();
+    h.fail(1);
+    h.currentFix(Number.NaN, -92.1);
+    expect(h.last()).toEqual({ status: 'unavailable', reason: 'position-unavailable' });
+    expect(h.log.filter((l) => l.startsWith('watch')).length).toBe(1);
+  });
+});
+
+describe('WATCH_OPTIONS', () => {
+  it('asks for a precise fix, accepts one up to 30 s old, and waits up to 20 s', () => {
+    expect(WATCH_OPTIONS).toEqual({ enableHighAccuracy: true, maximumAge: 30_000, timeout: 20_000 });
   });
 });

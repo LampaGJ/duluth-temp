@@ -1061,6 +1061,11 @@ a {
   margin: 8px 0 0;
   font-size: 12px;
 }
+/* The browser's own error text sits close under the "Browser reports" line and breaks inside a long word. */
+.locate-note.locate-error-note {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
 /* The dock holds the location card and the detail card. On a wide screen it takes no space of its own (the detail card
    stays in the overlay's grid); on a phone it is the bottom stack (see the narrow-screen block). */
 .dock {

@@ -47,6 +47,7 @@ export function bindLocateUi(deps: LocateUiDeps): void {
   let lines: HTMLElement[] = [];
   let steps: HTMLElement[] = [];
   let detail: HTMLElement | null = null;
+  let errorNote: HTMLElement | null = null;
   const env = deps.environment;
   const platform = env ? platformOf(env.userAgent, env.maxTouchPoints) : 'other';
   const device = env ? iosDeviceOf(env.userAgent, env.maxTouchPoints) : 'iPhone';
@@ -95,6 +96,9 @@ export function bindLocateUi(deps: LocateUiDeps): void {
     }
     detail = content.detail === null ? null : el('p', { class: 'locate-note muted' }, content.detail);
     if (detail) card.append(detail);
+    // The browser's own words go in as a text node (`el` never parses HTML), so a message cannot add markup.
+    errorNote = content.errorNote === null ? null : el('p', { class: 'locate-note locate-error-note muted' }, content.errorNote);
+    if (errorNote) card.append(errorNote);
     card.append(el('p', { class: 'locate-note muted' }, content.privacy));
   };
 
@@ -108,9 +112,10 @@ export function bindLocateUi(deps: LocateUiDeps): void {
       lines = [];
       steps = [];
       detail = null;
+      errorNote = null;
       return;
     }
-    const next = `${content.tone}|${content.lines.length}|${content.steps.length}|${content.detail === null ? 0 : 1}|${content.stationKey ?? ''}|${content.lines.map(isQuiet).join()}`;
+    const next = `${content.tone}|${content.lines.length}|${content.steps.length}|${content.detail === null ? 0 : 1}|${content.errorNote === null ? 0 : 1}|${content.stationKey ?? ''}|${content.lines.map(isQuiet).join()}`;
     if (next !== structure) {
       structure = next;
       build(content);
@@ -126,6 +131,7 @@ export function bindLocateUi(deps: LocateUiDeps): void {
       if (node && node.textContent !== text) node.textContent = text;
     });
     if (detail && content.detail !== null && detail.textContent !== content.detail) detail.textContent = content.detail;
+    if (errorNote && content.errorNote !== null && errorNote.textContent !== content.errorNote) errorNote.textContent = content.errorNote;
   };
 
   renderButton(store.get().location);
