@@ -37,9 +37,11 @@ Neighborhood boundaries: City of Duluth Planning Division.
 
 Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).
 
+Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed.
+
 Neighborhood outlines: City of Duluth Planning Division (item licence field: CC BY-NC-ND), fetched once from the City's ArcGIS Online service and committed. Highways and railroads: US Census Bureau TIGER/Line, public domain. Bridges: OpenStreetMap contributors, ODbL. Both are fetched once and committed under `data/raw/`.
 
-Building footprints and heights: Overture Maps Foundation (release 2026-11-18.0), built from OpenStreetMap contributors and Microsoft ML building footprints, ODbL. Heights are modelled, not surveyed. Only the baked records and the capture manifest (`data/raw/buildings-inputs.json`) are committed.
+Buildings: the Overture Maps release 2026-11-18.0 (credited above). Only the baked records and the capture manifest (`data/raw/buildings-inputs.json`) are committed.
 
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.
 

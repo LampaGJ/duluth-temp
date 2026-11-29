@@ -54,6 +54,8 @@ import { overlayStyles } from './hoods';
 import type { Neighborhood, NeighborhoodMean } from './neighborhoodData';
 import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer';
 import type { LinesJson } from './lineData';
+import type { BuildingData } from './buildingData';
+import { BUILDING_SHADER_MARKER, BuildingLayer } from './buildings';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -91,6 +93,8 @@ export interface SceneHandlers {
   onForestShaderError?(reason: string): void;
   /** The road and rail shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
   onLinesShaderError?(reason: string): void;
+  /** The building shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
+  onBuildingsShaderError?(reason: string): void;
 }
 
 export class MapScene {
@@ -141,6 +145,11 @@ export class MapScene {
   private linesVisible = true;
   /** False once the ribbon shader failed: the layer stays hidden. */
   private linesOk = true;
+  /** The buildings, once loaded; not in the terrain group (the shader applies the exaggeration, so heights are not stretched like hills). */
+  private buildings: BuildingLayer | null = null;
+  private buildingsVisible = true;
+  /** False once the building shader failed: the layer stays hidden. */
+  private buildingsOk = true;
   private pxPerRad = 1000;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
@@ -305,6 +314,7 @@ export class MapScene {
     this.pins.setExaggeration(f);
     this.places.setExaggeration(f);
     this.trees?.setExaggeration(f);
+    this.buildings?.setExaggeration(f);
     this.forestSwitches.uExag.value = f;
     // Keep the ground under the camera target where it was on screen.
     const dy = this.controls.target.y * (f / prev) - this.controls.target.y;
@@ -542,6 +552,37 @@ export class MapScene {
   }
 
   /**
+   * Add the buildings. Called once. Returns the layer's counts for the record, or null when the scene is gone or already has them.
+   * They draw as one box each in one draw call, a prefix of the file chosen from the camera's pose on every frame.
+   */
+  setBuildings(data: BuildingData): { total: number; bytesPerBuilding: number } | null {
+    if (this.disposed || this.buildings) return null;
+    const layer = new BuildingLayer(
+      this.terrain.frame,
+      this.terrain.heights,
+      this.step,
+      data.records,
+      data.header.prefix.map((p) => p.count),
+      this.exaggeration,
+      this.hoodUniforms,
+    );
+    layer.setPixelsPerRadian(this.pxPerRad);
+    layer.setGround(this.activeTarget().texture);
+    layer.setVisible(this.buildingsVisible && this.buildingsOk);
+    this.scene.add(layer.group);
+    this.buildings = layer;
+    this.requestRender();
+    return { total: data.records.count, bytesPerBuilding: layer.stats.bytesPerBuilding };
+  }
+
+  /** Show the buildings (true) or hide them (false). They stay in memory, so turning them back on needs no download. */
+  setBuildingsVisible(on: boolean): void {
+    this.buildingsVisible = on;
+    this.buildings?.setVisible(on && this.buildingsOk);
+    this.requestRender();
+  }
+
+  /**
    * Drape the inner aerial photo on the land. Called once, after the inner terrain is on screen. The
    * photo is skipped (with one warning) if it is larger than the GPU's largest texture. Returns whether it is used.
    */
@@ -598,6 +639,7 @@ export class MapScene {
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
     this.lines?.dispose();
+    this.buildings?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelRenderer.domElement.remove();
@@ -631,6 +673,15 @@ export class MapScene {
       this.linesOk = false;
       this.lines?.setVisible(false);
       this.handlers.onLinesShaderError?.(first);
+      this.requestRender();
+      return;
+    }
+    if (source.includes(BUILDING_SHADER_MARKER)) {
+      // Not a blank map: hide the buildings and say why.
+      console.warn(`The buildings were turned off (their shader did not compile on this device: ${first}).`);
+      this.buildingsOk = false;
+      this.buildings?.setVisible(false);
+      this.handlers.onBuildingsShaderError?.(first);
       this.requestRender();
       return;
     }
@@ -733,6 +784,7 @@ export class MapScene {
     });
     this.fillTarget(target, rgba, photo ? photo.pixels.width : width, photo ? photo.pixels.height : height);
     for (const m of this.innerTextured) m.map = target.texture;
+    this.buildings?.setGround(target.texture);
   }
 
   // ---- render loop (on demand) -------------------------------------------------
@@ -765,6 +817,11 @@ export class MapScene {
   private render(): void {
     const dist = this.camera.position.distanceTo(this.controls.target);
     this.marker.children.forEach((c) => c.scale.setScalar(Math.min(2, Math.max(0.12, dist / 30))));
+    // Only as many buildings as the view can show: the prefix follows the camera's distance, its tilt and its field of view.
+    if (this.buildings) {
+      const lift = this.camera.position.y - this.controls.target.y;
+      this.buildings.setView(dist, Math.asin(Math.min(1, Math.max(-1, lift / Math.max(dist, 1e-6)))), this.camera.fov);
+    }
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
     this.reportBearing();
@@ -810,6 +867,7 @@ export class MapScene {
     this.pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.trees?.setPixelsPerRadian(this.pxPerRad);
     this.lines?.setViewHeight(h);
+    this.buildings?.setPixelsPerRadian(this.pxPerRad);
     this.labelPass();
     this.requestRender();
   }

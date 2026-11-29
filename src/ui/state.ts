@@ -21,6 +21,8 @@ export interface Layers {
   hoods: boolean;
   /** Draw the highways, railroads and bridges (on by default). */
   lines: boolean;
+  /** Draw the buildings, as boxes (on by default). */
+  buildings: boolean;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -58,6 +60,8 @@ export interface AppState {
   hoodsStatus: 'loading' | 'ready' | 'failed';
   /** The highways, railroads and bridges: loading, drawn, or failed (the file or their shader). */
   linesStatus: 'loading' | 'ready' | 'failed';
+  /** The buildings: loading, drawn, or failed (the file or their shader). */
+  buildingsStatus: 'loading' | 'ready' | 'failed';
 }
 
 export type AppStore = Store<AppState>;
@@ -83,7 +87,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true, lines: true },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true, lines: true, buildings: true },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,
@@ -101,6 +105,7 @@ export function createAppStore(): AppStore {
     hoodsData: null,
     hoodsStatus: 'loading',
     linesStatus: 'loading',
+    buildingsStatus: 'loading',
   });
 }
 

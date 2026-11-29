@@ -21,6 +21,9 @@ export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Plan
 /** The credit for the highways, railroads and bridges; shown in the Sources list. */
 export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).';
 
+/** The credit for the buildings; shown in the Sources list. */
+export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed.';
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -79,6 +82,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, TREE_COVER_NOTE),
         el('p', null, NEIGHBORHOOD_CREDIT),
         el('p', null, LINES_CREDIT),
+        el('p', null, BUILDINGS_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
       ),

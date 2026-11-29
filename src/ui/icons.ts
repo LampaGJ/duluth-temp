@@ -6,6 +6,7 @@
  */
 import accountBalance from '@material-symbols/svg-400/outlined/account_balance.svg?raw';
 import air from '@material-symbols/svg-400/outlined/air.svg?raw';
+import apartment from '@material-symbols/svg-400/outlined/apartment.svg?raw';
 import altitude from '@material-symbols/svg-400/outlined/altitude.svg?raw';
 import badge from '@material-symbols/svg-400/outlined/badge.svg?raw';
 import checkCircle from '@material-symbols/svg-400/outlined/check_circle-fill.svg?raw';
@@ -41,6 +42,7 @@ export const ICON_SVG = {
   account_balance: accountBalance,
   air,
   altitude,
+  apartment,
   badge,
   check_circle: checkCircle,
   close,
