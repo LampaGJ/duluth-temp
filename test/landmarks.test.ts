@@ -6,7 +6,10 @@ import {
   DESIGNS,
   GP,
   OL,
+  ORE_DOCK,
+  ORE_DOCKS,
   axisFromChains,
+  oreDockParts,
   chainBridge,
   landmarkDeckM,
   type Beam,
@@ -113,7 +116,13 @@ describe('Oliver Bridge (sheet section 4)', () => {
     expect(decks[1]?.target(0)).toBeCloseTo(OL.ROAD_DECK_M, 6);
     const truss = extent(parts, 'truss');
     expect(truss.maxU - truss.minU).toBeCloseTo(OL.TRUSS_M, 3);
-    expect(truss.maxUp - truss.minUp).toBeCloseTo(OL.RAIL_DECK_M - OL.ROAD_DECK_M, 0);
+    // A deck truss (oliver-2.jpg): its top chord just under the rail deck, nothing of it above the rails, and its bottom chord
+    // under the road deck, which runs inside it.
+    expect(truss.maxUp).toBeLessThan(OL.RAIL_DECK_M);
+    expect(truss.maxUp).toBeGreaterThan(OL.RAIL_DECK_M - 2);
+    expect(truss.minUp).toBeLessThan(OL.ROAD_DECK_M - 0.5);
+    expect(truss.minUp).toBeGreaterThan(OL.ROAD_DECK_M - 3);
+    expect(truss.maxUp - truss.minUp).toBeGreaterThan(OL.RAIL_DECK_M - OL.ROAD_DECK_M - 1);
     expect(extent(parts, 'pivot').n).toBeGreaterThan(0);
     expect(extent(parts, 'bent').n).toBeGreaterThan(10);
   });
@@ -184,5 +193,33 @@ describe('SolidSink', () => {
     const top = br[ys.indexOf(Math.max(...ys))] as number;
     const bottom = br[ys.indexOf(Math.min(...ys))] as number;
     expect(top).toBeGreaterThan(bottom * 1.5);
+  });
+});
+
+describe('West Duluth ore docks (sheet section 6)', () => {
+  it('places the docks from the sheet: Dock 6 beyond the end of its MnDOT approach, on the approach bearing, 60 ft wide and 80 ft high', () => {
+    expect(ORE_DOCK.WIDTH_M).toBeCloseTo(60 * FT, 6);
+    expect(ORE_DOCK.HEIGHT_M).toBeCloseTo(80 * FT, 6);
+    const six = ORE_DOCKS.find((d) => d.name === 'Dock 6');
+    expect(six).toBeDefined();
+    const [w, e] = ORE_DOCK.DOCK6_APPROACH;
+    // The approach runs north-west to south-east; the dock carries on along it.
+    const bearing = (Math.atan2((e.lon - w.lon) * Math.cos((46.755 * Math.PI) / 180), e.lat - w.lat) * 180) / Math.PI;
+    expect(Math.abs(six!.bearingDeg - bearing)).toBeLessThan(3);
+    expect(six!.root.lat).toBeLessThan(e.lat);
+    expect(six!.root.lon).toBeGreaterThan(e.lon);
+    let bad = 0;
+    for (const d of ORE_DOCKS) if (!(d.bearingDeg > 125 && d.bearingDeg < 145 && d.lengthM > 400 && d.lengthM < 750)) bad++;
+    expect(bad).toBe(0);
+  });
+  it('builds a long dark rust-brown body standing out of the water, with chute posts over the top on the ship side', () => {
+    const parts = oreDockParts(600);
+    const body = extent(parts, 'dock-body');
+    expect(body.maxU - body.minU).toBeCloseTo(600, 3);
+    const b = parts.find((p) => p.tag === 'dock-body')!;
+    expect(body.minUp - b.h / 2).toBeLessThanOrEqual(0);
+    expect(body.maxUp + b.h / 2).toBeCloseTo(ORE_DOCK.HEIGHT_M, 3);
+    expect(extent(parts, 'chute-post').n).toBeGreaterThan(20);
+    expect(extent(parts, 'chute-post').maxUp).toBeGreaterThan(ORE_DOCK.HEIGHT_M);
   });
 });

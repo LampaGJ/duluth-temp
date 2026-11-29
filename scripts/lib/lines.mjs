@@ -1,5 +1,6 @@
 // The pure steps of scripts/build-lines.mjs: route labels, rail operators, water spans, bridge chains and landmarks.
 // No clock, no Math.random, no I/O: the same input gives the same output.
+import { z } from 'zod';
 import { mergeTouchingWithMembers, quantise, simplifyPolyline } from './vector.mjs';
 
 // ---- road routes --------------------------------------------------------------------------------------------------------
@@ -226,13 +227,15 @@ export function chainBridges(ways, project) {
 
 /** The OSM way of the Aerial Lift Bridge deck (tags: bridge=movable, bridge:movable=lift, wikidata Q381123). */
 export const AERIAL_LIFT_WAY = 39240757;
+/** The OSM way of the Oliver Bridge's rail deck (CN Superior Subdivision, railway=rail, over the St. Louis River beside the road deck). */
+export const OLIVER_RAIL_WAY = 18248562;
 /** The research's guess for the BNSF swing bridge across the bay (both are bridge=movable, bridge:movable=swing, railway=rail). */
 export const GRASSY_POINT_WAYS = [144602122, 144602127];
 
 /**
  * Which bridges carry a landmark key. Returns a Map from key to the bridge indices that carry it (a deck per direction is a bridge
  * of its own). Keys: "aerial-lift" (the chain holding OSM way 39240757), "blatnik", "bong", "oliver" (road bridges over water whose
- * name contains the word), "grassy-point" (a movable rail bridge over water: the chain holding one of the researched ways, or, when
+ * name contains the word; the Oliver rail deck by `OLIVER_RAIL_WAY`), "grassy-point" (a movable rail bridge over water: the chain holding one of the researched ways, or, when
  * none holds them, the only movable rail bridge over water; with several and no match nothing is marked).
  */
 export function pickLandmarks(bridges) {
@@ -242,11 +245,50 @@ export function pickLandmarks(bridges) {
     if (list.length > 0) out.set(key, list);
   };
   set('aerial-lift', indices((b) => b.wayIds.includes(AERIAL_LIFT_WAY)));
-  for (const [key, word] of [['blatnik', 'blatnik'], ['bong', 'bong'], ['oliver', 'oliver']]) {
+  for (const [key, word] of [['blatnik', 'blatnik'], ['bong', 'bong']]) {
     set(key, indices((b) => b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes(word)));
   }
+  // The Oliver Bridge: its road deck by name, and the CN rail deck above it by its OSM way, so the page never pairs them by distance.
+  set('oliver', indices((b) => (b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes('oliver')) || (b.kind === 'rail' && b.wayIds.includes(OLIVER_RAIL_WAY))));
   const movableRail = indices((b) => b.kind === 'rail' && b.movable && b.overWater);
   const guessed = movableRail.filter((i) => bridges[i].wayIds.some((id) => GRASSY_POINT_WAYS.includes(id)));
   set('grassy-point', guessed.length > 0 ? guessed : movableRail.length === 1 ? movableRail : []);
   return out;
+}
+
+// ---- local streets --------------------------------------------------------------------------------------------------------------
+
+/** The TIGER local-road names the map keeps: Lake Avenue from downtown through Canal Park, over the Aerial Lift Bridge onto Park Point. */
+export const STREET_NAMES = ['Lake Ave S', 'S Lake Ave'];
+/** The one label the page shows for them. */
+export const STREET_REF = 'Lake Ave';
+
+const StreetPosition = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const StreetFeature = z.strictObject({
+  type: z.literal('Feature'),
+  id: z.int().optional(),
+  // Exactly the requested fields (`outFields=NAME,MTFCC`): an answer with any other field is refused, so nothing else is ever pinned.
+  properties: z.strictObject({ NAME: z.enum(STREET_NAMES), MTFCC: z.string().regex(/^S\d{4}$/) }),
+  geometry: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('LineString'), coordinates: z.array(StreetPosition).min(2) }),
+    z.strictObject({ type: z.literal('MultiLineString'), coordinates: z.array(z.array(StreetPosition).min(2)).min(1) }),
+  ]),
+});
+const StreetCollection = z.object({
+  type: z.literal('FeatureCollection'),
+  exceededTransferLimit: z.literal(false).optional(),
+  features: z.array(StreetFeature).min(1, { error: 'the answer holds no street' }),
+});
+
+/** The TIGERweb local-roads answer for Lake Avenue. Throws with a plain reason when it does not fit. */
+export function parseTigerStreets(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('TIGERweb streets: the answer is not JSON');
+  }
+  const r = StreetCollection.safeParse(raw);
+  if (!r.success) throw new Error(`TIGERweb streets: the answer does not fit: ${z.prettifyError(r.error)}`);
+  return r.data;
 }

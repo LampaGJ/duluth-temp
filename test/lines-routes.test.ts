@@ -4,6 +4,9 @@ import {
   finishLine,
   makeIsWater,
   parseRoute,
+  OLIVER_RAIL_WAY,
+  STREET_NAMES,
+  parseTigerStreets,
   pickLandmarks,
   railOperator,
   simplifyPinned,
@@ -243,5 +246,28 @@ describe('landmarks', () => {
   });
   it('leaves a landmark out when nothing matches', () => {
     expect(pickLandmarks([b({ name: 'Some Creek Bridge' })] as never).size).toBe(0);
+  });
+});
+
+describe('the Oliver Bridge keys both of its decks', () => {
+  it('marks the CN rail bridge (its OSM way) with the oliver key beside the road deck', () => {
+    const b = (over: Record<string, unknown>) => ({ kind: 'road', name: null, movable: false, overWater: true, lengthKm: 1, wayIds: [999], ...over });
+    const out = pickLandmarks([b({ name: 'Oliver Bridge' }), b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [OLIVER_RAIL_WAY] }), b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [5] })] as never);
+    expect(out.get('oliver')).toEqual([0, 1]);
+  });
+});
+
+describe('local streets (Lake Avenue to the Aerial Lift Bridge)', () => {
+  const feature = (props: Record<string, unknown>) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: [[-92.09, 46.78], [-92.091, 46.779]] } });
+  const body = (features: unknown[]) => JSON.stringify({ type: 'FeatureCollection', features });
+  it('accepts only the requested fields and the Lake Avenue names', () => {
+    expect(STREET_NAMES).toContain('S Lake Ave');
+    const ok = parseTigerStreets(body([feature({ NAME: 'S Lake Ave', MTFCC: 'S1400' }), feature({ NAME: 'Lake Ave S', MTFCC: 'S1400' })]));
+    expect(ok.features.length).toBe(2);
+  });
+  it('refuses an extra field (an outFields=* answer), another street name, or an empty answer', () => {
+    expect(() => parseTigerStreets(body([feature({ NAME: 'S Lake Ave', MTFCC: 'S1400', EDITOR: 'x' })]))).toThrow();
+    expect(() => parseTigerStreets(body([feature({ NAME: 'Canal Park Dr', MTFCC: 'S1400' })]))).toThrow();
+    expect(() => parseTigerStreets(body([]))).toThrow();
   });
 });

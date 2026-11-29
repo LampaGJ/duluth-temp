@@ -42,6 +42,14 @@ export const BUILDING_BYTES = 12;
 /** A building is at full size from this many pixels (its larger side or stretched height) and shrinks to nothing at `BUILDING_FADE_TO_PX`. */
 export const BUILDING_FADE_FROM_PX = 4.5;
 export const BUILDING_FADE_TO_PX = 2.5;
+/**
+ * The first this many records of the importance-ordered file (the downtown towers, the hospitals, the university, the harbour
+ * elevators) never fade: under `IMPORTANT_FLOOR_PX` on screen they are grown to it, base anchored, so the city keeps a silhouette
+ * from the start views. Every sidecar prefix is larger than this, so they are always drawn.
+ */
+export const IMPORTANT_BUILDINGS = 450;
+export const IMPORTANT_FLOOR_PX = 3;
+
 /** The tail percentile `tailSizesM` takes: 1 % of what a smaller prefix leaves out may still be over a drawn pixel when a larger one joins. */
 export const TAIL_PERCENTILE = 0.995;
 
@@ -51,6 +59,12 @@ export function buildingFade(px: number): number {
   if (px >= BUILDING_FADE_FROM_PX) return 1;
   const t = (px - BUILDING_FADE_TO_PX) / (BUILDING_FADE_FROM_PX - BUILDING_FADE_TO_PX);
   return t * t * (3 - 2 * t);
+}
+
+/** The shader's scale for record `index` that is `px` pixels big: the fade, or for an important building the growth to the floor. */
+export function buildingScreenScale(px: number, index: number): number {
+  if (index < IMPORTANT_BUILDINGS) return px >= IMPORTANT_FLOOR_PX ? 1 : IMPORTANT_FLOOR_PX / Math.max(px, 1e-6);
+  return buildingFade(px);
 }
 
 /**
@@ -373,6 +387,8 @@ void main() {
   vec4 mvc = modelViewMatrix * vec4(c.x, groundY, c.y, 1.0);
   float px = max(wM / 1000.0, hKm) * uPxPerRad / max(-mvc.z, 1e-4);
   float fade = smoothstep(${glsl(BUILDING_FADE_TO_PX)}, ${glsl(BUILDING_FADE_FROM_PX)}, px);
+  // The most important records (the file's first ones) grow to a floor instead (buildingScreenScale).
+  if (gl_InstanceID < ${IMPORTANT_BUILDINGS}) fade = max(1.0, ${glsl(IMPORTANT_FLOOR_PX)} / max(px, 1e-6));
   vec2 dir = vec2(cos(ang), sin(ang));   // the width axis, x east and z south
   vec2 perp = vec2(-dir.y, dir.x);
   vec2 local = position.xz * vec2(wM, dM) / 1000.0 * fade;

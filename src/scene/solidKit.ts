@@ -34,6 +34,11 @@ export function faceShade(n: Vec3, sun: Vec3): number {
 export class SolidSink {
   readonly positions: number[] = [];
   readonly colors: number[] = [];
+  /**
+   * Per vertex, the y of its base (same units): the ground or water under the structure, which takes the full vertical exaggeration;
+   * the shader scales only `y - base` by the milder structure factor. A vertex added without a base is its own base.
+   */
+  readonly bases: number[] = [];
   private readonly sun: Vec3;
 
   constructor(sun: Vec3) {
@@ -45,21 +50,28 @@ export class SolidSink {
   }
 
   /** A flat quad a-b-c-d, its normal turned away from `inside`, shaded. */
-  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, rgb: Vec3, inside: Vec3): void {
+  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, rgb: Vec3, inside: Vec3, base?: readonly [number, number, number, number]): void {
     let n = norm(cross(sub(b, a), sub(d, a)));
     const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];
     if (dot(n, sub(centre, inside)) < 0) n = [-n[0], -n[1], -n[2]];
     const s = faceShade(n, this.sun);
     const col = [rgb[0] * s, rgb[1] * s, rgb[2] * s];
-    for (const p of [a, b, c, a, c, d]) {
+    const pts = [a, b, c, a, c, d];
+    const order = [0, 1, 2, 0, 2, 3];
+    for (let k = 0; k < 6; k++) {
+      const p = pts[k] as Vec3;
       this.positions.push(p[0], p[1], p[2]);
       this.colors.push(col[0] as number, col[1] as number, col[2] as number);
+      this.bases.push(base ? (base[order[k] as number] as number) : p[1]);
     }
   }
 
   /** Eight corners: four round end a, then four round end b, in the same turning order. `caps` closes the two ends. */
-  hexahedron(c: readonly Vec3[], rgb: Vec3, caps: boolean): void {
+  hexahedron(c: readonly Vec3[], rgb: Vec3, caps: boolean, base?: number | readonly number[]): void {
     const k = (i: number) => c[i] as Vec3;
+    const bs = base === undefined ? undefined : typeof base === 'number' ? new Array<number>(8).fill(base) : base;
+    const q = (...ix: [number, number, number, number]): [number, number, number, number] | undefined =>
+      bs ? [bs[ix[0]] as number, bs[ix[1]] as number, bs[ix[2]] as number, bs[ix[3]] as number] : undefined;
     const inside: Vec3 = [0, 0, 0];
     for (const p of c) {
       inside[0] += p[0] / 8;
@@ -68,11 +80,11 @@ export class SolidSink {
     }
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
-      this.quad(k(i), k(j), k(j + 4), k(i + 4), rgb, inside);
+      this.quad(k(i), k(j), k(j + 4), k(i + 4), rgb, inside, q(i, j, j + 4, i + 4));
     }
     if (caps) {
-      this.quad(k(0), k(3), k(2), k(1), rgb, inside);
-      this.quad(k(4), k(5), k(6), k(7), rgb, inside);
+      this.quad(k(0), k(3), k(2), k(1), rgb, inside, q(0, 3, 2, 1));
+      this.quad(k(4), k(5), k(6), k(7), rgb, inside, q(4, 5, 6, 7));
     }
   }
 
@@ -80,8 +92,8 @@ export class SolidSink {
    * A box from a to b (y up): `w` across horizontally, `h` across the other way (vertical for a level beam). A vertical beam takes
    * its width along x.
    */
-  beam(a: Vec3, b: Vec3, w: number, h: number, rgb: Vec3, caps: boolean): void {
-    this.hexahedron(beamCorners(a, b, w, h), rgb, caps);
+  beam(a: Vec3, b: Vec3, w: number, h: number, rgb: Vec3, caps: boolean, base?: number | readonly number[]): void {
+    this.hexahedron(beamCorners(a, b, w, h), rgb, caps, base);
   }
 }
 

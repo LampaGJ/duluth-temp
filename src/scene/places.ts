@@ -5,6 +5,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { TerrainFrame } from '../geo';
 import { RANK_PLACE, type LabelCandidate } from './declutter';
 import type { Projector } from './pins';
+import { structureY } from './structures';
 
 export const PLACES = [
   { name: 'Duluth', lat: 46.7867, lon: -92.1005 },
@@ -20,6 +21,7 @@ export const PLACES = [
  * The landmark bridges' names, shown with the roads and rail layer. Kept apart from `PLACES`, which also names where a reading is
  * ("near Hermantown"). Each label stands this high over the water: the top of the bridge (sheet: Aerial Lift towers about 185 ft over
  * an 18 ft deck; Blatnik arch crown about 250 ft; Bong arch about 205 ft), so it sits on the structure, not in the water under it.
+ * The height over the water takes the milder structure exaggeration (`structureY`), as the bridge models do.
  */
 export const BRIDGE_PLACES = [
   { name: 'Aerial Lift Bridge', lat: 46.77899, lon: -92.09291, aboveWaterM: 62 },
@@ -35,6 +37,8 @@ interface PlaceEntry {
   /** A bridge name: shown only with the roads and rail layer. */
   bridge: boolean;
   groundKm: number;
+  /** Height above `groundKm` (a bridge top), km: it takes the milder structure exaggeration, like the bridge models. */
+  aboveKm: number;
   x: number;
   z: number;
   anchor: Vector3;
@@ -56,7 +60,7 @@ export class PlaceLayer {
       el.textContent = p.name;
       const label = new CSS2DObject(el);
       this.group.add(label);
-      this.entries.push({ name: p.name, bridge: false, groundKm: elev / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
+      this.entries.push({ name: p.name, bridge: false, groundKm: elev / 1000, aboveKm: 0, x: w.x, z: w.z, anchor: new Vector3(), label });
     }
     const water = frame.meta.waterLevelM ?? 0;
     for (const p of BRIDGE_PLACES) {
@@ -68,14 +72,15 @@ export class PlaceLayer {
       el.textContent = p.name;
       const label = new CSS2DObject(el);
       this.group.add(label);
-      this.entries.push({ name: p.name, bridge: true, groundKm: Math.max(elev, water + p.aboveWaterM) / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
+      const base = Math.max(elev, water);
+      this.entries.push({ name: p.name, bridge: true, groundKm: base / 1000, aboveKm: Math.max(0, water + p.aboveWaterM - base) / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
     }
     this.layout();
   }
 
   private layout(): void {
     for (const e of this.entries) {
-      e.anchor.set(e.x, e.groundKm * this.exaggeration, e.z);
+      e.anchor.set(e.x, structureY(e.groundKm, e.aboveKm, this.exaggeration), e.z);
       e.label.position.copy(e.anchor);
     }
   }

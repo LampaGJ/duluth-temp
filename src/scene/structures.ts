@@ -12,3 +12,16 @@ export function structureExaggeration(exag: number): number {
   if (!Number.isFinite(exag) || exag <= 1) return 1;
   return 1 + (exag - 1) * STRUCTURE_EXAGGERATION_SHARE;
 }
+
+/** Drawn height (km) of a structure point: its base (ground or water under it) at the full exaggeration, its height above it at the milder one. */
+export function structureY(baseKm: number, aboveKm: number, exag: number): number {
+  return baseKm * exag + aboveKm * structureExaggeration(exag);
+}
+
+/**
+ * The factor for the height above the base inside a group already scaled by `exag` in y (the terrain group): local
+ * `y = base + above x aboveBaseScale(exag)` is drawn at `structureY(base, above, exag)`.
+ */
+export function aboveBaseScale(exag: number): number {
+  return Number.isFinite(exag) && exag > 0 ? structureExaggeration(exag) / exag : 1;
+}

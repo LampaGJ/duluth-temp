@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // @manipulation build-lines
 //   in:     the four pinned captures data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson (US Census TIGERweb) and
-//           lines-bridges-osm.json (OpenStreetMap via Overpass), checked against data/raw/lines-inputs.json first; public/terrain/duluth.json and
+//           lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against data/raw/lines-inputs.json first; public/terrain/duluth.json and
 //           duluth.png (the inner elevation grid and its Terrarium heights, for the water test)
-//   out:    public/terrain/duluth-lines.json (interstates, US and state highways, railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers)
+//   out:    public/terrain/duluth-lines.json (interstates, US and state highways, Lake Avenue as class "street", railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers)
 //   effect: reduces (county and municipal roads are dropped; lines are clipped to the grid, joined where two meet end to end, simplified with Douglas-Peucker
 //           at 10 m for roads and bridges and at RAIL_TOLERANCES_M for rail, and rounded to 1/8 pixel; where two kept routes run on identical geometry only
 //           the higher class is kept)
@@ -32,7 +32,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { parseOverpassBridges, parseTigerLines } from './lib/geojson.mjs';
-import { chainBridges, finishLine, makeIsWater, parseRoute, pickLandmarks, railOperator } from './lib/lines.mjs';
+import { STREET_REF, chainBridges, finishLine, makeIsWater, parseRoute, parseTigerStreets, pickLandmarks, railOperator } from './lib/lines.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { clipPolyline, gridProjector, mergeTouching, metresPerPixel, polylineLength } from './lib/vector.mjs';
 
@@ -42,7 +42,7 @@ const BRIDGE_TOLERANCE_M = 10;
 const RAIL_TOLERANCES_M = [10, 14, 20, 30];
 const WATER_MARGIN_M = 1;
 const JOIN_SNAP_PX = 0.02;
-const CLASS_ORDER = { interstate: 0, us: 1, state: 2 };
+const CLASS_ORDER = { interstate: 0, us: 1, state: 2, street: 3 };
 const OPERATOR_ORDER = ['BNSF', 'CN', 'CPKC', 'UP', 'North Shore Scenic', 'other'];
 
 const here = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -66,6 +66,7 @@ const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson'])
 const secondary = parseTigerLines(rawText['data/raw/lines-roads-secondary.geojson']);
 const rail = parseTigerLines(rawText['data/raw/lines-rail.geojson']);
 const osm = parseOverpassBridges(rawText['data/raw/lines-bridges-osm.json']);
+const streets = parseTigerStreets(rawText['data/raw/lines-streets-local.geojson']);
 
 const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));
 const grid = { zoom: gridJson.zoom, originPx: { x: gridJson.originPx.x, y: gridJson.originPx.y }, width: gridJson.width, height: gridJson.height };
@@ -143,6 +144,22 @@ for (const ref of refOrder) {
   }
 }
 
+// Lake Avenue (a local street, so `parseRoute` drops it): its TIGER segments joined end to end, one road of class "street", after the routes.
+{
+  const lines = [];
+  for (const f of streets.features) for (const coords of parts(f.geometry)) lines.push(...clipPolyline(coords.map(([lon, lat]) => project(lon, lat)), grid.width, grid.height));
+  let km = 0;
+  for (const dense of mergeTouching(lines, JOIN_SNAP_PX)) {
+    const { points, water } = finishLine(dense, ROAD_TOLERANCE_M / mPerPx, isWater);
+    if (points.length < 4) continue;
+    roads.push({ ref: STREET_REF, class: 'street', points, water });
+    km += polylineLength(dense) * kmPerPx;
+  }
+  roadPieces.set(STREET_REF, { cls: 'street', lines });
+  refOrder.push(STREET_REF);
+  roadKm.set(STREET_REF, km);
+}
+
 // ---- rails ---------------------------------------------------------------------------------------------------------------------
 
 const railPieces = new Map(); // operator -> lines
@@ -206,9 +223,10 @@ const sources = [
   ['tiger-roads-secondary', 'lines-roads-secondary.geojson', 'US Census Bureau TIGER/Line, public domain'],
   ['tiger-rail', 'lines-rail.geojson', 'US Census Bureau TIGER/Line, public domain'],
   ['osm-bridges', 'lines-bridges-osm.json', 'OpenStreetMap contributors, ODbL'],
+  ['tiger-streets-local', 'lines-streets-local.geojson', 'US Census Bureau TIGER/Line, public domain'],
 ].map(([id, file, credit]) => {
   const e = entryFor(file);
-  return { id, ...(e.url ? { url: e.url } : { query: e.query }), capturedOn: manifest.capturedOn, rawSha256: e.sha256, credit, licence: e.licence };
+  return { id, ...(e.url ? { url: e.url } : { query: e.query }), capturedOn: e.capturedOn ?? manifest.capturedOn, rawSha256: e.sha256, credit, licence: e.licence };
 });
 
 function assemble(rails, tolM) {

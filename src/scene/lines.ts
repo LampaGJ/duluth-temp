@@ -17,19 +17,35 @@ export const KIND_INTERSTATE = 0;
 export const KIND_US = 1;
 export const KIND_STATE = 2;
 export const KIND_RAIL = 3;
-export const ROAD_CLASS_KIND = { interstate: KIND_INTERSTATE, us: KIND_US, state: KIND_STATE } as const;
+/** A local street (Lake Avenue to the Aerial Lift Bridge): drawn as a road, below every route in priority. */
+export const KIND_STREET = 4;
+export const ROAD_CLASS_KIND = { interstate: KIND_INTERSTATE, us: KIND_US, state: KIND_STATE, street: KIND_STREET } as const;
 
 /**
  * Half the ribbon width close up, km, by kind. Wider than life so a road reads (a real four-lane interstate is about 25 m), but
  * capped near the real width times about 1.3, so a road is not a runway when zoomed in.
  */
-export const HALF_KM: readonly number[] = [0.017, 0.0125, 0.0095, 0.006];
+export const HALF_KM: readonly number[] = [0.019, 0.0125, 0.0095, 0.006, 0.0075];
 /** Least on-screen width, pixels, by kind; the vertex shader widens a far ribbon to this, so it never flickers away. */
-export const MIN_PX: readonly number[] = [4.2, 3.0, 2.2, 2.0];
+export const MIN_PX: readonly number[] = [5.4, 3.0, 2.2, 2.0, 1.6];
+
+/**
+ * Road colours by kind (linear-ish 0..1 RGB, as the shader mixes them): the casing, the road colour when the ribbon is a few pixels
+ * wide (`far`, what the start views see) and when it is wide on screen (`near`, a calmer tone so a close road is not a cartoon
+ * stripe). The interstate is warm amber in a near-black casing, so I-35 reads over the pale neighborhood fills, water and forest;
+ * the US routes are a pale warm tone and the state routes a pale grey, each a step quieter.
+ */
+export const ROAD_STYLE: readonly { casing: readonly [number, number, number]; far: readonly [number, number, number]; near: readonly [number, number, number] }[] = [
+  { casing: [0.1, 0.07, 0.05], far: [1.0, 0.66, 0.2], near: [0.9, 0.76, 0.55] },
+  { casing: [0.2, 0.18, 0.16], far: [0.98, 0.88, 0.62], near: [0.86, 0.83, 0.76] },
+  { casing: [0.24, 0.23, 0.22], far: [0.86, 0.85, 0.8], near: [0.8, 0.79, 0.75] },
+];
+/** A local street: a pale ribbon with a soft grey casing, a step under the state routes. */
+export const STREET_STYLE = { casing: [0.36, 0.35, 0.34], far: [0.84, 0.83, 0.8], near: [0.8, 0.79, 0.77] } as const;
 
 /** A road's lift above the drawn surface, metres (before the exaggeration): higher classes lie on top where ribbons cross. */
 export function ribbonLiftM(kind: number, lineIndex: number): number {
-  const base = kind === KIND_RAIL ? 1.2 : 2.0 + (KIND_STATE - kind) * 0.4;
+  const base = kind === KIND_RAIL ? 1.2 : kind === KIND_STREET ? 1.6 : 2.0 + (KIND_STATE - kind) * 0.4;
   // A small per-line step gives overlapping ribbons of one kind a fixed order instead of a depth fight.
   return base + (lineIndex % 4) * 0.15;
 }
@@ -462,6 +478,8 @@ export interface RibbonArrays {
   dist: Float32Array;
   /** -1 at the left edge, +1 at the right. */
   across: Float32Array;
+  /** Height above the vertex's base, km (a bridge deck; 0 on the ground): the shader scales it by the milder structure factor. */
+  above: Float32Array;
   kind: Float32Array;
   index: Uint32Array;
 }
@@ -473,6 +491,7 @@ export class RibbonSink {
   private readonly half: number[] = [];
   private readonly dist: number[] = [];
   private readonly across: number[] = [];
+  private readonly above: number[] = [];
   private readonly kind: number[] = [];
   private readonly index: number[] = [];
 
@@ -486,9 +505,17 @@ export class RibbonSink {
 
   /**
    * One strip along `p`: two vertices a sample, `half[i]` either side of the centre, each at height `y(i, x, z)` km. `distStart`
-   * offsets the distance attribute.
+   * offsets the distance attribute. `base(i)` (km), when given, is the sample's base: the position stores it and `above` the rest,
+   * so a raised deck takes the milder structure exaggeration while its base keeps the terrain's.
    */
-  add(p: { x: readonly number[]; z: readonly number[]; d: readonly number[] }, half: readonly number[], y: (i: number, x: number, z: number) => number, kind: number, distStart: number): void {
+  add(
+    p: { x: readonly number[]; z: readonly number[]; d: readonly number[] },
+    half: readonly number[],
+    y: (i: number, x: number, z: number) => number,
+    kind: number,
+    distStart: number,
+    baseOf?: (i: number) => number,
+  ): void {
     const n = p.x.length;
     if (n < 2) return;
     const base = this.vertexCount;
@@ -511,7 +538,10 @@ export class RibbonSink {
       for (const s of [-1, 1]) {
         const vx = cx - s * nx * h;
         const vz = cz - s * nz * h;
-        this.pos.push(vx, y(i, vx, vz), vz);
+        const yy = y(i, vx, vz);
+        const b = baseOf ? baseOf(i) : yy;
+        this.pos.push(vx, b, vz);
+        this.above.push(yy - b);
         this.side.push(-s * nx * miter, -s * nz * miter);
         this.half.push(half[i] as number);
         this.dist.push(distStart + (p.d[i] as number));
@@ -532,6 +562,7 @@ export class RibbonSink {
       half: new Float32Array(this.half),
       dist: new Float32Array(this.dist),
       across: new Float32Array(this.across),
+      above: new Float32Array(this.above),
       kind: new Float32Array(this.kind),
       index: new Uint32Array(this.index),
     };
@@ -576,6 +607,20 @@ export function genericDeckProfile(d: readonly number[], groundM: readonly numbe
     const rise = c * smooth(s / ramp) * smooth((L - s) / ramp);
     return Math.max(base + rise, groundM[i] as number) + liftM;
   });
+}
+
+/**
+ * The base (metres) under each sample of a generic deck: the straight line between the two abutments' ground plus the ribbon lift,
+ * which takes the full vertical exaggeration like the ribbons meeting it. The deck's height above this (zero at both abutments,
+ * never negative) takes the milder structure one. The line, not the ground under each sample: a base that followed the valley floor
+ * would make the deck sag into every dip by the difference of the two exaggerations.
+ */
+export function genericDeckBaseM(d: readonly number[], groundM: readonly number[], liftM: number): number[] {
+  const n = d.length;
+  const L = (d[n - 1] as number) || 1e-9;
+  const g0 = groundM[0] as number;
+  const g1 = groundM[n - 1] as number;
+  return d.map((s) => g0 + (g1 - g0) * (s / L) + liftM);
 }
 
 /** Distances (km) of the piers: every L/n with n spans of about `spacingKm`, where the deck is at least `PIER_MIN_CLEAR_M` clear. */

@@ -53,6 +53,9 @@ describe('schema', () => {
     expect(LinesJsonSchema.safeParse(file({ version: 2 })).success).toBe(false);
     expect(LinesJsonSchema.safeParse(file({ quantum: 16 })).success).toBe(false);
   });
+  it('accepts a local street (Lake Ave to the lift bridge) as class street', () => {
+    expect(LinesJsonSchema.safeParse(file({ roads: [road({ ref: 'Lake Ave', class: 'street' })] })).success).toBe(true);
+  });
   it('refuses a road class or a rail operator it does not know', () => {
     expect(LinesJsonSchema.safeParse(file({ roads: [road({ class: 'county' })] })).success).toBe(false);
     expect(LinesJsonSchema.safeParse(file({ rails: [rail({ operator: 'Amtrak' })] })).success).toBe(false);

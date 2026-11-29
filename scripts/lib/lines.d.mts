@@ -29,3 +29,11 @@ export const GRASSY_POINT_WAYS: number[];
 export function pickLandmarks(
   bridges: { kind: 'road' | 'rail'; name: string | null; movable: boolean; overWater: boolean; wayIds: number[] }[],
 ): Map<string, number[]>;
+
+export const OLIVER_RAIL_WAY: number;
+export const STREET_NAMES: string[];
+export const STREET_REF: string;
+export function parseTigerStreets(text: string): {
+  type: 'FeatureCollection';
+  features: { type: 'Feature'; properties: { NAME: string; MTFCC: string }; geometry: { type: 'LineString'; coordinates: [number, number][] } | { type: 'MultiLineString'; coordinates: [number, number][][] } }[];
+};

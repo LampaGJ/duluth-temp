@@ -422,7 +422,7 @@ export const OL = {
   /** Rail deck about 58 ft and road deck about 25 ft over the water (by eye, oliver-2.jpg; the sheet gives 25 to 35 ft and a 30 to 40 ft double-deck depth). */
   RAIL_DECK_M: 58 * FT,
   ROAD_DECK_M: 25 * FT,
-  /** Truss planes outside the 24 ft road (sheet recipe: road 24 ft). */
+  /** A deck truss under the rail deck, the road deck inside it (sheet "Truss section"; oliver-1..4.jpg). Planes outside the 24 ft road (sheet recipe: road 24 ft). */
   TRUSS_V_M: 15 * FT,
   ROAD_HALF_M: 12 * FT,
   /** Rail deck 16 ft wide on two 6 ft plate girders 10 ft apart (sheet recipe). */
@@ -433,6 +433,11 @@ export const OL = {
   BENT_SPACING_M: 100 * FT,
   /** Round pivot pier 20 ft wide (sheet recipe). */
   PIVOT_M: 20 * FT,
+  /** Deck slab depths and the truss chord size; the bottom chord runs 3 ft under the road slab (by eye, oliver-2.jpg). */
+  RAIL_SLAB_M: 0.5,
+  ROAD_SLAB_M: 0.5,
+  CHORD_M: 1.0,
+  BOTTOM_CHORD_BELOW_ROAD_M: 3 * FT,
 } as const;
 
 const RUST_OLIVER = '#8c3f33';
@@ -443,23 +448,29 @@ const ROAD_CREAM = '#cfc8a8';
 function oliverParts(ctx: PartsContext): Beam[] {
   const out: Beam[] = [];
   const half = OL.TRUSS_M / 2;
-  const top = OL.RAIL_DECK_M - 0.5;
-  const bot = OL.ROAD_DECK_M - 0.5;
-  const truss = adder(out, 'truss', RUST_OLIVER);
-  for (const v of [-OL.TRUSS_V_M, OL.TRUSS_V_M]) trussPlane(truss, -half, half, 12, v, () => bot, () => top, 1.0, 0.6, 'warren');
-  for (const u of stations(-half, half, 12)) truss([u, -OL.TRUSS_V_M, top], [u, OL.TRUSS_V_M, top], 0.5);
-  const pivot = adder(out, 'pivot', CONCRETE_OLIVER);
-  pivot([0, 0, ctx.groundAt(0, 0) - 1], [0, 0, bot - 4], OL.PIVOT_M, OL.PIVOT_M);
-  pivot([0, 0, ctx.groundAt(0, 0) - 1], [0, 0, bot - 4.6], OL.PIVOT_M * 0.72, OL.PIVOT_M * 1.05);
-  const legs = adder(out, 'pivot-legs', RUST_OLIVER);
-  for (const s of [-1, 1]) for (const v of [-OL.TRUSS_V_M, OL.TRUSS_V_M]) legs([0, v * 0.5, bot - 4], [s * 7, v, bot], 0.7);
-  const pier = adder(out, 'pier', CONCRETE_OLIVER);
-  for (const u of [-half, half]) pier([u, 0, ctx.groundAt(u, 0) - 1], [u, 0, bot - 0.6], 4, 2 * OL.TRUSS_V_M + 3);
-
   const rail = (u: number) => ctx.deckAt(0, u);
   const road = (u: number) => ctx.deckAt(1, u);
-  slab(adder(out, 'rail-deck', RUST_DARK), ctx.uStart, ctx.uEnd, 10, rail, 2 * OL.RAIL_HALF_M, 0.5);
-  slab(adder(out, 'road-deck', ROAD_CREAM), ctx.uStart, ctx.uEnd, 10, road, 2 * OL.ROAD_HALF_M, 0.5);
+  // A deck truss under the rail deck (oliver-2.jpg): the top chord just under the rails, the bottom chord under the road deck,
+  // which runs inside the truss between its two planes. It hangs from the decks as drawn, so it never stands above the rails.
+  const top = (u: number) => rail(u) - OL.RAIL_SLAB_M - OL.CHORD_M / 2;
+  const bot = (u: number) => road(u) - OL.ROAD_SLAB_M - OL.BOTTOM_CHORD_BELOW_ROAD_M;
+  const truss = adder(out, 'truss', RUST_OLIVER);
+  for (const v of [-OL.TRUSS_V_M, OL.TRUSS_V_M]) trussPlane(truss, -half, half, 12, v, bot, top, OL.CHORD_M, 0.6, 'warren');
+  for (const u of stations(-half, half, 12)) {
+    truss([u, -OL.TRUSS_V_M, top(u)], [u, OL.TRUSS_V_M, top(u)], 0.5);
+    truss([u, -OL.TRUSS_V_M, bot(u)], [u, OL.TRUSS_V_M, bot(u)], 0.5);
+  }
+  const b0 = bot(0);
+  const pivot = adder(out, 'pivot', CONCRETE_OLIVER);
+  pivot([0, 0, ctx.groundAt(0, 0) - 1], [0, 0, b0 - 4], OL.PIVOT_M, OL.PIVOT_M);
+  pivot([0, 0, ctx.groundAt(0, 0) - 1], [0, 0, b0 - 4.6], OL.PIVOT_M * 0.72, OL.PIVOT_M * 1.05);
+  const legs = adder(out, 'pivot-legs', RUST_OLIVER);
+  for (const s of [-1, 1]) for (const v of [-OL.TRUSS_V_M, OL.TRUSS_V_M]) legs([0, v * 0.5, b0 - 4], [s * 7, v, b0], 0.7);
+  const pier = adder(out, 'pier', CONCRETE_OLIVER);
+  for (const u of [-half, half]) pier([u, 0, ctx.groundAt(u, 0) - 1], [u, 0, bot(u) - 0.6], 4, 2 * OL.TRUSS_V_M + 3);
+
+  slab(adder(out, 'rail-deck', RUST_DARK), ctx.uStart, ctx.uEnd, 10, rail, 2 * OL.RAIL_HALF_M, OL.RAIL_SLAB_M);
+  slab(adder(out, 'road-deck', ROAD_CREAM), ctx.uStart, ctx.uEnd, 10, road, 2 * OL.ROAD_HALF_M, OL.ROAD_SLAB_M);
   const girder = adder(out, 'girder', RUST_OLIVER);
   for (const [u0, u1] of [
     [ctx.uStart, -half],
@@ -562,6 +573,86 @@ function grassyPointParts(ctx: PartsContext): Beam[] {
     }
   }
   return out;
+}
+
+// ---- 6. Ore docks (West Duluth) ----------------------------------------------------------------------------
+
+/**
+ * Sheet section 6: the CN (ex-DM&IR) ore docks 5 and 6 in West Duluth. AUTHORED POSITIONS, all in this one block:
+ * - `DOCK6_APPROACH`: MnDOT historic bridge points of Dock 6's approach viaduct (69833, 7632), its west end and its point near I-35.
+ * - Dock 6: the sheet says the dock begins beyond the last approach point and runs straight out into the bay, south-east. The baked
+ *   CN line that carries on from the approach (TIGER: 46.75603, -92.14070 to 46.75239, -92.13564, bearing 136 degrees, within 2
+ *   degrees of the bearing between the two MnDOT points, 134) ends about 230 m past the last MnDOT point, where the height grid turns
+ *   to water: the dock starts at that end and carries on along it. Length 2,000 ft: the sheet's weak estimate, inside its 900 to
+ *   2,400 ft range.
+ * - Dock 5: the sheet builds 5 and 6 as a parallel pair with a berth between. Placed on the baked rail line that runs out over the
+ *   water south-west of Dock 6 (TIGER, operator "other": 46.74798, -92.13950 to 46.74451, -92.13452, bearing 135 degrees); its
+ *   length is that line's run over the water, 540 m. Inferred, not sourced.
+ * - Allouez (Superior): the sheet gives sizes but no position, so it is not drawn.
+ */
+export const ORE_DOCK = {
+  DOCK6_APPROACH: [
+    { lat: 46.75753407, lon: -92.14292669 },
+    { lat: 46.75370204, lon: -92.13720293 },
+  ] as const,
+  /** About 60 ft wide and 80 ft high (sheet, generic dock size, Wikipedia). */
+  WIDTH_M: 60 * FT,
+  HEIGHT_M: 80 * FT,
+  /** Chute-lift posts on the ship side, 25 ft over the top deck; drawn every 48 ft (the sheet: every 12 to 24 ft, thinned). */
+  POST_ABOVE_M: 25 * FT,
+  POST_SPACING_M: 48 * FT,
+  /** Control house 25 x 25 x 20 ft on top (sheet recipe). */
+  HOUSE_M: [25 * FT, 25 * FT, 20 * FT] as const,
+} as const;
+
+export interface OreDockPlace {
+  name: string;
+  /** The landward end of the dock body. */
+  root: { lat: number; lon: number };
+  /** Compass bearing of the dock from its root, degrees clockwise from north. */
+  bearingDeg: number;
+  lengthM: number;
+}
+
+export const ORE_DOCKS: readonly OreDockPlace[] = [
+  { name: 'Dock 6', root: { lat: 46.75239, lon: -92.13564 }, bearingDeg: 136, lengthM: 2000 * FT },
+  { name: 'Dock 5', root: { lat: 46.74798, lon: -92.1395 }, bearingDeg: 135, lengthM: 540 },
+];
+
+const DOCK_RUST = '#4a2b25';
+const DOCK_TOP = '#5a3a2e';
+const DOCK_HOUSE = '#6b4a3a';
+
+/** One dock in its own frame (u along from the root, v across, up above the water): the body, the top deck, the chute posts, the house. */
+export function oreDockParts(lengthM: number): Beam[] {
+  const out: Beam[] = [];
+  const h = ORE_DOCK.HEIGHT_M;
+  const w = ORE_DOCK.WIDTH_M;
+  // From 2 m under the water (no gap at the waterline) to the top deck: a box h + 2 tall round its centre line.
+  adder(out, 'dock-body', DOCK_RUST)([0, 0, (h - 2) / 2], [lengthM, 0, (h - 2) / 2], w, h + 2);
+  adder(out, 'dock-top', DOCK_TOP)([0, 0, h - 0.4], [lengthM, 0, h - 0.4], w * 0.7, 0.8);
+  const post = adder(out, 'chute-post', DOCK_RUST);
+  for (let u = ORE_DOCK.POST_SPACING_M / 2; u < lengthM; u += ORE_DOCK.POST_SPACING_M) post([u, w / 2 - 0.6, h - 1], [u, w / 2 - 0.6, h + ORE_DOCK.POST_ABOVE_M], 0.9);
+  const [hl, hw, hh] = ORE_DOCK.HOUSE_M;
+  adder(out, 'dock-house', DOCK_HOUSE)([lengthM * 0.12, -w / 4, h + hh / 2], [lengthM * 0.12 + hl, -w / 4, h + hh / 2], hw, hh);
+  return out;
+}
+
+/**
+ * Add the beams of a straight structure to the sink: local [u, v, up] metres to world km, u along the unit world direction (dx, dz)
+ * from (x0, z0), v to its left, up from `waterM`. The water level is every vertex's base: the height above it takes the milder
+ * structure exaggeration.
+ */
+export function placeStraight(beams: readonly Beam[], x0: number, z0: number, dx: number, dz: number, waterM: number, sink: SolidSink): void {
+  const nx = dz;
+  const nz = -dx;
+  const base = waterM / 1000;
+  for (const b of beams) {
+    const local = beamCorners([b.a[0], b.a[2], b.a[1]], [b.b[0], b.b[2], b.b[1]], b.w, b.h);
+    const world = local.map(([u, up, v]): Vec3 => [x0 + (dx * u + nx * v) / 1000, (waterM + up) / 1000, z0 + (dz * u + nz * v) / 1000]);
+    const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]);
+    sink.hexahedron(world, srgbHexToLinear(b.color), len < 4 * Math.max(b.w, b.h), base);
+  }
 }
 
 // ---- the five designs ------------------------------------------------------------------------------------
@@ -769,7 +860,15 @@ export function axisFrame(p: Polyline, s: number): { x: number; z: number; nx: n
  * Bend the design's beams along the axis and add them to the sink: local [u, v, up] metres to world km, u = 0 at `centreKm` along
  * the axis, up measured from `waterM`.
  */
-export function placeBeams(beams: readonly Beam[], axis: Polyline, centreKm: number, waterM: number, sink: SolidSink): void {
+export function placeBeams(
+  beams: readonly Beam[],
+  axis: Polyline,
+  centreKm: number,
+  waterM: number,
+  sink: SolidSink,
+  /** The base (metres above the water) under local u for a beam, the part that keeps the full exaggeration; none: each vertex is its own base. */
+  baseAt?: (u: number, beam: Beam) => number,
+): void {
   const colours = new Map<string, Vec3>();
   for (const b of beams) {
     let rgb = colours.get(b.color);
@@ -784,6 +883,7 @@ export function placeBeams(beams: readonly Beam[], axis: Polyline, centreKm: num
       return [f.x + (f.nx * v) / 1000, (waterM + up) / 1000, f.z + (f.nz * v) / 1000];
     });
     const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]);
-    sink.hexahedron(world, rgb, len < 4 * Math.max(b.w, b.h));
+    const bases = baseAt ? local.map(([u]) => (waterM + baseAt(u, b)) / 1000) : undefined;
+    sink.hexahedron(world, rgb, len < 4 * Math.max(b.w, b.h), bases);
   }
 }

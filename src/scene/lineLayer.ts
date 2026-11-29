@@ -7,7 +7,7 @@
 
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, ShaderMaterial, Vector4 } from 'three';
 import type { TerrainFrame } from '../geo';
-import { DESIGNS, axisFrame, axisFromChains, chainBridge, landmarkDeckM, placeBeams, projectOnto, type LandmarkKey, type PartsContext } from './landmarks';
+import { DESIGNS, ORE_DOCKS, axisFrame, axisFromChains, chainBridge, landmarkDeckM, oreDockParts, placeBeams, placeStraight, projectOnto, type LandmarkKey, type PartsContext } from './landmarks';
 import type { LinesJson } from './lineData';
 import {
   GENERIC_MIN_KM,
@@ -17,10 +17,14 @@ import {
   MIN_PX,
   PIER_SPACING_KM,
   ROAD_CLASS_KIND,
+  ROAD_STYLE,
+  STREET_STYLE,
+  KIND_STREET,
   RibbonSink,
   dedupeLines,
   densifyEvery,
   densifyOnMesh,
+  genericDeckBaseM,
   genericDeckProfile,
   makeDeckIndex,
   makeGroundKm,
@@ -37,6 +41,7 @@ import {
   type Polyline,
 } from './lines';
 import { SolidSink, srgbHexToLinear, type Vec3 } from './solidKit';
+import { aboveBaseScale } from './structures';
 
 /** Found in the ribbon program's vertex source, so a compile failure can be traced to this layer. */
 export const LINE_SHADER_MARKER = '// duluth-lines-ribbon';
@@ -66,19 +71,24 @@ attribute float aHalf;
 attribute float aDist;
 attribute float aAcross;
 attribute float aKind;
+attribute float aAbove;
 uniform float uViewH;
+uniform float uAboveScale;
 uniform vec4 uMinPx;
+uniform float uMinPxStreet;
 varying float vDist;
 varying float vAcross;
 varying float vKind;
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  // A deck's height above its base takes the milder structure exaggeration (the group scales y by the terrain's).
+  vec3 p = position;
+  p.y += aAbove * uAboveScale;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float depth = max(-mv.z, 0.001);
   // World km per screen pixel at this depth.
   float kmPerPx = 2.0 * depth / (projectionMatrix[1][1] * uViewH);
-  float minPx = aKind < 0.5 ? uMinPx.x : aKind < 1.5 ? uMinPx.y : aKind < 2.5 ? uMinPx.z : uMinPx.w;
+  float minPx = aKind < 0.5 ? uMinPx.x : aKind < 1.5 ? uMinPx.y : aKind < 2.5 ? uMinPx.z : aKind < 3.5 ? uMinPx.w : uMinPxStreet;
   float extra = max(0.0, 0.5 * minPx * kmPerPx - aHalf);
-  vec3 p = position;
   p.xz += aSide * extra;
   // A ribbon widened far away also rises a little, so its wider edges stay clear of the slopes beside it.
   p.y += extra * 0.3;
@@ -88,6 +98,8 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `;
+
+const v3 = (c: readonly number[] | undefined): string => `vec3(${(c ?? [0, 0, 0]).map((x) => x.toFixed(3)).join(', ')})`;
 
 const FRAGMENT = /* glsl */ `
 varying float vDist;
@@ -102,17 +114,22 @@ void main() {
   float a = abs(vAcross);
   float aw = max(fwidth(vAcross), 1e-4);
   vec3 col;
-  if (vKind < 2.5) {
-    vec3 asphalt = vKind < 0.5 ? vec3(0.87, 0.85, 0.80) : vKind < 1.5 ? vec3(0.84, 0.82, 0.77) : vec3(0.80, 0.79, 0.75);
-    vec3 casing = vec3(0.22, 0.21, 0.20);
-    // The dark casing keeps at least about 0.8 pixel a side, so a thin far road still reads as a pale band with dark edges.
-    float edge = clamp(1.0 - 0.8 * aw, 0.3, 0.7);
+  if (vKind < 2.5 || vKind > 3.5) {
+    // ROAD_STYLE by kind (3 here: a street, STREET_STYLE): a casing, a road tone a few pixels wide (far) and a calmer one when the road is wide on screen (near).
+    int k = vKind < 0.5 ? 0 : vKind < 1.5 ? 1 : vKind < 2.5 ? 2 : 3;
+    vec3 casing = k == 0 ? ${v3(ROAD_STYLE[0]?.casing)} : k == 1 ? ${v3(ROAD_STYLE[1]?.casing)} : k == 2 ? ${v3(ROAD_STYLE[2]?.casing)} : ${v3(STREET_STYLE.casing)};
+    vec3 far = k == 0 ? ${v3(ROAD_STYLE[0]?.far)} : k == 1 ? ${v3(ROAD_STYLE[1]?.far)} : k == 2 ? ${v3(ROAD_STYLE[2]?.far)} : ${v3(STREET_STYLE.far)};
+    vec3 near = k == 0 ? ${v3(ROAD_STYLE[0]?.near)} : k == 1 ? ${v3(ROAD_STYLE[1]?.near)} : k == 2 ? ${v3(ROAD_STYLE[2]?.near)} : ${v3(STREET_STYLE.near)};
+    // aw is 2 / (ribbon width in pixels): far tone under about 8 px, near tone over about 40 px.
+    vec3 asphalt = mix(near, far, smoothstep(0.05, 0.25, aw));
+    // The dark casing keeps at least about 0.8 pixel a side (an interstate a little more), so a thin far road still reads as a band with dark edges.
+    float edge = clamp(1.0 - (k == 0 ? 1.1 : 0.8) * aw, 0.3, k == 0 ? 0.62 : 0.7);
     col = mix(asphalt, casing, smoothstep(edge - aw, edge + aw, a));
-    if (vKind < 0.5) {
+    if (k == 0) {
       // A thin centre line, faded to its coverage when it is under a pixel.
       float lw = 0.07;
       float line = (1.0 - smoothstep(lw - aw, lw + aw, a)) * clamp(2.0 * lw / aw, 0.0, 1.0);
-      col = mix(col, vec3(0.93, 0.78, 0.30), line);
+      col = mix(col, vec3(0.98, 0.93, 0.80), line);
     }
   } else {
     vec3 bed = vec3(0.22, 0.19, 0.17);
@@ -139,6 +156,8 @@ export class LineLayer {
   readonly stats: LineLayerStats;
   private readonly ribbons: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly solids: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  /** `aboveBaseScale(exaggeration)`, shared by the ribbon and solid shaders: the slider changes one number. */
+  private readonly aboveScale = { value: aboveBaseScale(5) };
 
   constructor(frame: TerrainFrame, heights: Float32Array, step: number, data: LinesJson, sun: Vec3) {
     const { width, height } = frame.meta;
@@ -259,7 +278,12 @@ export class LineLayer {
           kind = near.length ? Math.min(...near) : KIND_STATE;
         }
         const hasRibbon = dk.kind === 'rail' || roadKindNear(axisFrame(axis, centreKm + u0 / 1000).x, axisFrame(axis, centreKm + u0 / 1000).z, 0.1) !== null;
-        return { u0, u1, v0, v1, kind, liftM: ribbonLiftM(kind, 0), endHalfKm: hasRibbon ? (HALF_KM[kind] as number) : dk.halfM / 1000 };
+        const liftM = ribbonLiftM(kind, 0);
+        const g0 = groundAt(u0, 0);
+        const g1 = groundAt(u1, 0);
+        // The deck's base: the straight line between its ends' ground plus the lift (so an end stands zero above it), flat beyond.
+        const baseM = (u: number) => g0 + (g1 - g0) * Math.min(1, Math.max(0, (u - u0) / (u1 - u0 || 1))) + liftM;
+        return { u0, u1, v0, v1, kind, liftM, baseM, endHalfKm: hasRibbon ? (HALF_KM[kind] as number) : dk.halfM / 1000 };
       });
       const deckSurface = (d: number, u: number): number => {
         const dk = design.decks[d];
@@ -269,7 +293,10 @@ export class LineLayer {
         return landmarkDeckM(dk.target(u), groundAt(u, 0), info.liftM, Math.max(0, dist), blend);
       };
       const ctx: PartsContext = { deckAt: (d, u) => deckSurface(d, u) - DECK_UNDER_RIBBON_M, groundAt, uStart, uEnd };
-      placeBeams(design.parts(ctx), axis, centreKm, waterM, landmarkSink);
+      // Every part stands on the main deck's base, but the Oliver road deck slab on its own deck's, so it stays under its ribbon.
+      const mainBase = deckInfo[0]?.baseM ?? (() => 0);
+      const roadBase = design.decks.length > 1 ? (deckInfo[design.decks.findIndex((x) => x.pull === 'road')]?.baseM ?? mainBase) : mainBase;
+      placeBeams(design.parts(ctx), axis, centreKm, waterM, landmarkSink, (u, beam) => (beam.tag === 'road-deck' ? roadBase(u) : mainBase(u)));
 
       design.decks.forEach((dk, d) => {
         const info = deckInfo[d];
@@ -278,6 +305,7 @@ export class LineLayer {
         const xs: number[] = [];
         const zs: number[] = [];
         const ys: number[] = [];
+        const bs: number[] = [];
         const half: number[] = [];
         const clear: number[] = [];
         for (let i = 0; i <= n; i++) {
@@ -292,16 +320,25 @@ export class LineLayer {
           xs.push(x);
           zs.push(z);
           ys.push((waterM + surface) / 1000);
+          bs.push((waterM + info.baseM(u)) / 1000);
           clear.push(surface - (groundKm(x, z) * 1000 - waterM));
           const w = Math.min(1, toEnd / WIDTH_BLEND_M);
           half.push(info.endHalfKm + (dk.halfM / 1000 - info.endHalfKm) * w * w * (3 - 2 * w));
         }
         const p = polylineFrom(xs, zs);
         if (p.x.length !== xs.length) return;
-        ribbonSink.add(p, half, (i) => ys[i] as number, info.kind, 0);
+        ribbonSink.add(p, half, (i) => ys[i] as number, info.kind, 0, (i) => bs[i] as number);
         traces.push({ kind: dk.kind, x: xs, z: zs, clearM: clear });
         landmarkDecks++;
       });
+    }
+
+    // ---- the West Duluth ore docks, standing out into the bay on the authored positions (`ORE_DOCKS`).
+    for (const d of ORE_DOCKS) {
+      const r = frame.lonLatToWorld(d.root.lon, d.root.lat);
+      const b = (d.bearingDeg * Math.PI) / 180;
+      // x east, z south.
+      placeStraight(oreDockParts(d.lengthM), r.x, r.z, Math.sin(b), -Math.cos(b), waterM, landmarkSink);
     }
 
     // ---- generic bridges: over water or long, not part of a landmark.
@@ -316,10 +353,11 @@ export class LineLayer {
       const ground = p.x.map((x, j) => groundKm(x, p.z[j] as number) * 1000);
       const deck = genericDeckProfile(p.d, ground, liftM);
       const clear = deck.map((h, j) => h - (ground[j] as number));
+      const base = genericDeckBaseM(p.d, ground, liftM);
       const halfKm = HALF_KM[kind] as number;
-      ribbonSink.add(p, p.x.map(() => halfKm), (j) => (deck[j] as number) / 1000, kind, 0);
+      ribbonSink.add(p, p.x.map(() => halfKm), (j) => (deck[j] as number) / 1000, kind, 0, (j) => (base[j] as number) / 1000);
       traces.push({ kind: b.kind, x: p.x, z: p.z, clearM: clear });
-      addGenericShell(genericSink, p, deck, ground, clear, halfKm, b.kind);
+      addGenericShell(genericSink, p, deck, ground, clear, halfKm, b.kind, base);
       genericDecks++;
     });
 
@@ -367,12 +405,18 @@ export class LineLayer {
     g.setAttribute('aDist', new BufferAttribute(r.dist, 1));
     g.setAttribute('aAcross', new BufferAttribute(r.across, 1));
     g.setAttribute('aKind', new BufferAttribute(r.kind, 1));
+    g.setAttribute('aAbove', new BufferAttribute(r.above, 1));
     g.setIndex(new BufferAttribute(r.index, 1));
     g.computeBoundingSphere();
     const material = new ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uViewH: { value: 800 }, uMinPx: { value: new Vector4(...(MIN_PX as [number, number, number, number])) } },
+      uniforms: {
+        uViewH: { value: 800 },
+        uMinPx: { value: new Vector4(MIN_PX[0], MIN_PX[1], MIN_PX[2], MIN_PX[3]) },
+        uMinPxStreet: { value: MIN_PX[KIND_STREET] },
+        uAboveScale: this.aboveScale,
+      },
       side: DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -388,8 +432,11 @@ export class LineLayer {
       const sg = new BufferGeometry();
       sg.setAttribute('position', new BufferAttribute(new Float32Array(sink.positions), 3));
       sg.setAttribute('color', new BufferAttribute(new Float32Array(sink.colors), 3));
+      sg.setAttribute('aBase', new BufferAttribute(new Float32Array(sink.bases), 1));
       sg.computeBoundingSphere();
-      const m = new Mesh(sg, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+      const m = new Mesh(sg, structureMaterial(this.aboveScale));
+      // The stretched height above the base can reach past the true-height bounds.
+      m.frustumCulled = false;
       m.raycast = () => {};
       this.solids.push(m);
       this.group.add(m);
@@ -403,6 +450,11 @@ export class LineLayer {
       genericDecks,
       landmarkDecks,
     };
+  }
+
+  /** The terrain's vertical exaggeration: bridges keep their base on the stretched ground and take the milder structure factor above it. */
+  setExaggeration(f: number): void {
+    this.aboveScale.value = aboveBaseScale(f);
   }
 
   /** The canvas height in CSS pixels: the shader's least ribbon width is in these. */
@@ -424,13 +476,37 @@ export class LineLayer {
   }
 }
 
+/** Unlit vertex colours, with each vertex's height above its base (`aBase`) scaled by the shared `uAboveScale`. */
+function structureMaterial(aboveScale: { value: number }): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uAboveScale = aboveScale;
+    shader.vertexShader = `${LINE_SHADER_MARKER}-solids\nattribute float aBase;\nuniform float uAboveScale;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n  transformed.y = aBase + (transformed.y - aBase) * uAboveScale;',
+    )}`;
+  };
+  m.customProgramCacheKey = () => 'duluth-structure-solids';
+  return m;
+}
+
 const SHELL = {
   road: { side: srgbHexToLinear('#a3a19b'), pier: srgbHexToLinear('#aaa59b') },
   rail: { side: srgbHexToLinear('#4f4741'), pier: srgbHexToLinear('#5e5249') },
 } as const;
 
 /** The slab under a generic deck ribbon (sides and a dark underside) and its piers down to the ground or water. */
-function addGenericShell(sink: SolidSink, p: Polyline, deckM: readonly number[], groundM: readonly number[], clearM: readonly number[], halfKm: number, kind: 'road' | 'rail'): void {
+function addGenericShell(
+  sink: SolidSink,
+  p: Polyline,
+  deckM: readonly number[],
+  groundM: readonly number[],
+  clearM: readonly number[],
+  halfKm: number,
+  kind: 'road' | 'rail',
+  baseM: readonly number[],
+): void {
+  const bk = (j: number) => (baseM[j] as number) / 1000;
   const depth = GENERIC_DEPTH_M[kind] / 1000;
   const c = SHELL[kind];
   const top = (j: number) => (deckM[j] as number) / 1000 - DECK_UNDER_RIBBON_M / 1000;
@@ -444,6 +520,7 @@ function addGenericShell(sink: SolidSink, p: Polyline, deckM: readonly number[],
       depth,
       c.side,
       false,
+      [bk(j), bk(j), bk(j), bk(j), bk(j + 1), bk(j + 1), bk(j + 1), bk(j + 1)],
     );
   }
   for (const s of pierStations(p.d, clearM, PIER_SPACING_KM)) {
@@ -459,7 +536,7 @@ function addGenericShell(sink: SolidSink, p: Polyline, deckM: readonly number[],
     for (const sgn of off > 0 ? [-1, 1] : [0]) {
       const px = x + tz * off * sgn;
       const pz = z - tx * off * sgn;
-      sink.beam([px, y0, pz], [px, y1, pz], 0.0022, 0.0022, c.pier, true);
+      sink.beam([px, y0, pz], [px, y1, pz], 0.0022, 0.0022, c.pier, true, bk(j) + (bk(j + 1) - bk(j)) * t);
     }
   }
 }

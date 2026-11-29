@@ -48,13 +48,14 @@ function spansFit(points: readonly number[], water: readonly number[]): boolean 
   return true;
 }
 
-export const ROAD_CLASSES = ['interstate', 'us', 'state'] as const;
+/** `street`: a local street the page draws to meet a landmark deck (Lake Avenue to the Aerial Lift Bridge), a modest ribbon. */
+export const ROAD_CLASSES = ['interstate', 'us', 'state', 'street'] as const;
 export const RAIL_OPERATORS = ['BNSF', 'CN', 'CPKC', 'UP', 'North Shore Scenic', 'other'] as const;
 export const LANDMARKS = ['aerial-lift', 'blatnik', 'bong', 'oliver', 'grassy-point'] as const;
 
 const RoadSchema = z
   .object({
-    /** "I-35", "US 53", "MN 61", "WI 35". */
+    /** "I-35", "US 53", "MN 61", "WI 35", or a street's name ("Lake Ave"). */
     ref: z.string().min(1),
     class: z.enum(ROAD_CLASSES),
     points: FlatPointsSchema,

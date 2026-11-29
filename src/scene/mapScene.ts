@@ -323,6 +323,7 @@ export class MapScene {
     this.places.setExaggeration(f);
     this.trees?.setExaggeration(f);
     this.buildings?.setExaggeration(f);
+    this.lines?.setExaggeration(f);
     this.hoods?.labels.setExaggeration(f);
     this.forestSwitches.uExag.value = f;
     // Keep the ground under the camera target where it was on screen.
@@ -555,6 +556,7 @@ export class MapScene {
     if (this.disposed || this.lines) return null;
     const layer = new LineLayer(this.terrain.frame, this.terrain.heights, this.step, data, lightDirection());
     layer.setViewHeight(this.height);
+    layer.setExaggeration(this.exaggeration);
     layer.setVisible(this.linesVisible && this.linesOk);
     this.terrainGroup.add(layer.group);
     this.lines = layer;

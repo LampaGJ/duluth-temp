@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // @manipulation capture-lines
 //   in:     three US Census TIGERweb responses (primary roads, secondary roads, railroads) and one OpenStreetMap Overpass response
-//           (bridge ways: roads from motorway to tertiary, and railways), all for the map box west -92.45, east -91.85, south 46.60, north 46.95
-//   out:    data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson, lines-bridges-osm.json (the response bytes, unchanged)
+//           (bridge ways: roads from motorway to tertiary, and railways), all for the map box west -92.45, east -91.85, south 46.60, north 46.95;
+//           one TIGERweb local-roads response (layer 8: Lake Avenue to the Aerial Lift Bridge, a small box round the bridge, NAME and MTFCC only)
+//   out:    data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson, lines-bridges-osm.json,
+//           lines-streets-local.geojson (the response bytes, unchanged)
 //           + data/raw/lines-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence)
 //   effect: preserves (the raw bytes are written exactly as received; each response is parsed with a Zod 4 schema first, and nothing is written if any does not fit)
 // @pocTriage: not a throwaway. This is the committed, replayable capture behind `npm run build:lines`.
 //
-//   node scripts/capture-lines.mjs --date YYYY-MM-DD [--update]
+//   node scripts/capture-lines.mjs --date YYYY-MM-DD [--update] [--only <name>]
+//
+// `--only <name>` fetches one file (roads-primary, roads-secondary, rail, bridges-osm, streets-local) and rewrites only its entry in the
+// manifest, so the other pinned captures are not fetched again and stay byte-identical. That entry then carries its own `capturedOn`.
 //
 // The date is required and goes into the manifest; this script never reads the clock. The services can change without notice, so if
 // any newly fetched file differs from the committed one the script STOPS before writing anything unless `--update` is passed. (An
@@ -15,15 +20,24 @@
 // Overpass is flaky (502 and 504 are common): at most 3 attempts in all, alternating between the main server and one mirror, with a
 // fixed 5 s wait between them, then the script stops with a plain message. Never edit a raw file by hand: change this script and run it again.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mjs';
 import { parseOverpassBridges, parseTigerLines } from './lib/geojson.mjs';
+import { STREET_NAMES, parseTigerStreets } from './lib/lines.mjs';
 
 const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 const TIGER_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
 const tigerUrl = (layer) =>
   `${TIGER_BASE}/${layer}/query?geometry=${BOX.west},${BOX.south},${BOX.east},${BOX.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson`;
+
+// Lake Avenue: the local-roads layer (8, "Local Roads"), a small box round the Aerial Lift Bridge (46.7790, -92.0929), the two TIGER
+// names of Lake Avenue (downtown to Canal Park, and over the bridge onto Park Point), and ONLY the fields the bake reads: never outFields=*.
+const STREET_BOX = { west: -92.105, east: -92.081, south: 46.767, north: 46.791 };
+const streetsUrl = () => {
+  const where = `NAME IN (${STREET_NAMES.map((n) => `'${n}'`).join(',')})`;
+  return `${TIGER_BASE}/8/query?where=${encodeURIComponent(where)}&geometry=${STREET_BOX.west},${STREET_BOX.south},${STREET_BOX.east},${STREET_BOX.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson`;
+};
 
 const OVERPASS_SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const OVERPASS_ATTEMPTS = 3;
@@ -45,7 +59,16 @@ const OSM_LICENCE = 'ODbL';
 const root = new URL('../data/raw/', import.meta.url);
 const rawPath = (name) => fileURLToPath(new URL(name, root));
 
-const { date, update } = captureArgs(process.argv.slice(2), 'usage: node scripts/capture-lines.mjs --date YYYY-MM-DD [--update]');
+const USAGE = 'usage: node scripts/capture-lines.mjs --date YYYY-MM-DD [--update] [--only roads-primary|roads-secondary|rail|bridges-osm|streets-local]';
+const { date, update } = captureArgs(process.argv.slice(2), USAGE);
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : null;
+const NAMES = ['roads-primary', 'roads-secondary', 'rail', 'bridges-osm', 'streets-local'];
+if (onlyAt >= 0 && !NAMES.includes(only ?? '')) {
+  console.error(USAGE);
+  process.exit(2);
+}
+const wanted = (name) => only === null || `lines-${only}` === name.replace(/\.(geojson|json)$/, '');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,13 +97,14 @@ for (const [name, layer, label] of [
   ['lines-roads-secondary.geojson', 6, 'TIGERweb secondary roads (layer 6)'],
   ['lines-rail.geojson', 9, 'TIGERweb railroads (layer 9)'],
 ]) {
+  if (!wanted(name)) continue;
   const url = tigerUrl(layer);
   const bytes = await fetchBytes(url);
   const parsed = parseTigerLines(bytes.toString('utf8'));
   files.push({ name, label, source: { url }, bytes, features: parsed.features.length, credit: TIGER_CREDIT, licence: TIGER_LICENCE });
   console.log(`fetched ${name}: ${bytes.length} bytes, ${parsed.features.length} features`);
 }
-{
+if (wanted('lines-bridges-osm.json')) {
   const { bytes, server } = await fetchOverpass();
   const parsed = parseOverpassBridges(bytes.toString('utf8'));
   files.push({
@@ -95,6 +119,14 @@ for (const [name, layer, label] of [
   console.log(`fetched lines-bridges-osm.json: ${bytes.length} bytes, ${parsed.elements.length} ways, from ${server}`);
 }
 
+if (wanted('lines-streets-local.geojson')) {
+  const url = streetsUrl();
+  const bytes = await fetchBytes(url);
+  const parsed = parseTigerStreets(bytes.toString('utf8'));
+  files.push({ name: 'lines-streets-local.geojson', label: 'TIGERweb local roads (layer 8): Lake Avenue to the Aerial Lift Bridge', source: { url }, bytes, features: parsed.features.length, credit: TIGER_CREDIT, licence: TIGER_LICENCE });
+  console.log(`fetched lines-streets-local.geojson: ${bytes.length} bytes, ${parsed.features.length} features`);
+}
+
 const states = files.map((f) => ({ f, pinned: comparePinned(rawPath(f.name), f.bytes) }));
 const differing = states.filter((s) => s.pinned.state === 'differs');
 if (differing.length > 0 && !update) {
@@ -107,23 +139,30 @@ if (differing.length > 0 && !update) {
 
 mkdirSync(fileURLToPath(root), { recursive: true });
 for (const f of files) writeFileSync(rawPath(f.name), f.bytes);
-const manifest = {
-  format: 'duluth-lines-inputs',
-  version: 1,
-  capturedOn: date,
-  box: BOX,
-  userAgent: 'duluth-temp-map/0.1 (static demo)',
-  files: files.map((f) => ({
-    file: `data/raw/${f.name}`,
-    description: f.label,
-    ...f.source,
-    bytes: f.bytes.length,
-    sha256: sha256(f.bytes),
-    features: f.features,
-    credit: f.credit,
-    licence: f.licence,
-  })),
-};
-writeFileSync(rawPath('lines-inputs.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+const entryOf = (f) => ({
+  file: `data/raw/${f.name}`,
+  description: f.label,
+  ...f.source,
+  ...(only !== null ? { capturedOn: date } : {}),
+  bytes: f.bytes.length,
+  sha256: sha256(f.bytes),
+  features: f.features,
+  credit: f.credit,
+  licence: f.licence,
+});
+let manifest;
+const manifestPath = rawPath('lines-inputs.json');
+if (only !== null && existsSync(manifestPath)) {
+  // One file re-captured: every other entry is kept exactly as it was, in its place; a new file goes at the end.
+  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  for (const f of files) {
+    const at = manifest.files.findIndex((e) => e.file === `data/raw/${f.name}`);
+    if (at >= 0) manifest.files[at] = entryOf(f);
+    else manifest.files.push(entryOf(f));
+  }
+} else {
+  manifest = { format: 'duluth-lines-inputs', version: 1, capturedOn: date, box: BOX, userAgent: 'duluth-temp-map/0.1 (static demo)', files: files.map(entryOf) };
+}
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 for (const s of states) console.log(`wrote data/raw/${s.f.name} (${s.pinned.state})`);
 console.log('wrote data/raw/lines-inputs.json');

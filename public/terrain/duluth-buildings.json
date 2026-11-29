@@ -98,7 +98,7 @@
     "scripts/build-buildings.mjs": "27c8dd5b248042facf71b595d031f70564377ed8b36a870590eff59df864c108",
     "scripts/lib/buildings.mjs": "5c8dc32ac5b39e2766f86a2934bdcb2a566873c1a0b9062f849d35f16812938c",
     "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
-    "scripts/lib/lines.mjs": "b2c564541e8b0ff878ea4ea241b35afa62f14e9a7b69a658e78377d7116390b8",
+    "scripts/lib/lines.mjs": "9274d02775b7808ee6c85fb227596fb7243895197f718976d4a98a3a1f83ea30",
     "scripts/lib/terrarium.mjs": "72c9681a37e40a7c43e3d854c1a6c076ad3279ded13b38ee6511420b9523593b",
     "src/geo.ts": "003c5043f11570999a618fef830dcd5b2f3f836361ff023c183917caeb4c8b96"
   },

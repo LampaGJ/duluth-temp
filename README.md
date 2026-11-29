@@ -81,7 +81,7 @@ npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which 
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
 npm run capture:neighborhoods -- --date YYYY-MM-DD # data/raw/neighborhoods.geojson (City of Duluth neighborhood outlines)
 npm run build:neighborhoods                    # public/terrain/duluth-neighborhoods.json (outlines in grid pixels, with label placement)
-npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json (TIGER roads and rail, OpenStreetMap bridges)
+npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json (TIGER roads, rail and Lake Avenue, OpenStreetMap bridges); add --only <name> (e.g. streets-local) to re-capture one file
 npm run build:lines                            # public/terrain/duluth-lines.json (highways, rail by operator, bridges, water spans)
 npm run capture:buildings  -- --date YYYY-MM-DD # data/raw/buildings-inputs.json + data/cache/buildings-overture.ndjson (Overture Maps building footprints; the cache is not committed; needs DuckDB)
 npm run build:buildings                        # public/terrain/duluth-buildings.bin + .json (8-byte building records, largest first)

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { terrariumMetres } from '../scripts/lib/terrarium.mjs';
-import { makeIsWater } from '../scripts/lib/lines.mjs';
+import { OLIVER_RAIL_WAY, makeIsWater } from '../scripts/lib/lines.mjs';
 import { LinesJsonSchema, waterRanges } from '../src/scene/lineData';
 import { gridMismatch } from '../src/scene/neighborhoodData';
 
@@ -64,13 +64,15 @@ describe('baked lines', () => {
     for (const ref of ['I-35', 'I-535', 'US 53', 'US 2', 'MN 61', 'MN 23', 'MN 194', 'WI 35']) expect(refs.has(ref), ref).toBe(true);
   });
 
-  it('labels every road with its class and keeps no county or city road', () => {
+  it('labels every road with its class and keeps no county or city road but Lake Avenue to the lift bridge', () => {
     const bad = data.roads.filter((r) => {
       if (r.class === 'interstate') return !/^I-\d+$/.test(r.ref);
       if (r.class === 'us') return !/^US \d+$/.test(r.ref);
+      if (r.class === 'street') return r.ref !== 'Lake Ave';
       return !/^(MN|WI) \d+$/.test(r.ref);
     });
     expect(bad.map((r) => r.ref)).toEqual([]);
+    expect(data.roads.some((r) => r.class === 'street')).toBe(true);
   });
 
   it('lists every rail operator it knows by a clean name', () => {
@@ -92,8 +94,14 @@ describe('baked lines', () => {
   });
 
   it('marks a landmark only on the kind of bridge it is', () => {
-    const wrong = data.bridges.filter((b) => b.landmark !== undefined && (b.landmark === 'grassy-point' ? b.kind !== 'rail' || !b.movable : b.kind !== 'road'));
+    // The Oliver Bridge carries a road deck and, by its OSM way, the CN rail deck: exactly one of each.
+    const wrong = data.bridges.filter(
+      (b) =>
+        b.landmark !== undefined &&
+        (b.landmark === 'grassy-point' ? b.kind !== 'rail' || !b.movable : b.landmark === 'oliver' ? b.kind === 'rail' && !b.ways.includes(OLIVER_RAIL_WAY) : b.kind !== 'road'),
+    );
     expect(wrong).toEqual([]);
+    expect(data.bridges.filter((b) => b.landmark === 'oliver').map((b) => b.kind).sort()).toEqual(['rail', 'road']);
   });
 
   it('has the Blatnik Bridge about 2.4 km long and the Bong Bridge about 1.4 km', () => {

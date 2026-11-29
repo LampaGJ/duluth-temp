@@ -50,6 +50,17 @@
       "features": 327,
       "credit": "OpenStreetMap contributors",
       "licence": "ODbL"
+    },
+    {
+      "file": "data/raw/lines-streets-local.geojson",
+      "description": "TIGERweb local roads (layer 8): Lake Avenue to the Aerial Lift Bridge",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/8/query?where=NAME%20IN%20('Lake%20Ave%20S'%2C'S%20Lake%20Ave')&geometry=-92.105,46.767,-92.081,46.791&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson",
+      "capturedOn": "2026-11-28",
+      "bytes": 2392,
+      "sha256": "0429e2af4364008ac05b5c4e7d20b3712580c9ef05d0ad0373d2b8206bc70ff4",
+      "features": 3,
+      "credit": "US Census Bureau TIGER/Line",
+      "licence": "public domain"
     }
   ]
 }
