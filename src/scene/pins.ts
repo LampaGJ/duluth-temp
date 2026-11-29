@@ -14,6 +14,7 @@ import { formatTemp, type Unit } from '../ui/format';
 import { hexToRgb, legibleTextColor, rgbToHex, type ColorScale } from './colorScale';
 import { labelRank, type LabelCandidate } from './declutter';
 import { ACTIVE_FONT_PX, labelBoxSize, pickLabel, valueLabelText, VALUE_FONT_PX, type PickBox, type ValueSpec } from './labelBox';
+import { drawnKeys, stationsInsideNeighborhoods, type PinHoods } from './pinVisibility';
 import { WATER_RGB } from './shade';
 
 export interface ScreenPoint {
@@ -37,6 +38,8 @@ interface Entry {
   text: string;
   /** True while the declutter pass keeps this value on screen; only a shown value can be hit. */
   shown: boolean;
+  /** False while the value is left out because its neighborhood shows the average (see `drawsValue`): it takes no part in declutter or picking. */
+  drawn: boolean;
   ageMin: number;
 }
 
@@ -93,6 +96,12 @@ export class PinLayer {
   private exaggeration = EXAGGERATION_DEFAULT;
   private selectedKey: string | null = null;
   private hoveredKey: string | null = null;
+  /** The neighborhood outlines; null until they load (or if they failed), so every value draws. */
+  private hoods: PinHoods = null;
+  /** Mirrors the Neighborhoods layer switch. */
+  private hoodsVisible = true;
+  /** The keys of the stations whose reported position lies inside a neighborhood; recomputed on a snapshot or data change only. */
+  private inside: ReadonlySet<string> = new Set();
 
   constructor(private readonly frame: TerrainFrame) {
     const ringEl = document.createElement('div');
@@ -130,14 +139,49 @@ export class PinLayer {
         value,
         text,
         shown: true,
+        drawn: true,
         ageMin: Number.isNaN(observed) ? Infinity : (now.getTime() - observed) / 60_000,
       };
       this.entries.push(entry);
       this.byKey.set(station.key, entry);
     }
     this.layout();
+    this.classify();
     this.applyFlags();
     return unplaced;
+  }
+
+  /** The neighborhood outlines have loaded (or null if they did not): classify every station once. */
+  setHoods(hoods: PinHoods): void {
+    this.hoods = hoods;
+    this.classify();
+  }
+
+  /** The Neighborhoods layer switch changed. */
+  setHoodsVisible(on: boolean): void {
+    this.hoodsVisible = on;
+    this.applyDrawn();
+  }
+
+  /** Work out once which stations stand inside a neighborhood, then apply the rule. */
+  private classify(): void {
+    this.inside = stationsInsideNeighborhoods(
+      this.entries.map((e) => e.station),
+      this.hoods,
+    );
+    this.applyDrawn();
+  }
+
+  /** Apply the `drawsValue` rule (through `drawnKeys`) to every entry. A value that does not draw is hidden now and stays out of declutter and picking. */
+  private applyDrawn(): void {
+    const drawn = new Set(drawnKeys(this.entries.map((e) => e.station.key), this.inside, this.hoodsVisible, this.selectedKey));
+    for (const e of this.entries) {
+      e.drawn = drawn.has(e.station.key);
+      if (!e.drawn) {
+        e.shown = false;
+        e.label.visible = false;
+      }
+    }
   }
 
   /** Recompute every anchor for the current exaggeration. */
@@ -157,6 +201,7 @@ export class PinLayer {
 
   setSelected(key: string | null): void {
     this.selectedKey = key;
+    this.applyDrawn();
     this.applyFlags();
     this.updateRing();
   }
@@ -191,7 +236,7 @@ export class PinLayer {
 
   /** Label candidates for the declutter pass, centred on each station's ground point. */
   candidates(project: Projector): LabelCandidate[] {
-    return this.entries.map((e) => {
+    return this.entries.filter((e) => e.drawn).map((e) => {
       const p = project(e.anchor);
       const key = e.station.key;
       const { w, h } = this.boxOf(e);
@@ -210,7 +255,7 @@ export class PinLayer {
 
   applyKept(kept: ReadonlySet<string>): void {
     for (const e of this.entries) {
-      e.shown = kept.has(e.station.key);
+      e.shown = e.drawn && kept.has(e.station.key);
       e.label.visible = e.shown;
     }
   }
@@ -219,7 +264,7 @@ export class PinLayer {
   pick(project: Projector, sx: number, sy: number): string | null {
     const boxes: PickBox[] = [];
     for (const e of this.entries) {
-      if (!e.shown) continue;
+      if (!e.drawn || !e.shown) continue;
       const p = project(e.anchor);
       if (!p.onScreen) continue;
       const { w, h } = this.boxOf(e);
@@ -230,6 +275,15 @@ export class PinLayer {
 
   get count(): number {
     return this.entries.length;
+  }
+
+  /** How many values the rule lets draw (before declutter), and how many stations stand inside a neighborhood. */
+  get drawnCount(): number {
+    return this.entries.filter((e) => e.drawn).length;
+  }
+
+  get insideCount(): number {
+    return this.entries.filter((e) => this.inside.has(e.station.key)).length;
   }
 
   dispose(): void {

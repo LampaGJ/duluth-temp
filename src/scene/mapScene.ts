@@ -565,6 +565,8 @@ export class MapScene {
     addWeatherFog(labels.parts.material, this.wx);
     this.ticker.add(labels);
     this.hoods = { list, overlay, labels, painted: '' };
+    this.pins.setHoods({ neighborhoods: list, grid: this.terrain.meta }); // values inside a neighborhood leave room for its average
+    this.labelPass();
     this.raiseFlagsOverBuildings();
     const a = treeAffine(this.terrain.frame, this.terrain.meta);
     this.hoodUniforms.uHoodMap.value = overlay.texture;
@@ -595,6 +597,8 @@ export class MapScene {
     this.hoodsVisible = on;
     this.hoodUniforms.uHoodOn.value = on && this.hoods ? 1 : 0;
     this.hoods?.labels.setVisible(on && this.signsOk);
+    this.pins.setHoodsVisible(on); // while the averages show, the values inside a neighborhood do not
+    this.labelPass();
     this.requestRender();
   }
 
@@ -733,6 +737,32 @@ export class MapScene {
     this.camera.position.set(pose.camera.x, pose.camera.y, pose.camera.z);
     this.controls.update();
     this.requestRender();
+  }
+
+  /** Turns the view to face north, keeping the target, the distance and the tilt: about 300 ms, or at once under reduced motion. */
+  resetNorth(): void {
+    if (this.disposed) return;
+    const t = this.controls.target;
+    const off = this.camera.position.clone().sub(t);
+    const flat = Math.hypot(off.x, off.z);
+    if (flat < 1e-9) return;
+    // Facing north puts the camera due south of its target (+z); turn the shorter way round.
+    const from = Math.atan2(off.x, off.z);
+    const turn = Math.atan2(Math.sin(-from), Math.cos(-from));
+    const place = (a: number) => {
+      this.camera.position.set(t.x + flat * Math.sin(a), t.y + off.y, t.z + flat * Math.cos(a));
+      this.controls.update();
+      this.requestRender();
+    };
+    if (this.reduceMotion || Math.abs(turn) < 1e-4) return place(0);
+    const start = performance.now();
+    const step = (now: number) => {
+      if (this.disposed) return;
+      const k = Math.min(1, (now - start) / 300);
+      place(from + turn * (1 - (1 - k) * (1 - k)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   /**
