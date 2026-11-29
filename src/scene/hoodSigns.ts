@@ -49,7 +49,7 @@ import { HoodTempLabels } from './hoodTemps';
 import type { TerrainFrame } from '../geo';
 import { windToVector } from '../data/wind';
 import { structureExaggeration } from './structures';
-import { formatTemp, type Unit } from '../ui/format';
+import { formatEstimate, formatTemp, type Unit } from '../ui/format';
 import type { AnimatedLayer } from './animation';
 import { FLAG_LOD_GLSL, NO_EXTENT_KM, areaScreenPx, flagExtentKm, flagFade, polygonsAreaKm2 } from './flagLod';
 import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
@@ -149,16 +149,20 @@ export function gustScale(speedMs: number, gustMs: number | null): number {
 
 export interface SignText {
   name: string;
-  /** The average in the unit, e.g. `41°`; null without one. */
+  /** The average in the unit, e.g. `41°`, or `~41°` for an estimate; null without one. */
   avg: string | null;
   /** The scale colour (0..255) of the chip before the average; null without one. */
   chip: readonly [number, number, number] | null;
+  /** True when `avg` is an estimate from nearby stations; absent otherwise. */
+  estimate?: true;
 }
 
-export function signText(label: string, meanC: number | null, unit: Unit, rgbAtC?: (c: number) => readonly [number, number, number]): SignText {
+/** `estimate`: the value is made from nearby stations, so it reads `~41°` (a mark that needs no colour) and keeps the scale colour. */
+export function signText(label: string, meanC: number | null, unit: Unit, rgbAtC?: (c: number) => readonly [number, number, number], estimate = false): SignText {
   if (meanC === null) return { name: label, avg: null, chip: null };
   const rgb = rgbAtC ? rgbAtC(meanC) : ([150, 150, 150] as const);
-  return { name: label, avg: formatTemp(meanC, unit), chip: [rgb[0], rgb[1], rgb[2]] };
+  const chip = [rgb[0], rgb[1], rgb[2]] as const;
+  return estimate ? { name: label, avg: formatEstimate(meanC, unit), chip, estimate: true } : { name: label, avg: formatTemp(meanC, unit), chip };
 }
 
 /** A rough text width for a bold sans at `fontPx`, for tests and as a fallback; the class measures the real text. */
@@ -1123,6 +1127,7 @@ export class HoodSignLayer implements AnimatedLayer {
     this.lastMeans = means;
     this.lastUnit = unit;
     const byId = new Map<SignId, number | null>(means.map((m) => [m.id, m.meanC]));
+    const estimated = new Set<SignId>(means.filter((m) => m.source === 'estimate').map((m) => m.id));
     let changed = false;
     this.entries.forEach((e, i) => {
       if (!e.drawn) {
@@ -1130,8 +1135,8 @@ export class HoodSignLayer implements AnimatedLayer {
         drawCloth(this.ctx, e.rect, e.layout, e.label);
         changed = true;
       }
-      const text = signText(e.label, byId.get(e.id) ?? byId.get(String(e.id)) ?? null, unit, this.rgbAtC);
-      this.temps.setTemp(i, text.avg, text.chip);
+      const text = signText(e.label, byId.get(e.id) ?? byId.get(String(e.id)) ?? null, unit, this.rgbAtC, estimated.has(e.id) || estimated.has(String(e.id)));
+      this.temps.setTemp(i, text.avg, text.chip, text.estimate === true);
     });
     if (changed) this.texture.needsUpdate = true;
   }

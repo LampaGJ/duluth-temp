@@ -5,28 +5,14 @@
  */
 import { z } from 'zod';
 import type { Station } from '../contract';
+import { ELEVATION_WEIGHT, GRADE, locateCost } from '../data/nearness';
 import { bearingDeg, compassPoint, haversineKm } from '../geo';
 import { airHeadlineStations } from './summary';
 
 // ---- the nearest rule ------------------------------------------------------------------------------------------
 
-/** The maintainer's "elevation mattering 2x": a metre of height difference counts twice a metre along the ground. */
-export const ELEVATION_WEIGHT = 2;
-
-/**
- * One metre of climb counted as ten metres along the ground: roughly the grade of Duluth's hillside. Without a scale
- * like this, metres of height would be negligible against kilometres of distance. With the weight above, 100 m of
- * height counts like 2 km of distance (`ELEVATION_WEIGHT * GRADE * 100` = 2,000 m).
- */
-export const GRADE = 10;
-
-/**
- * The cost of reaching a station from the person: `sqrt(dH^2 + (ELEVATION_WEIGHT * GRADE * dZ)^2)`, in metres of
- * ground. `dH` is the horizontal distance and `dZ` the height difference, both in metres. Only `|dZ|` matters.
- */
-export function locateCost(horizontalM: number, elevDiffM: number): number {
-  return Math.hypot(horizontalM, ELEVATION_WEIGHT * GRADE * elevDiffM);
-}
+// The cost rule lives in `src/data/nearness.ts`, shared with the estimate for an area with no station; these exports keep their meaning.
+export { ELEVATION_WEIGHT, GRADE, locateCost };
 
 /** The parts of a station the rule reads. */
 export type LocateCandidate = Pick<Station, 'key' | 'lat' | 'lon' | 'stale' | 'suspect' | 'headline' | 'positionNotSet'>;

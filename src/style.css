@@ -1335,6 +1335,10 @@ a {
   font-size: 20px;
   line-height: 22px;
 }
+/* An estimate (no station inside the area): the same type and colour, a step lighter. The leading "~" is the mark that needs no colour. */
+.value.hood-temp.is-estimate {
+  font-weight: 600;
+}
 .pin-ring {
   width: 44px;
   height: 44px;

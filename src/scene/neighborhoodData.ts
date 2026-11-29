@@ -204,8 +204,15 @@ export interface NeighborhoodReading {
 export interface NeighborhoodMean {
   id: number;
   count: number;
-  /** The mean of the readings inside, or null when none fell inside (never 0 or NaN). */
+  /**
+   * The mean of the readings inside, or null when none fell inside (never 0 or NaN). An estimate (`source` 'estimate') also sets
+   * this, to the value made from nearby stations; `count` is then 0, because no station is inside.
+   */
   meanC: number | null;
+  /** Absent: `meanC` is the mean of the stations inside (or null). 'estimate': `meanC` is made from the nearest stations (`hoodEstimate.ts`). */
+  source?: 'estimate';
+  /** For an estimate: how many stations it was made from. */
+  estimateCount?: number;
 }
 
 /**

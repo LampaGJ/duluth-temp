@@ -147,11 +147,14 @@ export function hoodWindFor(state: Pick<AppState, 'snapshot' | 'hoodsData' | 'fi
   return wind;
 }
 
-/** Each neighborhood's average of the colour scale's readings (cached until the snapshot or the outlines change); [] without outlines. */
+/**
+ * Each neighborhood's average of the colour scale's readings, and an estimate from the nearest stations for an area with none
+ * inside (`source` 'estimate'; needs `hoodsData.elevationAt`). Cached until the snapshot or the outlines change; [] without outlines.
+ */
 export function hoodAveragesFor(state: Pick<AppState, 'snapshot' | 'hoodsData'>): NeighborhoodMean[] {
   if (lastHoods && lastHoods.snapshot === state.snapshot && lastHoods.data === state.hoodsData) return lastHoods.means;
   const d = state.hoodsData;
-  const means = d ? hoodAverages(d.neighborhoods, state.snapshot?.stations ?? [], d.grid) : [];
+  const means = d ? hoodAverages(d.neighborhoods, state.snapshot?.stations ?? [], d.grid, d.elevationAt) : [];
   lastHoods = { snapshot: state.snapshot, data: d, means };
   return means;
 }

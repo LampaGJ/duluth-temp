@@ -19,6 +19,8 @@ export const TEMP_FONT_PX = 20;
 export const TEMP_GAP_PX = 1;
 /** Declutter rank: after the selected and hovered station values, before every other station and place name. */
 export const RANK_HOOD_TEMP = 1.5;
+/** An estimated temperature ranks just after a measured one, so a reading is never hidden to make room for an estimate. */
+export const RANK_HOOD_TEMP_ESTIMATE = 1.6;
 
 /** The declutter id of an area's temperature; it cannot clash with a station key or a place. */
 export function hoodTempKey(id: number | string): string {
@@ -41,6 +43,8 @@ export interface HoodTempItem<W = { x: number; y: number; z: number }> {
   distKm: number;
   /** How much of the flag shows, 0 to 1 (`flagFade`, issue #43); a hidden flag (0) has no label. Absent: whole. */
   fade?: number;
+  /** True for an estimate from nearby stations (its text starts with "~"); it yields to a measured value in a collision. */
+  estimate?: boolean;
 }
 
 /** Declutter candidates for the areas that have a reading and a flag showing: the box stands above the projected pole top. */
@@ -50,7 +54,7 @@ export function hoodTempCandidates<W>(items: readonly HoodTempItem<W>[], project
     if (it.text === null || (it.fade ?? 1) <= 0) continue;
     const p = project(it.world);
     const { w, h } = tempBox(it.text);
-    out.push({ id: hoodTempKey(it.id), x: p.x, y: p.y - h / 2, w, h, rank: RANK_HOOD_TEMP, tieBreak: it.distKm, onScreen: p.onScreen });
+    out.push({ id: hoodTempKey(it.id), x: p.x, y: p.y - h / 2, w, h, rank: it.estimate ? RANK_HOOD_TEMP_ESTIMATE : RANK_HOOD_TEMP, tieBreak: it.distKm, onScreen: p.onScreen });
   }
   return out;
 }
@@ -60,6 +64,7 @@ interface Slot {
   label: CSS2DObject;
   value: HTMLElement;
   text: string | null;
+  estimate: boolean;
   world: Vector3;
   distKm: number;
   /** The flag's fade, 0 to 1, and the opacity written to the label last (in steps of `OPACITY_STEPS`). */
@@ -87,7 +92,7 @@ export class HoodTempLabels {
       label.center.set(0.5, 1); // its bottom edge, gap included, rests on the pole top
       label.visible = false;
       this.group.add(label);
-      return { id, label, value, text: null, world: new Vector3(), distKm: 0, fade: 1, opacity: 1, wrapper };
+      return { id, label, value, text: null, estimate: false, world: new Vector3(), distKm: 0, fade: 1, opacity: 1, wrapper };
     });
   }
 
@@ -95,12 +100,17 @@ export class HoodTempLabels {
     return this.slots.length;
   }
 
-  /** The text and colour of area `i`; null text removes the label (no reading). `rgb` is the scale colour, 0..255. */
-  setTemp(i: number, text: string | null, rgb: RGB | null): void {
+  /**
+   * The text and colour of area `i`; null text removes the label (no reading). `rgb` is the scale colour, 0..255. An `estimate`
+   * (its text starts with "~") is set a little lighter in weight (`.is-estimate`); the colour stays the scale's.
+   */
+  setTemp(i: number, text: string | null, rgb: RGB | null, estimate = false): void {
     const s = this.slots[i];
     if (!s) return;
     s.text = text;
     s.value.textContent = text ?? '';
+    s.estimate = estimate && text !== null;
+    s.value.classList.toggle('is-estimate', s.estimate);
     if (text !== null && rgb) s.value.style.color = rgbToHex(legibleTextColor(rgb, WATER_RGB));
     if (text === null) s.label.visible = false;
   }

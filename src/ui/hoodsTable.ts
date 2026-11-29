@@ -31,7 +31,9 @@ export function bindHoodsTable(store: AppStore): void {
           // A wind that is not from a station inside the area says so: the word "estimate" under it, with the reason in the tooltip.
           const w = wind.get(r.id);
           const note = hoodWindNote(w);
-          return el('tr', null, el('th', { scope: 'row' }, r.name), el('td', null, String(r.count)), el('td', null, r.average), el('td', note ? { title: note.title } : null, formatHoodWind(w, s.unit), note ? el('span', { class: 'wind-est' }, note.label) : null));
+          // An average that is not from a station inside the area says so too: "~" before it, the word "estimate" under it, the reason in the tooltip.
+          const average = el('td', r.note ? { title: r.note.title } : null, r.average, r.note ? el('span', { class: 'wind-est' }, r.note.label) : null);
+          return el('tr', null, el('th', { scope: 'row' }, r.name), el('td', null, String(r.count)), average, el('td', note ? { title: note.title } : null, formatHoodWind(w, s.unit), note ? el('span', { class: 'wind-est' }, note.label) : null));
         }),
       ),
     ]);
@@ -42,7 +44,7 @@ export function bindHoodsTable(store: AppStore): void {
         el(
           'caption',
           { class: 'muted' },
-          `${rows.length} areas, grouped by kind and then by name. The average uses fresh air readings only, and leaves out stations with no set position. A reading counts for the most specific area that holds it. The wind is the one the flags show; where no station stands inside an area it is marked estimate and comes from stations nearby or the weather model.`,
+          `${rows.length} areas, grouped by kind and then by name. The average uses fresh air readings only, and leaves out stations with no set position. A reading counts for the most specific area that holds it. Where no station stands inside an area, its average is marked estimate (written with a ~): the weighted average of the 4 nearest stations, counting height difference double. The wind is the one the flags show; where no station stands inside an area it is marked estimate and comes from stations nearby or the weather model.`,
         ),
         el('thead', null, el('tr', null, ...['Area', 'Readings', 'Average', 'Wind'].map((t) => el('th', { scope: 'col' }, t)))),
         ...tables,

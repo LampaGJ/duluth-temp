@@ -25,6 +25,11 @@ export function formatTemp(tempC: number, unit: Unit, decimals = 0): string {
   return `${signed(v, decimals)}°`;
 }
 
+/** An estimated temperature, `~38°`: the tilde says it is not a reading, and reads without colour. */
+export function formatEstimate(tempC: number, unit: Unit, decimals = 0): string {
+  return `~${formatTemp(tempC, unit, decimals)}`;
+}
+
 /** `38.1 °F · 3.4 °C`, one decimal each. */
 export function formatBothUnits(tempC: number): string {
   return `${signed(cToF(tempC), 1)} °F · ${signed(tempC, 1)} °C`;

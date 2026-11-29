@@ -344,11 +344,15 @@ async function main(): Promise<void> {
 
   if (terrain) {
     // The neighborhoods: fills in the ground and a flag on a pole for each. A failure is one warning; the switch says so.
+    const hoodFrame = terrain.frame;
     loadNeighborhoods(terrain.meta)
       .then((file) => {
         const made = scene?.setNeighborhoods(file.neighborhoods);
         if (import.meta.env.DEV && made) console.info('neighborhoods', made);
-        store.set({ hoodsData: { neighborhoods: file.neighborhoods, grid: file.grid }, hoodsStatus: 'ready' });
+        // The terrain's own heights (inner grid, then the outer disc once loaded) rank the stations for an area with none inside.
+        const frame = hoodFrame;
+        const elevationAt = (lon: number, lat: number) => (scene ? scene.elevationAt(lon, lat) : frame.elevationAt(lon, lat));
+        store.set({ hoodsData: { neighborhoods: file.neighborhoods, grid: file.grid, elevationAt }, hoodsStatus: 'ready' });
       })
       .catch((err: unknown) => {
         console.warn(`The neighborhoods could not be added (${errorText(err)}); showing the map without them.`);

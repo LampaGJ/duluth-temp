@@ -3,26 +3,57 @@
  * per-neighborhood styles, the table rows, and the place phrase of the summary's low and high. Everything here is pure.
  */
 
-import { bearingDeg, haversineKm } from '../geo';
+import { bearingDeg, globalPxToLonLat, haversineKm } from '../geo';
 import type { ModelField, Station } from '../contract';
 import { windToVector } from '../data/wind';
-import { formatTemp, type Unit } from '../ui/format';
+import { formatEstimate, formatTemp, type Unit } from '../ui/format';
 import { airHeadlineStations } from '../ui/summary';
+import { estimateAreaTemps, type AreaPoint, type EstimateStation } from './hoodEstimate';
 import { AREA_KINDS, NEIGHBORHOOD_QUANTUM, meanByNeighborhood, neighborhoodAt, toQuantisedPx, type AreaKind, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import type { GridIdentity } from './photo';
 import { PLACES } from './places';
 
 // ---- averages ------------------------------------------------------------------------------------------
 
+/** The map terrain's height in metres at a point, or null when unknown. */
+export type ElevationAt = (lon: number, lat: number) => number | null;
+
 /**
  * The mean of the colour scale's readings (fresh, non-suspect air headlines: `airHeadlineStations`) inside each neighborhood,
  * leaving out stations whose position is not set, in the order given. A neighborhood with no reading has `meanC` null.
+ *
+ * With `elevationAt` (the map's own terrain), an area with no reading inside takes an estimate from the nearest stations
+ * (`estimateAreaTemps`): its entry then has `source` 'estimate', `count` 0 (no station is inside) and `estimateCount` stations used.
+ * The same stations feed the estimate as feed the means. With no station at all, an area stays null.
  */
-export function hoodAverages(neighborhoods: readonly Neighborhood[], stations: readonly Station[], grid: GridIdentity): NeighborhoodMean[] {
-  const readings = airHeadlineStations(stations)
-    .filter((s) => !s.positionNotSet) // a default position says nothing about this neighborhood
-    .map((s) => ({ ...toQuantisedPx(grid, s.lon, s.lat), tempC: s.headline.tempC }));
-  return meanByNeighborhood(neighborhoods, readings);
+export function hoodAverages(neighborhoods: readonly Neighborhood[], stations: readonly Station[], grid: GridIdentity, elevationAt?: ElevationAt): NeighborhoodMean[] {
+  const usable = airHeadlineStations(stations).filter((s) => !s.positionNotSet); // a default position says nothing about this neighborhood
+  const measured = meanByNeighborhood(
+    neighborhoods,
+    usable.map((s) => ({ ...toQuantisedPx(grid, s.lon, s.lat), tempC: s.headline.tempC })),
+  );
+  if (!elevationAt || measured.every((m) => m.meanC !== null)) return measured;
+  const sources: EstimateStation[] = [];
+  for (const s of usable) {
+    const elevationM = elevationAt(s.lon, s.lat);
+    if (elevationM !== null) sources.push({ key: s.key, lon: s.lon, lat: s.lat, elevationM, tempC: s.headline.tempC });
+  }
+  const byId = new Map(neighborhoods.map((n) => [n.id, n]));
+  const points = measured.map((m): AreaPoint => {
+    const n = byId.get(m.id) as Neighborhood;
+    const at = globalPxToLonLat(grid.originPx.x + n.anchor.x / NEIGHBORHOOD_QUANTUM, grid.originPx.y + n.anchor.y / NEIGHBORHOOD_QUANTUM, grid.zoom);
+    return { id: m.id, lon: at.lon, lat: at.lat, elevationM: m.meanC === null ? elevationAt(at.lon, at.lat) : null, measuredC: m.meanC, measuredCount: m.count };
+  });
+  const temps = new Map(estimateAreaTemps(points, sources).map((t) => [t.id, t]));
+  return measured.map((m) => {
+    const t = temps.get(m.id);
+    return t && t.source === 'estimate' ? { id: m.id, count: 0, meanC: t.meanC, source: 'estimate', estimateCount: t.count } : m;
+  });
+}
+
+/** The means that are readings of stations inside an area, never an estimate: what any minimum or maximum over areas must use. */
+export function measuredMeans(means: readonly NeighborhoodMean[]): NeighborhoodMean[] {
+  return means.filter((m) => m.source !== 'estimate');
 }
 
 // ---- ground height ---------------------------------------------------------------------------------------
@@ -56,6 +87,11 @@ export interface HoodStyle {
   fill: readonly [number, number, number] | null;
 }
 
+/**
+ * The fill of each area. An area with an estimate (`source` 'estimate') is coloured by its estimated value exactly like a measured
+ * one, with no grey wash: the ground has no other way to show an estimate, so the flag's "~" and the table's "estimate" note carry
+ * the difference. Only an area with no value at all (no station reports) gets the faint no-data wash.
+ */
 export function overlayStyles(
   neighborhoods: readonly Neighborhood[],
   means: readonly NeighborhoodMean[],
@@ -82,19 +118,37 @@ export interface HoodRow {
   id: number;
   name: string;
   kind: AreaKind;
+  /** Stations inside the area; 0 for an estimate. */
   count: number;
   average: string;
+  /** True when `average` is an estimate from nearby stations (`~38.1°`); absent for a measured average. */
+  estimate?: true;
+  /** What the table says under an estimate, and the reason for its tooltip; absent for a measured average. */
+  note?: { label: string; title: string };
 }
 
-/** One row per area: grouped by kind in the order of `AREA_KIND_TITLES`, then by name; its readings and its average in the unit ("no readings" when none). */
+/** What the table says under an area's average when it is an estimate: the word, and the longer reason for a tooltip. Null for a measured one. */
+export function hoodEstimateNote(mean: Pick<NeighborhoodMean, 'source' | 'estimateCount'> | null | undefined): { label: string; title: string } | null {
+  if (!mean || mean.source !== 'estimate') return null;
+  const n = mean.estimateCount ?? 0;
+  const which = n === 1 ? 'the nearest station' : `the average of the ${n} nearest stations`;
+  return { label: 'estimate', title: `Estimate: ${which}, counting height difference double` };
+}
+
+/**
+ * One row per area: grouped by kind in the order of `AREA_KIND_TITLES`, then by name; its readings and its average in the unit
+ * ("no readings" when none). An estimated average reads `~38.1°` and carries the note; its readings count stays 0 (no station inside).
+ */
 export function hoodTableRows(neighborhoods: readonly Neighborhood[], means: readonly NeighborhoodMean[], unit: Unit): HoodRow[] {
   const byId = new Map(means.map((m) => [m.id, m]));
   const groupOf = (kind: AreaKind) => AREA_KINDS.indexOf(kind);
   return neighborhoods
-    .map((n) => {
+    .map((n): HoodRow => {
       const m = byId.get(n.id);
       const meanC = m?.meanC ?? null;
-      return { id: n.id, name: n.label, kind: n.kind ?? 'official', count: m?.count ?? 0, average: meanC === null ? 'no readings' : formatTemp(meanC, unit, 1) };
+      const note = hoodEstimateNote(m);
+      const row: HoodRow = { id: n.id, name: n.label, kind: n.kind ?? 'official', count: m?.count ?? 0, average: meanC === null ? 'no readings' : (note ? formatEstimate : formatTemp)(meanC, unit, 1) };
+      return note && meanC !== null ? { ...row, estimate: true, note } : row;
     })
     .sort((a, b) => groupOf(a.kind) - groupOf(b.kind) || a.name.localeCompare(b.name, 'en'));
 }
@@ -109,7 +163,12 @@ export const DOWNTOWN = { lat: 46.7867, lon: -92.1005 } as const;
 const EIGHT = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const;
 
 /** The neighborhoods and the grid their outlines are in; null while the file is not loaded (or failed). */
-export type HoodLookup = { neighborhoods: readonly Neighborhood[]; grid: GridIdentity } | null;
+export type HoodLookup = {
+  neighborhoods: readonly Neighborhood[];
+  grid: GridIdentity;
+  /** The map terrain's height at a point; with it an area with no station inside takes an estimate (`hoodAverages`). */
+  elevationAt?: ElevationAt;
+} | null;
 
 /**
  * Where a point is, for the summary's low and high, never a station name: "in Piedmont Heights" inside any area (an official
