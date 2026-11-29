@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createTerrainFrame } from '../../src/geo';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from '../../src/scene/shade';
 import {
+  SCALE_Q_MAX,
+  TREES_LAYOUT_VERSION,
   TREE_RECORD_BYTES,
   TREE_WIDTHS,
   TREE_SIZE_BOOST,
@@ -20,6 +22,7 @@ import {
   lightDirection,
   oldLayoutMessage,
   packTrees,
+  patchScaleOf,
   sampleHeights,
   spriteExtent,
   treeAffine,
@@ -32,10 +35,10 @@ import {
 } from '../../src/scene/trees';
 
 describe('decodeTrees', () => {
-  /** Two hand-built 8-byte records: little-endian u16 x, u16 y, u8 height, u8 type, u16 RGB565. */
+  /** Two hand-built 8-byte records: little-endian u16 x, u16 y, u8 height, u8 (type | scaleQ << 3), u16 RGB565. */
   const bytes = new Uint8Array([
-    0x01, 0x00, 0x02, 0x00, 12, 3, 0x00, 0xf8, // red 0xf800
-    0xff, 0xff, 0x00, 0x80, 22, 4, 0x41, 0x08, // 0x0841: r5 1, g6 2, b5 1
+    0x01, 0x00, 0x02, 0x00, 12, 3, 0x00, 0xf8, // type 3, scaleQ 0, red 0xf800
+    0xff, 0xff, 0x00, 0x80, 22, 4 | (31 << 3), 0x41, 0x08, // type 4, scaleQ 31, 0x0841: r5 1, g6 2, b5 1
   ]);
 
   it('reads positions, height, type and the RGB565 tint widened to bytes', () => {
@@ -45,7 +48,20 @@ describe('decodeTrees', () => {
     expect(Array.from(t.y)).toEqual([2, 0x8000]);
     expect(Array.from(t.heightM)).toEqual([12, 22]);
     expect(Array.from(t.type)).toEqual([3, 4]);
+    expect(Array.from(t.scaleQ)).toEqual([0, 31]);
     expect(Array.from(t.rgb)).toEqual([255, 0, 0, 8, 8, 8]);
+  });
+
+  it('splits byte 5 into the type (low 3 bits) and scaleQ (high 5 bits) for every combination of the five types and four steps', () => {
+    let wrong = 0;
+    for (let type = 0; type < 5; type++) {
+      for (const q of [0, 1, 15, 31]) {
+        const rec = new Uint8Array([0, 0, 0, 0, 10, type | (q << 3), 0, 0]);
+        const t = decodeTrees(rec.buffer, 1);
+        if (t.type[0] !== type || t.scaleQ[0] !== q) wrong++;
+      }
+    }
+    expect(wrong).toBe(0);
   });
 
   it('widens RGB565 by bit replication: white is 255, black is 0', () => {
@@ -63,6 +79,8 @@ describe('decodeTrees', () => {
     const bad = bytes.slice();
     bad[5] = 5;
     expect(() => decodeTrees(bad.buffer, 2)).toThrow(/type 5/);
+    bad[5] = 7 | (31 << 3);
+    expect(() => decodeTrees(bad.buffer, 2)).toThrow(/type 7/);
   });
 
   it('works on a buffer that does not start at offset zero', () => {
@@ -72,8 +90,16 @@ describe('decodeTrees', () => {
     expect(Array.from(t.heightM)).toEqual([12, 22]);
   });
 
-  it('record size is 8 bytes', () => {
+  it('record size is 8 bytes, layout version 3, scaleQ has 31 steps', () => {
     expect(TREE_RECORD_BYTES).toBe(8);
+    expect(TREES_LAYOUT_VERSION).toBe(3);
+    expect(SCALE_Q_MAX).toBe(31);
+  });
+
+  it('the patch scale of a step is 1 + q / 31 x (maxScale - 1)', () => {
+    expect(patchScaleOf(0, 4)).toBe(1);
+    expect(patchScaleOf(31, 4)).toBe(4);
+    expect(patchScaleOf(15, 4)).toBeCloseTo(1 + (15 / 31) * 3, 12);
   });
 });
 
@@ -206,10 +232,10 @@ describe('TreesJsonSchema', () => {
   const grid = { zoom: 9, originPx: { x: 1, y: 2 }, width: 3, height: 4 };
   const good = {
     format: 'duluth-trees',
-    version: 2,
+    version: 3,
     record: { bytes: 8 },
     counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
-    blocks: { innerM: 104, outerM: 420 },
+    blocks: { baseM: 104, maxScale: 4, blendKm: 10 },
     box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid },
     innerGrid: { ...grid, zoom: 11 },
     bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
@@ -222,16 +248,29 @@ describe('TreesJsonSchema', () => {
   it('rejects counts that do not add up, a wrong version, or a wrong record size', () => {
     expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, total: 4 } }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, byType: [1, 1, 0, 1] } }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, version: 3 }).success).toBe(false);
+    expect(TreesJsonSchema.safeParse({ ...good, version: 4 }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, record: { bytes: 12 } }).success).toBe(false);
     expect(TreesJsonSchema.safeParse({ ...good, bin: { ...good.bin, bytes: 31 } }).success).toBe(false);
   });
 
-  it('rejects the old 10-byte layout (version 1) with a message that says what to do', () => {
-    const old = TreesJsonSchema.safeParse({ ...good, version: 1, record: { bytes: 10 }, bin: { ...good.bin, bytes: 30 } });
-    expect(old.success).toBe(false);
-    expect(oldLayoutMessage({ version: 1 })).toMatch(/10-byte layout \(version 1\).*8-byte layout \(version 2\).*build:trees/s);
-    expect(oldLayoutMessage({ version: 2 })).toBeNull();
+  it('rejects block sizes that are missing, not positive, or the old inner/outer pair', () => {
+    const withBlocks = (blocks: unknown) => TreesJsonSchema.safeParse({ ...good, blocks }).success;
+    expect(withBlocks({ baseM: 0, maxScale: 4, blendKm: 10 })).toBe(false);
+    expect(withBlocks({ baseM: 104, maxScale: 0.5, blendKm: 10 })).toBe(false);
+    expect(withBlocks({ baseM: 104, maxScale: 4, blendKm: 0 })).toBe(false);
+    expect(withBlocks({ baseM: 104, maxScale: 4 })).toBe(false);
+    expect(withBlocks({ innerM: 104, outerM: 420 })).toBe(false);
+  });
+
+  it('rejects the old layouts (version 1 and version 2) and the plain message says what to do', () => {
+    const v1 = TreesJsonSchema.safeParse({ ...good, version: 1, record: { bytes: 10 }, bin: { ...good.bin, bytes: 30 } });
+    expect(v1.success).toBe(false);
+    const v2 = TreesJsonSchema.safeParse({ ...good, version: 2 });
+    expect(v2.success).toBe(false);
+    for (const version of [1, 2]) {
+      expect(oldLayoutMessage({ version })).toMatch(new RegExp(`old layout \\(version ${version}\\).*layout version 3.*Rebuild.*build:trees`, 's'));
+    }
+    expect(oldLayoutMessage({ version: 3 })).toBeNull();
     expect(oldLayoutMessage(null)).toBeNull();
   });
 });
@@ -244,9 +283,9 @@ describe('TreeLayer', () => {
   const outerGrid = { zoom: 9, originPx: { x: 1000 - 10, y: 2000 - 10 }, width: 22, height: 22 };
   const outer = { meta: { ...outerGrid, bounds: innerMeta.bounds, waterLevelM: 183.5 }, heights: new Float32Array(22 * 22).fill(300) };
 
-  const mk = (fx: number, fy: number, type: number, heightM = 15) => ({ fx, fy, heightM, type, r: 60, g: 90, b: 40 });
-  // Two inner trees (near the middle of the box), one outer tree (a corner of the box, far from the inner map).
-  const trees = [mk(0.5, 0.5, 0), mk(0.52, 0.5, 3), mk(0.05, 0.05, 1)];
+  const mk = (fx: number, fy: number, type: number, scaleQ = 0, heightM = 15) => ({ fx, fy, heightM, type, scaleQ, r: 60, g: 90, b: 40 });
+  // Two inner trees (near the middle of the box), one outer tree (a corner of the box, far from the inner map) with the largest patch.
+  const trees = [mk(0.5, 0.5, 0), mk(0.52, 0.5, 3), mk(0.05, 0.05, 1, 31)];
   const data = (): TreeData => {
     const u16 = (v: number) => Math.round(v * 65535);
     const rec = {
@@ -255,14 +294,15 @@ describe('TreeLayer', () => {
       y: Uint16Array.from(trees.map((t) => u16(t.fy))),
       heightM: Uint8Array.from(trees.map((t) => t.heightM)),
       type: Uint8Array.from(trees.map((t) => t.type)),
+      scaleQ: Uint8Array.from(trees.map((t) => t.scaleQ)),
       rgb: Uint8Array.from(trees.flatMap((t) => [t.r, t.g, t.b])),
     };
     const header = TreesJsonSchema.parse({
       format: 'duluth-trees',
-      version: 2,
+      version: 3,
       record: { bytes: 8 },
       counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
-      blocks: { innerM: 200, outerM: 600 },
+      blocks: { baseM: 200, maxScale: 3, blendKm: 10 },
       box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid: outerGrid },
       innerGrid: { zoom: 11, originPx: innerMeta.originPx, width: 40, height: 30 },
       bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
@@ -277,6 +317,20 @@ describe('TreeLayer', () => {
     expect(layer.mesh.frustumCulled).toBe(false);
     expect(layer.mesh.geometry.instanceCount).toBe(2);
     expect(layer.canopyRatios).toEqual([...TREE_WIDTHS]);
+  });
+
+  it('hands the shader one base block and the maximum scale, in place of an inner/outer pair, and the shader builds each tree block from scaleQ', () => {
+    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
+    expect(layer.uniforms.uBaseBlockKm.value).toBeCloseTo(0.2, 12);
+    expect(layer.uniforms.uMaxScale.value).toBe(3);
+    expect('uInnerBlockKm' in layer.uniforms).toBe(false);
+    expect('uOuterBlockKm' in layer.uniforms).toBe(false);
+    const vs = layer.material.vertexShader;
+    expect(vs).toMatch(/uniform float uBaseBlockKm;/);
+    expect(vs).toMatch(/uniform float uMaxScale;/);
+    expect(vs).toMatch(/aTint\.a \* 255\.0 \/ 31\.0/);
+    expect(vs).toMatch(/uBaseBlockKm \* \(1\.0 \+ q \* \(uMaxScale - 1\.0\)\)/);
+    expect(vs).not.toMatch(/uInnerBlockKm|uOuterBlockKm/);
   });
 
   it('adds the outer tree when the outer grid arrives, and says why when it does not fit', () => {
@@ -338,21 +392,22 @@ describe('packed instance data', () => {
     expect(decodeGround(0)).toBe(-100);
   });
 
-  it('packs 12 bytes per tree: x16, y16, ground, height + 256 type; tint bytes and the inner/outer flag', () => {
+  it('packs 12 bytes per tree: x16, y16, ground, height + 256 type; tint bytes and scaleQ', () => {
     const records = {
       count: 2,
       x: Uint16Array.from([7, 65535]),
       y: Uint16Array.from([9, 1]),
       heightM: Uint8Array.from([12, 35]),
       type: Uint8Array.from([0, 4]),
+      scaleQ: Uint8Array.from([0, 31]),
       rgb: Uint8Array.from([10, 20, 30, 40, 50, 60]),
     };
-    const p = packTrees(records, 1, Float32Array.from([250, Number.NaN]));
+    const p = packTrees(records, Float32Array.from([250, Number.NaN]));
     expect(p.pos).toBeInstanceOf(Uint16Array);
     expect(p.tint).toBeInstanceOf(Uint8Array);
     expect(p.pos.byteLength + p.tint.byteLength).toBe(2 * 12);
     expect(Array.from(p.pos)).toEqual([7, 9, encodeGround(250), 12, 65535, 1, 0, 35 + 256 * 4]);
-    expect(Array.from(p.tint)).toEqual([10, 20, 30, 0, 40, 50, 60, 255]);
+    expect(Array.from(p.tint)).toEqual([10, 20, 30, 0, 40, 50, 60, 31]);
   });
 });
 

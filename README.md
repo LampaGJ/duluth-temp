@@ -9,7 +9,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 ## What you see
 
 - The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the menu sets it from 1x to 10x.
-- Simulated tree cover: about 92,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life. Switches in the menu turn the photo and the trees off.
+- Simulated tree cover: about 110,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life; outside the centre rectangle each tree stands for a patch that grows with distance, so the edge of the rectangle does not show in the trees. Switches in the menu turn the photo and the trees off.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.

@@ -1,17 +1,18 @@
 /**
  * Simulated tree cover. `scripts/build-trees.mjs` bakes one file of tiny 8-byte records (a position, a height, a
- * type and a tint) from USGS 3DEP lidar canopy cover and height (`scripts/build-canopy.mjs`; the aerial photo's
+ * type, a patch scale and a tint) from USGS 3DEP lidar canopy cover and height (`scripts/build-canopy.mjs`; the aerial photo's
  * greenness only where there is no lidar); this module loads it and draws every tree as an "impostor sprite".
  *
  * Each tree is one flat rectangle (two triangles) that turns to face the camera. The vertex shader rebuilds the
- * tree from 12 bytes (position, ground height, tree height, type, tint) and sizes the rectangle so it just holds the
+ * tree from 12 bytes (position, ground height, tree height, type, tint, patch scale) and sizes the rectangle so it just holds the
  * tree's outline at the current viewing angle. The fragment shader then draws that outline: the outline a cone
  * (types 3 and 4, conifers) or an upright ellipsoid (types 0 to 2, broadleaf) would have from where the camera is,
  * so a tree is a crown seen from the side and a round disc seen from above. All trees are one draw call, and the
  * vertical exaggeration is one number handed to the shader, so the slider costs no work on the CPU.
  *
  * A real tree is far below one pixel at this scale, so each sprite stands for a patch of forest and is drawn larger
- * than life (see `treeScale`). The scene has no lights; the shader shades each outline as if it were round, from the
+ * than life (see `treeScale`). Inside the inner map a patch is one block (about 104 m); outside it the patch grows with
+ * the distance from the inner map's edge, up to `maxScale` blocks wide, and each record stores its own patch scale. The scene has no lights; the shader shades each outline as if it were round, from the
  * same sun direction as the terrain's hillshade. Edges are smoothed with alpha to coverage when the canvas is
  * multisampled, so the trees need no sorting and no blending.
  *
@@ -38,12 +39,17 @@ import type { GridIdentity } from './photo';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from './shade';
 import { assetUrl } from './terrain';
 
-/** Bytes per record: u16 x, u16 y, u8 heightM, u8 type, u16 RGB565 tint. Little-endian. */
+/** Bytes per record: u16 x, u16 y, u8 heightM, u8 (type in the low 3 bits, scaleQ in the high 5), u16 RGB565 tint. Little-endian. */
 export const TREE_RECORD_BYTES = 8;
-/** The layout version of the sidecar: 1 was the 10-byte record with an RGB888 tint. */
-export const TREES_LAYOUT_VERSION = 2;
+/** The layout version of the sidecar: 1 was the 10-byte record with an RGB888 tint, 2 had one block size inside the inner map and one outside, and no scaleQ. */
+export const TREES_LAYOUT_VERSION = 3;
 /** Types 0 to 2 are broadleaf, 3 and 4 conifer. */
 export const TREE_TYPE_COUNT = 5;
+/** Bits of byte 5 that hold the type; scaleQ is the rest. */
+const TYPE_MASK = 7;
+const TYPE_BITS = 3;
+/** scaleQ has 5 bits: 0 is the inner block, 31 is the maximum patch scale. */
+export const SCALE_Q_MAX = 31;
 
 // ---- the baked file ----------------------------------------------------------------------------
 
@@ -70,8 +76,16 @@ export const TreesJsonSchema = z
       outer: z.int().min(0),
       byType: z.array(z.int().min(0)).length(TREE_TYPE_COUNT),
     }),
-    /** Side of the blocks the trees were placed on, metres. */
-    blocks: z.object({ innerM: z.number().positive(), outerM: z.number().positive() }),
+    /**
+     * The patch rule. `baseM` is the side of the block the trees were placed on (the inner block), metres. A tree stands for
+     * a patch `1 + scaleQ / 31 x (maxScale - 1)` blocks wide; the patch grew from 1 at the inner map's edge to `maxScale`
+     * `blendKm` km outside it.
+     */
+    blocks: z.object({
+      baseM: z.number().positive(),
+      maxScale: z.number().min(1, { error: 'blocks.maxScale must be at least 1' }),
+      blendKm: z.number().positive(),
+    }),
     /** The square that bounds the outer disc: positions are fractions (0..65535) of it. `grid` is the outer elevation grid it equals. */
     box: z.object({
       bboxSR: z.literal(3857),
@@ -100,6 +114,8 @@ export interface TreeRecords {
   y: Uint16Array;
   heightM: Uint8Array;
   type: Uint8Array;
+  /** Patch scale step, 0..31 (see `patchScaleOf`); 0 for every inner tree. */
+  scaleQ: Uint8Array;
   /** sRGB bytes, three per tree (widened from the file's RGB565). */
   rgb: Uint8Array;
 }
@@ -117,15 +133,21 @@ export function unpackRgb565(v: number): [number, number, number] {
   return [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)];
 }
 
-/** A plain message when the sidecar is the old 10-byte layout (version 1), else null. Checked before the schema so the reason is not a schema dump. */
+/** The patch scale (in blocks) that a stored step stands for: `1 + q / 31 x (maxScale - 1)`. The vertex shader does the same sum. */
+export function patchScaleOf(scaleQ: number, maxScale: number): number {
+  return 1 + (scaleQ / SCALE_Q_MAX) * (maxScale - 1);
+}
+
+/** A plain message when the sidecar is an old layout (version 1 or 2), else null. Checked before the schema so the reason is not a schema dump. */
 export function oldLayoutMessage(raw: unknown): string | null {
-  if (typeof raw === 'object' && raw !== null && (raw as { version?: unknown }).version === 1) {
-    return `duluth-trees.json is the old 10-byte layout (version 1); this page reads the 8-byte layout (version ${TREES_LAYOUT_VERSION}). Rebuild the tree file with npm run build:trees.`;
+  const version = typeof raw === 'object' && raw !== null ? (raw as { version?: unknown }).version : undefined;
+  if (version === 1 || version === 2) {
+    return `duluth-trees.json is an old layout (version ${version}); this page reads layout version ${TREES_LAYOUT_VERSION} (8-byte records with a patch scale). Rebuild the tree file with npm run build:trees.`;
   }
   return null;
 }
 
-/** Decode `count` records. Throws when the buffer is not exactly that long or a record has an unknown type. */
+/** Decode `count` records. Throws when the buffer is not exactly that long or a record has an unknown type (byte 5, low 3 bits). */
 export function decodeTrees(buffer: ArrayBuffer, count: number): TreeRecords {
   if (buffer.byteLength !== count * TREE_RECORD_BYTES) {
     throw new Error(`the tree file is ${buffer.byteLength} bytes, ${count} trees need ${count * TREE_RECORD_BYTES} bytes`);
@@ -137,16 +159,19 @@ export function decodeTrees(buffer: ArrayBuffer, count: number): TreeRecords {
     y: new Uint16Array(count),
     heightM: new Uint8Array(count),
     type: new Uint8Array(count),
+    scaleQ: new Uint8Array(count),
     rgb: new Uint8Array(count * 3),
   };
   for (let i = 0; i < count; i++) {
     const o = i * TREE_RECORD_BYTES;
-    const type = view.getUint8(o + 5);
+    const byte5 = view.getUint8(o + 5);
+    const type = byte5 & TYPE_MASK;
     if (type >= TREE_TYPE_COUNT) throw new Error(`tree ${i} has type ${type}, only 0 to ${TREE_TYPE_COUNT - 1} exist`);
     out.x[i] = view.getUint16(o, true);
     out.y[i] = view.getUint16(o + 2, true);
     out.heightM[i] = view.getUint8(o + 4);
     out.type[i] = type;
+    out.scaleQ[i] = byte5 >> TYPE_BITS;
     const [r, g, b] = unpackRgb565(view.getUint16(o + 6, true));
     out.rgb[i * 3] = r;
     out.rgb[i * 3 + 1] = g;
@@ -214,7 +239,7 @@ export async function loadTrees(innerGrid: GridIdentity): Promise<TreeData> {
 // ---- size on screen ----------------------------------------------------------------------------
 
 /**
- * Scale-up of a tree's real size, so a tree drawn for a 104 m block reads from the camera (a real tree is far below
+ * Scale-up of a tree's real size, so a tree drawn for a patch of 104 m or more reads from the camera (a real tree is far below
  * one pixel). With the five shapes below, a typical lidar tree (13 m, `TYPICAL_TREE_HEIGHT_M`: the mean height in the baked
  * file is 12.8 m) at the default exaggeration of 5 has a canopy about 0.55 of its block wide: 0.013 km x 2.1 x 5 =
  * 0.1365 km tall in the world, times a mean canopy ratio of 0.82 = 0.112 km, of a block of 0.2 km (the share is the same for
@@ -223,13 +248,13 @@ export async function loadTrees(innerGrid: GridIdentity): Promise<TreeData> {
 export const TREE_SIZE_BOOST = 2.1;
 /** The height, metres, `TREE_SIZE_BOOST` is tuned for: the mean tree height of the lidar bake (median 12 m inner, 14 m outer). */
 export const TYPICAL_TREE_HEIGHT_M = 13;
-/** The block size the scale rule is written against, km. A block of any other size (the 104 m inner or the 420 m outer block) scales the rule with it, so the canopy share of its block does not change. */
+/** The block size the scale rule is written against, km. A patch of any other size (the 104 m inner block, or up to `maxScale` times that outside) scales the rule with it, so the canopy share of its patch does not change. */
 export const REFERENCE_BLOCK_KM = 0.2;
 
 /**
  * Uniform scale of one tree instance, km per unit of the unit-height shape: `heightM / 1000 x TREE_SIZE_BOOST x
- * exaggeration`, times the block's size relative to the inner block (each instance stands for a patch of its own block),
- * and never more than makes the canopy (`canopyRatio` x scale) wider than the block.
+ * exaggeration`, times the size of the tree's patch relative to the reference block (`blockKm` is the patch side: the base
+ * block times the tree's patch scale), and never more than makes the canopy (`canopyRatio` x scale) wider than the patch.
  */
 export function treeScale(heightM: number, exaggeration: number, blockKm: number, canopyRatio: number): number {
   const raw = (heightM / 1000) * TREE_SIZE_BOOST * exaggeration * (blockKm / REFERENCE_BLOCK_KM);
@@ -326,12 +351,12 @@ export function decodeGround(q: number): number {
 export interface PackedTrees {
   /** Four u16 per tree: x16, y16, ground (see `encodeGround`), heightM + 256 x type. */
   pos: Uint16Array;
-  /** Four bytes per tree: the sRGB tint, then 0 for an inner tree or 255 for an outer one. */
+  /** Four bytes per tree: the sRGB tint, then scaleQ (0..31; 0 for an inner tree), which the shader rebuilds as `a x 255 / 31`. */
   tint: Uint8Array;
 }
 
 /** Pack the records into the 12 bytes per tree the shader reads. `groundM` is metres per record (NaN when not known yet: stored as 0). */
-export function packTrees(records: TreeRecords, innerCount: number, groundM: Float32Array): PackedTrees {
+export function packTrees(records: TreeRecords, groundM: Float32Array): PackedTrees {
   const n = records.count;
   const pos = new Uint16Array(n * 4);
   const tint = new Uint8Array(n * 4);
@@ -343,7 +368,7 @@ export function packTrees(records: TreeRecords, innerCount: number, groundM: Flo
     tint[i * 4] = records.rgb[i * 3] as number;
     tint[i * 4 + 1] = records.rgb[i * 3 + 1] as number;
     tint[i * 4 + 2] = records.rgb[i * 3 + 2] as number;
-    tint[i * 4 + 3] = i < innerCount ? 0 : 255;
+    tint[i * 4 + 3] = records.scaleQ[i] as number;
   }
   return { pos, tint };
 }
@@ -402,12 +427,12 @@ const VERTEX_SHADER = /* glsl */ `
 const float TREE_SIZE_BOOST = ${glsl(TREE_SIZE_BOOST)};
 const float REFERENCE_BLOCK_KM = ${glsl(REFERENCE_BLOCK_KM)};
 attribute vec4 aPos;   // x16, y16, ground (1/32 m from -100 m), heightM + 256 * type
-attribute vec4 aTint;  // sRGB tint, a: 0 inner, 1 outer
+attribute vec4 aTint;  // sRGB tint, a: scaleQ / 255 (scaleQ 0 to 31, the patch scale step)
 uniform vec2 uOrigin;
 uniform vec2 uSpan;
 uniform float uExag;
-uniform float uInnerBlockKm;
-uniform float uOuterBlockKm;
+uniform float uBaseBlockKm;
+uniform float uMaxScale;
 uniform float uWidths[${TREE_WIDTHS.length}];
 uniform vec3 uSun;
 varying vec2 vXY;      // position in the sprite, half-width units, foot at the origin
@@ -420,7 +445,8 @@ void main() {
   float type = floor(aPos.w / 256.0);
   float hM = aPos.w - 256.0 * type;
   float ratio = uWidths[int(type)];
-  float blockKm = aTint.a > 0.5 ? uOuterBlockKm : uInnerBlockKm;
+  float q = aTint.a * 255.0 / ${glsl(SCALE_Q_MAX)};
+  float blockKm = uBaseBlockKm * (1.0 + q * (uMaxScale - 1.0));
   float s = min(hM / 1000.0 * TREE_SIZE_BOOST * uExag * (blockKm / REFERENCE_BLOCK_KM), blockKm / ratio);
   float halfW = 0.5 * s * ratio;
   vec3 base = vec3(
@@ -526,8 +552,8 @@ export interface TreeUniforms {
   uOrigin: { value: Vector2 };
   uSpan: { value: Vector2 };
   uExag: { value: number };
-  uInnerBlockKm: { value: number };
-  uOuterBlockKm: { value: number };
+  uBaseBlockKm: { value: number };
+  uMaxScale: { value: number };
   uWidths: { value: number[] };
   uSun: { value: Vector3 };
 }
@@ -571,7 +597,7 @@ export class TreeLayer {
       const w = this.worldXZ(i);
       ground[i] = this.innerGroundM(w.x, w.z);
     }
-    this.packed = packTrees(records, innerCount, ground);
+    this.packed = packTrees(records, ground);
 
     const geometry = new InstancedBufferGeometry();
     // The corner of the quad: x across (-1 or 1), y along (0 at the low end, 1 at the high end).
@@ -587,8 +613,8 @@ export class TreeLayer {
       uOrigin: { value: new Vector2(this.affine.origin[0], this.affine.origin[1]) },
       uSpan: { value: new Vector2(this.affine.span[0], this.affine.span[1]) },
       uExag: { value: exaggeration },
-      uInnerBlockKm: { value: header.blocks.innerM / 1000 },
-      uOuterBlockKm: { value: header.blocks.outerM / 1000 },
+      uBaseBlockKm: { value: header.blocks.baseM / 1000 },
+      uMaxScale: { value: header.blocks.maxScale },
       uWidths: { value: [...TREE_WIDTHS] },
       uSun: { value: new Vector3(sun[0], sun[1], sun[2]) },
     };

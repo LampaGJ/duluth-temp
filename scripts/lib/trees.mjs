@@ -10,9 +10,15 @@
 const TILE_SIZE = 256;
 const EQUATOR_KM = 40075.016686;
 
-/** Bytes per tree record: u16 x, u16 y, u8 heightM, u8 type, u16 RGB565 tint. Little-endian. Layout version 2. */
+/**
+ * Bytes per tree record: u16 x, u16 y, u8 heightM, u8 (type in the low 3 bits, scaleQ in the high 5), u16 RGB565 tint.
+ * Little-endian. Layout version 3 (2 had the whole byte for the type; 1 was a 10-byte record).
+ */
 export const TREE_RECORD_BYTES = 8;
-export const TREES_LAYOUT_VERSION = 2;
+export const TREES_LAYOUT_VERSION = 3;
+/** The patch scale is stored in 5 bits: 0 is scale 1 (an inner tree), 31 is the maximum scale. */
+export const SCALE_Q_MAX = 31;
+const TYPE_BITS = 3;
 /** Types 0 to 2 are broadleaf, 3 and 4 conifer. */
 export const TREE_TYPE_COUNT = 5;
 const BROADLEAF_TYPES = 3;
@@ -78,6 +84,31 @@ export function ringIndex(distanceKm, ringKm = 5) {
   return Math.max(0, Math.floor(distanceKm / ringKm));
 }
 
+/**
+ * Patch scale of a block `distanceKm` outside the inner rectangle: each tree there stands for a patch `g` blocks wide,
+ * growing from 1 at the rectangle's edge to `maxScale` at `blendKm` and beyond, along a smoothstep (t^2 (3 - 2t), t = distance /
+ * blendKm). A straight line would cut the keep probability (1 / g^2) by a fifth already in the first kilometre; the smoothstep has no
+ * slope at the edge, so density and tree size both leave the inner map's values smoothly. Pure; refuses nonsense input.
+ */
+export function patchScale(distanceKm, { maxScale, blendKm }) {
+  if (!(maxScale >= 1)) throw new Error(`maxScale ${maxScale} is under 1`);
+  if (!(blendKm > 0)) throw new Error(`blendKm ${blendKm} is not positive`);
+  if (Number.isNaN(distanceKm)) throw new Error('the distance is not a number');
+  const t = Math.min(Math.max(distanceKm / blendKm, 0), 1);
+  return 1 + (maxScale - 1) * (t * t * (3 - 2 * t));
+}
+
+/** The 5-bit step (0..31) that stores a patch scale between 1 and `maxScale`, rounded to the nearest step. */
+export function scaleToQ(scale, maxScale) {
+  const t = maxScale > 1 ? (scale - 1) / (maxScale - 1) : 0;
+  return Math.min(SCALE_Q_MAX, Math.max(0, Math.round(t * SCALE_Q_MAX)));
+}
+
+/** The patch scale a stored step stands for: 1 + q / 31 x (maxScale - 1). The page shader does the same sum. */
+export function qToScale(q, maxScale) {
+  return 1 + (q / SCALE_Q_MAX) * (maxScale - 1);
+}
+
 /** Probability that a forest block in ring `ring` keeps its tree: base * decay^ring. */
 export function keepProbability(ring, base = BASE_DENSITY, decay = RING_DECAY) {
   return base * decay ** ring;
@@ -140,8 +171,12 @@ export function blockMean(img, u0, v0, u1, v1, nodataMax = NODATA_MAX) {
  * takes the block's mean canopy height clamped to `lidarHeightMinM..lidarHeightMaxM`, with the height jitter. Where it has
  * none (or none is given), the old photo rule applies: forest by greenness, kept with probability `keepP`, height from
  * greenness; `source` says which ('lidar' or 'fallback').
+ *
+ * `patchScale` (default 1) is how many blocks wide the patch is that this tree stands for. Both keep probabilities are
+ * divided by its square, so the canopy share of the ground stays the same while trees per square km fall as the patch grows.
+ * `blockKm` is still the block the tree is jittered within; `mean` is the colour over the whole patch.
  */
-export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, params, canopy, ringScale = 1 }) {
+export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, params, canopy, ringScale = 1, patchScale: g = 1 }) {
   const rng = mulberry32(blockSeed(blockIndex, seed));
   const jx = rng();
   const jz = rng();
@@ -154,12 +189,12 @@ export function treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP, p
   let heightM;
   if (lidar) {
     if (canopy.cover < params.coverMin) return null;
-    if (keep >= canopy.cover * ringScale) return null;
+    if (keep >= (canopy.cover * ringScale) / (g * g)) return null;
     const base = Math.min(Math.max(canopy.heightM, params.lidarHeightMinM), params.lidarHeightMaxM);
     heightM = Math.round(Math.min(Math.max(base * jitterFactor, params.lidarHeightMinM), params.lidarHeightMaxM));
   } else {
     if (!isForest(mean.greenness, params.greenMin)) return null;
-    if (keep >= keepP) return null;
+    if (keep >= keepP / (g * g)) return null;
     const t = Math.min(Math.max((mean.greenness - params.greenMin) / (params.greenFull - params.greenMin), 0), 1);
     const rawHeight = (params.heightMinM + t * (params.heightMaxM - params.heightMinM)) * jitterFactor;
     heightM = Math.round(Math.min(Math.max(rawHeight, params.heightMinM), params.heightMaxM));
@@ -193,7 +228,10 @@ export function unpackRgb565(v) {
   return [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)];
 }
 
-/** Pack trees into 8-byte little-endian records (u16 x, u16 y, u8 height, u8 type, u16 RGB565). Throws on a value that does not fit its field. */
+/**
+ * Pack trees into 8-byte little-endian records (u16 x, u16 y, u8 height, u8 type | scaleQ << 3, u16 RGB565). `scaleQ`
+ * (0..31, default 0) is the stored patch scale. Throws on a value that does not fit its field.
+ */
 export function packTrees(trees) {
   const out = new Uint8Array(trees.length * TREE_RECORD_BYTES);
   const view = new DataView(out.buffer);
@@ -201,11 +239,13 @@ export function packTrees(trees) {
     if (!(t.fx >= 0 && t.fx <= 1) || !(t.fy >= 0 && t.fy <= 1)) throw new Error(`tree ${i}: position ${t.fx}, ${t.fy} is outside the box`);
     if (!Number.isInteger(t.type) || t.type < 0 || t.type >= TREE_TYPE_COUNT) throw new Error(`tree ${i}: type ${t.type} is not 0 to ${TREE_TYPE_COUNT - 1}`);
     if (!isByte(t.heightM)) throw new Error(`tree ${i}: height ${t.heightM} does not fit a byte`);
+    const scaleQ = t.scaleQ ?? 0;
+    if (!Number.isInteger(scaleQ) || scaleQ < 0 || scaleQ > SCALE_Q_MAX) throw new Error(`tree ${i}: scaleQ ${scaleQ} is not 0 to ${SCALE_Q_MAX}`);
     const o = i * TREE_RECORD_BYTES;
     view.setUint16(o, Math.round(t.fx * 65535), true);
     view.setUint16(o + 2, Math.round(t.fy * 65535), true);
     view.setUint8(o + 4, t.heightM);
-    view.setUint8(o + 5, t.type);
+    view.setUint8(o + 5, t.type | (scaleQ << TYPE_BITS));
     view.setUint16(o + 6, packRgb565(t.r, t.g, t.b), true);
   });
   return out;

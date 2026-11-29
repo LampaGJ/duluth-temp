@@ -4,27 +4,33 @@
 //           made by scripts/build-canopy.mjs), two small PNG renditions of the same USGS NAIP imagery the map's photo uses
 //           (data/raw/trees-inner.png, trees-outer.png, pinned by data/raw/trees-inputs.json), the baked elevation grids
 //           (public/terrain/duluth.png + .json, duluth-outer.png + .json) and the photo sidecars (the Web Mercator boxes)
-//   out:    public/terrain/duluth-trees.bin (8-byte tree records, layout version 2) + duluth-trees.json (layout, counts, parameters, input hashes)
-//   effect: reduces (a few tens of thousands of simulated trees from millions of lidar points and photo pixels; position jitter, height, type and
+//   out:    public/terrain/duluth-trees.bin (8-byte tree records, layout version 3: type and patch scale share one byte) + duluth-trees.json (layout, counts, parameters, input hashes)
+//   effect: reduces (about a hundred thousand simulated trees from millions of lidar points and photo pixels; position jitter, height, type and
 //           the keep test come from a seeded random stream, one stream per block, so the same inputs give the same bytes)
 // @pocTriage: not a throwaway. This is the committed, deterministic tree-cover bake, wired as `npm run build:trees` in package.json; nothing further to promote.
 //
 // Simulated tree cover in the manner of the far-field "context trees" of the maintainer's spiritmountain project
 // (scripts/ingest/context-trees.ts), adapted to a much larger area. The lidar canopy rasters say how dense the forest is and how tall;
-// this places at most one tree per block, on a lattice of blocks of 2 x 2 elevation cells:
+// this places at most one tree per block, on a lattice of blocks of 2 x 2 inner elevation cells (about 104 m on the ground):
 //
-//   inner map:  blocks of 2 x 2 inner cells (about 104 m on the ground), tree with probability `cover` (the block's mean lidar cover)
-//   outer disc: blocks of 2 x 2 outer cells (about 420 m), outside the inner rectangle and no farther than 0.88 R from the centre
-//               (nothing is placed in the fading rim), tree with probability `cover x 0.9^k`, where k counts 5 km rings outward
-//               from the inner rectangle's edge
+//   inner map:  blocks of 2 x 2 inner cells, tree with probability `cover` (the block's mean lidar cover)
+//   outer disc: the same 104 m blocks, laid on the same lattice over the land outside the inner rectangle and no farther than 0.88 R
+//               from the centre (nothing is placed in the fading rim). Each tree there stands for a PATCH that grows with distance:
+//               at the rectangle's edge it is one block, and it widens smoothly (a smoothstep, so there is no kink at the edge) to
+//               4 blocks (about 420 m) at 10 km outside the edge and stays at 4 beyond. A bigger patch means fewer trees, so a tree is kept with probability
+//               `cover x 0.9^k / g^2`, where k counts 5 km rings outward from the edge and g is the patch width in blocks. The canopy
+//               share of the ground stays the same while trees per square km fall as the patch grows, and no line shows at the edge.
+//               The page draws each tree g times as wide as an inner tree. The patch size is stored with each tree (5 bits).
 //
-// LIDAR PATH. A block whose cells have a lidar answer (at least half of them) takes cover = the mean cover of the cells that answer.
-// Under 0.08 it gets no tree; otherwise it gets one with probability cover (x the ring share outside). The tree's height is the block's
-// mean canopy height (cover-weighted), clamped 4 to 35 m, with 10% jitter. FALLBACK PATH. A block with no lidar answer uses the old
-// photo rule: forest when its mean photo greenness (g - max(r, b)) / 255 reaches GREEN_MIN, kept with probability 0.85 (x 0.9^k outside),
-// height 8 to 22 m from the greenness. Either way the block must have its centre more than 1 m above the water level and its photo
-// pixels not black no-data. A tree is jittered within its block, takes a type (0 to 2 broadleaf, 3 and 4 conifer, 70% broadleaf) and the
-// block's mean photo colour x 0.85 as its tint (stored as RGB565). A tree whose jittered position falls on water is dropped.
+// LIDAR PATH. A block whose cells have a lidar answer (at least half of them) takes cover = the mean cover of the cells that answer
+// (outside the inner rectangle: the one outer canopy cell that holds the block's centre, about 210 m wide). Under 0.08 it gets no tree;
+// otherwise it gets one with probability cover (x the ring share, / g^2 outside). The tree's height is the block's mean canopy height
+// (cover-weighted), clamped 4 to 35 m, with 10% jitter. FALLBACK PATH. A block with no lidar answer uses the old photo rule: forest when
+// its mean photo greenness (g - max(r, b)) / 255 reaches GREEN_MIN, kept with probability 0.85 (x 0.9^k, / g^2 outside), height 8 to 22 m
+// from the greenness. Either way the block must have its centre more than 1 m above the water level and its photo pixels not black
+// no-data. A tree is jittered within its own 104 m block, takes a type (0 to 2 broadleaf, 3 and 4 conifer, 70% broadleaf) and the mean
+// photo colour x 0.85 as its tint (stored as RGB565): the mean over the block inside the inner map, over the whole patch outside it (a square of
+// side g blocks around the block's centre). A tree whose jittered position falls on water is dropped.
 //
 // Ground elevation is not stored: the page samples it from the elevation grids it already has.
 //
@@ -40,9 +46,10 @@
 //
 //   node scripts/build-trees.mjs                                   # bake from the committed inputs
 //   node scripts/build-trees.mjs --fetch --date YYYY-MM-DD [--update]   # (re)download the two photo PNGs first
-//   options: --green-min 0.065  --cover-min 0.08  --block-cells 2  --outer-block-cells 2   (recorded in duluth-trees.json)
+//   options: --green-min 0.065  --cover-min 0.08  --block-cells 2   (recorded in duluth-trees.json)
 //
-// LIMITS. At most MAX_TREES trees and MAX_BIN_BYTES for the .bin; over either, the script refuses to write: raise --cover-min or --outer-block-cells.
+// LIMITS. At most MAX_TREES trees and MAX_BIN_BYTES for the .bin; over either, the script refuses to write: raise --cover-min,
+// or shorten PATCH_BLEND_KM (not below 6 km) only after reporting it.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,7 +70,10 @@ import {
   isForest,
   keepProbability,
   packTrees,
+  patchScale,
+  qToScale,
   ringIndex,
+  scaleToQ,
   treeForBlock,
   worldFrame,
 } from './lib/trees.mjs';
@@ -79,9 +89,12 @@ const INNER_RAW_WIDTH = 438;
 const OUTER_RAW_SIDE = 438;
 const MAX_RAW_BYTES = 1_200_000;
 
-/** The block sides, in elevation cells of their own grid (inner cells on the inner map, outer cells on the outer disc). */
+/** The block side, in inner elevation cells. The outer disc uses the same block, laid on the same lattice. */
 const INNER_BLOCK_CELLS = 2;
-const OUTER_BLOCK_CELLS = 2;
+/** Outside the inner rectangle each tree stands for a patch that widens (smoothstep) from 1 block at the edge to this many blocks ... */
+const PATCH_MAX_SCALE = 4;
+/** ... at this distance from the edge, km, and beyond it. */
+const PATCH_BLEND_KM = 10;
 /** Nothing is placed farther than this share of the disc radius: the rim fades out between 0.9 R and R. */
 const DISC_LIMIT = 0.88;
 /** Width of one thinning ring outward from the inner rectangle's edge, km. */
@@ -91,8 +104,8 @@ const WATER_MARGIN_M = 1;
 /** A block whose photo pixels are more than this share black no-data is skipped. */
 const MAX_NODATA_SHARE = 0.5;
 
-const MAX_TREES = 110_000;
-const MAX_BIN_BYTES = 900_000;
+const MAX_TREES = 140_000;
+const MAX_BIN_BYTES = 1_120_000;
 const TREES_SEED = DEFAULT_PARAMS.seed;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -125,7 +138,6 @@ function parseArgs(argv) {
     greenMin: number('--green-min', DEFAULT_PARAMS.greenMin, (v) => v > 0 && v < 1),
     coverMin: number('--cover-min', DEFAULT_PARAMS.coverMin, (v) => v >= 0 && v < 1),
     innerBlockCells: number('--block-cells', INNER_BLOCK_CELLS, (v) => Number.isInteger(v) && v >= 1 && v <= 16),
-    outerBlockCells: number('--outer-block-cells', OUTER_BLOCK_CELLS, (v) => Number.isInteger(v) && v >= 1 && v <= 16),
   };
 }
 
@@ -336,24 +348,30 @@ async function main(args) {
   const waterLimit = waterLevelM + WATER_MARGIN_M;
 
   /**
-   * One lattice of blocks over one area. `blocks` are { bx, by, cx, cz }: the block's column and row on its lattice (cells of
-   * `cells` x `cells` of the grid `canopy` is cut for) and its centre in world km.
+   * One lattice of blocks over one area. `blocks` are { index, cx, cz }: the block's stable index (its seed) and its centre in
+   * world km. `blockKm` is the block side (the tree is jittered within it); `patchOf(block)` is the patch width in blocks (1 on the
+   * inner map), `cellsOf(block)` the canopy cells that decide the block (null when the block is off the canopy grid). The photo mean
+   * is taken over the patch: a square of side `patchOf x blockKm` around the block centre.
    */
-  function placeArea({ label, blockKm, seed, blocks, cells, canopy, photo, ground, keepFor, ringScaleFor }) {
-    const stats = { blocks: 0, offImage: 0, water: 0, noData: 0, land: 0, lidarBlocks: 0, fallbackBlocks: 0, forest: 0, kept: 0, lidarTrees: 0, fallbackTrees: 0, shoreDropped: 0, coverSum: 0 };
+  function placeArea({ label, blockKm, seed, blocks, cellsOf, patchOf, photo, ground, keepFor, ringScaleFor }) {
+    const stats = { blocks: 0, offImage: 0, water: 0, noData: 0, land: 0, lidarBlocks: 0, fallbackBlocks: 0, forest: 0, kept: 0, lidarTrees: 0, fallbackTrees: 0, shoreDropped: 0, coverSum: 0, patchSum: 0 };
     const trees = [];
-    for (const { bx, by, cx, cz } of blocks) {
+    for (const block of blocks) {
+      const { index, cx, cz } = block;
       stats.blocks++;
       if (ground(cx, cz) <= waterLimit) {
         stats.water++;
         continue;
       }
-      const a = wf.worldToPx(cx - blockKm / 2, cz - blockKm / 2);
-      const b = wf.worldToPx(cx + blockKm / 2, cz + blockKm / 2);
+      const g = patchOf(block);
+      const footprintKm = g * blockKm;
+      const a = wf.worldToPx(cx - footprintKm / 2, cz - footprintKm / 2);
+      const b = wf.worldToPx(cx + footprintKm / 2, cz + footprintKm / 2);
       const sx = photo.img.width / photo.w;
       const sy = photo.img.height / photo.h;
       const mean = blockMean(photo.img, (a.x - photo.x0) * sx, (a.y - photo.y0) * sy, (b.x - photo.x0) * sx, (b.y - photo.y0) * sy);
-      if (mean === null) {
+      const cellList = cellsOf(block);
+      if (mean === null || cellList === null) {
         stats.offImage++;
         continue;
       }
@@ -362,8 +380,6 @@ async function main(args) {
         continue;
       }
       stats.land++;
-      const cellList = [];
-      for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) cellList.push(canopy.cell(bx * cells + i, by * cells + j));
       const summary = blockCanopy(cellList);
       if (summary.hasAnswer) {
         stats.lidarBlocks++;
@@ -373,31 +389,33 @@ async function main(args) {
         stats.fallbackBlocks++;
         if (isForest(mean.greenness, params.greenMin)) stats.forest++;
       }
-      const blockIndex = by * 4096 + bx;
-      const tree = treeForBlock({ blockIndex, seed, cx, cz, blockKm, mean, keepP: keepFor(cx, cz), params, canopy: summary, ringScale: ringScaleFor(cx, cz) });
+      const tree = treeForBlock({ blockIndex: index, seed, cx, cz, blockKm, mean, keepP: keepFor(cx, cz), params, canopy: summary, ringScale: ringScaleFor(cx, cz), patchScale: g });
       if (!tree) continue;
       if (ground(tree.x, tree.z) <= waterLimit) {
         stats.shoreDropped++;
         continue;
       }
       const p = wf.worldToPx(tree.x, tree.z);
+      const scaleQ = scaleToQ(g, PATCH_MAX_SCALE);
       trees.push({
         fx: (p.x - outerPx.x0) / outerPx.w,
         fy: (p.y - outerPx.y0) / outerPx.h,
         heightM: tree.heightM,
         type: tree.type,
+        scaleQ,
         r: tree.r,
         g: tree.g,
         b: tree.b,
       });
       stats.kept++;
+      stats.patchSum += qToScale(scaleQ, PATCH_MAX_SCALE);
       if (tree.source === 'lidar') stats.lidarTrees++;
       else stats.fallbackTrees++;
     }
     console.log(
       `${label}: ${stats.blocks} blocks, ${stats.water} water, ${stats.noData + stats.offImage} no photo data, ${stats.land} land (${stats.lidarBlocks} lidar, ${stats.fallbackBlocks} fallback to the photo), ` +
         `${stats.forest} forest (${((100 * stats.forest) / Math.max(1, stats.land)).toFixed(1)}% of land), mean lidar cover ${((100 * stats.coverSum) / Math.max(1, stats.lidarBlocks)).toFixed(1)}%, ` +
-        `${stats.kept} trees (${stats.lidarTrees} lidar, ${stats.fallbackTrees} fallback; ${stats.shoreDropped} dropped at the shore)`,
+        `${stats.kept} trees (${stats.lidarTrees} lidar, ${stats.fallbackTrees} fallback; ${stats.shoreDropped} dropped at the shore), mean patch scale ${(stats.patchSum / Math.max(1, stats.kept)).toFixed(2)}`,
     );
     return { trees, stats };
   }
@@ -408,7 +426,7 @@ async function main(args) {
   const innerBlocks = [];
   for (let by = 0; by < Math.floor(inner.height / nIn); by++) {
     for (let bx = 0; bx < Math.floor(inner.width / nIn); bx++) {
-      innerBlocks.push({ bx, by, cx: (bx * nIn + nIn / 2 - inner.width / 2) * wf.kmPerPx, cz: (by * nIn + nIn / 2 - inner.height / 2) * wf.kmPerPx });
+      innerBlocks.push({ index: by * 4096 + bx, bx, by, cx: (bx * nIn + nIn / 2 - inner.width / 2) * wf.kmPerPx, cz: (by * nIn + nIn / 2 - inner.height / 2) * wf.kmPerPx });
     }
   }
   const innerPlaced = placeArea({
@@ -416,34 +434,54 @@ async function main(args) {
     blockKm: innerKm,
     seed: TREES_SEED,
     blocks: innerBlocks,
-    cells: nIn,
-    canopy: innerCanopy,
+    cellsOf: ({ bx, by }) => {
+      const list = [];
+      for (let j = 0; j < nIn; j++) for (let i = 0; i < nIn; i++) list.push(innerCanopy.cell(bx * nIn + i, by * nIn + j));
+      return list;
+    },
+    patchOf: () => 1,
     photo: innerPx,
     ground: innerGround,
     keepFor: () => BASE_DENSITY,
     ringScaleFor: () => 1,
   });
 
-  // Outer lattice: blocks of n x n outer cells whose centre is outside the inner rectangle and within DISC_LIMIT of the radius.
-  const nOut = args.outerBlockCells;
-  const outerKm = nOut * zoomScale * wf.kmPerPx;
+  // Outer lattice: blocks of the INNER block size, laid in world km on the inner lattice (block edges at the inner map's edges), over the
+  // box that holds the placement disc. A block counts when its centre is outside the inner rectangle and within DISC_LIMIT of the radius.
+  // Its index is row-major over that box, so it does not move when the inner map or the canopy grids do.
+  const discKm = DISC_LIMIT * radiusKm;
+  const bx0 = Math.floor((-discKm + hx) / innerKm);
+  const bx1 = Math.ceil((discKm + hx) / innerKm);
+  const by0 = Math.floor((-discKm + hz) / innerKm);
+  const by1 = Math.ceil((discKm + hz) / innerKm);
+  const lattice = { columns: bx1 - bx0, rows: by1 - by0 };
+  /** Distance of a point outside the inner rectangle from its edge, km (0 inside). */
+  const edgeDistance = (x, z) => Math.hypot(Math.max(Math.abs(x) - hx, 0), Math.max(Math.abs(z) - hz, 0));
+  const patch = { maxScale: PATCH_MAX_SCALE, blendKm: PATCH_BLEND_KM };
   const outerBlocks = [];
-  for (let by = 0; by < Math.floor(outer.height / nOut); by++) {
-    for (let bx = 0; bx < Math.floor(outer.width / nOut); bx++) {
-      const p = wf.pxToWorld((outer.originPx.x + bx * nOut + nOut / 2) * zoomScale, (outer.originPx.y + by * nOut + nOut / 2) * zoomScale);
-      if (Math.hypot(p.x, p.z) > DISC_LIMIT * radiusKm || insideInner(p.x, p.z)) continue;
-      outerBlocks.push({ bx, by, cx: p.x, cz: p.z });
+  for (let by = by0; by < by1; by++) {
+    for (let bx = bx0; bx < bx1; bx++) {
+      const cx = -hx + (bx + 0.5) * innerKm;
+      const cz = -hz + (by + 0.5) * innerKm;
+      if (Math.hypot(cx, cz) > discKm || insideInner(cx, cz)) continue;
+      outerBlocks.push({ index: (by - by0) * lattice.columns + (bx - bx0), cx, cz });
     }
   }
-  const ringOf = (cx, cz) => ringIndex(Math.hypot(Math.max(Math.abs(cx) - hx, 0), Math.max(Math.abs(cz) - hz, 0)), RING_KM);
+  const ringOf = (cx, cz) => ringIndex(edgeDistance(cx, cz), RING_KM);
   const outerPlaced = placeArea({
     label: 'outer',
-    blockKm: outerKm,
+    blockKm: innerKm,
     // A separate stream from the inner lattice, so the two never share a block seed.
     seed: TREES_SEED + 1,
     blocks: outerBlocks,
-    cells: nOut,
-    canopy: outerCanopy,
+    // The outer canopy cell that holds the block centre (about 210 m wide, so one cell serves about four blocks).
+    cellsOf: ({ cx, cz }) => {
+      const p = wf.worldToPx(cx, cz);
+      const i = Math.floor(p.x / zoomScale - outer.originPx.x);
+      const j = Math.floor(p.y / zoomScale - outer.originPx.y);
+      return i < 0 || j < 0 || i >= outerCanopy.width || j >= outerCanopy.height ? null : [outerCanopy.cell(i, j)];
+    },
+    patchOf: ({ cx, cz }) => patchScale(edgeDistance(cx, cz), patch),
     photo: outerPx,
     ground: (x, z) => (insideInner(x, z) ? innerGround(x, z) : outerGround(x, z)),
     keepFor: (cx, cz) => keepProbability(ringOf(cx, cz), BASE_DENSITY, RING_DECAY),
@@ -453,8 +491,8 @@ async function main(args) {
   // ---- output ------------------------------------------------------------------------------------------
   const trees = [...innerPlaced.trees, ...outerPlaced.trees];
   const bin = Buffer.from(packTrees(trees));
-  if (trees.length > MAX_TREES) throw new Error(`${trees.length} trees is over the cap of ${MAX_TREES}. Raise --cover-min or --outer-block-cells.`);
-  if (bin.length > MAX_BIN_BYTES) throw new Error(`the .bin is ${bin.length} bytes, over the cap of ${MAX_BIN_BYTES}. Raise --cover-min or --outer-block-cells.`);
+  if (trees.length > MAX_TREES) throw new Error(`${trees.length} trees is over the cap of ${MAX_TREES}. Raise --cover-min, or (after reporting it) shorten PATCH_BLEND_KM, not below 6 km.`);
+  if (bin.length > MAX_BIN_BYTES) throw new Error(`the .bin is ${bin.length} bytes, over the cap of ${MAX_BIN_BYTES}. Raise --cover-min, or (after reporting it) shorten PATCH_BLEND_KM, not below 6 km.`);
   const byType = new Array(TREE_TYPE_COUNT).fill(0);
   for (const t of trees) byType[t.type]++;
 
@@ -513,13 +551,13 @@ async function main(args) {
         { name: 'x', type: 'u16', note: 'across the box, 0 = west edge, 65535 = east edge' },
         { name: 'y', type: 'u16', note: 'down the box, 0 = north edge, 65535 = south edge' },
         { name: 'heightM', type: 'u8', note: 'tree height in metres' },
-        { name: 'type', type: 'u8', note: '0 to 2 broadleaf, 3 and 4 conifer' },
+        { name: 'typeScale', type: 'u8', note: 'low 3 bits: type, 0 to 2 broadleaf, 3 and 4 conifer; high 5 bits: scaleQ 0 to 31, the patch is 1 + scaleQ / 31 x (maxScale - 1) blocks wide (0 for every inner tree)' },
         { name: 'rgb565', type: 'u16', note: 'sRGB tint, red in the high 5 bits, green 6, blue in the low 5; widen by bit replication' },
       ],
       order: 'inner-map trees first, then outer-disc trees; each in lattice order, north to south then west to east',
     },
     counts: { total: trees.length, inner: innerPlaced.trees.length, outer: outerPlaced.trees.length, byType },
-    blocks: { innerM: round2(innerKm * 1000), outerM: round2(outerKm * 1000), innerCells: nIn, outerCells: nOut },
+    blocks: { baseM: round2(innerKm * 1000), maxScale: PATCH_MAX_SCALE, blendKm: PATCH_BLEND_KM },
     box: {
       bboxSR: 3857,
       bbox: outerBox.bbox,
@@ -530,6 +568,7 @@ async function main(args) {
     params: {
       seed: TREES_SEED,
       outerSeed: TREES_SEED + 1,
+      innerBlockCells: nIn,
       greenMin: params.greenMin,
       greenFull: params.greenFull,
       coverMin: params.coverMin,
@@ -539,6 +578,8 @@ async function main(args) {
       outerKeepBase: BASE_DENSITY,
       outerKeepDecayPerRing: RING_DECAY,
       ringKm: RING_KM,
+      outerLattice: { columns: lattice.columns, rows: lattice.rows, note: 'blocks of the inner size on the inner lattice, row-major over the box that holds the placement disc; the index is the block seed' },
+      outerMeanPatchScale: round2(os.patchSum / Math.max(1, os.kept)),
       discLimitOfRadius: DISC_LIMIT,
       discRadiusKm: Math.round(radiusKm * 1000) / 1000,
       waterLevelM,

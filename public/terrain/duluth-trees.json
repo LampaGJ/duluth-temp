@@ -1,6 +1,6 @@
 {
   "format": "duluth-trees",
-  "version": 2,
+  "version": 3,
   "record": {
     "bytes": 8,
     "littleEndian": true,
@@ -21,9 +21,9 @@
         "note": "tree height in metres"
       },
       {
-        "name": "type",
+        "name": "typeScale",
         "type": "u8",
-        "note": "0 to 2 broadleaf, 3 and 4 conifer"
+        "note": "low 3 bits: type, 0 to 2 broadleaf, 3 and 4 conifer; high 5 bits: scaleQ 0 to 31, the patch is 1 + scaleQ / 31 x (maxScale - 1) blocks wide (0 for every inner tree)"
       },
       {
         "name": "rgb565",
@@ -34,22 +34,21 @@
     "order": "inner-map trees first, then outer-disc trees; each in lattice order, north to south then west to east"
   },
   "counts": {
-    "total": 91819,
+    "total": 110421,
     "inner": 70615,
-    "outer": 21204,
+    "outer": 39806,
     "byType": [
-      21479,
-      21457,
-      21443,
-      13642,
-      13798
+      25780,
+      25890,
+      25779,
+      16450,
+      16522
     ]
   },
   "blocks": {
-    "innerM": 104.7,
-    "outerM": 418.79,
-    "innerCells": 2,
-    "outerCells": 2
+    "baseM": 104.7,
+    "maxScale": 4,
+    "blendKm": 10
   },
   "box": {
     "bboxSR": 3857,
@@ -82,6 +81,7 @@
   "params": {
     "seed": 12,
     "outerSeed": 13,
+    "innerBlockCells": 2,
     "greenMin": 0.065,
     "greenFull": 0.11,
     "coverMin": 0.08,
@@ -91,6 +91,12 @@
     "outerKeepBase": 0.85,
     "outerKeepDecayPerRing": 0.9,
     "ringKm": 5,
+    "outerLattice": {
+      "columns": 1156,
+      "rows": 1156,
+      "note": "blocks of the inner size on the inner lattice, row-major over the box that holds the placement disc; the index is the block seed"
+    },
+    "outerMeanPatchScale": 2.62,
     "discLimitOfRadius": 0.88,
     "discRadiusKm": 68.708,
     "waterLevelM": 183.5,
@@ -107,32 +113,32 @@
     "innerLandBlocks": 129054,
     "innerForestBlocks": 119483,
     "innerForestShare": 0.9258,
-    "outerLandBlocks": 48810,
-    "outerForestBlocks": 47450,
-    "outerForestShare": 0.9721,
-    "forestShare": 0.9385
+    "outerLandBlocks": 782963,
+    "outerForestBlocks": 735263,
+    "outerForestShare": 0.9391,
+    "forestShare": 0.9372
   },
   "lidar": {
     "innerLidarBlocks": 129012,
     "innerFallbackBlocks": 42,
-    "outerLidarBlocks": 48801,
-    "outerFallbackBlocks": 9,
-    "lidarBlocks": 177813,
-    "fallbackBlocks": 51,
-    "meanBlockCover": 0.5661,
+    "outerLidarBlocks": 782375,
+    "outerFallbackBlocks": 588,
+    "lidarBlocks": 911387,
+    "fallbackBlocks": 630,
+    "meanBlockCover": 0.6036,
     "innerMeanBlockCover": 0.5485,
-    "outerMeanBlockCover": 0.6129,
-    "lidarTrees": 91818,
+    "outerMeanBlockCover": 0.6127,
+    "lidarTrees": 110420,
     "fallbackTrees": 1
   },
   "limits": {
-    "maxTrees": 110000,
-    "maxBinBytes": 900000
+    "maxTrees": 140000,
+    "maxBinBytes": 1120000
   },
   "bin": {
     "file": "duluth-trees.bin",
-    "bytes": 734552,
-    "sha256": "8885eb9e1fd51878824d58038c35d5e830b786ee00d0ade5c39dd0f7808b2181"
+    "bytes": 883368,
+    "sha256": "34c59bfa713c951aa04bdeac3e499e593564dd3d84c42e4f4f691df64cc631cf"
   },
   "inputs": [
     {
@@ -200,13 +206,13 @@
   "code": [
     {
       "path": "scripts/build-trees.mjs",
-      "bytes": 30398,
-      "sha256": "d5cc8688f4be5a6f03b0c4f23351556b7f8dccb51ff0441387808573c4326455"
+      "bytes": 33764,
+      "sha256": "f3594fc7b7a43d359f4058daf9c7719a703d77d35bf071f0b919f22e6d83fed2"
     },
     {
       "path": "scripts/lib/trees.mjs",
-      "bytes": 11428,
-      "sha256": "e78833adb9b5db129ba54e365853a9ac57a5abdaeefb082ac0ad2ed74952ee97"
+      "bytes": 13790,
+      "sha256": "ada35b76584c0c342ffd45dcd5138b23ea915112ef46a456803dcb332967e336"
     },
     {
       "path": "scripts/lib/canopy.mjs",

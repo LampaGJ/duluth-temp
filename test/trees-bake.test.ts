@@ -5,6 +5,7 @@ import { terrariumMetres } from '../scripts/lib/terrarium.mjs';
 import {
   DEFAULT_PARAMS,
   TREE_RECORD_BYTES,
+  TREES_LAYOUT_VERSION,
   blockMean,
   blockSeed,
   bilinearHeight,
@@ -14,7 +15,10 @@ import {
   mulberry32,
   packRgb565,
   packTrees,
+  patchScale,
+  qToScale,
   ringIndex,
+  scaleToQ,
   treeForBlock,
   unpackRgb565,
   worldFrame,
@@ -53,6 +57,66 @@ describe('keepProbability and ringIndex', () => {
     expect(ringIndex(12.4)).toBe(2);
     expect(ringIndex(-3)).toBe(0);
     expect(ringIndex(7, 2)).toBe(3);
+  });
+});
+
+describe('patchScale', () => {
+  const opts = { maxScale: 4, blendKm: 10 };
+
+  it('is 1 at the rectangle edge, the maximum at and beyond the blend distance, and halfway at half of it', () => {
+    expect(patchScale(0, opts)).toBe(1);
+    expect(patchScale(10, opts)).toBe(4);
+    expect(patchScale(25, opts)).toBe(4);
+    expect(patchScale(5, opts)).toBeCloseTo(2.5, 12);
+    expect(patchScale(2, { maxScale: 3, blendKm: 4 })).toBeCloseTo(2, 12);
+  });
+
+  it('is a smoothstep: it leaves the edge with no slope, so the first kilometre keeps almost its inner density', () => {
+    // smoothstep(t) = t^2 (3 - 2t), t = d / blendKm
+    expect(patchScale(1, opts)).toBeCloseTo(1 + 3 * (0.1 * 0.1 * (3 - 0.2)), 12);
+    expect(patchScale(1, opts)).toBeLessThan(1.1);
+    expect(patchScale(0.01, opts) - 1).toBeLessThan(0.001 * 3);
+    expect(patchScale(9, opts)).toBeCloseTo(4 - 3 * (0.1 * 0.1 * (3 - 0.2)), 12);
+  });
+
+  it('is 1 for a distance below zero, and never falls as the distance grows', () => {
+    expect(patchScale(-3, opts)).toBe(1);
+    let falls = 0;
+    let outOfRange = 0;
+    let last = patchScale(0, opts);
+    for (let k = 1; k <= 400; k++) {
+      const g = patchScale(k * 0.05, opts);
+      if (!(g >= last)) falls++;
+      if (!(g >= 1 && g <= 4)) outOfRange++;
+      last = g;
+    }
+    expect({ falls, outOfRange }).toEqual({ falls: 0, outOfRange: 0 });
+  });
+
+  it('refuses a maximum under 1 or a blend distance that is not positive', () => {
+    expect(() => patchScale(1, { maxScale: 0.5, blendKm: 10 })).toThrow();
+    expect(() => patchScale(1, { maxScale: 4, blendKm: 0 })).toThrow();
+    expect(() => patchScale(Number.NaN, opts)).toThrow();
+  });
+});
+
+describe('scaleToQ and qToScale', () => {
+  it('map 1 to 0 and the maximum to 31, rounding to the nearest step', () => {
+    expect(scaleToQ(1, 4)).toBe(0);
+    expect(scaleToQ(4, 4)).toBe(31);
+    expect(scaleToQ(2.5, 4)).toBe(Math.round(0.5 * 31));
+    expect(scaleToQ(1 + 3 / 31 / 2 - 1e-9, 4)).toBe(0);
+    expect(scaleToQ(1 + 3 / 31 / 2 + 1e-9, 4)).toBe(1);
+    expect(scaleToQ(9, 4)).toBe(31);
+  });
+
+  it('the stored scale is 1 + q / 31 x (maxScale - 1), and every step survives the round trip', () => {
+    expect(qToScale(0, 4)).toBe(1);
+    expect(qToScale(31, 4)).toBe(4);
+    expect(qToScale(15, 4)).toBeCloseTo(1 + (15 / 31) * 3, 12);
+    let bad = 0;
+    for (let q = 0; q <= 31; q++) if (scaleToQ(qToScale(q, 4), 4) !== q) bad++;
+    expect(bad).toBe(0);
   });
 });
 
@@ -223,6 +287,42 @@ describe('record pack and unpack', () => {
   });
 });
 
+describe('record layout version 3: type and scaleQ share byte 5', () => {
+  const tree = (type: number, scaleQ?: number) => ({ fx: 0.25, fy: 0.75, heightM: 12, type, r: 51, g: 76, b: 42, ...(scaleQ === undefined ? {} : { scaleQ }) });
+
+  it('is layout version 3 with 8-byte records', () => {
+    expect(TREES_LAYOUT_VERSION).toBe(3);
+    expect(TREE_RECORD_BYTES).toBe(8);
+  });
+
+  it('puts the type in the low 3 bits and scaleQ in the high 5 bits, and the page decoder reads both back (5 types x scaleQ 0, 1, 15, 31)', () => {
+    let wrongByte = 0;
+    let wrongType = 0;
+    let wrongQ = 0;
+    let cases = 0;
+    for (let type = 0; type < 5; type++) {
+      for (const q of [0, 1, 15, 31]) {
+        const bytes = packTrees([tree(type, q)]);
+        cases++;
+        if (bytes[5] !== (type | (q << 3))) wrongByte++;
+        const out = decodeTrees(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, 1);
+        if (out.type[0] !== type) wrongType++;
+        if (out.scaleQ[0] !== q) wrongQ++;
+      }
+    }
+    expect({ cases, wrongByte, wrongType, wrongQ }).toEqual({ cases: 20, wrongByte: 0, wrongType: 0, wrongQ: 0 });
+  });
+
+  it('a tree without a scaleQ is an inner tree: scaleQ 0, byte 5 is the plain type', () => {
+    expect(packTrees([tree(3)])[5]).toBe(3);
+  });
+
+  it('refuses a type of 5 or more and a scaleQ that is not an integer 0 to 31', () => {
+    for (const type of [5, 6, 7, 8, -1, 1.5]) expect(() => packTrees([tree(type, 0)])).toThrow();
+    for (const q of [32, -1, 0.5, Number.NaN]) expect(() => packTrees([tree(0, q)])).toThrow();
+  });
+});
+
 describe('treeForBlock from lidar canopy', () => {
   const mean = { r: 60, g: 90, b: 50, greenness: 30 / 255 };
   const grey = { r: 90, g: 90, b: 90, greenness: 0 };
@@ -245,6 +345,30 @@ describe('treeForBlock from lidar canopy', () => {
     const f = share({ canopy: lidar(1), ringScale: 0.9 ** 3 });
     expect(f).toBeGreaterThan(0.9 ** 3 - 0.03);
     expect(f).toBeLessThan(0.9 ** 3 + 0.03);
+  });
+
+  it('a patch of scale g divides the keep probability by g squared, on the lidar path and on the photo path', () => {
+    for (const g of [1, 2, 4]) {
+      const lidarShare = share({ canopy: lidar(1), patchScale: g });
+      expect(lidarShare).toBeGreaterThan(1 / (g * g) - 0.03);
+      expect(lidarShare).toBeLessThan(1 / (g * g) + 0.03);
+      const photoShare = share({ keepP: 1, patchScale: g });
+      expect(photoShare).toBeGreaterThan(1 / (g * g) - 0.03);
+      expect(photoShare).toBeLessThan(1 / (g * g) + 0.03);
+    }
+    // cover x ring share / g^2
+    const both = share({ canopy: lidar(0.8), ringScale: 0.9, patchScale: 2 });
+    expect(both).toBeGreaterThan((0.8 * 0.9) / 4 - 0.025);
+    expect(both).toBeLessThan((0.8 * 0.9) / 4 + 0.025);
+  });
+
+  it('without a patch scale the rule is unchanged (scale 1), and the draws stay the same at any scale', () => {
+    expect(share({ canopy: lidar(0.5) })).toBe(share({ canopy: lidar(0.5), patchScale: 1 }));
+    const a = treeForBlock({ ...base, canopy: lidar(1) } as never);
+    const b = treeForBlock({ ...base, canopy: lidar(1), patchScale: 1.0000001 } as never);
+    expect(b?.type).toBe(a?.type);
+    expect(b?.x).toBe(a?.x);
+    expect(b?.heightM).toBe(a?.heightM);
   });
 
   it('places no tree where the cover is under 0.08, however green the photo is', () => {

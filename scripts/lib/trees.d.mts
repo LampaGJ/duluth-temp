@@ -1,7 +1,8 @@
 /** Types for scripts/lib/trees.mjs, so the unit tests and the bake script can import it. */
 
 export const TREE_RECORD_BYTES: 8;
-export const TREES_LAYOUT_VERSION: 2;
+export const TREES_LAYOUT_VERSION: 3;
+export const SCALE_Q_MAX: 31;
 export const TREE_TYPE_COUNT: 5;
 export const BASE_DENSITY: number;
 export const RING_DECAY: number;
@@ -28,6 +29,9 @@ export function blockSeed(blockIndex: number, seed: number): number;
 export function greenness(r: number, g: number, b: number): number;
 export function isForest(blockGreenness: number, threshold: number): boolean;
 export function ringIndex(distanceKm: number, ringKm?: number): number;
+export function patchScale(distanceKm: number, opts: { maxScale: number; blendKm: number }): number;
+export function scaleToQ(scale: number, maxScale: number): number;
+export function qToScale(q: number, maxScale: number): number;
 export function keepProbability(ring: number, base?: number, decay?: number): number;
 
 export interface RgbaImage {
@@ -68,6 +72,8 @@ export function treeForBlock(args: {
   canopy?: { hasAnswer: boolean; cover: number; heightM: number };
   /** Share of the lidar cover kept in this block's ring (1 on the inner map, 0.9 per 5 km ring outside it). Default 1. */
   ringScale?: number;
+  /** How many blocks wide the patch is that the tree stands for (1 on the inner map). Both keep probabilities are divided by its square. Default 1. */
+  patchScale?: number;
 }): PlacedTree | null;
 
 export interface PackableTree {
@@ -78,6 +84,8 @@ export interface PackableTree {
   r: number;
   g: number;
   b: number;
+  /** Stored patch scale, 0..31 (see `scaleToQ`). Default 0, an inner tree. */
+  scaleQ?: number;
 }
 export function packRgb565(r: number, g: number, b: number): number;
 export function unpackRgb565(v: number): [number, number, number];
