@@ -8,6 +8,9 @@
  * instruction on issue #32): it streams downwind of its pole on the neighborhood's measured wind, with the reference's yaw
  * flutter as a wobble around that heading, droops toward the pole as the wind falls, and its text reads from both sides.
  *
+ * The cloth carries the area's name only (issue #37). The average stands above the pole top as a camera-facing DOM label
+ * (`hoodTemps.ts`), placed each frame by `poleTop`, which repeats the vertex shader's pose so it follows the pole exactly.
+ *
  * Two draw calls for every sign: all cloths in one mesh sharing one atlas canvas, all poles, ball caps, rings and ropes in a
  * second. All motion is in the vertex shaders, from per-flag attributes (anchor, pole clearance, phase, cloth width, wind) and
  * uniforms (time, exaggeration, pixel size), so nothing runs per frame on the CPU but setting the time. A new heading blends
@@ -33,9 +36,12 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector2,
+  Vector3,
   type Camera,
   type WebGLRenderer,
 } from 'three';
+import type { LabelCandidate } from './declutter';
+import { HoodTempLabels } from './hoodTemps';
 import type { TerrainFrame } from '../geo';
 import { windToVector } from '../data/wind';
 import { structureExaggeration } from './structures';
@@ -43,6 +49,8 @@ import { formatTemp, type Unit } from '../ui/format';
 import type { AnimatedLayer } from './animation';
 import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
 import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
+import { MAX_POLE_TIERS, poleTiers } from './poleLayout';
+import { START_ELEVATION_DEG, START_LOOK_BEARING_DEG } from './startView';
 
 // ---- reference constants (homegrown index.html; reference units: the cloth is FABRIC_H tall) ----------------------------
 
@@ -51,16 +59,16 @@ export const FABRIC_H = 1.4;
 /** Cloth segments along its length (index.html:1622). */
 export const FABRIC_SEGS = 20;
 /** Pole radius, 4 sides (index.html:1734). */
-const POLE_R = 0.07;
+export const POLE_R = 0.07;
 /** Ball cap radius (index.html:1780). */
-const CAP_R = 0.22;
+export const CAP_R = 0.22;
 /** Ring torus major and tube radius (index.html:1790). */
 const RING_MAJOR = 0.12;
 const RING_TUBE = 0.025;
 /** Ring rest heights, +- this share of the cloth height (index.html:1796, :1803). */
 const RING_BASE = 0.32;
 /** Pole above the cloth centre: half the cloth plus 0.2 (index.html:1775). */
-const CAP_ABOVE = FABRIC_H * 0.5 + 0.2;
+export const CAP_ABOVE = FABRIC_H * 0.5 + 0.2;
 /** Eyelet inset from the hoist edge, for the rings (index.html:1462). */
 const EYELET_X = 0.12;
 /** Wave amplitude, speed and frequency (index.html:3383-3385). */
@@ -79,16 +87,19 @@ export const CLOTH_MIN_KM = 0.1;
 export const CLOTH_MAX_KM = 0.62;
 /** The pole is at least this many CSS px wide on screen, however small the sign. */
 export const POLE_MIN_PX = 2;
-/** Pole clearance under the cloth's lowest point (its bottom edge or calm belly), km: clears the trees. */
-export const POLE_MIN_KM = 0.12;
-export const POLE_MAX_KM = 0.26;
+/**
+ * Pole clearance under the cloth's lowest point (its bottom edge or calm belly), km: clears the trees. The same for every area
+ * (issue #41): the heights now come from the tier layout, one cloth height apart at any zoom, and a clearance that varied by id
+ * in km would move one pole against its neighbour's by more than a close-up tier step, so the flags could cut again.
+ */
+export const POLE_CLEARANCE_KM = 0.12;
 /**
  * The slack belly of a calm cloth: its lower fly corner sags this much, reference units (a tenth of the cloth height), fading
  * to none at full strength and to none along the top edge, which stays level (issue #33: no slant, level text).
  */
 export const BELLY = 0.1 * FABRIC_H;
 /** Cloth centre above the clearance point, reference units: half the cloth plus the belly, so nothing hangs below it. */
-const CENTER_ABOVE = FABRIC_H * 0.5 + BELLY;
+export const CENTER_ABOVE = FABRIC_H * 0.5 + BELLY;
 /** The reference phases its flags by position along the wind (index.html:3419) in its own units; km scaled to match. */
 const PHASE_PER_KM = 1.0;
 /** Wind strength for a sign without a wind measurement: a light breeze. */
@@ -103,10 +114,8 @@ export const ATLAS_MAX = 2048;
 const ATLAS_PAD = 4;
 /** The page's UI font stack (src/style.css `--font`) at weight 700; the reference's Space Grotesk is not loaded here. */
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
-export const NAME_FONT_PX = 26;
-export const AVG_FONT_PX = 16;
-const CHIP_PX = 10;
-const CHIP_GAP = 5;
+/** The name's font size on the cloth, canvas px: the cloth carries the name alone since issue #37, so it is larger than the 26 px that shared the cloth with the average. */
+export const NAME_FONT_PX = 32;
 /** Reference cloth colours (index.html:1642-1697). */
 const CLOTH = '#c4b8a4';
 const BORDER = '#f0ece4';
@@ -176,10 +185,34 @@ export function clothLayout(nameW: number, avgW: number): ClothLayout {
   return { padL, padR, tail, fw, fh, cw: fw + 12, ch: fh + 8, fx: 2, fy: 4, stripW: 12 };
 }
 
-/** Pole clearance by neighborhood id: the reference's prime scatter `((idx * 3.17) % 11)` (index.html:1770), 11 levels. */
-export function poleClearanceKm(id: number): number {
-  const level = (Math.abs(id) * 3.17) % 11; // 0 <= level < 11
-  return POLE_MIN_KM + (level / 11) * (POLE_MAX_KM - POLE_MIN_KM);
+/** A neighborhood id: a number, or a string for areas whose ids are names or codes. */
+export type SignId = number | string;
+
+/** The number a sign id stands for in the scatter below: a number as itself, a string as its FNV-1a hash folded to 0..99999 (deterministic). */
+export function idSeed(id: SignId): number {
+  if (typeof id === 'number') return id;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h % 100000;
+}
+
+/** Atlas pixels per cloth CSS pixel to try, largest first: the preferred `ATLAS_K`, then smaller, so a long list of long names packs sharper or softer rather than not at all. */
+export const ATLAS_K_STEPS: readonly number[] = [ATLAS_K, 1.25, 1, 0.8];
+
+/** Pack every cloth into one atlas at the largest scale of `ATLAS_K_STEPS` that fits `ATLAS_MAX`; null if even the smallest does not. */
+export function fitSignAtlas(layouts: readonly ClothLayout[]): { packed: NonNullable<ReturnType<typeof packAtlas>>; k: number } | null {
+  for (const k of ATLAS_K_STEPS) {
+    const packed = packAtlas(
+      layouts.map((l) => ({ w: Math.ceil(l.cw * k), h: Math.ceil(l.ch * k) })),
+      ATLAS_MAX,
+      ATLAS_PAD,
+    );
+    if (packed) return { packed, k };
+  }
+  return null;
 }
 
 /** Pole clearance above the tallest nearby building's drawn top, km. */
@@ -188,7 +221,7 @@ export const OBSTACLE_MARGIN_KM = 0.04;
 export const OBSTACLE_RADIUS_KM = 0.15;
 
 /**
- * The pole's clearance under the cloth, km: its id-varied height in the open, or the drawn top of the tallest building near the
+ * The pole's clearance under the cloth, km: the common clearance in the open, or the drawn top of the tallest building near the
  * anchor (`obstacleM` true metres, times the structure exaggeration) plus a margin, whichever is higher. The shader does the same.
  */
 export function poleClearanceFor(baseKm: number, obstacleM: number, structExag: number): number {
@@ -197,13 +230,13 @@ export function poleClearanceFor(baseKm: number, obstacleM: number, structExag: 
 
 /** The tallest building (true metres) within `radiusKm` of each anchor, by id; 0 when none. Anchors and buildings in grid pixels. */
 export function tallestBuildingNear(
-  anchors: readonly { id: number; x: number; y: number }[],
+  anchors: readonly { id: SignId; x: number; y: number }[],
   records: { count: number; x: ArrayLike<number>; y: ArrayLike<number>; heightM: ArrayLike<number> },
   radiusKm: number,
   kmPerPx: number,
-): Map<number, number> {
+): Map<SignId, number> {
   const r2 = (radiusKm / kmPerPx) ** 2;
-  const out = new Map<number, number>();
+  const out = new Map<SignId, number>();
   for (const a of anchors) {
     let top = 0;
     for (let i = 0; i < records.count; i++) {
@@ -217,8 +250,8 @@ export function tallestBuildingNear(
 }
 
 /** A per-id phase offset, radians, so neighbours do not wave in step. */
-export function phaseOffset(id: number): number {
-  const x = Math.sin(id * 12.9898) * 43758.5453;
+export function phaseOffset(id: SignId): number {
+  const x = Math.sin(idSeed(id) * 12.9898) * 43758.5453;
   return (x - Math.floor(x)) * Math.PI * 2;
 }
 
@@ -281,10 +314,35 @@ export function poleRadiusKm(sS: number, distKm: number, pxK: number): number {
  * The cloth centre's height above its pole base, km: the clearance (over trees and nearby buildings) plus half the cloth and
  * the belly, so the cloth's lowest point (its bottom edge, or the belly's fly corner) is never below the clearance and so
  * never below the base. Before issue #33 a drooping cloth reached below its base and the water plane hid that part. The
- * shader does the same, with the hillside stagger on top.
+ * shader does the same, with the tier rise on top.
  */
 export function signCenterAboveKm(clearKm: number, sS: number): number {
   return clearKm + CENTER_ABOVE * sS;
+}
+
+/** What `poleTop` needs of one sign: its anchor (world km), ground height (km before the exaggeration), clearance, tallest nearby building (true metres) and tier rise (reference units). */
+export interface PoleTopInput {
+  x: number;
+  z: number;
+  groundKm: number;
+  clearKm: number;
+  obstacleM: number;
+  rise: number;
+}
+
+/**
+ * The top of a pole's ball cap, world km, for a camera at `cam`: where the area's temperature stands. It repeats the vertex
+ * shader's pose (`signPose`): the pole base at ground x exaggeration, the clearance (over trees and nearby buildings), the
+ * sign scale from the distance to the hoist point, the cloth and cap room and the tier rise at that scale, then the cap's
+ * own radius, which the shader holds to the pole's pixel floor at a distance. `pxK` is the world size of one CSS px at unit distance.
+ */
+export function poleTop(p: PoleTopInput, exag: number, structExag: number, cam: { x: number; y: number; z: number }, pxK: number): { x: number; y: number; z: number; distKm: number; sS: number } {
+  const hoistY = p.groundKm * exag + poleClearanceFor(p.clearKm, p.obstacleM, structExag);
+  const distKm = Math.hypot(cam.x - p.x, cam.y - hoistY, cam.z - p.z);
+  const sS = signScale(distKm, pxK);
+  const capY = hoistY + (CENTER_ABOVE + CAP_ABOVE + p.rise) * sS;
+  const capRadius = CAP_R * Math.max(sS, (0.5 * POLE_MIN_PX * distKm * pxK) / POLE_R);
+  return { x: p.x, y: capY + capRadius, z: p.z, distKm, sS };
 }
 
 /**
@@ -308,20 +366,67 @@ export function poleVertex(base: readonly [number, number, number], tx: number, 
   return [base[0] + tx * k, base[1] + ty * (topY - base[1]), base[2] + tz * k];
 }
 
+/** Air between one tier's lowest cloth point (its calm belly) and the next tier's top edge, reference units. */
+export const TIER_GAP = 0.1 * FABRIC_H;
 /**
- * Extra pole height, reference units (cloth heights times FABRIC_H), for the crowded eastern hillside row seen from the start
- * view: the farther flags rise by different amounts so one name does not hide another. Every other flag: 0.
+ * One tier step, reference units: the cloth height, the belly the calm cloth sags by, and a small gap, so the cloth of a tier
+ * clears the cloth one tier below even in calm air. It is multiplied by the sign scale like every other height of the flag
+ * (`aRise * sS` in the shader), so the separation holds at every zoom.
  */
-const HILLSIDE_STAGGER: Readonly<Record<string, number>> = {
-  'Central Hillside': 0,
-  'East Hillside': 0,
-  Endion: 0.35,
-  'Chester Park-UMD': 0.7,
-  'Congdon Park': 0.35,
-  'Hunters Park': 1.0,
-};
-export function staggerRise(label: string): number {
-  return (HILLSIDE_STAGGER[label] ?? 0) * FABRIC_H;
+export const TIER_STEP = FABRIC_H + BELLY + TIER_GAP;
+
+/** The extra pole height of a tier, reference units; tier 0 stands at the clearance. */
+export function tierRise(tier: number): number {
+  return tier * TIER_STEP;
+}
+
+/**
+ * The size of the start view on a phone (390 x 844), for the layout's screen cost: the cloth stands at its world-size cap there,
+ * measured 24 CSS px tall, so one CSS px is `CLOTH_MAX_KM / 24` km; a temperature takes 40 x 26 CSS px (`tempBox`, hoodTemps.ts). A
+ * desktop start view is closer, so its cloths and temperatures are smaller in km and the layout over-spaces them a little.
+ */
+const START_KM_PER_PX = CLOTH_MAX_KM / 24;
+const START_TEMP_BOX_PX = { w: 40, h: 26 };
+
+/** What the tier layout needs of one area: its anchor (world km), cloth width (reference units) and its pole base height (km as drawn, ground times the exaggeration; default 0). */
+export interface PoleLayoutArea {
+  id: SignId;
+  x: number;
+  z: number;
+  fabricW: number;
+  baseKm?: number;
+}
+
+/**
+ * The extra pole height of every area, reference units, by id, from the computed tier layout (`poleTiers`). Two areas conflict
+ * when their flags can meet: the cloth length at the largest scale the sign reaches (`CLOTH_MAX_KM`, which the start view
+ * reaches) times two, and the wind may turn a flag any way. Among conflicting areas the one nearer to the start camera gets the
+ * lower tier, and the choice of tiers is also costed by the cloths overlapping on screen in the start view (`START_*` in
+ * startView.ts), the view that matters most. Deterministic and independent of the order of `areas`.
+ */
+export function poleRises(areas: readonly PoleLayoutArea[]): Map<SignId, number> {
+  const kmPerUnit = CLOTH_MAX_KM / FABRIC_H;
+  const bearing = (START_LOOK_BEARING_DEG * Math.PI) / 180;
+  const view = {
+    bearingDeg: START_LOOK_BEARING_DEG,
+    elevationDeg: START_ELEVATION_DEG,
+    clothHeightKm: CLOTH_MAX_KM,
+    tierStepKm: TIER_STEP * kmPerUnit,
+    labelKm: { w: START_TEMP_BOX_PX.w * START_KM_PER_PX, h: START_TEMP_BOX_PX.h * START_KM_PER_PX },
+  };
+  const tiers = poleTiers(
+    areas.map((a) => ({
+      id: a.id,
+      x: a.x,
+      z: a.z,
+      lengthKm: a.fabricW * kmPerUnit,
+      rank: a.x * Math.sin(bearing) - a.z * Math.cos(bearing), // along the start view: nearer the camera, lower
+      baseKm: a.baseKm ?? 0,
+    })),
+    MAX_POLE_TIERS,
+    view,
+  );
+  return new Map([...tiers].map(([id, t]) => [id, tierRise(t)]));
 }
 
 const gustAt = (t: number, phase: number, gs: number): number => 1 + 0.9 * gs * Math.max(0, Math.sin(t * 0.4 + phase * 0.3)) ** 4;
@@ -341,7 +446,7 @@ export function rippleZ(u: number, t: number, phase: number, strength: number, g
 // ---- geometry -------------------------------------------------------------------------------------------------------
 
 export interface SignSpec {
-  id: number;
+  id: SignId;
   /** Anchor, world km. */
   x: number;
   z: number;
@@ -353,7 +458,7 @@ export interface SignSpec {
   uv: { u0: number; v0: number; u1: number; v1: number };
   /** The text box across the cloth, fractions 0..1 from the hoist; mirrored on the back. Default none. */
   textU?: readonly [number, number];
-  /** Extra pole height, reference units (`staggerRise`). Default 0. */
+  /** Extra pole height, reference units (`tierRise` of the area's tier in `poleRises`). Default 0. */
   rise?: number;
 }
 
@@ -440,7 +545,7 @@ export function partTemplateCounts(): { pole: { verts: number; indices: number }
 
 /** Per-flag attribute values: anchor (x, ground km, z), flag (clearance km, phase offset, cloth width, 0). */
 function flagAttrs(s: SignSpec): { anchor: [number, number, number]; flag: [number, number, number, number] } {
-  return { anchor: [s.x, s.groundKm, s.z], flag: [poleClearanceKm(s.id), phaseOffset(s.id), s.fabricW, 0] };
+  return { anchor: [s.x, s.groundKm, s.z], flag: [POLE_CLEARANCE_KM, phaseOffset(s.id), s.fabricW, 0] };
 }
 
 /** The two geometries for all signs: cloths, and poles with caps, rings and ropes. Wind starts at the light default. */
@@ -585,7 +690,7 @@ float sGust;
 void signPose() {
   float t = uTime;
   sPole = vec3(aAnchor.x, aAnchor.y * uExag, aAnchor.z);
-  // poleClearanceFor: the id-varied height, or over the tallest nearby building (aFlag.w, true metres).
+  // poleClearanceFor: the common clearance, or over the tallest nearby building (aFlag.w, true metres).
   float clear = aFlag.w > 0.0 ? max(aFlag.x, aFlag.w * 0.001 * uStructExag + OBSTACLE_MARGIN_KM) : aFlag.x;
   vec3 hoist = sPole + vec3(0.0, clear, 0.0);
   sDist = distance(cameraPosition, hoist);
@@ -602,7 +707,7 @@ void signPose() {
   sRotY = sHead + sFlutter;
   sFly = vec2(cos(sRotY), -sin(sRotY));
   // signCenterAboveKm: the cloth's lowest point (bottom edge, calm belly) stays at the clearance above the pole base, so
-  // the water plane never hides it (issue #33); then the hillside stagger. No bob, no sway, no droop: the hoist edge runs
+  // the water plane never hides it (issue #33); then the tier rise (aRise, tierRise). No bob, no sway, no droop: the hoist edge runs
   // straight down the pole axis and the cloth lies in a vertical plane through it.
   sCenterY = sPole.y + clear + CENTER_ABOVE * sS + aRise * sS;
   sCapY = sCenterY + CAP_ABOVE * sS;
@@ -761,12 +866,14 @@ void main() {
 // ---- the layer ----------------------------------------------------------------------------------------------------------
 
 interface SignEntry {
-  id: number;
+  id: SignId;
   label: string;
   rect: AtlasRect;
   layout: ClothLayout;
-  /** The drawn text's key; undefined before the first draw. */
-  drawn: string | undefined;
+  /** The pole's pose inputs for the temperature above it (`poleTop`); `obstacleM` follows `setObstacles`. */
+  top: PoleTopInput;
+  /** True once the cloth with its name is drawn; the name never changes, so it is drawn once. */
+  drawn: boolean;
   /** The heading turn in progress: from, to (radians), start (shader time, s). */
   head: [number, number, number];
   /** Vertex ranges (start, count) of this sign in the cloth and parts geometries. */
@@ -793,6 +900,9 @@ export class HoodSignLayer implements AnimatedLayer {
   private readonly texture: CanvasTexture;
   private readonly uniforms: { uTime: { value: number }; uExag: { value: number }; uPxK: { value: number }; uStructExag: { value: number } };
   private rgbAtC: ((c: number) => readonly [number, number, number]) | undefined;
+  /** The area temperatures above the pole tops (DOM labels, no draw call), and the camera position they were last placed for. */
+  private readonly temps: HoodTempLabels;
+  private readonly camPos = new Vector3();
   private lastMeans: readonly NeighborhoodMean[] = [];
   private lastUnit: Unit = 'F';
   /** Wall clock (ms) of the last `update`; a heading change while the clock stands (reduced motion, hidden) is instant. */
@@ -806,14 +916,11 @@ export class HoodSignLayer implements AnimatedLayer {
       probe.font = `700 ${px}px ${FONT}`;
       return Math.ceil(probe.measureText(text).width);
     };
-    const avgW = CHIP_PX + CHIP_GAP + Math.max(measure('-00°', AVG_FONT_PX), measure('100°', AVG_FONT_PX));
-    const layouts = neighborhoods.map((n) => clothLayout(measure(n.label, NAME_FONT_PX), avgW));
-    const packed = packAtlas(
-      layouts.map((l) => ({ w: Math.ceil(l.cw * ATLAS_K), h: Math.ceil(l.ch * ATLAS_K) })),
-      ATLAS_MAX,
-      ATLAS_PAD,
-    );
-    if (!packed) throw new Error('the neighborhood signs do not fit one texture');
+    // The cloth carries the name only; the average stands above the pole (`HoodTempLabels`).
+    const layouts = neighborhoods.map((n) => clothLayout(measure(n.label, NAME_FONT_PX), 0));
+    const fit = fitSignAtlas(layouts);
+    if (!fit) throw new Error('the neighborhood signs do not fit one texture');
+    const packed = fit.packed;
     this.canvas = document.createElement('canvas');
     this.canvas.width = packed.width;
     this.canvas.height = packed.height;
@@ -825,16 +932,26 @@ export class HoodSignLayer implements AnimatedLayer {
     this.texture.anisotropy = anisotropy;
     this.texture.premultiplyAlpha = true;
 
-    const specs: SignSpec[] = neighborhoods.map((n, i) => {
-      const rect = packed.rects[i] as AtlasRect;
+    // Where each pole stands, then how tall it is: the tier layout needs every anchor and cloth width before any height is known.
+    const places = neighborhoods.map((n, i) => {
       const l = layouts[i] as ClothLayout;
       const x = (n.anchor.x / NEIGHBORHOOD_QUANTUM - width / 2) * frame.kmPerPx;
       const z = (n.anchor.y / NEIGHBORHOOD_QUANTUM - height / 2) * frame.kmPerPx;
       const groundKm = meshHeightM(heights, width, height, meshStep, n.anchor.x / NEIGHBORHOOD_QUANTUM, n.anchor.y / NEIGHBORHOOD_QUANTUM) / 1000;
+      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H };
+    });
+    const exaggeration = options.exaggeration ?? 5;
+    const rises = poleRises(places.map((p) => ({ ...p, baseKm: p.groundKm * exaggeration })));
+    const tops: PoleTopInput[] = [];
+    const specs: SignSpec[] = places.map((p, i) => {
+      const rect = packed.rects[i] as AtlasRect;
+      const l = layouts[i] as ClothLayout;
       const [u0, v0] = atlasUv(rect, packed.width, packed.height, 0, 0);
       const [u1, v1] = atlasUv(rect, packed.width, packed.height, 1, 1);
       const textU: [number, number] = [(l.fx + l.padL - 2) / l.cw, (l.fx + l.fw - l.tail - l.padR + 2) / l.cw];
-      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H, uv: { u0, v0, u1, v1 }, textU, rise: staggerRise(n.label) };
+      const rise = rises.get(p.id) ?? 0;
+      tops.push({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise });
+      return { id: p.id, x: p.x, z: p.z, groundKm: p.groundKm, fabricW: p.fabricW, uv: { u0, v0, u1, v1 }, textU, rise };
     });
     const geo = buildSignGeometry(specs);
     const counts = partTemplateCounts();
@@ -845,7 +962,8 @@ export class HoodSignLayer implements AnimatedLayer {
         label: n.label,
         rect: packed.rects[i] as AtlasRect,
         layout: layouts[i] as ClothLayout,
-        drawn: undefined,
+        top: tops[i] as PoleTopInput,
+        drawn: false,
         head: [DEFAULT_HEADING, DEFAULT_HEADING, -1e6],
         cloth: [i * clothPer, clothPer],
         parts: [i * counts.totalVerts, counts.totalVerts],
@@ -876,34 +994,76 @@ export class HoodSignLayer implements AnimatedLayer {
     }
     // The pixel size follows the camera's field of view and the canvas height: one uniform write per frame, no per-sign work.
     const size = new Vector2();
-    this.parts.onBeforeRender = (renderer: WebGLRenderer, _scene, camera: Camera) => {
-      const fov = camera instanceof PerspectiveCamera ? camera.fov : 45;
+    const writePx = (renderer: WebGLRenderer, camera: Camera): number => {
       renderer.getSize(size);
-      this.uniforms.uPxK.value = (2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, size.y);
+      this.uniforms.uPxK.value = pxPerUnit(camera, size.y);
+      return size.y;
     };
-    this.cloth.onBeforeRender = this.parts.onBeforeRender;
-    this.group.add(this.parts, this.cloth);
+    this.cloth.onBeforeRender = (renderer: WebGLRenderer, _scene, camera: Camera) => {
+      writePx(renderer, camera);
+    };
+    // The temperatures follow the pole tops every frame (the pole's height changes with the camera distance), once per frame.
+    this.parts.onBeforeRender = (renderer: WebGLRenderer, _scene, camera: Camera) => {
+      this.placeTemps(camera, writePx(renderer, camera));
+    };
+    this.temps = new HoodTempLabels(neighborhoods.map((n) => n.id));
+    this.group.add(this.parts, this.cloth, this.temps.group);
+  }
+
+  /** Move every temperature to its pole top for this camera and canvas height (CSS px). */
+  private placeTemps(camera: Camera, heightPx: number): void {
+    camera.getWorldPosition(this.camPos);
+    const pxK = pxPerUnit(camera, heightPx);
+    const exag = this.uniforms.uExag.value;
+    const structExag = this.uniforms.uStructExag.value;
+    for (let i = 0; i < this.entries.length; i++) {
+      const t = poleTop((this.entries[i] as SignEntry).top, exag, structExag, this.camPos, pxK);
+      this.temps.place(i, t.x, t.y, t.z, t.distKm);
+    }
+  }
+
+  /**
+   * Declutter candidates for the area temperatures, placed for this camera: none while the layer is hidden. Nearer poles win a
+   * collision (`hoodTempCandidates`); the scene feeds the result to the one declutter pass and hands the kept set to `applyTempsKept`.
+   */
+  tempCandidates(camera: Camera, heightPx: number, project: (world: Vector3) => { x: number; y: number; onScreen: boolean }): LabelCandidate[] {
+    if (!this.group.visible) return [];
+    this.placeTemps(camera, heightPx);
+    return this.temps.candidates(project);
+  }
+
+  applyTempsKept(kept: ReadonlySet<string>): void {
+    this.temps.applyKept(kept);
+  }
+
+  /** The area temperatures on screen now (after declutter), for checks. */
+  get tempsShown(): { id: SignId; text: string }[] {
+    return this.group.visible ? this.temps.shown : [];
   }
 
   get active(): boolean {
     return this.group.visible;
   }
 
-  /** Write each sign's average and chip; only a sign whose text changed is redrawn. `rgbAtC` is the colour scale for the chip. */
+  /**
+   * Write each area's average above its pole, in the unit and the scale colour; an area with no reading shows none. The cloth
+   * carries the name only, so it is drawn once (the first call) and a new average never redraws the atlas. `rgbAtC` is the colour scale.
+   */
   setAverages(means: readonly NeighborhoodMean[], unit: Unit, rgbAtC?: (c: number) => readonly [number, number, number]): void {
     if (rgbAtC) this.rgbAtC = rgbAtC;
     this.lastMeans = means;
     this.lastUnit = unit;
-    const byId = new Map(means.map((m) => [m.id, m.meanC]));
+    const byId = new Map<SignId, number | null>(means.map((m) => [m.id, m.meanC]));
     let changed = false;
-    for (const e of this.entries) {
-      const text = signText(e.label, byId.get(e.id) ?? null, unit, this.rgbAtC);
-      const key = `${text.name}|${text.avg ?? ''}|${text.chip ? text.chip.join(',') : ''}`;
-      if (key === e.drawn) continue;
-      e.drawn = key;
-      drawCloth(this.ctx, e.rect, e.layout, text);
-      changed = true;
-    }
+    this.entries.forEach((e, i) => {
+      if (!e.drawn) {
+        e.drawn = true;
+        drawCloth(this.ctx, e.rect, e.layout, e.label);
+        changed = true;
+      }
+      const text = signText(e.label, byId.get(e.id) ?? byId.get(String(e.id)) ?? null, unit, this.rgbAtC);
+      this.temps.setTemp(i, text.avg, text.chip);
+    });
     if (changed) this.texture.needsUpdate = true;
   }
 
@@ -943,16 +1103,46 @@ export class HoodSignLayer implements AnimatedLayer {
     for (const a of [...winds, ...heads]) a.needsUpdate = true;
   }
 
-  /** The tallest building near each sign (true metres, by id; `tallestBuildingNear`): its pole rises over it. */
-  setObstacles(byId: ReadonlyMap<number, number>): void {
+  /**
+   * The tallest building near each sign (true metres, by id; `tallestBuildingNear`): its pole rises over it. The lift differs
+   * from one area to the next, so the tier layout is made again with the poles' real bases: a lift must not bring one flag to the
+   * height of its neighbour's (it runs once the buildings are known, and the heights are the same on every load).
+   */
+  setObstacles(byId: ReadonlyMap<SignId, number>): void {
     const geos = [this.cloth.geometry, this.parts.geometry];
     const flags = geos.map((g) => g.getAttribute('aFlag') as BufferAttribute);
     for (const e of this.entries) {
       const m = byId.get(e.id) ?? 0;
+      e.top.obstacleM = m;
       for (let k = e.cloth[0]; k < e.cloth[0] + e.cloth[1]; k++) (flags[0] as BufferAttribute).setW(k, m);
       for (let k = e.parts[0]; k < e.parts[0] + e.parts[1]; k++) (flags[1] as BufferAttribute).setW(k, m);
     }
     for (const a of flags) a.needsUpdate = true;
+    this.layOutTiers();
+  }
+
+  /** Make the tier layout again from the poles' bases as they stand (ground, vertical exaggeration, lift over buildings) and write each rise. */
+  private layOutTiers(): void {
+    const exag = this.uniforms.uExag.value;
+    const structExag = this.uniforms.uStructExag.value;
+    const rises = poleRises(
+      this.entries.map((e) => ({
+        id: e.id,
+        x: e.top.x,
+        z: e.top.z,
+        fabricW: (e.layout.cw / e.layout.ch) * FABRIC_H,
+        baseKm: e.top.groundKm * exag + poleClearanceFor(e.top.clearKm, e.top.obstacleM, structExag),
+      })),
+    );
+    const geos = [this.cloth.geometry, this.parts.geometry];
+    const attrs = geos.map((g) => g.getAttribute('aRise') as BufferAttribute);
+    for (const e of this.entries) {
+      const r = rises.get(e.id) ?? 0;
+      e.top.rise = r;
+      for (let k = e.cloth[0]; k < e.cloth[0] + e.cloth[1]; k++) (attrs[0] as BufferAttribute).setX(k, r);
+      for (let k = e.parts[0]; k < e.parts[0] + e.parts[1]; k++) (attrs[1] as BufferAttribute).setX(k, r);
+    }
+    for (const a of attrs) a.needsUpdate = true;
   }
 
   /** The terrain's vertical exaggeration: each pole's base sits at ground x f; the sign itself does not stretch. */
@@ -984,11 +1174,18 @@ export class HoodSignLayer implements AnimatedLayer {
     this.parts.geometry.dispose();
     this.parts.material.dispose();
     this.texture.dispose();
+    this.temps.dispose();
   }
 }
 
-/** The reference's cloth (index.html:1639-1698) in the sign's atlas rectangle, with the name and the average with its chip. */
-function drawCloth(ctx: CanvasRenderingContext2D, rect: AtlasRect, l: ClothLayout, text: SignText): void {
+/** World km of one CSS pixel at unit distance for a camera and a canvas `heightPx` tall: `2 tan(fov / 2) / heightPx`. */
+function pxPerUnit(camera: Camera, heightPx: number): number {
+  const fov = camera instanceof PerspectiveCamera ? camera.fov : 45;
+  return (2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, heightPx);
+}
+
+/** The reference's cloth (index.html:1639-1698) in the sign's atlas rectangle, with the name alone, centred on the cloth's height. */
+function drawCloth(ctx: CanvasRenderingContext2D, rect: AtlasRect, l: ClothLayout, name: string): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
   ctx.save();
@@ -1040,22 +1237,7 @@ function drawCloth(ctx: CanvasRenderingContext2D, rect: AtlasRect, l: ClothLayou
     const gh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
     ctx.fillText(s, x, cy + m.actualBoundingBoxAscent - gh / 2);
   };
-  const x0 = fx + l.padL;
-  if (text.avg === null) {
-    line(text.name, NAME_FONT_PX, fy + fh / 2, x0);
-  } else {
-    line(text.name, NAME_FONT_PX, fy + fh * 0.34, x0);
-    const cy = fy + fh * 0.72;
-    if (text.chip) {
-      ctx.fillStyle = `rgb(${text.chip[0]}, ${text.chip[1]}, ${text.chip[2]})`;
-      ctx.fillRect(x0, cy - CHIP_PX / 2, CHIP_PX, CHIP_PX);
-      ctx.strokeStyle = 'rgba(42, 36, 32, 0.6)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x0 + 0.5, cy - CHIP_PX / 2 + 0.5, CHIP_PX - 1, CHIP_PX - 1);
-      ctx.fillStyle = INK;
-    }
-    line(text.avg, AVG_FONT_PX, cy, x0 + CHIP_PX + CHIP_GAP);
-  }
+  line(name, NAME_FONT_PX, fy + fh / 2, fx + l.padL);
 
   // Brass eyelets punched through the cloth.
   const eyX = fx + stripW / 2;

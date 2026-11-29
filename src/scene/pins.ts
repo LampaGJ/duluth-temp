@@ -14,7 +14,7 @@ import { formatTemp, type Unit } from '../ui/format';
 import { hexToRgb, legibleTextColor, rgbToHex, type ColorScale } from './colorScale';
 import { labelRank, type LabelCandidate } from './declutter';
 import { ACTIVE_FONT_PX, labelBoxSize, pickLabel, valueLabelText, VALUE_FONT_PX, type PickBox, type ValueSpec } from './labelBox';
-import { drawnKeys, stationsInsideNeighborhoods, type PinHoods } from './pinVisibility';
+import { drawnKeys } from './pinVisibility';
 import { WATER_RGB } from './shade';
 
 export interface ScreenPoint {
@@ -38,7 +38,7 @@ interface Entry {
   text: string;
   /** True while the declutter pass keeps this value on screen; only a shown value can be hit. */
   shown: boolean;
-  /** False while the value is left out because its neighborhood shows the average (see `drawsValue`): it takes no part in declutter or picking. */
+  /** False while the value is left out because the area averages show instead (see `drawsValue`): it takes no part in declutter or picking. */
   drawn: boolean;
   ageMin: number;
 }
@@ -96,12 +96,10 @@ export class PinLayer {
   private exaggeration = EXAGGERATION_DEFAULT;
   private selectedKey: string | null = null;
   private hoveredKey: string | null = null;
-  /** The neighborhood outlines; null until they load (or if they failed), so every value draws. */
-  private hoods: PinHoods = null;
   /** Mirrors the Neighborhoods layer switch. */
   private hoodsVisible = true;
-  /** The keys of the stations whose reported position lies inside a neighborhood; recomputed on a snapshot or data change only. */
-  private inside: ReadonlySet<string> = new Set();
+  /** The area averages are really drawing (file loaded, flag shader works); false until then, so every value draws. */
+  private averagesDrawing = false;
 
   constructor(private readonly frame: TerrainFrame) {
     const ringEl = document.createElement('div');
@@ -146,15 +144,9 @@ export class PinLayer {
       this.byKey.set(station.key, entry);
     }
     this.layout();
-    this.classify();
+    this.applyDrawn();
     this.applyFlags();
     return unplaced;
-  }
-
-  /** The neighborhood outlines have loaded (or null if they did not): classify every station once. */
-  setHoods(hoods: PinHoods): void {
-    this.hoods = hoods;
-    this.classify();
   }
 
   /** The Neighborhoods layer switch changed. */
@@ -163,18 +155,15 @@ export class PinLayer {
     this.applyDrawn();
   }
 
-  /** Work out once which stations stand inside a neighborhood, then apply the rule. */
-  private classify(): void {
-    this.inside = stationsInsideNeighborhoods(
-      this.entries.map((e) => e.station),
-      this.hoods,
-    );
+  /** The area averages started or stopped drawing (`averagesAreDrawing`): while they draw, no value but the selected one does. */
+  setAveragesDrawing(on: boolean): void {
+    this.averagesDrawing = on;
     this.applyDrawn();
   }
 
   /** Apply the `drawsValue` rule (through `drawnKeys`) to every entry. A value that does not draw is hidden now and stays out of declutter and picking. */
   private applyDrawn(): void {
-    const drawn = new Set(drawnKeys(this.entries.map((e) => e.station.key), this.inside, this.hoodsVisible, this.selectedKey));
+    const drawn = new Set(drawnKeys(this.entries.map((e) => e.station.key), this.hoodsVisible, this.averagesDrawing, this.selectedKey));
     for (const e of this.entries) {
       e.drawn = drawn.has(e.station.key);
       if (!e.drawn) {
@@ -277,13 +266,14 @@ export class PinLayer {
     return this.entries.length;
   }
 
-  /** How many values the rule lets draw (before declutter), and how many stations stand inside a neighborhood. */
+  /** How many values the rule lets draw (before declutter). */
   get drawnCount(): number {
     return this.entries.filter((e) => e.drawn).length;
   }
 
-  get insideCount(): number {
-    return this.entries.filter((e) => this.inside.has(e.station.key)).length;
+  /** How many values are on screen now (after the rule and declutter): the DOM-visible count, for checks. */
+  get shownCount(): number {
+    return this.entries.filter((e) => e.shown && e.label.visible).length;
   }
 
   dispose(): void {

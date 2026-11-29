@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Station } from '../src/contract';
 import { toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
-import { drawnKeys, drawsValue, stationsInsideNeighborhoods } from '../src/scene/pinVisibility';
+import { averagesAreDrawing, drawnKeys, drawsValue, stationsInsideNeighborhoods } from '../src/scene/pinVisibility';
 
-// The rule for which station values the map prints: a value inside a neighborhood is left out while the Neighborhoods
-// layer shows that neighborhood's average, unless the station is selected.
+// The rule for which station values the map prints: while the Neighborhoods layer is on AND the area averages are really
+// drawing, no individual value draws (inside an area or outside every one), except the selected station's.
 
 const GRID = { zoom: 11, originPx: { x: 127503, y: 184512 }, width: 875, height: 745 };
 
@@ -26,10 +26,10 @@ const AROUND = hood(1, [[sq(HERE_Q.xQ - 800, HERE_Q.yQ - 800, HERE_Q.xQ + 800, H
 describe('drawsValue', () => {
   const inputs = [false, true];
   const cases = inputs.flatMap((hoodsVisible) =>
-    inputs.flatMap((insideNeighborhood) => inputs.map((selected) => ({ hoodsVisible, insideNeighborhood, selected }))),
+    inputs.flatMap((averagesDrawing) => inputs.map((selected) => ({ hoodsVisible, averagesDrawing, selected }))),
   );
-  it('is false only when the layer is on, the station is inside a neighborhood, and it is not selected', () => {
-    const table = cases.map((c) => [c.hoodsVisible, c.insideNeighborhood, c.selected, drawsValue(c)]);
+  it('is false only when the layer is on, the averages are drawing, and the station is not selected', () => {
+    const table = cases.map((c) => [c.hoodsVisible, c.averagesDrawing, c.selected, drawsValue(c)]);
     expect(table).toEqual([
       [false, false, false, true],
       [false, false, true, true],
@@ -39,6 +39,23 @@ describe('drawsValue', () => {
       [true, false, true, true],
       [true, true, false, false],
       [true, true, true, true],
+    ]);
+  });
+
+  it('draws every value when the averages are not drawing, whatever the layer switch says (the guard)', () => {
+    const hidden = [false, true].flatMap((hoodsVisible) => [false, true].filter((selected) => !drawsValue({ hoodsVisible, averagesDrawing: false, selected })));
+    expect(hidden).toEqual([]);
+  });
+});
+
+describe('averagesAreDrawing', () => {
+  it('is true only when the neighborhood file loaded and the flag shader works', () => {
+    const table = [false, true].flatMap((hoodsLoaded) => [false, true].map((signsOk) => [hoodsLoaded, signsOk, averagesAreDrawing({ hoodsLoaded, signsOk })]));
+    expect(table).toEqual([
+      [false, false, false],
+      [false, true, false],
+      [true, false, false],
+      [true, true, true],
     ]);
   });
 });
@@ -71,21 +88,20 @@ describe('stationsInsideNeighborhoods', () => {
 
 describe('drawnKeys', () => {
   const keys = ['a', 'b', 'c', 'd'];
-  const inside = new Set(['a', 'b']);
 
-  it('drops the stations inside a neighborhood while the layer is on', () => {
-    expect(drawnKeys(keys, inside, true, null)).toEqual(['c', 'd']);
+  it('drops every station, inside an area or outside all of them, while the layer is on and the averages draw', () => {
+    expect(drawnKeys(keys, true, true, null)).toEqual([]);
   });
 
-  it('adds the selected station back while the layer is on', () => {
-    expect(drawnKeys(keys, inside, true, 'a')).toEqual(['a', 'c', 'd']);
+  it('adds only the selected station back while the layer is on and the averages draw', () => {
+    expect(drawnKeys(keys, true, true, 'c')).toEqual(['c']);
   });
 
   it('keeps every station while the layer is off', () => {
-    expect(drawnKeys(keys, inside, false, 'a')).toEqual(keys);
+    expect(drawnKeys(keys, false, true, 'a')).toEqual(keys);
   });
 
-  it('keeps every station when nothing is inside', () => {
-    expect(drawnKeys(keys, new Set(), true, null)).toEqual(keys);
+  it('keeps every station when the averages are not drawing (file failed, shader failed)', () => {
+    expect(drawnKeys(keys, true, false, null)).toEqual(keys);
   });
 });

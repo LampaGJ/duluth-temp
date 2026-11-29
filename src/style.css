@@ -1326,6 +1326,15 @@ a {
 .value.is-stale.is-hover {
   opacity: 0.85;
 }
+/* A neighborhood's average, above its flagpole: a station value's type (bold, scale colour, dark outline) set larger.
+   Size and gap match TEMP_FONT_PX and TEMP_GAP_PX in src/scene/hoodTemps.ts. */
+.hood-temp-label {
+  padding-bottom: 1px;
+}
+.value.hood-temp {
+  font-size: 20px;
+  line-height: 22px;
+}
 .pin-ring {
   width: 44px;
   height: 44px;

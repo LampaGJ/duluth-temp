@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { packAtlas } from '../src/scene/hoods';
 import type { Neighborhood } from '../src/scene/neighborhoodData';
+import { MAX_POLE_TIERS } from '../src/scene/poleLayout';
 import {
   ATLAS_K,
   ATLAS_MAX,
@@ -11,10 +12,10 @@ import {
   DEFAULT_WIND_STRENGTH,
   FABRIC_H,
   NAME_FONT_PX,
-  POLE_MAX_KM,
   OBSTACLE_MARGIN_KM,
-  POLE_MIN_KM,
+  TIER_STEP,
   poleClearanceFor,
+  poleRises,
   tallestBuildingNear,
   ROPE_INDICES,
   ROPE_VERTS,
@@ -30,7 +31,6 @@ import {
   estimateTextPx,
   gustScale,
   partTemplateCounts,
-  poleClearanceKm,
   rippleZ,
   signScale,
   signText,
@@ -100,11 +100,22 @@ describe('cloth layout and atlas', () => {
 });
 
 describe('poles', () => {
-  it('vary in height by neighborhood id, deterministically and within bounds', () => {
-    const hs = hoods.map((n) => poleClearanceKm(n.id));
-    expect(hs).toEqual(hoods.map((n) => poleClearanceKm(n.id)));
-    expect(hs.filter((h) => h < POLE_MIN_KM || h > POLE_MAX_KM).length).toBe(0);
-    expect(new Set(hs.map((h) => h.toFixed(4))).size).toBeGreaterThanOrEqual(6);
+  const places = () =>
+    hoods.map((n, i) => ({ id: n.id, x: n.anchor.x / 1000, z: n.anchor.y / 1000, fabricW: 4 + (i % 5) * 0.5 }));
+
+  it('vary in height by the computed tier layout, the same on every call, in whole tiers within the cap', () => {
+    const a = poleRises(places());
+    const b = poleRises(places());
+    const rises = hoods.map((n) => a.get(n.id) as number);
+    expect(rises).toEqual(hoods.map((n) => b.get(n.id) as number));
+    const odd = rises.filter((r) => Math.abs(r / TIER_STEP - Math.round(r / TIER_STEP)) > 1e-9 || r < 0 || Math.round(r / TIER_STEP) >= MAX_POLE_TIERS);
+    expect(odd.length).toBe(0);
+  });
+
+  it('give two clustered neighbours different heights', () => {
+    const r = poleRises(places().slice(0, 2).map((p, i) => ({ ...p, x: i * 0.1, z: 0 })));
+    const [first, second] = hoods.slice(0, 2).map((n) => r.get(n.id));
+    expect(first).not.toBe(second);
   });
 });
 

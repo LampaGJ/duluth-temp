@@ -5,16 +5,20 @@ import {
   CLOTH_MIN_KM,
   FABRIC_H,
   NAME_FONT_PX,
+  POLE_CLEARANCE_KM,
   POLE_MIN_PX,
   SIGN_TARGET_PX,
+  TIER_GAP,
+  TIER_STEP,
   clothLayout,
   clothLocal,
   estimateTextPx,
   nameCapPx,
   poleRadiusKm,
+  poleRises,
   poleVertex,
   signCenterAboveKm,
-  staggerRise,
+  tierRise,
   windStrength,
 } from '../src/scene/hoodSigns';
 
@@ -99,10 +103,44 @@ describe('no part of the cloth below the pole base (issue #33 clipping cause)', 
   });
 });
 
-describe('hillside stagger (issue #33 crowding)', () => {
-  it('raises the farther flags of the eastern hillside row by different amounts, and no other flag', () => {
-    const row = ['Endion', 'East Hillside', 'Central Hillside', 'Chester Park-UMD', 'Congdon Park', 'Hunters Park'];
-    const rises = row.map(staggerRise);
-    expect([new Set(rises).size >= 3, Math.max(...rises) >= FABRIC_H, staggerRise('Park Point'), staggerRise('Downtown')]).toEqual([true, true, 0, 0]);
+describe('pole tiers in cloth units (issue #41)', () => {
+  it('steps one tier by a cloth height, the calm belly and a small gap, so one tier clears the next in calm air', () => {
+    const lowestOfUpper = tierRise(1) - FABRIC_H / 2 - BELLY; // relative to the lower tier's centre, reference units
+    const topOfLower = FABRIC_H / 2;
+    expect([tierRise(0), TIER_STEP]).toEqual([0, FABRIC_H + BELLY + TIER_GAP]);
+    expect(lowestOfUpper - topOfLower).toBeCloseTo(TIER_GAP, 12);
+    expect(TIER_GAP).toBeGreaterThan(0);
+  });
+
+  it('keeps the separation at every zoom: the tier step in km grows with the sign scale, one for one', () => {
+    const bad: number[] = [];
+    for (const sS of [0.07, 0.15, 0.3, 0.44]) {
+      const stepKm = tierRise(1) * sS;
+      const clothKm = FABRIC_H * sS;
+      if (stepKm <= clothKm) bad.push(sS);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('turns the layout into rises: conflicting areas get different rises, a lone area none, whatever the order', () => {
+    const areas = [
+      { id: 'b', x: 1, z: 0, fabricW: 4 },
+      { id: 7, x: 0, z: 0, fabricW: 4 },
+      { id: 'far', x: 80, z: 80, fabricW: 4 },
+    ];
+    const r = poleRises(areas);
+    const reversed = poleRises([...areas].reverse());
+    expect([r.get('b') !== r.get(7), r.get('far'), [...r].sort().toString() === [...reversed].sort().toString()]).toEqual([true, 0, true]);
+  });
+
+  it('measures the cloth at the largest size a sign reaches: two areas a cloth length apart at the cap conflict, two a little beyond both clothes do not', () => {
+    const lenKm = (4 * CLOTH_MAX_KM) / FABRIC_H;
+    const near = poleRises([{ id: 1, x: 0, z: 0, fabricW: 4 }, { id: 2, x: 1.9 * lenKm, z: 0, fabricW: 4 }]);
+    const far = poleRises([{ id: 1, x: 0, z: 0, fabricW: 4 }, { id: 2, x: 2.1 * lenKm, z: 0, fabricW: 4 }]);
+    expect([near.get(1) !== near.get(2), far.get(1), far.get(2)]).toEqual([true, 0, 0]);
+  });
+
+  it('gives every area a clearance of one common value, so the tiers alone set the pole heights', () => {
+    expect(POLE_CLEARANCE_KM).toBeGreaterThan(0);
   });
 });

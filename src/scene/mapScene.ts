@@ -27,6 +27,7 @@ import { createTerrainFrame, globalPxToLonLat, type TerrainFrame } from '../geo'
 import type { Unit } from '../ui/format';
 import type { ColorScale } from './colorScale';
 import { declutter } from './declutter';
+import { averagesAreDrawing } from './pinVisibility';
 import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from './outer';
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
@@ -567,8 +568,7 @@ export class MapScene {
     this.hoods = { list, overlay, labels, painted: '' };
     this.places.setCoveredNames(placesCoveredByAreas(list)); // a town with its own flag loses its plain name label while the flags show
     this.places.setHoodsOn(this.hoodsVisible && this.signsOk);
-    this.pins.setHoods({ neighborhoods: list, grid: this.terrain.meta }); // values inside a neighborhood leave room for its average
-    this.labelPass();
+    this.syncAveragesDrawing(); // the averages now draw above the poles, so the station values leave the map
     this.raiseFlagsOverBuildings();
     const a = treeAffine(this.terrain.frame, this.terrain.meta);
     this.hoodUniforms.uHoodMap.value = overlay.texture;
@@ -591,6 +591,7 @@ export class MapScene {
       h.painted = sig;
     }
     h.labels.setAverages(means, unit, (c) => scale.rgbAtC(c));
+    this.labelPass(); // a new reading or unit changes which temperatures exist and how wide they are
     this.requestRender();
   }
 
@@ -600,7 +601,7 @@ export class MapScene {
     this.hoodUniforms.uHoodOn.value = on && this.hoods ? 1 : 0;
     this.hoods?.labels.setVisible(on && this.signsOk);
     this.places.setHoodsOn(on && this.hoods !== null && this.signsOk);
-    this.pins.setHoodsVisible(on); // while the averages show, the values inside a neighborhood do not
+    this.pins.setHoodsVisible(on); // while the averages show, no value but the selected one does
     this.labelPass();
     this.requestRender();
   }
@@ -924,6 +925,7 @@ export class MapScene {
       this.signsOk = false;
       this.hoods?.labels.setVisible(false);
       this.places.setHoodsOn(false); // no flag carries a town name now, so the plain label returns
+      this.syncAveragesDrawing(); // the averages are gone, so the station values come back
       this.requestRender();
       return;
     }
@@ -1153,9 +1155,17 @@ export class MapScene {
   private labelPass(): void {
     this.lastPass = performance.now();
     this.camera.updateMatrixWorld();
-    const kept = declutter([...this.pins.candidates(this.project), ...this.places.candidates(this.project)]);
+    const temps = this.hoods?.labels.tempCandidates(this.camera, this.height, this.project) ?? [];
+    const kept = declutter([...this.pins.candidates(this.project), ...this.places.candidates(this.project), ...temps]);
     this.pins.applyKept(kept);
     this.places.applyKept(kept);
+    this.hoods?.labels.applyTempsKept(kept);
+  }
+
+  /** The area averages draw only when the neighborhood file loaded and the flag shader works (`averagesAreDrawing`); the station values follow. */
+  private syncAveragesDrawing(): void {
+    this.pins.setAveragesDrawing(averagesAreDrawing({ hoodsLoaded: this.hoods !== null, signsOk: this.signsOk }));
+    this.labelPass();
   }
 
   private setHovered(key: string | null): void {
