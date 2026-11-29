@@ -17,7 +17,7 @@ Duluth sits on a steep hill beside Lake Superior. The ground climbs about 250 me
 - **Tell the kinds of station apart.** An underlined value marks a station run by a government agency. A plain value marks a privately owned station, such as a weather kit in someone's backyard. A value that starts with a wave-like mark (`≈`) shows a water temperature, not an air temperature.
 - **Read the details.** Click a pin to open a card. It shows the reading, when it was taken, the GPS coordinates, the station's height above sea level as its source reports it, the height of the ground on the page's own map, and a link back to the place the number came from.
 - **Ask about a spot with no station.** Click bare ground. The page asks a weather model for an estimate at that exact point. It shows the three nearest real measurements next to it, so you can compare.
-- **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius. It remembers your choice in your own browser.
+- **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius in the upper right of the menu. It remembers your choice in your own browser.
 - **Change the view.** You can hide the agency, citizen or water pins. A slider stretches the height of the land. An optional layer colours the ground by the weather model's estimate. It is off until you switch it on.
 - **Read instead of orbit.** A table lists every reading for people who prefer text.
 - **Check the sources.** A Sources list in the menu lists each data feed. For each one it shows how many readings it returned, how many stations had no temperature, how many could not be reached, and how many were too old to use.

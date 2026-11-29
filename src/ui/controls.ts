@@ -3,7 +3,7 @@ import { EXAGGERATION_MAX, EXAGGERATION_MIN, EXAGGERATION_STEP, parseExaggeratio
 import type { Unit } from './format';
 import { saveUnit, type AppStore, type Layers } from './state';
 
-/** Binds the drawer's controls section (unit, layers, vertical exaggeration) to the store. */
+/** Binds the drawer's controls (the unit switch in the drawer header, the layer switches and vertical exaggeration in the controls section) to the store. */
 export function bindControls(store: AppStore): void {
   const unitButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-unit]'));
   const syncUnit = (unit: Unit) => {

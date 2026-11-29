@@ -48,7 +48,13 @@
 
       <div id="drawer" class="panel drawer" hidden>
         <section class="drawer-section" aria-label="Summary">
-          <p class="drawer-title">Duluth temperature map</p>
+          <div class="drawer-head">
+            <p class="drawer-title">Duluth temperature map</p>
+            <div class="seg" role="group" aria-label="Temperature unit">
+              <button type="button" data-unit="F" aria-pressed="true">°F</button>
+              <button type="button" data-unit="C" aria-pressed="false">°C</button>
+            </div>
+          </div>
           <p id="summary" class="summary">Reading stations…</p>
           <p id="updated" class="muted"></p>
         </section>
@@ -58,19 +64,13 @@
         <section class="drawer-section" aria-labelledby="controls-heading">
           <h2 id="controls-heading"><span data-icon="tune"></span>Controls</h2>
           <div class="controls-body">
-            <div class="field">
-              <span class="field-label" id="unit-label">Temperature unit</span>
-              <div class="seg" role="group" aria-labelledby="unit-label">
-                <button type="button" data-unit="F" aria-pressed="true">°F</button>
-                <button type="button" data-unit="C" aria-pressed="false">°C</button>
-              </div>
-            </div>
             <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
             <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
             <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temperature</label>
             <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate layer</label>
             <label class="check"><input type="checkbox" id="layer-photo" checked /> <span data-icon="satellite_alt"></span>Aerial photo</label>
             <label class="check"><input type="checkbox" id="layer-trees" checked /> <span data-icon="forest"></span>Tree cover</label>
+            <p id="trees-status" class="field-note muted" role="status" hidden></p>
             <div class="field">
               <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">5×</output></label>
               <input type="range" id="exaggeration" min="1" max="10" step="0.5" value="5" />

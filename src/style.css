@@ -274,8 +274,19 @@ body {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.drawer-title {
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   margin: 0 0 4px;
+}
+.drawer-head .seg {
+  flex: none;
+}
+.drawer-title {
+  min-width: 0;
+  margin: 0;
   font-size: 18px;
   font-weight: 650;
   letter-spacing: 0.01em;
@@ -396,7 +407,7 @@ details > summary {
 }
 .drawer .seg button {
   min-width: 56px;
-  min-height: 40px;
+  min-height: 44px;
 }
 .drawer input[type='range'] {
   height: 40px;
@@ -426,6 +437,13 @@ details > summary {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+.field-note {
+  margin: -4px 0 4px 49px; /* checkbox 16 + gap 8 + icon 16.8 (1.2em of 14px) + gap 8: lines up with the label text */
+  font-size: 12.5px;
+}
+.field-note[hidden] {
+  display: none;
 }
 input[type='checkbox'] {
   accent-color: var(--accent);
