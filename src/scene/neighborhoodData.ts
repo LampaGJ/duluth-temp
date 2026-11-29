@@ -39,10 +39,11 @@ const PolygonSchema = z.array(FlatRingSchema).min(1, { error: 'a polygon needs a
 
 /**
  * The kinds of area. `official`: the City's 31 neighborhoods. `unofficial`: inside Duluth, drawn over the official one under it.
+ * `town-neighborhood`: a neighborhood of a town outside Duluth (the 9 of Superior, Wisconsin), which stands in for that town's own area.
  * `town`: outside Duluth (a place or a township). A new kind is added here, in `AREA_KIND_TITLES` (hoods.ts) and in the bake's
  * `KIND_PRECEDENCE`.
  */
-export const AREA_KINDS = ['official', 'unofficial', 'town'] as const;
+export const AREA_KINDS = ['official', 'unofficial', 'town-neighborhood', 'town'] as const;
 export type AreaKind = (typeof AREA_KINDS)[number];
 /** The rank of an area baked without one (data from before the kinds existed): the rank the bake gives an official neighborhood. */
 export const OFFICIAL_RANK = 1;

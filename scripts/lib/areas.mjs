@@ -53,6 +53,66 @@ export function parseTigerAreas(text) {
   return check(TigerAreaCollection, raw, 'the TIGERweb areas answer');
 }
 
+const SuperiorNeighborhoodFeature = z.strictObject({
+  type: z.literal('Feature'),
+  /** The server repeats the OBJECTID here. */
+  id: z.int(),
+  // Strict on purpose: the capture asks for `outFields=OBJECTID,NBRHOOD` only, so any other attribute fails it loudly.
+  properties: z.strictObject({
+    OBJECTID: z.int({ error: 'a Superior neighborhood needs an OBJECTID' }),
+    NBRHOOD: z.string({ error: 'a Superior neighborhood needs a name' }).min(1, { error: 'a Superior neighborhood name is empty' }),
+  }),
+  geometry: z.discriminatedUnion('type', [Polygon, MultiPolygon]),
+});
+const SuperiorNeighborhoodCollection = z.object({
+  type: z.literal('FeatureCollection'),
+  exceededTransferLimit: z.boolean().optional(),
+  features: z.array(SuperiorNeighborhoodFeature).min(1, { error: 'the answer holds no neighborhood' }),
+});
+
+/**
+ * The City of Superior and Douglas County GIS layer of neighborhoods (ArcGIS `f=geojson`): Polygon features with an `OBJECTID` and an
+ * `NBRHOOD` name only. A truncated answer and a repeated OBJECTID are refused.
+ */
+export function parseSuperiorNeighborhoods(text) {
+  const raw = readJson(text, 'Superior neighborhoods');
+  if (raw && typeof raw === 'object' && raw.exceededTransferLimit === true) {
+    throw new Error('Superior neighborhoods: the answer hit the server transfer limit, so it is truncated; split the query');
+  }
+  const data = check(SuperiorNeighborhoodCollection, raw, 'the Superior neighborhoods answer');
+  const ids = new Set();
+  for (const f of data.features) {
+    if (ids.has(f.properties.OBJECTID) || f.id !== f.properties.OBJECTID) throw new Error(`Superior neighborhoods: the OBJECTID ${f.properties.OBJECTID} is repeated or does not match the feature id`);
+    ids.add(f.properties.OBJECTID);
+  }
+  return data;
+}
+
+/**
+ * The label for each raw `NBRHOOD` value of the layer. Every one is listed; a value that is not here stops the bake, so a rename
+ * upstream cannot slip through as a new, unchecked label. Three are cleaned: the layer writes `NorthEnd` and `SouthEnd` as one word
+ * and gives `Allouez\Itasca` (two places in one polygon) with a backslash. `CBD` is "Downtown Superior" because "Downtown" is the
+ * label of Duluth's own CBD, and two areas never share a label.
+ */
+export const SUPERIOR_NEIGHBORHOOD_LABELS = new Map([
+  ['CBD', 'Downtown Superior'],
+  ['Wade Bowl', 'Wade Bowl'],
+  ['Central Park', 'Central Park'],
+  ['East End', 'East End'],
+  ['Pattison School', 'Pattison School'],
+  ['NorthEnd', 'North End'],
+  ['SouthEnd', 'South End'],
+  ['Billings Park', 'Billings Park'],
+  ['Allouez\\Itasca', 'Allouez-Itasca'],
+]);
+
+/** The label of one raw `NBRHOOD` value; throws on a value the map above does not list. */
+export function superiorNeighborhoodLabel(raw) {
+  const label = SUPERIOR_NEIGHBORHOOD_LABELS.get(raw);
+  if (label === undefined) throw new Error(`Superior neighborhood ${JSON.stringify(raw)} has no label in SUPERIOR_NEIGHBORHOOD_LABELS`);
+  return label;
+}
+
 // The airport: ONE way, its tags limited to the ones named here (a contact tag such as an email would fail the capture), no
 // `user`, `uid`, `changeset` or `timestamp` (strict objects refuse them), and a closed ring.
 const AirportTags = z.strictObject({
@@ -170,6 +230,84 @@ export function ringWithinRing(inner, outer, tol = 0.05) {
     if (!pointInRings(x, y, [outer]) && distanceToRings(x, y, [outer]) > tol) return false;
   }
   return true;
+}
+
+/**
+ * What is left of a town after other areas are cut out of it, measured by sampling, not by clipping polygons: a lattice of points
+ * `step` apart (the same units as the rings, pixels) over the town's bounding box; a point counts when it is inside the town (even-odd over
+ * each polygon's rings, a hole is outside) and inside none of the `cutters` polygons. `isLand(x, y)` says whether the ground there is
+ * land. `kmPerPx` turns a lattice cell into km2. `town` and `cutters` are lists of polygons, a polygon being `[outer, ...holes]` of
+ * `[x, y]` rings. Returns `{ remainderKm2, landKm2, waterKm2, largestLandPieceKm2 }`; a land piece is a run of land points that touch,
+ * diagonals included. Pure and ordered, so the same inputs give the same numbers.
+ */
+export function landRemainder(town, cutters, isLand, { step, kmPerPx }) {
+  const boxOf = (polygon) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of polygon[0]) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+    return { minX, minY, maxX, maxY, polygon };
+  };
+  const townBoxes = town.map(boxOf);
+  const cutBoxes = cutters.map(boxOf);
+  const within = (boxes, x, y) => boxes.some((b) => x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && pointInRings(x, y, b.polygon));
+  const minX = Math.min(...townBoxes.map((b) => b.minX));
+  const maxX = Math.max(...townBoxes.map((b) => b.maxX));
+  const minY = Math.min(...townBoxes.map((b) => b.minY));
+  const maxY = Math.max(...townBoxes.map((b) => b.maxY));
+  const cols = Math.ceil((maxX - minX) / step);
+  const rows = Math.ceil((maxY - minY) / step);
+  const cellKm2 = step * step * kmPerPx * kmPerPx;
+  const land = new Uint8Array(cols * rows);
+  let remainder = 0;
+  let landCount = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = minX + (c + 0.5) * step;
+      const y = minY + (r + 0.5) * step;
+      if (!within(townBoxes, x, y) || within(cutBoxes, x, y)) continue;
+      remainder++;
+      if (isLand(x, y)) {
+        land[r * cols + c] = 1;
+        landCount++;
+      }
+    }
+  }
+  // Connected land pieces, flood fill with an explicit stack (the order of the scan is fixed, so the result is too).
+  let largest = 0;
+  const stack = [];
+  for (let start = 0; start < land.length; start++) {
+    if (land[start] !== 1) continue;
+    land[start] = 2;
+    stack.push(start);
+    let size = 0;
+    while (stack.length > 0) {
+      const at = stack.pop();
+      size++;
+      const r = Math.floor(at / cols);
+      const c = at % cols;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+          const next = nr * cols + nc;
+          if (land[next] === 1) {
+            land[next] = 2;
+            stack.push(next);
+          }
+        }
+      }
+    }
+    largest = Math.max(largest, size);
+  }
+  return { remainderKm2: remainder * cellKm2, landKm2: landCount * cellKm2, waterKm2: (remainder - landCount) * cellKm2, largestLandPieceKm2: largest * cellKm2 };
 }
 
 /**

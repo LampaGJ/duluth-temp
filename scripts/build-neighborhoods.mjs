@@ -2,26 +2,30 @@
 // @manipulation build-neighborhoods
 //   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-inputs.json),
 //           the pinned area captures data/raw/areas-airport-osm.json and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/areas-inputs.json),
+//           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/areas-inputs.json),
 //           the authored outlines data/authored/areas-v1.geojson (Miller Hill, Canal Park; its sha256 goes into the output header),
-//           and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
+//           public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water)
 //   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each)
 //   effect: reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are
 //           dropped, holes are kept; the area of an official or unofficial area is measured on the sphere from the raw outline, before any clipping or simplification, and the
-//           area of a town from its clipped outline in pixels; a town under MIN_TOWN_KM2 inside the grid is left out)
+//           area of a town from its clipped outline in pixels; a town under MIN_TOWN_KM2 inside the grid is left out; a town that another source's areas replace
+//           is left out when under KEEP_REMAINDER_KM2 of land is left of it, the numbers going in the header as `replaced`)
 // @pocTriage: not a throwaway. This is the committed, deterministic area bake, wired as `npm run build:neighborhoods` in package.json; nothing further to promote.
 //
 //   node scripts/build-neighborhoods.mjs
 //
 // KINDS AND PRECEDENCE. Every area has a `kind`: `official` (the City's 31 neighborhoods), `unofficial` (inside Duluth, drawn over the official polygon
-// under it: the airport, Miller Hill, Canal Park) or `town` (outside Duluth: a place or a township from the Census). KIND_PRECEDENCE below is the ONE place
+// under it: the airport, Miller Hill, Canal Park), `town-neighborhood` (a neighborhood of a town outside Duluth: the 9 of Superior, WI, which replace the single
+// Superior area) or `town` (outside Duluth: a place or a township from the Census). KIND_PRECEDENCE below is the ONE place
 // the order is defined: a point belongs to the area of the lowest rank that holds it (rank = the index of its kind), so a more specific area wins over the
-// area it sits in. The page reads the rank from each area and never knows the order itself. A new kind (say a `town-neighborhood` that wins over its town)
-// is added to KIND_PRECEDENCE before the kind it sits in, and to AREA_KINDS in src/scene/neighborhoodData.ts.
+// area it sits in. The page reads the rank from each area and never knows the order itself. A new kind is added to KIND_PRECEDENCE before the kind it
+// sits in, to AREA_KINDS in src/scene/neighborhoodData.ts and to AREA_KIND_TITLES in src/scene/hoods.ts.
 //
 // SOURCES. SOURCES is the list of polygon sources; each is a function that checks its pinned inputs and returns `{ source, drafts }` (the header entry that
-// credits it and its areas as lon/lat polygons). To add a source, write one such function and put it in the list; nothing else in this file changes.
-// Ids never collide: the City's IDs are 1 to 31, an unofficial area has a fixed id from UNOFFICIAL_IDS (1001 and up), and a town takes its Census GEOID
-// (7 digits for a place, 10 for a county subdivision, so at least 1,000,000).
+// credits it and its areas as lon/lat polygons, and optionally `replaces`, the names of towns its areas stand in for). To add a source, write one such function
+// and put it in the list; nothing else in this file changes.
+// Ids never collide: the City's IDs are 1 to 31, an unofficial area has a fixed id from UNOFFICIAL_IDS (1001 and up), a town neighborhood has 2000 plus its
+// source OBJECTID (2001 to 2999), and a town takes its Census GEOID (7 digits for a place, 10 for a county subdivision, so at least 1,000,000).
 //
 // TOWNS. Every place (incorporated, or census designated) and every county subdivision (township, Wisconsin town) of the Census layers that touches the grid,
 // except the City of Duluth itself (the official polygons cover it) and the "not defined" water subdivisions. Where a place and a county subdivision overlap,
@@ -43,8 +47,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { clipRingToRect, parseAirportFile, parseAuthoredAreas, parseTigerAreas, poleExcluding, ringWithinRing } from './lib/areas.mjs';
+import { PNG } from 'pngjs';
+import { clipRingToRect, landRemainder, parseAirportFile, parseAuthoredAreas, parseSuperiorNeighborhoods, parseTigerAreas, poleExcluding, ringWithinRing, superiorNeighborhoodLabel } from './lib/areas.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
+import { terrariumMetres } from './lib/terrarium.mjs';
 import {
   dequantise,
   distanceToRings,
@@ -70,7 +76,7 @@ const MIN_TOWN_KM2 = 1;
 const TOUCH_PX = 0.4;
 
 /** The kinds in the order they win a point: first wins. Each area's `rank` is its kind's index here. */
-const KIND_PRECEDENCE = ['unofficial', 'official', 'town'];
+const KIND_PRECEDENCE = ['unofficial', 'official', 'town-neighborhood', 'town'];
 const rankOfKind = (kind) => {
   const rank = KIND_PRECEDENCE.indexOf(kind);
   if (rank < 0) throw new Error(`kind ${kind} is not in KIND_PRECEDENCE`);
@@ -83,6 +89,21 @@ const UNOFFICIAL_IDS = new Map([
   ['canal-park', 1002],
   ['miller-hill', 1003],
 ]);
+/** A neighborhood of a town takes the id 2000 plus its source OBJECTID (1 to 999): above the unofficial ids (1001 and up) and below every Census GEOID (7 digits or more). */
+const TOWN_NEIGHBORHOOD_ID_BASE = 2000;
+/** The town whose neighborhoods the City of Superior's layer gives; its single area gives way (see `replaces` below). */
+const SUPERIOR_TOWN_NAME = 'Superior city';
+/**
+ * A town the neighborhoods replace is dropped when less than this much LAND is left of its outline after they are cut out of it. The
+ * Census outline of a harbor city includes bay water, so water does not count: the ground is the page's own water notion, a point
+ * less than WATER_ABOVE_M over the lake level is water (`wxWater` in src/scene/weatherGlsl.ts: 0.6 m, and the lake is flat, so the slope test never differs).
+ * A town with more land than this left needs a real cut-out (a polygon difference) the bake does not have, so it stops instead of guessing.
+ */
+const KEEP_REMAINDER_KM2 = 3;
+const WATER_ABOVE_M = 0.6;
+/** Sampling step of the remainder measure, in pixels of the grid (about 13 m). */
+const REMAINDER_STEP_PX = 0.25;
+
 /** The authored file in use. It is never edited: a change is a new version file, and this name moves to it. */
 const AUTHORED_FILE = 'data/authored/areas-v1.geojson';
 const AUTHORED_CREDIT = 'Area outlines for Miller Hill and Canal Park drawn for this map';
@@ -194,8 +215,44 @@ function townSource() {
   return { source, drafts };
 }
 
+/**
+ * The 9 official neighborhoods of the City of Superior, Wisconsin. Their names are mapped to labels by SUPERIOR_NEIGHBORHOOD_LABELS (a raw name that is
+ * not listed stops the bake). `replaces` names the town area they stand in for. The elevation grid is an input too: the decision to drop that town depends on it.
+ */
+function superiorNeighborhoodSource() {
+  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const entry = manifest.files.find((e) => e.file === 'data/raw/areas-superior-neighborhoods.geojson');
+  if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the Superior neighborhoods file');
+  const collection = parseSuperiorNeighborhoods(pinned(entry.file, entry).toString('utf8'));
+  const drafts = [...collection.features]
+    .sort((a, b) => a.properties.OBJECTID - b.properties.OBJECTID)
+    .map((f) => {
+      if (!(f.properties.OBJECTID >= 1 && f.properties.OBJECTID <= 999)) throw new Error(`Superior neighborhood ${f.properties.NBRHOOD}: the OBJECTID ${f.properties.OBJECTID} is outside 1 to 999, so its id would leave the 2001 to 2999 range`);
+      return {
+        id: TOWN_NEIGHBORHOOD_ID_BASE + f.properties.OBJECTID,
+        name: f.properties.NBRHOOD,
+        label: superiorNeighborhoodLabel(f.properties.NBRHOOD),
+        kind: 'town-neighborhood',
+        prep: 'in',
+        geoPolys: geoPolygons(f.geometry),
+      };
+    });
+  const source = {
+    name: 'superior-neighborhoods',
+    kind: 'town-neighborhood',
+    inputs: [
+      { file: entry.file, sha256: entry.sha256 },
+      { file: 'public/terrain/duluth.png', sha256: sha256(readFileSync(here('public/terrain/duluth.png'))) },
+    ],
+    capturedOn: entry.capturedOn ?? manifest.capturedOn,
+    credit: entry.credit,
+    licence: entry.licence,
+  };
+  return { source, drafts, replaces: [SUPERIOR_TOWN_NAME] };
+}
+
 /** Every source of polygons. Add a source here and the rest of the bake takes its areas like any other. */
-const SOURCES = [officialSource, airportSource, authoredSource, townSource];
+const SOURCES = [officialSource, airportSource, authoredSource, townSource, superiorNeighborhoodSource];
 
 // ---- the grid ------------------------------------------------------------------------------------------------------------
 
@@ -231,10 +288,13 @@ const polygonAreaPx = (rings) => Math.abs(ringArea(rings[0])) - rings.slice(1).r
 
 const sources = [];
 let drafts = [];
+/** Towns that another source's areas stand in for: `{ name, by }`, `by` being the ids of the areas that replace it. */
+const replacements = [];
 for (const make of SOURCES) {
   const made = make();
   sources.push(made.source);
   drafts.push(...made.drafts);
+  for (const name of made.replaces ?? []) replacements.push({ name, by: made.drafts.map((d) => d.id) });
 }
 {
   const ids = new Set();
@@ -291,6 +351,32 @@ for (const d of drafts) {
         throw new Error(`${other.name} only partly overlaps ${d.name}: the bake cannot cut a place out of a subdivision it crosses`);
       }
     }
+  }
+}
+
+// A town that other areas stand in for: cut them out of it and see what land is left. Done after the places are cut out of the
+// subdivisions, so a subdivision keeps the hole of the town it surrounds when that town goes.
+const replaced = [];
+if (replacements.length > 0) {
+  const gridPng = PNG.sync.read(readFileSync(here('public/terrain/duluth.png')));
+  if (gridPng.width !== grid.width || gridPng.height !== grid.height) throw new Error('public/terrain/duluth.png does not have the size of the grid in public/terrain/duluth.json');
+  const waterLevelM = gridJson.waterLevelM;
+  if (!Number.isFinite(waterLevelM)) throw new Error('public/terrain/duluth.json has no waterLevelM');
+  const isLand = (x, y) => {
+    const at = (Math.min(grid.height - 1, Math.max(0, Math.floor(y))) * grid.width + Math.min(grid.width - 1, Math.max(0, Math.floor(x)))) * 4;
+    return terrariumMetres(gridPng.data[at], gridPng.data[at + 1], gridPng.data[at + 2]) - waterLevelM >= WATER_ABOVE_M;
+  };
+  for (const { name, by } of replacements) {
+    const town = drafts.find((d) => d.kind === 'town' && d.name === name);
+    if (!town) throw new Error(`${name} is replaced by other areas but is not a town of this bake`);
+    const cutters = drafts.filter((d) => by.includes(d.id)).flatMap((d) => d.pxPolys);
+    const m = landRemainder(town.pxPolys, cutters, isLand, { step: REMAINDER_STEP_PX, kmPerPx });
+    const numbers = { town: name, remainderKm2: round(m.remainderKm2, 2), landKm2: round(m.landKm2, 2), waterKm2: round(m.waterKm2, 2), largestLandPieceKm2: round(m.largestLandPieceKm2, 2) };
+    if (m.landKm2 >= KEEP_REMAINDER_KM2) {
+      throw new Error(`${name}: ${numbers.landKm2} km2 of land is left after its neighborhoods are cut out (limit ${KEEP_REMAINDER_KM2}). Keeping it needs a polygon difference this bake does not have.`);
+    }
+    drafts = drafts.filter((d) => d !== town);
+    replaced.push(numbers);
   }
 }
 
@@ -371,7 +457,7 @@ for (const d of drafts) {
 // ---- write ----------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-neighborhoods.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/geojson.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-neighborhoods.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
 
 const ringCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.length, 0), 0);
 const pointCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.reduce((u, r) => u + r.length / 2, 0), 0), 0);
@@ -383,6 +469,7 @@ const header = {
   quantum: 8,
   precedence: KIND_PRECEDENCE,
   sources,
+  replaced,
   code,
   counts: { neighborhoods: areas.length, polygons: areas.reduce((s, n) => s + n.polygons.length, 0), rings: ringCount, points: pointCount, byKind },
 };

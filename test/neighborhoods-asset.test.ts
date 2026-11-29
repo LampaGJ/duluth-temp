@@ -46,7 +46,8 @@ describe('baked areas', () => {
     expect(new Set(data.neighborhoods.map((n) => n.id)).size).toBe(data.neighborhoods.length);
     expect(new Set(data.neighborhoods.map((n) => n.label)).size).toBe(data.neighborhoods.length);
     const labels = towns.map((n) => n.label);
-    for (const name of ['Hermantown', 'Proctor', 'Superior', 'Rice Lake', 'Oliver', 'Esko']) expect(labels).toContain(name);
+    for (const name of ['Hermantown', 'Proctor', 'Rice Lake', 'Oliver', 'Esko', 'Village of Superior']) expect(labels).toContain(name);
+    expect(labels).not.toContain('Superior'); // the City of Superior is its 9 neighborhoods (test/superior-neighborhoods.test.ts)
     for (const name of ['Midway Township', 'Canosia Township', 'Lakewood Township', 'Thomson Township', 'Solway Township', 'Town of Superior', 'Town of Parkland']) expect(labels).toContain(name);
     expect(labels.some((l) => /^Duluth$/.test(l))).toBe(false); // the City of Duluth is the 31 official areas
   });
@@ -107,7 +108,7 @@ describe('baked areas', () => {
       }
     }
     expect(data.counts).toMatchObject({ neighborhoods: data.neighborhoods.length, polygons, rings, points });
-    expect(data.counts.byKind).toEqual({ unofficial: 3, official: 31, town: ofKind('town').length });
+    expect(data.counts.byKind).toEqual({ unofficial: 3, official: 31, 'town-neighborhood': 9, town: ofKind('town').length });
   });
 
   it('records each source with its pinned input hashes, the credit and the licence', () => {
@@ -149,7 +150,7 @@ describe('which area owns a known point (the baked file)', () => {
     expect(owner(46.781, -92.095)).toBe('Canal Park');
     expect(owner(46.806, -92.238)).toBe('Hermantown');
     expect(owner(46.747, -92.225)).toBe('Proctor');
-    expect(owner(46.7208, -92.104)).toBe('Superior');
+    expect(owner(46.7208, -92.104)).toBe('Downtown Superior'); // one of the 9 Superior neighborhoods, which replace the city's single area
   });
   it('leaves the rest of Duluth Heights and of downtown to the official neighborhoods', () => {
     expect(owner(46.776, -92.125)).toBe('Duluth Heights');
@@ -170,6 +171,7 @@ describe('files added under data/', () => {
     'data/raw/areas-towns-places.geojson',
     'data/raw/areas-towns-cdp.geojson',
     'data/raw/areas-towns-cousub.geojson',
+    'data/raw/areas-superior-neighborhoods.geojson',
     'data/authored/areas-v1.geojson',
   ];
   it('carry no email address, account name or edit record', () => {

@@ -51,6 +51,17 @@
       "features": 1,
       "credit": "OpenStreetMap contributors",
       "licence": "ODbL"
+    },
+    {
+      "file": "data/raw/areas-superior-neighborhoods.geojson",
+      "description": "City of Superior and Douglas County, Wisconsin GIS: the 9 official neighborhoods of Superior (OBJECTID and NBRHOOD only)",
+      "url": "https://portal.superiordcgis.org/server/rest/services/Superior_Neighborhoods/FeatureServer/2/query?where=1%3D1&outFields=OBJECTID,NBRHOOD&outSR=4326&orderByFields=OBJECTID&f=geojson",
+      "capturedOn": "2026-11-29",
+      "bytes": 15023,
+      "sha256": "38bbbc55df113f323f0823b5c4503147f7f9d6128096c5953d7369db925ed190",
+      "features": 9,
+      "credit": "City of Superior and Douglas County, Wisconsin GIS",
+      "licence": "none published"
     }
   ]
 }

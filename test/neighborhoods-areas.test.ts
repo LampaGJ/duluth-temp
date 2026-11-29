@@ -107,7 +107,8 @@ describe('every kind is an area for the place phrase and the table', () => {
       ['unofficial', 'Airport'],
       ['town', 'Hermantown'],
     ]);
-    expect(Object.keys(AREA_KIND_TITLES)).toEqual(['official', 'unofficial', 'town']);
+    expect(Object.keys(AREA_KIND_TITLES)).toEqual(['official', 'unofficial', 'town-neighborhood', 'town']);
+    expect(AREA_KIND_TITLES['town-neighborhood']).toBe('Superior neighborhoods');
   });
 });
 

@@ -29,6 +29,7 @@ import {
   mirrorTextU,
   clothLayout,
   estimateTextPx,
+  fitSignAtlas,
   gustScale,
   partTemplateCounts,
   rippleZ,
@@ -88,14 +89,13 @@ describe('cloth layout and atlas', () => {
     const labels = new Set(hoods.map((n) => n.label));
     const missing = OFFICIAL_31.filter((name) => !labels.has(name));
     expect(missing).toEqual([]);
-    const sizes = hoods.map((n) => {
-      const l = clothLayout(estimateTextPx(n.label, NAME_FONT_PX), 60);
-      return { w: Math.ceil(l.cw * ATLAS_K), h: Math.ceil(l.ch * ATLAS_K) };
-    });
-    const packed = packAtlas(sizes, ATLAS_MAX);
-    expect(packed).not.toBeNull();
-    expect(packed?.width).toBeLessThanOrEqual(ATLAS_MAX);
-    expect(packed?.height).toBeLessThanOrEqual(ATLAS_MAX);
+    // The page's own path: name-only cloths (the average stands above the pole), packed at the largest scale that fits.
+    const fit = fitSignAtlas(hoods.map((n) => clothLayout(estimateTextPx(n.label, NAME_FONT_PX), 0)));
+    expect(fit).not.toBeNull();
+    expect(fit?.packed.width).toBeLessThanOrEqual(ATLAS_MAX);
+    expect(fit?.packed.height).toBeLessThanOrEqual(ATLAS_MAX);
+    // At least one atlas pixel per CSS pixel, so the names stay sharp as the area list grows.
+    expect(fit?.k).toBeGreaterThanOrEqual(1);
   });
 });
 

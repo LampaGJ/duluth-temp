@@ -11,6 +11,16 @@ export interface TigerAreaFeature {
 }
 export function parseTigerAreas(text: string): { type: 'FeatureCollection'; features: TigerAreaFeature[] };
 
+export interface SuperiorNeighborhoodFeature {
+  type: 'Feature';
+  id: number;
+  properties: { OBJECTID: number; NBRHOOD: string };
+  geometry: Geometry;
+}
+export function parseSuperiorNeighborhoods(text: string): { type: 'FeatureCollection'; features: SuperiorNeighborhoodFeature[] };
+export const SUPERIOR_NEIGHBORHOOD_LABELS: ReadonlyMap<string, string>;
+export function superiorNeighborhoodLabel(raw: string): string;
+
 export interface AirportWay {
   type: 'way';
   id: number;
@@ -36,6 +46,13 @@ export interface AuthoredAreas {
   features: AuthoredFeature[];
 }
 export function parseAuthoredAreas(text: string): AuthoredAreas;
+
+export function landRemainder(
+  town: Pt[][][],
+  cutters: Pt[][][],
+  isLand: (x: number, y: number) => boolean,
+  opts: { step: number; kmPerPx: number },
+): { remainderKm2: number; landKm2: number; waterKm2: number; largestLandPieceKm2: number };
 
 export function clipRingToRect(ring: Pt[], w: number, h: number): Pt[];
 export function ringWithinRing(inner: Pt[], outer: Pt[], tol?: number): boolean;

@@ -74,6 +74,7 @@ export function overlayStyles(
 export const AREA_KIND_TITLES: Readonly<Record<AreaKind, string>> = {
   official: 'Official neighborhoods',
   unofficial: 'Unofficial areas',
+  'town-neighborhood': 'Superior neighborhoods',
   town: 'Towns and townships',
 };
 
