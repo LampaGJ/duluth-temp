@@ -20,6 +20,14 @@
         background-color: #87ceeb;
       }
     </style>
+    <!-- The colour theme is set before first paint, so the page never flashes the other one. Same key as src/ui/theme.ts. -->
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('duluth-temp:theme') === 'dark' ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1014'/%3E%3Cpath d='M4 24 11 12l5 7 5-10 7 15z' fill='%235cc8ff'/%3E%3C/svg%3E"
@@ -42,81 +50,108 @@
     <div id="stage-message" class="stage-message" role="status" hidden></div>
 
     <div class="overlay">
-      <button id="menu-toggle" type="button" class="menu-btn" aria-label="Open menu" title="Menu" aria-expanded="false" aria-controls="drawer"><span data-icon="menu"></span></button>
-
-      <p id="notice" class="panel notice notice-strip" role="status" hidden></p>
-
-      <div id="drawer" class="panel drawer" hidden>
-        <section class="drawer-section" aria-label="Summary">
-          <div class="drawer-head">
-            <p class="drawer-title">Duluth temperature map</p>
-            <div class="seg" role="group" aria-label="Temperature unit">
-              <button type="button" data-unit="F" aria-pressed="true">°F</button>
-              <button type="button" data-unit="C" aria-pressed="false">°C</button>
-            </div>
-          </div>
-          <p id="summary" class="summary">Reading stations…</p>
-          <p id="updated" class="muted"></p>
-        </section>
-
-        <section class="drawer-section legend" id="legend" aria-label="Colour legend"></section>
-
-        <section class="drawer-section" aria-labelledby="controls-heading">
-          <h2 id="controls-heading"><span data-icon="tune"></span>Controls</h2>
-          <div class="controls-body">
-            <div class="layer-grid" role="group" aria-label="Layers">
-              <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
-              <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
-              <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temps</label>
-              <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate</label>
-              <label class="check"><input type="checkbox" id="layer-photo" checked /> <span data-icon="satellite_alt"></span>Aerial photo</label>
-              <label class="check"><input type="checkbox" id="layer-trees" checked /> <span data-icon="forest"></span>Tree cover</label>
-              <label class="check" id="layer-hoods-label"><input type="checkbox" id="layer-hoods" checked /> <span data-icon="holiday_village"></span><span id="layer-hoods-text">Neighborhoods</span></label>
-              <label class="check" id="layer-lines-label"><input type="checkbox" id="layer-lines" checked /> <span data-icon="road"></span><span id="layer-lines-text">Roads and rail</span></label>
-              <label class="check" id="layer-buildings-label"><input type="checkbox" id="layer-buildings" checked /> <span data-icon="apartment"></span><span id="layer-buildings-text">Buildings</span></label>
-            </div>
-            <p id="trees-status" class="field-note muted" role="status" hidden></p>
-            <div class="field">
-              <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">5×</output></label>
-              <input type="range" id="exaggeration" min="1" max="10" step="0.5" value="5" />
-            </div>
-          </div>
-        </section>
-
-        <details class="drawer-section table-panel" id="table-panel">
-          <summary><span data-icon="table_chart"></span>All readings as a table</summary>
-          <div class="table-wrap" id="table-wrap"></div>
-        </details>
-
-        <details class="drawer-section table-panel" id="hoods-panel">
-          <summary><span data-icon="holiday_village"></span>Neighborhood averages as a table</summary>
-          <div class="table-wrap" id="hoods-wrap"></div>
-        </details>
-
-        <details class="drawer-section sources" id="sources">
-          <summary><span data-icon="database"></span><span id="sources-summary">Sources</span></summary>
-          <div id="sources-body" class="sources-body"></div>
-        </details>
+      <!-- The top bar: the menu, the coldest and warmest readings, and the compass. -->
+      <div class="topbar">
+        <button id="menu-toggle" type="button" class="tb-btn menu-btn" aria-label="Settings" title="Settings" aria-expanded="false" aria-pressed="false" aria-controls="drawer">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5.5 H17 M3 10 H17 M3 14.5 H17" /></svg>
+        </button>
+        <div class="lohi" id="lohi" role="group" aria-label="Coldest and warmest readings">
+          <button id="lohi-low" type="button" class="lohi-half lohi-low" aria-label="Show coldest reading on the map" disabled>
+            <span class="lohi-top"><span class="lohi-tag">Low</span><span class="lohi-val" id="lohi-low-val">··</span></span>
+            <span class="lohi-place" id="lohi-low-place">Reading stations…</span>
+          </button>
+          <button id="lohi-high" type="button" class="lohi-half lohi-high" aria-label="Show warmest reading on the map" disabled>
+            <span class="lohi-top"><span class="lohi-tag">High</span><span class="lohi-val" id="lohi-high-val">··</span></span>
+            <span class="lohi-place" id="lohi-high-place">Reading stations…</span>
+          </button>
+        </div>
+        <button id="compass" type="button" class="tb-btn round compass" aria-label="Reset north" title="Reset north">
+          <svg id="compass-needle" class="needle" aria-hidden="true" width="18" height="26" viewBox="0 0 18 26"><path d="M9 1 L15 13 L3 13 Z" fill="var(--acc)" /><path d="M9 25 L15 13 L3 13 Z" fill="#8a9099" /></svg>
+        </button>
       </div>
+
+      <button id="locate-toggle" type="button" class="tb-btn round locate-btn" aria-pressed="false" aria-label="Show my location" title="My location"><span data-icon="my_location"></span></button>
+
+      <p id="notice" class="notice-strip" role="status" hidden></p>
+
+      <!-- The settings sheet: a bottom sheet on a phone, a card at the left on a wide screen. Three views share it. -->
+      <section id="drawer" class="sheet" data-sheet aria-label="Settings" tabindex="-1" hidden>
+        <div class="grab-bar"><button id="sheet-grab" type="button" class="grab" aria-label="Collapse panel" title="Collapse panel"><span></span></button></div>
+
+        <div id="sheet-settings" class="sheet-view">
+          <div class="sheet-title">
+            <h2 class="sheet-h">Duluth, MN</h2>
+            <p id="summary" class="status-line">Reading stations…</p>
+          </div>
+
+          <div class="seg-row">
+            <div class="seg-field">
+              <div class="cap" id="units-cap">Units</div>
+              <div class="seg" role="group" aria-labelledby="units-cap">
+                <button type="button" data-unit="F" aria-pressed="true">°F</button>
+                <button type="button" data-unit="C" aria-pressed="false">°C</button>
+              </div>
+            </div>
+            <div class="seg-field">
+              <div class="cap" id="theme-cap">Theme</div>
+              <div class="seg" role="group" aria-labelledby="theme-cap">
+                <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+                <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="legend" id="legend"></div>
+
+          <div class="block">
+            <h3 class="cap" id="layers-cap">Layers</h3>
+            <div class="chips" id="layer-grid" role="group" aria-labelledby="layers-cap"></div>
+          </div>
+
+          <div class="block exag">
+            <div class="exag-row">
+              <label for="exaggeration">Vertical exaggeration</label>
+              <output id="exaggeration-value" for="exaggeration">5×</output>
+            </div>
+            <input type="range" id="exaggeration" min="1" max="10" step="0.5" value="5" />
+            <p id="trees-status" class="small-note" role="status" hidden></p>
+          </div>
+
+          <div class="block">
+            <h3 class="cap" id="weather-cap">Weather (simulated)</h3>
+            <div class="weather" id="weather" role="group" aria-labelledby="weather-cap"></div>
+          </div>
+
+          <div class="sheet-buttons">
+            <button type="button" class="sheet-btn" id="open-table">Readings table</button>
+            <button type="button" class="sheet-btn" id="open-sources"><span id="sources-summary">Sources</span></button>
+          </div>
+        </div>
+
+        <div id="sheet-table" class="sheet-view sub-view" hidden>
+          <div class="sub-head">
+            <button type="button" class="back-btn" data-sheet-back aria-label="Back to settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 L6.5 10 L12.5 16" /></svg></button>
+            <h2 class="sheet-h">Readings</h2>
+          </div>
+          <div class="table-wrap" id="table-wrap"></div>
+          <h3 class="cap">Neighborhood averages</h3>
+          <div class="table-wrap" id="hoods-wrap"></div>
+        </div>
+
+        <div id="sheet-sources" class="sheet-view sub-view" hidden>
+          <div class="sub-head">
+            <button type="button" class="back-btn" data-sheet-back aria-label="Back to settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 L6.5 10 L12.5 16" /></svg></button>
+            <h2 class="sheet-h">Sources</h2>
+          </div>
+          <div id="sources-body" class="sources-body"></div>
+        </div>
+      </section>
 
       <!-- The bottom stack on a phone: the location card above the detail sheet, so neither covers the other. -->
       <div class="dock">
         <section id="locate-card" class="panel locate-card" aria-live="polite" aria-label="My location" hidden></section>
         <aside class="panel detail" id="detail" aria-live="polite" aria-label="Selected station or point" hidden></aside>
       </div>
-
-      <div class="compass" id="compass" aria-hidden="true">
-        <svg viewBox="0 0 48 48" width="44" height="44">
-          <circle cx="24" cy="24" r="22" fill="rgba(16,22,27,0.86)" stroke="rgba(255,255,255,0.14)" />
-          <g class="needle" id="compass-needle">
-            <polygon points="24,11 29,25 24,22 19,25" fill="#5cc8ff" />
-            <polygon points="24,39 29,25 24,28 19,25" fill="#93a1ad" />
-            <text x="24" y="9" text-anchor="middle" font-size="7" font-weight="700" fill="#e6edf2">N</text>
-          </g>
-        </svg>
-      </div>
-
-      <button id="locate-toggle" type="button" class="locate-btn" aria-pressed="false" aria-label="Show my location" title="My location"><span data-icon="my_location"></span></button>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

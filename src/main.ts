@@ -26,6 +26,8 @@ import { loadLines } from './scene/lineData';
 import { loadBuildings } from './scene/buildingData';
 import { bindTitle } from './ui/title';
 import { bindVeil } from './ui/veil';
+import { meanWeatherWind } from './ui/chrome';
+import type { Station } from './contract';
 
 const TICK_MS = 30_000;
 
@@ -120,8 +122,13 @@ async function main(): Promise<void> {
 
   hydrateIcons(document);
   const drawer = bindDrawer(store);
-  bindTitle(store);
-  bindControls(store);
+  /** Pressing LOW or HIGH selects that station (its detail opens) and moves the view to it when it has a real position. */
+  const pickStation = (st: Station) => {
+    store.set({ selection: { kind: 'station', key: st.key } });
+    if (!st.positionNotSet) scene?.focusOn(st.lon, st.lat);
+  };
+  bindTitle(store, pickStation);
+  const controls = bindControls(store);
   bindLegend(store);
   bindTable(store, (key) => store.set({ selection: { kind: 'station', key } }));
   bindHoodsTable(store);
@@ -154,44 +161,39 @@ async function main(): Promise<void> {
   // ---- 3D view ------------------------------------------------------------------
 
   const message = byId('stage-message');
-  const tableDetails = byId<HTMLDetailsElement>('table-panel');
   const needle = byId('compass-needle');
+  byId('compass').addEventListener('click', () => scene?.resetNorth());
   /** The roads and rail could not be drawn: the switch is turned off with a plain reason, the legend line goes. */
   const linesFailed = (reason: string) => {
     store.set({ linesStatus: 'failed' });
-    const box = byId<HTMLInputElement>('layer-lines');
-    box.disabled = true;
-    box.title = `Roads and rail are not shown (${reason}).`;
-    byId('layer-lines-text').textContent = 'Roads and rail (did not load)';
+    controls.failLayer('lines', reason);
   };
   /** The buildings could not be drawn: the switch is turned off with a plain reason. */
   const buildingsFailed = (reason: string) => {
     store.set({ buildingsStatus: 'failed' });
-    const box = byId<HTMLInputElement>('layer-buildings');
-    box.disabled = true;
-    box.title = `Buildings are not shown (${reason}).`;
-    byId('layer-buildings-text').textContent = 'Buildings (did not load)';
+    controls.failLayer('buildings', reason);
   };
   const showFallback = (text: string, view: AppState['view']) => {
     message.textContent = text;
     message.hidden = false;
-    tableDetails.open = true;
-    drawer.open();
+    drawer.show('table');
     store.set({ view, viewError: text });
     veil.lift(); // nothing to hide: the message and the table must show
   };
 
   if (!terrain) {
-    showFallback(`The terrain map could not be loaded (${terrainError}). The readings are in the table in the menu.`, 'failed');
+    showFallback(`The terrain map could not be loaded (${terrainError}). The readings are in the table in the settings.`, 'failed');
   } else if (!webglAvailable()) {
-    showFallback('Your browser could not start WebGL, so the 3D map is unavailable. The readings are in the table in the menu.', 'no-webgl');
+    showFallback('Your browser could not start WebGL, so the 3D map is unavailable. The readings are in the table in the settings.', 'no-webgl');
   } else {
     try {
       scene = new MapScene(byId('stage'), terrain, {
         onSelectStation: (key) => store.set({ selection: { kind: 'station', key } }),
         onSelectPoint: (lat, lon) => store.set({ selection: { kind: 'point', lat, lon } }),
         onHover: () => {},
-        onViewBearing: (deg) => needle.setAttribute('transform', `rotate(${(-deg).toFixed(1)} 24 24)`),
+        onViewBearing: (deg) => {
+          needle.style.transform = `rotate(${(-deg).toFixed(1)}deg)`;
+        },
         // A shader failure is final: a later count must not hide it.
         onTreesShown: (shown) => {
           if (store.get().trees.status !== 'failed') store.set({ trees: { status: 'ready', shown } });
@@ -207,7 +209,7 @@ async function main(): Promise<void> {
       if (import.meta.env.DEV) (window as unknown as { __duluth?: unknown }).__duluth = { scene, store };
     } catch (err) {
       scene = null;
-      showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table in the menu.`, 'failed');
+      showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table in the settings.`, 'failed');
     }
   }
 
@@ -235,8 +237,16 @@ async function main(): Promise<void> {
     scene?.setModel(s.layers.model && s.field ? s.field : null, scaleFor(s));
   };
 
+  /** The falling snow and rain drift with the mean station wind; without any station wind the scene keeps its default. */
+  const syncWeatherWind = (s: AppState) => {
+    const wind = meanWeatherWind(s.snapshot?.stations ?? []);
+    if (wind) scene?.setWeatherWind(wind);
+  };
+
   if (scene) {
     scene.setExaggeration(store.get().exaggeration);
+    scene.setWeather(store.get().weather);
+    syncWeatherWind(store.get());
     syncPins(store.get());
     syncModel(store.get());
     scene.setPhotoVisible(store.get().layers.photo);
@@ -258,6 +268,8 @@ async function main(): Promise<void> {
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || n.hoodsData !== p.hoodsData) syncHoods(n);
       if (n.snapshot !== p.snapshot || n.hoodsData !== p.hoodsData || n.field !== p.field) syncWind(n);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
+      if (n.weather !== p.weather) scene.setWeather(n.weather);
+      if (n.snapshot !== p.snapshot) syncWeatherWind(n);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
     });
@@ -338,8 +350,7 @@ async function main(): Promise<void> {
       .catch((err: unknown) => {
         console.warn(`The neighborhoods could not be added (${errorText(err)}); showing the map without them.`);
         store.set({ hoodsStatus: 'failed' });
-        byId<HTMLInputElement>('layer-hoods').disabled = true;
-        byId('layer-hoods-text').textContent = 'Neighborhoods (did not load)';
+        controls.failLayer('hoods', errorText(err));
       });
     // The highways, railroads and bridges. A failure is one warning; the switch says so.
     loadLines(terrain.meta)
@@ -423,7 +434,7 @@ async function main(): Promise<void> {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
-    // An open drawer closes first; only then does Escape clear the selection.
+    // The open sheet steps back or closes first; only then does Escape clear the selection (and close the detail).
     if (drawer.closeFromEscape()) return;
     if (store.get().selection) store.set({ selection: null });
   });

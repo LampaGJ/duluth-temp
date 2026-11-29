@@ -1,23 +1,75 @@
-/* Dark, calm, instrument-like panels float over a full-screen map under a sky-blue background. */
+/* Panels in the design's light and dark themes float over a full-screen map under a sky-blue background.
+   The map and the sky are not themed; every panel takes its colours from the tokens below. */
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 :root {
-  --bg: #0b1014;
-  /* The page and scene background: what shows past the map's faded rim and behind the browser's own bars. */
+  /* The page and scene background: what shows past the map's faded rim and behind the browser's own bars. Not themed. */
   --sky: #87ceeb;
   /* The device's safe areas (notch, status bar, home indicator). The map runs under them; controls stay clear. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  --panel: rgba(16, 22, 27, 0.86);
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #e6edf2;
-  --muted: #93a1ad;
-  --accent: #5cc8ff;
+  --font: 'Inter Variable', Inter, system-ui, sans-serif;
+  /* The map's own labels keep the system face their collision boxes were measured with (src/scene/labelBox.ts). */
+  --font-map: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --map-text: #e6edf2;
+  --accent: #5cc8ff; /* the selection ring on the map */
+  --seg-on: #2a5f9a;
+  --ok: #1f8a57;
+  --bad: #c0392b;
+  --warn: #8a5a00;
+  /* Dark theme tokens (the design's) */
+  --sheet: #14181d;
+  --text: #e8eef5;
+  --mut: #9aa5b1;
+  --sub: #b3bcc7;
+  --line: #3a424c;
+  --grab: #4a535e;
+  --acc: #4c9be8;
+  --accbg: #1b3350;
+  --low: #8fb4e8;
+  --high: #f0a56b;
+  --dim: #9a9370;
+  --tick: #fff;
+  --check: #7db8f0;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --rd: #fff3b0;
+  --halo: #000;
+  color-scheme: dark;
+}
+:root[data-theme='dark'] {
   --ok: #4cc38a;
   --bad: #ef6b6b;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  color-scheme: dark;
+  --warn: #f2c14e;
+}
+/* Light theme tokens (the design's default) */
+:root:not([data-theme='dark']) {
+  --sheet: #fff;
+  --text: #14181d;
+  --mut: #5b6672;
+  --sub: #3f4955;
+  --line: #cfd6dd;
+  --grab: #c2cad3;
+  --acc: #2f7fd1;
+  --accbg: #e3effb;
+  --low: #1f5fae;
+  --high: #a8500f;
+  --dim: #6b747e;
+  --tick: #14181d;
+  --check: #1f5fae;
+  --shadow: rgba(20, 30, 40, 0.18);
+  --rd: #14181d;
+  --halo: #fff;
+  color-scheme: light;
 }
 
 * {
@@ -35,8 +87,12 @@ body {
   overflow: hidden;
 }
 
+button {
+  font-family: inherit;
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
 
@@ -46,8 +102,21 @@ body {
   z-index: 100;
   margin: 0;
   padding: 2rem;
-  background: var(--bg);
+  background: #14181d;
+  color: #e8eef5;
   font-size: 16px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---- stage: canvas + CSS2D labels ------------------------------------- */
@@ -84,10 +153,10 @@ body {
   top: 26%;
   transform: translate(-50%, -50%);
   max-width: min(32rem, calc(100vw - 2rem));
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 2px 10px var(--shadow);
   text-align: center;
   color: var(--text);
 }
@@ -149,7 +218,8 @@ body {
   align-items: center;
   gap: 0.5em;
   margin: 0;
-  color: var(--muted);
+  /* The veil is black in both themes (see above), so its text stays light. */
+  color: #b3bcc7;
   font-size: 15px;
   white-space: nowrap;
   transition: opacity 300ms ease-out;
@@ -164,431 +234,427 @@ body {
 /* ---- overlay layout --------------------------------------------------- */
 
 :root {
-  --ctl: 44px; /* the menu button and the compass */
+  --ctl: 48px; /* the top bar's height and its round buttons */
   --gap: 12px;
+  --top: calc(var(--safe-top) + var(--gap));
+  --sheet-w: 390px;
 }
 
-/* The menu button (upper left) and the compass (upper right) are fixed over the map. The notice strip sits
-   between them and the drawer opens under the menu button. The grid below holds the detail card in its right
-   column, below the top band so the card never sits under the compass or the menu button. */
+/* The top bar, the location button, the sheet and the cards are fixed over the map. On a wide screen the grid below holds
+   the detail card in its right column, below the top bar and the location button. */
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: '. detail';
-  /* Two buttons stack at the upper right (the compass, then My location), so the detail column starts below both. */
-  padding: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap) + var(--ctl) + var(--gap)) calc(var(--safe-right) + var(--gap))
-    calc(var(--safe-bottom) + var(--gap)) calc(var(--safe-left) + var(--gap));
+  padding: calc(var(--top) + var(--ctl) + 8px + var(--ctl) + var(--gap)) calc(var(--safe-right) + var(--gap)) calc(var(--safe-bottom) + var(--gap))
+    calc(var(--safe-left) + var(--gap));
   pointer-events: none;
 }
-
 .overlay > * {
   pointer-events: auto;
 }
 
-.panel {
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 14px;
-}
+/* ---- top bar ----------------------------------------------------------- */
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.menu-btn {
+.topbar {
   position: fixed;
   z-index: 40;
-  top: calc(var(--safe-top) + var(--gap));
+  top: var(--top);
   left: calc(var(--safe-left) + var(--gap));
+  right: calc(var(--safe-right) + var(--gap));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.tb-btn {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--ctl);
   height: var(--ctl);
   padding: 0;
-  font: inherit;
+  border: 0;
+  border-radius: 14px;
+  background: var(--sheet);
   color: var(--text);
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  box-shadow: 0 2px 10px var(--shadow);
   cursor: pointer;
 }
-.menu-btn:hover {
-  background: rgba(40, 52, 62, 0.92);
+.tb-btn.round {
+  border-radius: 50%;
 }
-.menu-btn .icon {
+.menu-btn[aria-expanded='true'] {
+  color: var(--acc);
+}
+.compass .needle {
+  display: block;
+  transition: transform 120ms linear;
+}
+.lohi {
+  flex: 1;
+  min-width: 0;
+  height: var(--ctl);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 2px 10px var(--shadow);
+}
+.lohi-half {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 6px 0 12px;
+  border: 0;
+  overflow: hidden;
+  border-radius: 14px 0 0 14px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.lohi-half + .lohi-half {
+  border-left: 1px solid var(--line);
+  border-radius: 0 14px 14px 0;
+}
+.lohi-half:disabled {
+  cursor: default;
+}
+.lohi-half:focus-visible {
+  outline-offset: -3px;
+}
+.lohi-top {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.lohi-tag {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.lohi-low .lohi-tag {
+  color: var(--low);
+}
+.lohi-high .lohi-tag {
+  color: var(--high);
+}
+.lohi-val {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.lohi-place {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Under the compass at the upper right, the same style. */
+.locate-btn {
+  position: fixed;
+  z-index: 35;
+  top: calc(var(--top) + var(--ctl) + 8px);
+  right: calc(var(--safe-right) + var(--gap));
+}
+.locate-btn .icon {
   width: 24px;
   height: 24px;
   margin: 0;
   vertical-align: baseline;
 }
+.locate-btn[aria-pressed='true'] {
+  color: #fff;
+  background: var(--seg-on);
+}
+.locate-btn[data-mode='problem'] {
+  color: var(--warn);
+  box-shadow: 0 0 0 2px var(--warn), 0 2px 10px var(--shadow);
+}
+.locate-btn .icon.pulse {
+  animation: locate-pulse 1.1s ease-in-out infinite;
+}
+@keyframes locate-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
 
-/* Between the menu button and the compass, centred, wrapping when long; never under either button. */
+/* Under the top bar, between its edges; never under the location button. */
 .notice-strip {
   position: fixed;
-  z-index: 40;
-  top: calc(var(--safe-top) + var(--gap));
-  left: calc(var(--safe-left) + var(--gap) + var(--ctl) + var(--gap));
-  right: calc(var(--safe-right) + var(--gap) + var(--ctl) + var(--gap));
+  z-index: 38;
+  top: calc(var(--top) + var(--ctl) + 8px);
+  left: calc(var(--safe-left) + var(--gap));
+  right: calc(var(--safe-right) + var(--gap) + var(--ctl) + 8px);
   width: fit-content;
-  margin: 0 auto;
-  padding: 6px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: 0 2px 10px var(--shadow);
   font-size: 12.5px;
   line-height: 1.35;
-  text-align: center;
 }
-
-.drawer {
-  position: fixed;
-  z-index: 40;
-  top: calc(var(--safe-top) + var(--gap) + var(--ctl) + 6px);
-  left: calc(var(--safe-left) + var(--gap));
-  width: 360px;
-  max-width: calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right));
-  overflow: auto;
-  overscroll-behavior: contain;
-  max-height: calc(100vh - var(--ctl) - 6px - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom));
-  max-height: calc(100dvh - var(--ctl) - 6px - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom));
-}
-.drawer[hidden] {
+.notice-strip[hidden] {
   display: none;
 }
-.drawer-section + .drawer-section {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+body:has(#drawer:not([hidden])) .notice-strip {
+  display: none;
 }
-.drawer-head {
+
+/* ---- settings sheet ---------------------------------------------------- */
+
+/* A phone: a bottom sheet sized to its content (never a full-screen fixed box: see the veil note), scrolling inside itself
+   when taller than the space under the top bar. A wide screen: a card at the left under the top bar (see below). */
+.sheet {
+  position: fixed;
+  z-index: 45;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(100dvh - var(--top) - var(--ctl) - var(--gap));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+  border-radius: 20px 20px 0 0;
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: 0 -8px 24px var(--shadow);
+  animation: sheet-in 220ms ease-out;
+}
+.sheet[hidden] {
+  display: none;
+}
+.sheet:focus {
+  outline: none;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+/* The handle stays at the top while the sheet scrolls, on a band as wide as the sheet so content slides under it. */
+.grab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(-20px - var(--safe-right)) 0 calc(-20px - var(--safe-left));
+  background: var(--sheet);
+}
+.grab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 20px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.grab span {
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--grab);
+}
+.sheet-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sheet-view[hidden] {
+  display: none;
+}
+.sheet-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: -6px;
+}
+.sheet-h {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+  color: var(--text);
+}
+.status-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mut);
+}
+.status-line .icon {
+  margin-right: 0.35em;
+}
+.cap {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Segmented controls: units, theme, and the weather levels. */
+.seg-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 12px;
-  margin: 0 0 4px;
 }
-.drawer-head .seg {
-  flex: none;
-}
-.drawer-title {
-  min-width: 0;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-
-.detail {
-  grid-area: detail;
-  align-self: start;
-  max-height: 100%;
-  overflow: auto;
-}
-.detail[hidden] {
-  display: none;
-}
-.compass {
-  position: fixed;
-  top: calc(var(--safe-top) + var(--gap));
-  right: calc(var(--safe-right) + var(--gap));
-  width: var(--ctl);
-  height: var(--ctl);
-  pointer-events: none;
-  line-height: 0;
-}
-
-/* ---- text ------------------------------------------------------------- */
-
-h1 {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-h2 {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-p {
-  margin: 0 0 6px;
-}
-.summary {
-  margin-bottom: 2px;
-}
-.muted {
-  color: var(--muted);
-}
-.notice {
-  color: #f2c14e;
-}
-.notice[hidden] {
-  display: none;
-}
-a {
-  color: var(--accent);
-}
-/* Bundled Material Symbols: inline SVG, sized to the text beside it. */
-.icon {
-  width: 1.2em;
-  height: 1.2em;
-  flex: none;
-  vertical-align: -0.24em;
-  margin-right: 0.35em;
-  fill: currentColor;
-}
-.check .icon,
-.field-label .icon {
-  color: var(--muted);
-  margin-right: 0;
-}
-.field-label .icon {
-  margin-right: 0.3em;
-}
-.close .icon {
-  display: block;
-  margin: 0;
-}
-.kv dt .icon,
-.mini-table .icon {
-  color: var(--muted);
-}
-.icon.spin {
-  animation: icon-spin 0.9s linear infinite;
-}
-@keyframes icon-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .icon.spin {
-    animation: none;
-  }
-}
-summary {
-  cursor: pointer;
-  color: var(--text);
-  font-weight: 600;
-}
-details > summary {
-  list-style-position: inside;
-}
-
-/* ---- controls --------------------------------------------------------- */
-
-.drawer h2 {
-  display: flex;
-  align-items: center;
-  margin: 0 0 2px;
-}
-.drawer h2 .icon {
-  margin-right: 0.45em;
-}
-.drawer .check {
-  min-height: 40px;
-}
-.drawer .seg button {
-  min-width: 56px;
-  min-height: 44px;
-}
-.drawer input[type='range'] {
-  height: 40px;
-  margin: 0;
-}
-.drawer details > summary {
-  padding: 9px 0;
-}
-
-.controls-body {
+.seg-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
-}
-/* Layer switches: two columns. Each row is a 40px touch target; a label that is too long for its half wraps to a
-   second line instead of overflowing. Takes any even or odd number of items. */
-.layer-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 8px;
-  row-gap: 0;
-}
-.layer-grid .check {
-  min-width: 0;
   gap: 6px;
-  line-height: 1.25;
-  hyphens: auto; /* a single long word (a later "Neighborhoods") breaks at a syllable, and overflow-wrap is the backstop */
-  overflow-wrap: anywhere;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.field-label {
-  color: var(--muted);
-  font-size: 12px;
-}
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.field-note {
-  margin: 0; /* full width under the layer grid, normal left edge */
-  font-size: 12.5px;
-}
-.field-note[hidden] {
-  display: none;
-}
-input[type='checkbox'] {
-  accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-input[type='range'] {
-  width: 100%;
-  accent-color: var(--accent);
-}
-output {
-  color: var(--text);
-  margin-left: 4px;
-}
-
-.btn,
-.seg button,
-.copy,
-.link-btn {
-  font: inherit;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 10px;
-  cursor: pointer;
-}
-.btn:hover,
-.seg button:hover,
-.copy:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-.btn[disabled] {
-  opacity: 0.6;
-  cursor: progress;
 }
 .seg {
-  display: inline-flex;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .seg button {
-  border-radius: 0;
+  width: 58px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.seg button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-.seg button:last-child {
-  border-radius: 0 6px 6px 0;
-  border-left: 0;
+.seg button + button {
+  border-left: 1px solid var(--line);
 }
 .seg button[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #04141c;
-  font-weight: 650;
+  background: var(--seg-on);
+  color: #fff;
 }
-.link-btn {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--accent);
-  text-align: left;
-  text-decoration: underline;
+.seg button:focus-visible {
+  outline-offset: -3px;
+}
+.seg button[aria-pressed='true']:focus-visible {
+  outline-color: #fff;
+}
+.weather {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.weather-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.seg-4 button {
+  width: 54px;
 }
 
-/* ---- legend ----------------------------------------------------------- */
-
+/* The ramp and the key. */
 .legend {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 12px;
+  gap: 14px;
+}
+.ramp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .ramp {
   position: relative;
   height: 12px;
+  margin-top: 3px;
   border-radius: 6px;
-  border: 1px solid var(--border);
 }
-.ramp .freeze {
+.ramp-tick {
   position: absolute;
   top: -3px;
-  bottom: -3px;
-  width: 2px;
-  background: #fff;
-  transform: translateX(-1px);
-  border-radius: 1px;
+  width: 3px;
+  height: 18px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--tick);
 }
 .ramp-labels {
-  position: relative;
   display: flex;
   justify-content: space-between;
-  color: var(--muted);
-}
-.ramp.has-freeze {
-  margin-top: 16px;
-}
-.ramp .freeze-label {
-  position: absolute;
-  bottom: calc(100% + 5px);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--text);
-}
-.ramp .freeze-label.at-start {
-  transform: translateX(-4px);
-}
-.ramp .freeze-label.at-end {
-  transform: translateX(calc(-100% + 4px));
+  gap: 8px;
+  font-size: 12px;
+  color: var(--mut);
 }
 .key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: var(--muted);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--sub);
+}
+.key-item.wide {
+  grid-column: span 2;
+}
+.key .k {
+  color: var(--rd);
+  font-weight: 700;
+}
+.key .k-agency {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.key .k-stale {
+  color: var(--dim);
+}
+.key .k-unplaced {
+  outline: 1.5px dashed currentColor;
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 .lines-note {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 /* Road and rail differ by pattern, as on the map: a pale band with dark edges, a dark band with light ties. */
 .swatch {
   display: inline-block;
   width: 26px;
   height: 7px;
-  margin-left: 2px;
   vertical-align: middle;
 }
 .swatch-road {
@@ -600,16 +666,583 @@ output {
   background: repeating-linear-gradient(90deg, #a08d75 0 2px, #383130 2px 6px);
   height: 9px;
 }
-.key-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.legend .value {
-  margin: 0;
+.swatch-rail {
+  margin-left: 8px;
 }
 
-/* ---- values (pin labels and legend key) ---------------------------------- */
+/* Layer chips: a label around a visually hidden checkbox (the input ids stay as they were). */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.chip {
+  position: relative;
+  min-width: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.chip-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-check {
+  display: none;
+  flex: none;
+  color: var(--check);
+}
+.chip:has(.chip-input:checked) {
+  border-color: var(--acc);
+  background: var(--accbg);
+  color: var(--text);
+}
+.chip:has(.chip-input:checked) .chip-check {
+  display: block;
+}
+.chip:has(.chip-input:focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.chip.is-disabled {
+  border-style: dashed;
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+/* Vertical exaggeration and the tree status. */
+.exag {
+  gap: 2px;
+}
+.exag-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--sub);
+}
+.exag-row output {
+  font-weight: 600;
+  color: var(--text);
+}
+input[type='range'] {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--acc);
+}
+.small-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+.small-note[hidden] {
+  display: none;
+}
+
+.sheet-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.sheet-btn {
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* The table and sources views: a back button and a title. */
+.sub-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 -12px;
+}
+.back-btn:focus-visible {
+  outline-offset: -2px;
+}
+.back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.sub-view .cap {
+  margin-top: 4px;
+}
+
+/* ---- shared text ------------------------------------------------------- */
+
+p {
+  margin: 0 0 6px;
+}
+.muted {
+  color: var(--mut);
+}
+.notice {
+  color: var(--warn);
+}
+.notice[hidden] {
+  display: none;
+}
+a {
+  color: var(--acc);
+}
+/* Bundled Material Symbols: inline SVG, sized to the text beside it. */
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  vertical-align: -0.24em;
+  margin-right: 0.35em;
+  fill: currentColor;
+}
+.close .icon {
+  display: block;
+  margin: 0;
+}
+.kv dt .icon,
+.mini-table .icon {
+  color: var(--mut);
+}
+.icon.spin {
+  animation: icon-spin 0.9s linear infinite;
+}
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn,
+.copy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acc);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---- sources ---------------------------------------------------------- */
+
+.sources-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.source-row {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 2px 8px;
+}
+.status {
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--mut);
+}
+.status .icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.status.ok {
+  color: var(--ok);
+}
+.status.error {
+  color: var(--bad);
+}
+.source-row .detail-line {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--mut);
+}
+.source-row .error-line {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--bad);
+}
+.fineprint {
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ---- cards: station detail and my location ------------------------------- */
+
+.panel {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: 0 2px 10px var(--shadow);
+}
+.detail {
+  grid-area: detail;
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.detail[hidden] {
+  display: none;
+}
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.panel h2:not(.name),
+.panel h3 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.panel h2.name {
+  margin: 0;
+  padding-top: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+.panel h2.name .icon {
+  color: var(--mut);
+}
+.close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mut);
+  font-size: 18px;
+  cursor: pointer;
+}
+.big-temp {
+  margin: 4px 0 2px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.estimate {
+  margin: 8px 0 2px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.kv dt {
+  color: var(--mut);
+}
+.kv dd {
+  margin: 0;
+}
+.note {
+  padding: 8px 10px;
+  border-left: 3px solid var(--high);
+  border-radius: 0 8px 8px 0;
+  background: var(--accbg);
+  font-size: 13px;
+}
+.nearest {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.wind-line {
+  margin: 2px 0 6px;
+}
+.locate-card {
+  position: fixed;
+  z-index: 30;
+  left: calc(var(--safe-left) + var(--gap));
+  bottom: calc(var(--safe-bottom) + var(--gap));
+  width: min(340px, calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right)));
+  max-height: 45vh;
+  overflow: auto;
+}
+.locate-card[hidden] {
+  display: none;
+}
+.locate-card[data-tone='problem'] {
+  box-shadow: inset 3px 0 0 var(--warn), 0 2px 10px var(--shadow);
+}
+.locate-line {
+  margin: 4px 0 0;
+}
+.locate-actions {
+  margin: 10px 0 0;
+}
+.locate-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+/* The dock holds the location card and the detail card. On a wide screen it takes no space of its own (the detail card
+   stays in the overlay's grid); on a phone it is the bottom stack (see the narrow-screen block). */
+.dock {
+  display: contents;
+}
+.dock > * {
+  pointer-events: auto;
+}
+
+/* ---- tables ------------------------------------------------------------ */
+
+.mini-table,
+.readings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.mini-table th,
+.mini-table td,
+.readings-table th,
+.readings-table td {
+  padding: 5px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.mini-table th,
+.readings-table th {
+  color: var(--mut);
+  font-weight: 600;
+}
+.readings-table caption {
+  caption-side: top;
+  padding-bottom: 6px;
+  text-align: left;
+  font-size: 12px;
+}
+.table-wrap {
+  max-height: 55vh;
+  max-height: 55dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.readings-table th,
+.readings-table td {
+  white-space: nowrap;
+}
+/* On a phone the name and the temperature note may wrap, so Wind stays near the left edge instead of far off to the right. */
+.readings-table td:first-child {
+  max-width: 11em;
+  white-space: normal;
+}
+.readings-table td:nth-child(2) {
+  white-space: normal;
+}
+.readings-table .link-btn {
+  white-space: normal;
+}
+/* The neighborhood table has a Wind column too: a little less padding keeps all four columns in a phone-width view. */
+#hoods-wrap .readings-table th,
+#hoods-wrap .readings-table td {
+  padding-left: 3px;
+  padding-right: 3px;
+}
+.readings-table tbody tr {
+  cursor: pointer;
+}
+/* A short note under a station name: its own line, so the name column is no wider for it. */
+.pos-note {
+  display: block;
+  color: var(--mut);
+  font-size: 11px;
+}
+.readings-table tbody tr:hover {
+  background: var(--accbg);
+}
+.readings-table tr.is-selected {
+  background: var(--accbg);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.readings-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--sheet);
+}
+
+/* Thin scrollbars in the theme's line colour. */
+.sheet,
+.table-wrap,
+.detail,
+.locate-card {
+  scrollbar-width: thin;
+  scrollbar-color: var(--grab) transparent;
+}
+
+/* ---- wide screens: the sheet is a card at the left ------------------------ */
+
+@media (min-width: 720px) {
+  .sheet {
+    left: calc(var(--safe-left) + var(--gap));
+    right: auto;
+    top: calc(var(--top) + var(--ctl) + 8px);
+    bottom: auto;
+    width: var(--sheet-w);
+    max-height: calc(100dvh - var(--top) - var(--ctl) - 8px - var(--gap) - var(--safe-bottom));
+    padding: 0 20px 20px;
+    border-radius: 20px;
+    box-shadow: 0 2px 10px var(--shadow);
+  }
+  .topbar {
+    right: auto;
+    width: min(calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right)), 520px);
+  }
+  /* The compass stays at the upper right, above the location button. */
+  .compass {
+    position: fixed;
+    top: var(--top);
+    right: calc(var(--safe-right) + var(--gap));
+  }
+  /* The open sheet is at the left; the location card moves right of it. */
+  body:has(#drawer:not([hidden])) .locate-card {
+    left: calc(var(--safe-left) + 2 * var(--gap) + var(--sheet-w));
+  }
+}
+
+/* ---- narrow screens: bottom sheets ------------------------------------------ */
+
+@media (max-width: 719px) {
+  /* The bottom stack: the location card above the detail sheet. Each keeps its own height, so neither covers the other. */
+  .dock {
+    position: fixed;
+    z-index: 30;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* Never reach up into the two buttons at the upper right; a card that does not fit scrolls. */
+    max-height: calc(100dvh - var(--top) - 2 * var(--ctl) - 8px - var(--gap));
+    pointer-events: none;
+  }
+  .dock > .panel {
+    padding: 14px calc(20px + var(--safe-right)) 16px calc(20px + var(--safe-left));
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 24px var(--shadow);
+  }
+  .dock > .panel:last-child:not([hidden]),
+  .dock > .locate-card:has(+ .detail[hidden]) {
+    padding-bottom: calc(16px + var(--safe-bottom));
+  }
+  .detail {
+    max-height: 52vh;
+  }
+  /* The card keeps its full height (its small print must show); the long detail sheet is what shrinks and scrolls. */
+  .locate-card {
+    position: static;
+    flex: none;
+    width: auto;
+    max-height: 44vh;
+  }
+  /* With the detail sheet open below it, the location card is a card of the stack: rounded, a little in from the edges. */
+  .dock:has(.detail:not([hidden])) > .locate-card {
+    margin: 0 8px;
+    border-radius: 14px;
+    box-shadow: 0 2px 10px var(--shadow);
+  }
+  /* While a station's detail sheet is open below it, the card drops its button (that station is already shown). */
+  .dock:has(.detail:not([hidden])) .locate-actions {
+    display: none;
+  }
+  /* The settings sheet and the bottom stack never overlap: while the sheet is open the stack steps aside. */
+  body:has(#drawer:not([hidden])) .dock {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- values on the map ------------------------------------------------- */
+
+/* The map is not themed: its labels keep the scale colours set inline by pins.ts and a dark halo, which reads over the
+   aerial photo and the sky in both themes. To try the design's single reading colour instead, use
+   color: var(--scale, var(--rd)); */
 
 /* Each station is its temperature alone: bold text in the scale colour (set inline, lightened where it
    would be dim over water), centred on the ground point. The outline is a layered text-shadow: eight
@@ -621,8 +1254,8 @@ output {
 .value {
   --halo: #060a0d;
   display: inline-block;
-  color: var(--text);
-  font: 800 14px/16px var(--font);
+  color: var(--map-text);
+  font: 800 14px/16px var(--font-map);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-shadow:
@@ -641,7 +1274,7 @@ output {
 }
 /* A suspect reading is left out of the scale, so it is drawn in the plain text colour. */
 .value.is-suspect {
-  color: var(--text);
+  color: var(--map-text);
 }
 /* A station that reports a default position: a dashed frame says "drawn here, but this spot is a guess". */
 .value.is-unplaced {
@@ -677,322 +1310,12 @@ output {
 }
 .place {
   color: rgba(230, 237, 242, 0.62);
-  font: 600 10.5px/14px var(--font);
+  font: 600 10.5px/14px var(--font-map);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   text-shadow: 0 0 4px #000, 0 0 8px #000;
   white-space: nowrap;
   pointer-events: none;
-}
-
-/* ---- sources ---------------------------------------------------------- */
-
-.sources-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-.source-row {
-  display: grid;
-  grid-template-columns: 16px 1fr;
-  gap: 2px 8px;
-}
-.status {
-  display: inline-flex;
-  margin-top: 1px;
-  color: var(--muted);
-}
-.status .icon {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-.status.ok {
-  color: var(--ok);
-}
-.status.error {
-  color: var(--bad);
-}
-.source-row .detail-line {
-  grid-column: 2;
-  color: var(--muted);
-}
-.source-row .error-line {
-  grid-column: 2;
-  color: #f4a3a3;
-}
-.fineprint {
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-
-/* ---- detail card ------------------------------------------------------ */
-
-.detail-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-.detail h2.name {
-  margin: 0;
-  font-size: 16px;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text);
-}
-.close {
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--muted);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  padding: 2px 8px;
-}
-.close:hover {
-  color: var(--text);
-  border-color: var(--border);
-}
-.big-temp {
-  margin: 6px 0 2px;
-  font-size: 26px;
-  font-weight: 650;
-  line-height: 1.15;
-}
-.estimate {
-  margin: 8px 0 2px;
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-.kv {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 8px 0;
-  font-size: 13px;
-}
-.kv dt {
-  color: var(--muted);
-}
-.kv dd {
-  margin: 0;
-}
-.note {
-  padding: 6px 8px;
-  border-left: 3px solid #f2c14e;
-  background: rgba(242, 193, 78, 0.08);
-  font-size: 12.5px;
-}
-.mini-table,
-.readings-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-.mini-table th,
-.mini-table td,
-.readings-table th,
-.readings-table td {
-  padding: 3px 6px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-.mini-table th,
-.readings-table th {
-  color: var(--muted);
-  font-weight: 600;
-}
-.nearest {
-  margin: 6px 0;
-  padding-left: 18px;
-}
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-/* ---- readings table --------------------------------------------------- */
-
-.table-wrap {
-  margin-top: 4px;
-  max-height: 45vh;
-  max-height: 45dvh;
-  overflow: auto;
-}
-.readings-table th,
-.readings-table td {
-  white-space: nowrap;
-}
-/* On a phone the name and the temperature note may wrap, so Wind stays near the left edge instead of far off to the right. */
-.readings-table td:first-child {
-  max-width: 11em;
-  white-space: normal;
-}
-.readings-table td:nth-child(2) {
-  white-space: normal;
-}
-.readings-table .link-btn {
-  white-space: normal;
-}
-/* The neighborhood table has a Wind column too: a little less padding keeps all four columns in a phone-width view. */
-#hoods-wrap .readings-table th,
-#hoods-wrap .readings-table td {
-  padding-left: 3px;
-  padding-right: 3px;
-}
-.readings-table tbody tr {
-  cursor: pointer;
-}
-/* A short note under a station name: its own line, so the name column is no wider for it. */
-.pos-note {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
-.wind-line {
-  margin: 2px 0 6px;
-}
-.readings-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-.readings-table tr.is-selected {
-  background: rgba(92, 200, 255, 0.12);
-}
-.readings-table thead th {
-  position: sticky;
-  top: 0;
-  background: #10161b;
-}
-
-/* ---- narrow screens ----------------------------------------------------- */
-
-@media (max-width: 719px) {
-  :root {
-    --gap: 8px;
-  }
-  .drawer {
-    right: calc(var(--safe-right) + var(--gap));
-    width: auto;
-  }
-  .detail {
-    max-height: 52vh;
-    border-radius: 14px 14px 10px 10px;
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* ---- my location ------------------------------------------------------- */
-
-/* Under the compass at the upper right; below the open menu (z-index 40) on a phone. */
-.locate-btn {
-  position: fixed;
-  z-index: 35;
-  top: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap));
-  right: calc(var(--safe-right) + var(--gap));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--ctl);
-  height: var(--ctl);
-  padding: 0;
-  font: inherit;
-  color: var(--text);
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  cursor: pointer;
-}
-.locate-btn:hover {
-  background: rgba(40, 52, 62, 0.92);
-}
-.locate-btn .icon {
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  vertical-align: baseline;
-}
-.locate-btn[aria-pressed='true'] {
-  color: var(--bg);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.locate-btn[data-mode='problem'] {
-  color: #f2c14e;
-  border-color: rgba(242, 193, 78, 0.6);
-}
-.locate-btn .icon.pulse {
-  animation: locate-pulse 1.1s ease-in-out infinite;
-}
-@keyframes locate-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-/* The dock holds the location card and the detail card. On a wide screen it takes no space of its own (the detail card
-   stays in the overlay's grid); on a phone it is the bottom stack (see the narrow-screen block). */
-.dock {
-  display: contents;
-}
-.dock > * {
-  pointer-events: auto;
-}
-
-.locate-card {
-  position: fixed;
-  z-index: 30;
-  left: calc(var(--safe-left) + var(--gap));
-  bottom: calc(var(--safe-bottom) + var(--gap));
-  width: min(340px, calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right)));
-  max-height: 45vh;
-  overflow: auto;
-}
-.locate-card[hidden] {
-  display: none;
-}
-/* The open menu is 360 px wide at the left; the card moves right of it. */
-body:has(#drawer:not([hidden])) .locate-card {
-  left: calc(var(--safe-left) + 2 * var(--gap) + 360px);
-}
-.locate-card[data-tone='problem'] {
-  border-color: rgba(242, 193, 78, 0.55);
-}
-.locate-card h2.name {
-  margin: 0;
-  font-size: 16px;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text);
-}
-.locate-line {
-  margin: 4px 0 0;
-}
-.locate-actions {
-  margin: 8px 0 0;
-}
-.locate-note {
-  margin: 8px 0 0;
-  font-size: 12px;
 }
 
 /* The blue dot on the map: a white-ringed core with a soft pulse. */
@@ -1034,37 +1357,3 @@ body:has(#drawer:not([hidden])) .locate-card {
   }
 }
 
-/* On a phone the dock is the bottom stack: the location card above the detail sheet, so neither covers the other. */
-@media (max-width: 719px) {
-  /* The bottom stack: the location card above the detail sheet. Each keeps its own height, so neither covers the other. */
-  .dock {
-    position: fixed;
-    z-index: 30;
-    left: calc(var(--safe-left) + 8px);
-    right: calc(var(--safe-right) + 8px);
-    bottom: calc(var(--safe-bottom) + 8px);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    /* Never reach up into the two buttons at the upper right; a card that does not fit scrolls. */
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2 * var(--ctl) - 5 * var(--gap) - 8px);
-    pointer-events: none;
-  }
-  /* The card keeps its full height (its small print must show); the long detail sheet is what shrinks and scrolls. */
-  .locate-card {
-    position: static;
-    flex: none;
-    width: auto;
-    max-height: 44vh;
-    border-radius: 14px 14px 10px 10px;
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
-  }
-  /* While a station's detail sheet is open below it, the card drops its button (that station is already shown). */
-  .dock:has(.detail:not([hidden])) .locate-actions {
-    display: none;
-  }
-  /* The open menu spans the screen on a phone, so the card steps aside until it closes. */
-  body:has(#drawer:not([hidden])) .locate-card {
-    display: none;
-  }
-}

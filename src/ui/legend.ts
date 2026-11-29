@@ -1,59 +1,60 @@
 import { STALE_AFTER_MIN, SUSPECT_DELTA_C } from '../contract';
-import { makeValueLabel } from '../scene/pins';
 import { append, byId, clear, el } from './dom';
-import { formatClock } from './format';
-import { icon } from './icons';
+import { cToF, formatClock } from './format';
+import { rampTicks } from './chrome';
 import { scaleFor, type AppState, type AppStore } from './state';
 
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** The colour ramp and the key to the value styles on the map. */
+/**
+ * The colour ramp (its gradient comes from the colour scale module) with ticks at the coldest and warmest live readings,
+ * and the key to the value styles on the map. The key's samples use the sheet's reading colour, not a scale colour, so
+ * they read on the sheet in both themes; the ramp above them carries the colours.
+ */
 export function bindLegend(store: AppStore): void {
   const root = byId('legend');
 
   const render = (s: AppState) => {
     const scale = scaleFor(s);
-    const mid = (scale.min + scale.max) / 2;
     const unitName = s.unit === 'F' ? '°F' : '°C';
-    const ramp = el('div', { class: 'ramp', role: 'img', 'aria-label': `Colour scale from ${tidy(scale.min)} to ${tidy(scale.max)} ${unitName}` });
+    const toDisplay = (c: number | null) => (c === null ? null : s.unit === 'F' ? cToF(c) : c);
+    const sum = s.snapshot?.summary;
+    const ticks = rampTicks(scale, toDisplay(sum?.minAirC ?? null), toDisplay(sum?.maxAirC ?? null));
+    const ramp = el('div', {
+      class: 'ramp',
+      role: 'img',
+      'aria-label': `Colour scale for air temperature from ${tidy(scale.min)} to ${tidy(scale.max)} ${unitName}${ticks ? ', with the coldest and warmest readings marked' : ''}`,
+    });
     ramp.style.background = scale.cssGradient();
-    const labels = el(
-      'div',
-      { class: 'ramp-labels' },
-      el('span', null, `${tidy(scale.min)}°`),
-      el('span', null, `${tidy(mid)}°`),
-      el('span', null, `${tidy(scale.max)}°`),
-    );
-    if (scale.freezingFraction !== null) {
-      const tick = el('span', { class: 'freeze' });
-      tick.style.left = `${scale.freezingFraction * 100}%`;
-      ramp.appendChild(tick);
-      // The freezing label sits above the ramp so it never collides with the low/middle/high labels below it.
-      const edge = scale.freezingFraction < 0.15 ? ' at-start' : scale.freezingFraction > 0.85 ? ' at-end' : '';
-      const label = el('span', { class: `freeze-label${edge}` }, s.unit === 'F' ? '32° freezing' : '0° freezing');
-      label.style.left = `${scale.freezingFraction * 100}%`;
-      ramp.appendChild(label);
-      ramp.classList.add('has-freeze');
+    if (ticks) {
+      for (const f of [ticks.low, ticks.high]) {
+        const t = el('span', { class: 'ramp-tick' });
+        t.style.left = `${(f * 100).toFixed(1)}%`;
+        ramp.appendChild(t);
+      }
     }
+    const labels = el('div', { class: 'ramp-labels' }, el('span', null, `${tidy(scale.min)}°`), el('span', null, `Air temperature, ${unitName}`), el('span', null, `${tidy(scale.max)}°`));
 
-    const sample = scale.hexAtDisplay(mid);
-    const item = (mark: HTMLElement, text: string) => el('span', { class: 'key-item' }, mark, text);
+    const sample = s.unit === 'F' ? '38°' : '3°';
+    const outlier = s.unit === 'F' ? `${Math.round((SUSPECT_DELTA_C * 9) / 5)} °F` : `${SUSPECT_DELTA_C} °C`;
+    const item = (mark: HTMLElement, text: string, wide = false) => el('div', { class: wide ? 'key-item wide' : 'key-item' }, mark, `  ${text}`);
     const key = el(
       'div',
       { class: 'key' },
-      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample }), 'plain = citizen'),
-      item(makeValueLabel({ variant: 'agency', text: '38°', scaleHex: sample }), 'underlined = agency'),
-      item(makeValueLabel({ variant: 'water', text: '38°', scaleHex: sample }), '\u2248 = water'),
-      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, stale: true }), `dimmed = older than ${STALE_AFTER_MIN} min`),
-      item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, suspect: true }), `? = differs from neighbours by over ${SUSPECT_DELTA_C} °C`),
+      item(el('b', { class: 'k' }, sample), 'citizen station'),
+      item(el('b', { class: 'k k-agency' }, sample), 'agency station'),
+      item(el('b', { class: 'k' }, `≈ ${sample}`), 'water'),
+      item(el('b', { class: 'k k-stale' }, sample), `over ${STALE_AFTER_MIN} min old`),
+      item(el('b', { class: 'k' }, `${sample}?`), `differs from neighbours by over ${outlier}`, true),
       // Only while a station on the map has it, so the key stays short on a day with none.
-      s.snapshot?.stations.some((st) => st.positionNotSet)
-        ? item(makeValueLabel({ variant: 'citizen', text: '38°', scaleHex: sample, positionNotSet: true }), 'dashed frame = position not set')
-        : null,
+      s.snapshot?.stations.some((st) => st.positionNotSet) ? item(el('b', { class: 'k k-unplaced' }, sample), 'dashed frame: position not set', true) : null,
+      hoodNote(s),
+      linesNote(s),
+      modelNote(s),
     );
 
     clear(root);
-    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, hoodNote(s), linesNote(s), modelNote(s)]);
+    append(root, [el('div', { class: 'ramp-block' }, ramp, labels), key]);
   };
 
   render(store.get());
@@ -79,32 +80,32 @@ function linesNote(s: AppState): HTMLElement | null {
   if (!s.layers.lines || s.linesStatus !== 'ready') return null;
   return el(
     'div',
-    { class: 'muted lines-note' },
+    { class: 'key-item wide lines-note' },
     el('span', { class: 'swatch swatch-road', 'aria-hidden': 'true' }),
-    'pale band = highway, ',
+    'highway',
     el('span', { class: 'swatch swatch-rail', 'aria-hidden': 'true' }),
-    'dark band with ties = railroad',
+    'railroad',
   );
 }
 
-/** One line on the neighborhood shading, while it is shown. */
+/** The neighborhood flags and averages, while they are shown. */
 function hoodNote(s: AppState): HTMLElement | null {
   if (!s.layers.hoods || s.hoodsStatus !== 'ready') return null;
-  return el('div', { class: 'muted' }, 'Flag = neighborhood name and average; it points where the wind blows. Grey = no readings there.');
+  return el(
+    'div',
+    { class: 'key-item wide' },
+    'Flag = neighborhood name and average; it points where the wind blows. With Neighborhoods on, readings inside a neighborhood are shown as its average. Grey = no readings there.',
+  );
 }
 
 /** Words for the ground colouring: always names it an estimate. */
 function modelNote(s: AppState): HTMLElement | null {
   if (!s.layers.model) return null;
   if (s.fieldStatus === 'loading' || (s.fieldStatus === 'idle' && !s.field)) {
-    return el('div', { class: 'muted' }, 'Model estimate layer: loading the estimate…');
+    return el('div', { class: 'key-item wide' }, 'Model estimate: loading…');
   }
   if (s.fieldStatus === 'error' || !s.field) {
-    return el('div', { class: 'notice' }, `Model estimate layer: the estimate could not be loaded${s.fieldError ? ` (${s.fieldError})` : ''}.`);
+    return el('div', { class: 'key-item wide notice' }, `Model estimate: it could not be loaded${s.fieldError ? ` (${s.fieldError})` : ''}.`);
   }
-  return el(
-    'div',
-    { class: 'muted' },
-    `Ground colour is a model estimate (${s.field.provider}, valid ${formatClock(s.field.validAt, true)}), not a measurement.`,
-  );
+  return el('div', { class: 'key-item wide' }, `Ground colour is a model estimate (${s.field.provider}, valid ${formatClock(s.field.validAt, true)}), not a measurement.`);
 }

@@ -3,6 +3,7 @@ import { hoodAverages, windByNeighborhood, type HoodLookup, type HoodWind } from
 import type { NeighborhoodMean } from '../scene/neighborhoodData';
 import { createColorScale, type ColorScale } from '../scene/colorScale';
 import type { Selection } from '../scene/mapScene';
+import { WEATHER_OFF, type Weather } from '../scene/weather';
 import type { Unit } from './format';
 import { loadExaggeration } from './exaggeration';
 import type { LocationState } from './locate';
@@ -65,6 +66,8 @@ export interface AppState {
   buildingsStatus: 'loading' | 'ready' | 'failed';
   /** "My location": what the device's position is doing. In memory only; never stored or sent. */
   location: LocationState;
+  /** The simulated weather set by hand in the sheet (snow, rain, fog, each 0..3). All off at start; not remembered. */
+  weather: Weather;
 }
 
 export type AppStore = Store<AppState>;
@@ -110,6 +113,7 @@ export function createAppStore(): AppStore {
     linesStatus: 'loading',
     buildingsStatus: 'loading',
     location: { status: 'idle' },
+    weather: { ...WEATHER_OFF },
   });
 }
 

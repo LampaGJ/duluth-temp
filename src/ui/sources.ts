@@ -27,6 +27,9 @@ export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line
 /** The credit for the buildings; shown in the Sources list. */
 export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed.';
 
+/** The credit for the page's typeface, bundled with the page. */
+export const FONT_CREDIT = 'Typeface: Inter by Rasmus Andersson (SIL Open Font License 1.1).';
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -92,6 +95,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
         el('p', null, LOCATION_NOTE),
+        el('p', null, FONT_CREDIT),
       ),
     );
   };

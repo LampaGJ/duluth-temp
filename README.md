@@ -8,8 +8,8 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 
 ## What you see
 
-- The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the menu sets it from 1x to 10x.
-- Simulated tree cover: about 110,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life; outside the centre rectangle each tree stands for a patch that grows with distance, so the edge of the rectangle does not show in the trees. Farther away, the ground itself is drawn as forest: a small canopy map from the same lidar tells the ground's shader where the forest is, and the shader draws treetops with a lit and a shaded side, ragged forest edges and short shadows. Tree shapes shrink away where they would be only a few pixels tall, so the forest texture takes over. Switches in the menu turn the photo and the trees (both kinds) off.
+- The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the settings panel sets it from 1x to 10x.
+- Simulated tree cover: about 110,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life; outside the centre rectangle each tree stands for a patch that grows with distance, so the edge of the rectangle does not show in the trees. Farther away, the ground itself is drawn as forest: a small canopy map from the same lidar tells the ground's shader where the forest is, and the shader draws treetops with a lit and a shaded side, ragged forest edges and short shadows. Tree shapes shrink away where they would be only a few pixels tall, so the forest texture takes over. Switches in the settings panel turn the photo and the trees (both kinds) off.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Each neighborhood is shaded with the average of the readings inside it and has a flag on a pole with its name and that average. The flag streams in the direction the measured wind blows and flaps harder in stronger wind.
@@ -18,7 +18,9 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
 - A round "My location" button under the compass shows where you are, if you allow it: a blue dot and a ring as wide as the position's accuracy on the map, and a card that says which place you are in, the ground height there, and the nearest reading. "Nearest" counts height as well as distance: 100 m of height counts like 2 km of distance (the weight is 2 and one metre of climb counts as ten metres of ground, `src/ui/locate.ts`), and both heights come from the map's own terrain. Your position stays in the page's memory: it is never sent anywhere, put in a link or stored.
-- A menu button at the upper left opens the summary, the colour legend, the controls, the Sources list and a table of every reading. The compass sits at the upper right. Readings refresh by themselves every 5 minutes.
+- A bar at the top holds the menu button, the coldest and warmest readings with the place each is in (press one to show it on the map), and the compass (press it to face north). The menu button opens a settings panel: a sheet from the bottom on a phone, a card at the left on a wide screen. It holds the units (°F or °C), the theme (light, the default, or dark; both remembered), the colour scale with a key, the layer switches, the height slider, the simulated weather, and buttons for the readings table and the Sources list. Readings refresh by themselves every 5 minutes.
+- Simulated weather: snow, rain and fog, each Off, Min, Med or Max, set by hand in the settings panel. It is not the real weather and is not remembered. Snow and rain drift with the mean wind of the stations.
+- The page's typeface is Inter by Rasmus Andersson (SIL Open Font License 1.1), bundled with the page.
 
 ## Where the data comes from
 
@@ -54,7 +56,7 @@ Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache Lice
 - A reading older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
 - A reading more than 10 °C away from the median of its five nearest neighbours is marked with a `?` and kept out of the colour scale. It is still shown.
 - The same station seen through two sources becomes one pin that lists both readings. Nothing is merged away.
-- The Sources list in the menu shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
+- The Sources list in the settings panel shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
 - Citizen station readings are unverified. A sensor on a sunny wall reads high.
 
 ### What is not included, and why
