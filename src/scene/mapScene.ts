@@ -52,6 +52,8 @@ import { HOOD_SHADER_MARKER, makeHoodUniforms, makeOverlayTarget, paintOverlay, 
 import { HoodLabelLayer } from './hoodLabels';
 import { overlayStyles } from './hoods';
 import type { Neighborhood, NeighborhoodMean } from './neighborhoodData';
+import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer';
+import type { LinesJson } from './lineData';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -87,6 +89,8 @@ export interface SceneHandlers {
   onTreeShaderError?(reason: string): void;
   /** The ground's forest stage failed to compile or link; the map went back to the plain ground and full-size sprites. */
   onForestShaderError?(reason: string): void;
+  /** The road and rail shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
+  onLinesShaderError?(reason: string): void;
 }
 
 export class MapScene {
@@ -132,6 +136,11 @@ export class MapScene {
   /** False once the overlay stage failed to compile: the ground goes on without it. */
   private hoodStageOk = true;
   private hoodsVisible = true;
+  /** Highways, railroads and bridges, once loaded; in the terrain group, so they follow the exaggeration. */
+  private lines: LineLayer | null = null;
+  private linesVisible = true;
+  /** False once the ribbon shader failed: the layer stays hidden. */
+  private linesOk = true;
   private pxPerRad = 1000;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
@@ -509,6 +518,30 @@ export class MapScene {
   }
 
   /**
+   * Add the highways, railroads and bridges. Called once. Returns the layer's counts for the record, or null when the scene is gone or
+   * already has them.
+   */
+  setLines(data: LinesJson): LineLayerStats | null {
+    if (this.disposed || this.lines) return null;
+    const layer = new LineLayer(this.terrain.frame, this.terrain.heights, this.step, data, lightDirection());
+    layer.setViewHeight(this.height);
+    layer.setVisible(this.linesVisible && this.linesOk);
+    this.terrainGroup.add(layer.group);
+    this.lines = layer;
+    this.requestRender();
+    return layer.stats;
+  }
+
+  /** Show the roads, railroads and bridges (true) or hide them (false), with the bridge names. */
+  setLinesVisible(on: boolean): void {
+    this.linesVisible = on;
+    this.lines?.setVisible(on && this.linesOk);
+    this.places.setBridgesVisible(on);
+    this.labelPass();
+    this.requestRender();
+  }
+
+  /**
    * Drape the inner aerial photo on the land. Called once, after the inner terrain is on screen. The
    * photo is skipped (with one warning) if it is larger than the GPU's largest texture. Returns whether it is used.
    */
@@ -564,6 +597,7 @@ export class MapScene {
     this.trees?.dispose();
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
+    this.lines?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelRenderer.domElement.remove();
@@ -591,6 +625,15 @@ export class MapScene {
     const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
     const source = gl.getShaderSource(vs) ?? '';
     const log = `${vsLog}\n${fsLog}\n${linkLog}`;
+    if (source.includes(LINE_SHADER_MARKER)) {
+      // Not a blank map: hide the roads and rail and say why.
+      console.warn(`The roads and railroads were turned off (their shader did not compile on this device: ${first}).`);
+      this.linesOk = false;
+      this.lines?.setVisible(false);
+      this.handlers.onLinesShaderError?.(first);
+      this.requestRender();
+      return;
+    }
     // The overlay stage goes first when the log names it, or when it is the only ground stage in the program.
     if (source.includes(HOOD_SHADER_MARKER) && this.hoodStageOk && (/hood/i.test(log) || !source.includes(FOREST_SHADER_MARKER))) {
       console.warn(`The neighborhood shading was turned off (the ground shader did not compile on this device: ${first}).`);
@@ -766,6 +809,7 @@ export class MapScene {
     this.camera.updateProjectionMatrix();
     this.pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.trees?.setPixelsPerRadian(this.pxPerRad);
+    this.lines?.setViewHeight(h);
     this.labelPass();
     this.requestRender();
   }

@@ -16,11 +16,24 @@ export const PLACES = [
   { name: 'Lake Superior', lat: 46.8, lon: -91.95 },
 ] as const;
 
+/**
+ * The landmark bridges' names, shown with the roads and rail layer. Kept apart from `PLACES`, which also names where a reading is
+ * ("near Hermantown"). Each label stands this high over the water: the top of the bridge (sheet: Aerial Lift towers about 185 ft over
+ * an 18 ft deck; Blatnik arch crown about 250 ft; Bong arch about 205 ft), so it sits on the structure, not in the water under it.
+ */
+export const BRIDGE_PLACES = [
+  { name: 'Aerial Lift Bridge', lat: 46.77899, lon: -92.09291, aboveWaterM: 62 },
+  { name: 'Blatnik Bridge', lat: 46.7497, lon: -92.1012, aboveWaterM: 76 },
+  { name: 'Bong Bridge', lat: 46.731603, lon: -92.143494, aboveWaterM: 62 },
+] as const;
+
 /** Rough label box: 8 px per letter (uppercase with letter-spacing) plus padding. */
 const boxWidth = (name: string) => name.length * 8 + 8;
 
 interface PlaceEntry {
   name: string;
+  /** A bridge name: shown only with the roads and rail layer. */
+  bridge: boolean;
   groundKm: number;
   x: number;
   z: number;
@@ -31,6 +44,7 @@ interface PlaceEntry {
 export class PlaceLayer {
   readonly group = new Group();
   private entries: PlaceEntry[] = [];
+  private bridgesVisible = true;
 
   constructor(frame: TerrainFrame, private exaggeration: number) {
     for (const p of PLACES) {
@@ -42,7 +56,19 @@ export class PlaceLayer {
       el.textContent = p.name;
       const label = new CSS2DObject(el);
       this.group.add(label);
-      this.entries.push({ name: p.name, groundKm: elev / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
+      this.entries.push({ name: p.name, bridge: false, groundKm: elev / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
+    }
+    const water = frame.meta.waterLevelM ?? 0;
+    for (const p of BRIDGE_PLACES) {
+      const elev = frame.elevationAt(p.lon, p.lat);
+      if (elev === null) continue;
+      const w = frame.lonLatToWorld(p.lon, p.lat);
+      const el = document.createElement('div');
+      el.className = 'place place-bridge';
+      el.textContent = p.name;
+      const label = new CSS2DObject(el);
+      this.group.add(label);
+      this.entries.push({ name: p.name, bridge: true, groundKm: Math.max(elev, water + p.aboveWaterM) / 1000, x: w.x, z: w.z, anchor: new Vector3(), label });
     }
     this.layout();
   }
@@ -59,8 +85,13 @@ export class PlaceLayer {
     this.layout();
   }
 
+  /** Show the bridge names (with the roads and rail layer) or leave them out of the declutter pass. */
+  setBridgesVisible(on: boolean): void {
+    this.bridgesVisible = on;
+  }
+
   candidates(project: Projector): LabelCandidate[] {
-    return this.entries.map((e) => {
+    return this.entries.filter((e) => this.bridgesVisible || !e.bridge).map((e) => {
       const p = project(e.anchor);
       return { id: `place:${e.name}`, x: p.x, y: p.y, rank: RANK_PLACE, tieBreak: 0, w: boxWidth(e.name), h: 14, onScreen: p.onScreen };
     });

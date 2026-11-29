@@ -49,7 +49,7 @@ export function bindLegend(store: AppStore): void {
     );
 
     clear(root);
-    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, hoodNote(s), modelNote(s)]);
+    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, hoodNote(s), linesNote(s), modelNote(s)]);
   };
 
   render(store.get());
@@ -61,11 +61,26 @@ export function bindLegend(store: AppStore): void {
       n.fieldStatus !== p.fieldStatus ||
       n.field !== p.field ||
       n.layers.hoods !== p.layers.hoods ||
-      n.hoodsStatus !== p.hoodsStatus
+      n.hoodsStatus !== p.hoodsStatus ||
+      n.layers.lines !== p.layers.lines ||
+      n.linesStatus !== p.linesStatus
     ) {
       render(n);
     }
   });
+}
+
+/** One line on the roads and railroads, with a small swatch of each, while they are shown. */
+function linesNote(s: AppState): HTMLElement | null {
+  if (!s.layers.lines || s.linesStatus !== 'ready') return null;
+  return el(
+    'div',
+    { class: 'muted lines-note' },
+    el('span', { class: 'swatch swatch-road', 'aria-hidden': 'true' }),
+    'pale band = highway, ',
+    el('span', { class: 'swatch swatch-rail', 'aria-hidden': 'true' }),
+    'dark band with ties = railroad',
+  );
 }
 
 /** One line on the neighborhood shading, while it is shown. */

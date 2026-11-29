@@ -19,6 +19,8 @@ export interface Layers {
   trees: boolean;
   /** Shade neighborhoods by their average and write their names on the ground (on by default). */
   hoods: boolean;
+  /** Draw the highways, railroads and bridges (on by default). */
+  lines: boolean;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -54,6 +56,8 @@ export interface AppState {
   /** The neighborhood outlines and the grid they are in; null while loading or after a failure (`hoodsStatus` says which). */
   hoodsData: HoodLookup;
   hoodsStatus: 'loading' | 'ready' | 'failed';
+  /** The highways, railroads and bridges: loading, drawn, or failed (the file or their shader). */
+  linesStatus: 'loading' | 'ready' | 'failed';
 }
 
 export type AppStore = Store<AppState>;
@@ -79,7 +83,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true, lines: true },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,
@@ -96,6 +100,7 @@ export function createAppStore(): AppStore {
     forest: { status: 'loading' },
     hoodsData: null,
     hoodsStatus: 'loading',
+    linesStatus: 'loading',
   });
 }
 

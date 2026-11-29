@@ -20,6 +20,7 @@ import { filterStations } from './ui/summary';
 import { bindTable } from './ui/table';
 import { bindHoodsTable } from './ui/hoodsTable';
 import { loadNeighborhoods } from './scene/neighborhoodData';
+import { loadLines } from './scene/lineData';
 import { bindTitle } from './ui/title';
 import { bindVeil } from './ui/veil';
 
@@ -152,6 +153,14 @@ async function main(): Promise<void> {
   const message = byId('stage-message');
   const tableDetails = byId<HTMLDetailsElement>('table-panel');
   const needle = byId('compass-needle');
+  /** The roads and rail could not be drawn: the switch is turned off with a plain reason, the legend line goes. */
+  const linesFailed = (reason: string) => {
+    store.set({ linesStatus: 'failed' });
+    const box = byId<HTMLInputElement>('layer-lines');
+    box.disabled = true;
+    box.title = `Roads and rail are not shown (${reason}).`;
+    byId('layer-lines-text').textContent = 'Roads and rail (did not load)';
+  };
   const showFallback = (text: string, view: AppState['view']) => {
     message.textContent = text;
     message.hidden = false;
@@ -179,6 +188,7 @@ async function main(): Promise<void> {
         onTreeShaderError: (reason) =>
           store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
         onForestShaderError: (reason) => store.set({ forest: { status: 'failed', reason } }),
+        onLinesShaderError: (reason) => linesFailed(`their shader did not compile on this device: ${reason}`),
       });
       store.set({ view: 'ready' });
       // A handle for measuring and checking the scene from the browser console during development; absent from the build.
@@ -212,6 +222,7 @@ async function main(): Promise<void> {
     scene.setPhotoVisible(store.get().layers.photo);
     scene.setTreesVisible(store.get().layers.trees);
     scene.setHoodsVisible(store.get().layers.hoods);
+    scene.setLinesVisible(store.get().layers.lines);
     store.subscribe((n, p) => {
       if (!scene) return;
       const filtersChanged =
@@ -221,6 +232,7 @@ async function main(): Promise<void> {
       if (n.layers.photo !== p.layers.photo) scene.setPhotoVisible(n.layers.photo);
       if (n.layers.trees !== p.layers.trees) scene.setTreesVisible(n.layers.trees);
       if (n.layers.hoods !== p.layers.hoods) scene.setHoodsVisible(n.layers.hoods);
+      if (n.layers.lines !== p.layers.lines) scene.setLinesVisible(n.layers.lines);
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || n.hoodsData !== p.hoodsData) syncHoods(n);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
@@ -306,8 +318,20 @@ async function main(): Promise<void> {
         byId<HTMLInputElement>('layer-hoods').disabled = true;
         byId('layer-hoods-text').textContent = 'Neighborhoods (did not load)';
       });
+    // The highways, railroads and bridges. A failure is one warning; the switch says so.
+    loadLines(terrain.meta)
+      .then((file) => {
+        if (!scene) throw new Error('the 3D map is not there to draw them');
+        const made = scene.setLines(file);
+        if (import.meta.env.DEV && made) console.info('lines', made);
+        if (store.get().linesStatus === 'loading') store.set({ linesStatus: 'ready' });
+      })
+      .catch((err: unknown) => {
+        console.warn(`The roads and railroads could not be added (${errorText(err)}); showing the map without them.`);
+        linesFailed(errorText(err));
+      });
   } else {
-    store.set({ hoodsStatus: 'failed' });
+    store.set({ hoodsStatus: 'failed', linesStatus: 'failed' });
   }
 
   // The model layer is fetched the first time it is switched on.

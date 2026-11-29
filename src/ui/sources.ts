@@ -18,6 +18,9 @@ export const TREE_COVER_NOTE = 'Tree cover is simulated from USGS 3DEP lidar can
 /** The credit for the neighborhood outlines; shown in the Sources list. */
 export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Planning Division.';
 
+/** The credit for the highways, railroads and bridges; shown in the Sources list. */
+export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).';
+
 export function bindSources(store: AppStore, terrainAttribution: string | null): void {
   const summary = byId('sources-summary');
   const body = byId('sources-body');
@@ -75,6 +78,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, IMAGERY_CREDIT),
         el('p', null, TREE_COVER_NOTE),
         el('p', null, NEIGHBORHOOD_CREDIT),
+        el('p', null, LINES_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
       ),

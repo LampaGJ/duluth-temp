@@ -576,6 +576,29 @@ output {
   gap: 4px 12px;
   color: var(--muted);
 }
+.lines-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* Road and rail differ by pattern, as on the map: a pale band with dark edges, a dark band with light ties. */
+.swatch {
+  display: inline-block;
+  width: 26px;
+  height: 7px;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+.swatch-road {
+  background: #dedad0;
+  border-top: 2px solid #383634;
+  border-bottom: 2px solid #383634;
+}
+.swatch-rail {
+  background: repeating-linear-gradient(90deg, #a08d75 0 2px, #383130 2px 6px);
+  height: 9px;
+}
 .key-item {
   display: inline-flex;
   align-items: center;
