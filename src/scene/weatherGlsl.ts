@@ -122,6 +122,38 @@ vWxWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 `;
 
 /**
+ * Water against land on the ground, for every ground stage that needs it (the weather's snow and wet ground here, the neighborhood
+ * fill in hoodOverlay.ts), so the test lives once. Water is flat ground within 0.6 m (true height, the exaggeration taken out) of the
+ * lake level, under a true slope of 1.5 degrees; the lake, the bays and the river show as water, an inland lake above the lake level
+ * does not. `soft` widens each edge by that many pixels' worth of change (`fwidth`) so a stage that paints on or off by it gets a
+ * soft shore; 0 is the hard step. Declared once however many stages include it (the guard), and needs derivatives (fragment only).
+ */
+export const WATER_GLSL = /* glsl */ `
+#ifndef DULUTH_WATER_GLSL
+#define DULUTH_WATER_GLSL 1
+// True metres above the lake level at world height y (lakeY and y are world km, exaggerated).
+float wxAboveM(float y, float lakeY, float ex) {
+  return (y - lakeY) / max(ex, 1e-3) * 1000.0;
+}
+// The true slope in degrees: the facet normal with the exaggeration taken out of its horizontal part.
+float wxSlopeDeg(vec3 wp, float ex) {
+  float e = max(ex, 1e-3);
+  vec3 fn = cross(dFdx(wp), dFdy(wp));
+  vec3 tn = normalize(vec3(fn.x / e, abs(fn.y), fn.z / e) + vec3(0.0, 1e-6, 0.0));
+  return degrees(acos(clamp(tn.y, 0.0, 1.0)));
+}
+// 1 on water, 0 on land.
+float wxWater(float aboveM, float slopeDeg, float soft) {
+  float dA = fwidth(aboveM) * soft;
+  float dS = fwidth(slopeDeg) * soft;
+  float low = dA > 0.0 ? 1.0 - smoothstep(0.6 - dA, 0.6 + dA, aboveM) : 1.0 - step(0.6, aboveM);
+  float gentle = dS > 0.0 ? 1.0 - smoothstep(1.5 - dS, 1.5 + dS, slopeDeg) : 1.0 - step(1.5, slopeDeg);
+  return low * gentle;
+}
+#endif
+`;
+
+/**
  * Declared before every other ground stage: the forest stage writes its mask and crown height into `gWxForest` / `gWxCrown`
  * (under `#ifdef DULUTH_WX_GROUND`), and the neighborhood stage reads `gWxSnow` to keep its fill readable over snow.
  */
@@ -132,6 +164,7 @@ float gWxForest = 0.0;
 float gWxCrown = -1.0;
 float gWxSnow = 0.0;
 ${WX_FOG_GLSL}
+${WATER_GLSL}
 float wxHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -163,13 +196,9 @@ const GROUND_FRAGMENT_BODY = /* glsl */ `
 if (uWxOn > 0.5 && (uWxSnow > 0.0 || uWxWet > 0.0)) {
   vec3 col = diffuseColor.rgb;
   vec3 wp = vWxWorld;
-  float ex = max(uWxExag, 1e-3);
-  float aboveM = (wp.y - uWxLakeY) / ex * 1000.0;
-  // The true slope: the facet normal with the exaggeration taken out of its horizontal part.
-  vec3 fn = cross(dFdx(wp), dFdy(wp));
-  vec3 tn = normalize(vec3(fn.x / ex, abs(fn.y), fn.z / ex) + vec3(0.0, 1e-6, 0.0));
-  float slopeDeg = degrees(acos(clamp(tn.y, 0.0, 1.0)));
-  float water = (1.0 - step(0.6, aboveM)) * (1.0 - step(1.5, slopeDeg));
+  float aboveM = wxAboveM(wp.y, uWxLakeY, uWxExag);
+  float slopeDeg = wxSlopeDeg(wp, uWxExag);
+  float water = wxWater(aboveM, slopeDeg, 0.0);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   // Wet: darker, a little more contrast; standing water on the lake untouched.
   float wet = uWxWet * (1.0 - water);

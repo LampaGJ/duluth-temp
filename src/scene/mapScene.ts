@@ -837,6 +837,8 @@ export class MapScene {
     const lakeM = this.terrain.meta.waterLevelM ?? LAKE_LEVEL_M;
     this.wx.uWxExag.value = f;
     this.wx.uWxLakeY.value = (lakeM / 1000) * f;
+    this.hoodUniforms.uHoodExag.value = f;
+    this.hoodUniforms.uHoodLakeY.value = (lakeM / 1000) * f;
     this.wx.uWxFogFalloff.value = weatherParams(this.weather).fogFalloffKm * f;
   }
 

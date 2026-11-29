@@ -4,12 +4,13 @@
  * groundStages.ts), and mixed into the tree sprites at their foot (trees.ts), so both follow the terrain and cost no geometry.
  *
  * Everything is painted at most `FILL_ALPHA`. The shader draws it as a tint that keeps the ground's own light and dark (photo,
- * hillshade, crowns); its flat-colour branch for alpha near 1 (outlines, no longer painted) stays for any later use.
+ * hillshade, crowns); water (the ground stage's own test, `WATER_GLSL` in weatherGlsl.ts) takes no fill and no wash; its flat-colour branch for alpha near 1 (outlines, no longer painted) stays for any later use.
  */
 
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector2, type Texture } from 'three';
 import { NEIGHBORHOOD_QUANTUM, rankOf, type Neighborhood } from './neighborhoodData';
 import type { HoodStyle } from './hoods';
+import { WATER_GLSL } from './weatherGlsl';
 
 /** The marker `MapScene` looks for in a failed program's source, to tell a neighborhood stage error from another one. */
 export const HOOD_SHADER_MARKER = 'DULUTH_HOOD_OVERLAY';
@@ -46,10 +47,20 @@ export interface HoodUniforms {
   uHoodOn: { value: number };
   uHoodOrigin: { value: Vector2 };
   uHoodSpan: { value: Vector2 };
+  /** World y of the lake level and the vertical exaggeration: the water test of the ground's weather stage (set with the weather's). */
+  uHoodLakeY: { value: number };
+  uHoodExag: { value: number };
 }
 
 export function makeHoodUniforms(): HoodUniforms {
-  return { uHoodMap: { value: null }, uHoodOn: { value: 0 }, uHoodOrigin: { value: new Vector2() }, uHoodSpan: { value: new Vector2(1, 1) } };
+  return {
+    uHoodMap: { value: null },
+    uHoodOn: { value: 0 },
+    uHoodOrigin: { value: new Vector2() },
+    uHoodSpan: { value: new Vector2(1, 1) },
+    uHoodLakeY: { value: 0.915 },
+    uHoodExag: { value: 5 },
+  };
 }
 
 const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
@@ -88,11 +99,17 @@ vHoodWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
   fragmentDecl: /* glsl */ `
 #define ${HOOD_SHADER_MARKER} 1
 varying vec3 vHoodWorld;
+uniform float uHoodLakeY;
+uniform float uHoodExag;
 ${COMMON_GLSL}
+${WATER_GLSL}
 `,
   fragmentBody: /* glsl */ `
 {
   vec4 h = hoodAt(vHoodWorld.xz);
+  // Water takes no fill and no wash (a town's outline can cover a bay): the weather stage's own test, soft over about a pixel.
+  // Computed outside the branches below, because the derivatives need every pixel of a quad to run it.
+  float water = wxWater(wxAboveM(vHoodWorld.y, uHoodLakeY, uHoodExag), wxSlopeDeg(vHoodWorld, uHoodExag), 0.5);
   if (uHoodOn > 0.5 && h.a > 0.003) {
     vec3 hc = pow(h.rgb, vec3(2.2));
     float line = smoothstep(HOOD_FILL_ALPHA + 0.1, 0.95, h.a);
@@ -103,6 +120,7 @@ ${COMMON_GLSL}
     paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
     amount *= 1.0 - 0.3 * gWxSnow;
 #endif
+    amount *= 1.0 - water;
     diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
   }
 }
