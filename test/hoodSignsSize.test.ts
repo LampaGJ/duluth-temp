@@ -29,8 +29,13 @@ const TIMES = [0, 0.7, 3.1, 12.4, 99.9];
 const W = 4.5;
 
 describe('flag size (issue #33)', () => {
-  it('targets about 60 CSS px of cloth with name capitals of at least 11 px, and wider world clamps', () => {
-    expect([SIGN_TARGET_PX, nameCapPx(SIGN_TARGET_PX) >= 11, CLOTH_MIN_KM > 0.07, CLOTH_MAX_KM > 0.42]).toEqual([60, true, true, true]);
+  it('targets about 60 CSS px of cloth with name capitals of at least 11 px, and a wide far clamp', () => {
+    expect([SIGN_TARGET_PX, nameCapPx(SIGN_TARGET_PX) >= 11, CLOTH_MAX_KM > 0.42]).toEqual([60, true, true]);
+  });
+  it('holds the target size close up: the near clamp starts only within about 1 km on a phone', () => {
+    // A 45 degree field of view on an 844 px tall canvas: the distance at which 60 px of cloth is CLOTH_MIN_KM tall.
+    const pxK = (2 * Math.tan((45 * Math.PI) / 360)) / 844;
+    expect(CLOTH_MIN_KM / (SIGN_TARGET_PX * pxK)).toBeLessThan(1);
   });
 
   it('gives the pole at least POLE_MIN_PX of screen width however small the sign scale', () => {

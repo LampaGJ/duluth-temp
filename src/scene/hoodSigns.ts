@@ -82,8 +82,12 @@ const ROPE_R = 0.03;
 
 /** Target on-screen height of the whole cloth canvas, CSS px. */
 export const SIGN_TARGET_PX = 60;
-/** World-size clamps of the cloth height, km: close up not a pinhead, from afar not a billboard hiding the city. */
-export const CLOTH_MIN_KM = 0.1;
+/**
+ * World-size clamps of the cloth height, km: from afar not a billboard hiding the city, and close up it holds its target size
+ * on screen until the camera is within about half a km (a larger minimum made a flag span the whole phone screen when zoomed
+ * in on one neighborhood).
+ */
+export const CLOTH_MIN_KM = 0.03;
 export const CLOTH_MAX_KM = 0.62;
 /** The pole is at least this many CSS px wide on screen, however small the sign. */
 export const POLE_MIN_PX = 2;
