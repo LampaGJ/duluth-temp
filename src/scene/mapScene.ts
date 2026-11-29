@@ -45,7 +45,8 @@ import {
 import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
-import { TREE_SHADER_MARKER, TreeLayer, type TreeData } from './trees';
+import { TREE_SHADER_MARKER, TreeLayer, lightDirection, treeAffine, type TreeData } from './trees';
+import { FOREST_SHADER_MARKER, addForestStage, canopyGridMismatch, removeForestStage, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -79,6 +80,8 @@ export interface SceneHandlers {
   onTreesShown?(shown: number): void;
   /** The tree shader failed to compile or link on this device; `reason` is the first line of the driver's log. */
   onTreeShaderError?(reason: string): void;
+  /** The ground's forest stage failed to compile or link; the map went back to the plain ground and full-size sprites. */
+  onForestShaderError?(reason: string): void;
 }
 
 export class MapScene {
@@ -113,6 +116,11 @@ export class MapScene {
   /** The simulated tree cover; not part of the y-scaled terrain group (that would stretch the trees). Not pickable. */
   private trees: TreeLayer | null = null;
   private treesVisible = true;
+  /** Switches shared by every forest material (one object each, so one assignment reaches them all). */
+  private readonly forestSwitches: ForestSwitches;
+  /** The canopy maps, once accepted; `outer` waits here until the outer disc exists. Null: no forest stage (the fallback). */
+  private forest: { inner: CanopyMap; outer: CanopyMap | null; outerApplied: boolean } | null = null;
+  private pxPerRad = 1000;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
   private readonly rowLat: Float64Array;
@@ -147,6 +155,13 @@ export class MapScene {
     private readonly terrain: TerrainData,
     private readonly handlers: SceneHandlers,
   ) {
+    const sun = lightDirection();
+    this.forestSwitches = {
+      uForestOn: { value: 1 },
+      uRecolour: { value: 1 },
+      uExag: { value: DEFAULT_EXAGGERATION },
+      uSun: { value: new Vector3(sun[0], sun[1], sun[2]) },
+    };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(dpr);
@@ -269,6 +284,7 @@ export class MapScene {
     this.pins.setExaggeration(f);
     this.places.setExaggeration(f);
     this.trees?.setExaggeration(f);
+    this.forestSwitches.uExag.value = f;
     // Keep the ground under the camera target where it was on screen.
     const dy = this.controls.target.y * (f / prev) - this.controls.target.y;
     this.controls.target.y += dy;
@@ -290,6 +306,10 @@ export class MapScene {
   setModel(field: ModelField | null, scale: ColorScale): void {
     this.field = field;
     this.scale = scale;
+    // The temperature colours must stay readable: keep the crown shading, drop the forest palette.
+    this.forestSwitches.uRecolour.value = field ? 0 : 1;
+    // Sprites would fight the temperature colours: they hide while the model layer is on (the ground keeps its crown relief).
+    this.trees?.setVisible(this.treesVisible && !field);
     this.paint();
     this.requestRender();
   }
@@ -334,6 +354,7 @@ export class MapScene {
     this.outer = { mesh, data, frame: createTerrainFrame(data.meta, data.heights), material, shade, plain, photo: null };
     this.outerStats = { step: built.step, vertexCount: built.vertexCount, triangleCount: built.triangleCount };
     this.attachOuterTrees();
+    this.attachOuterForest();
     this.requestRender();
   }
 
@@ -346,8 +367,10 @@ export class MapScene {
     const gl = this.renderer.getContext();
     // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
     const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
-    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled);
-    layer.setVisible(this.treesVisible);
+    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled, this.forestSwitches.uRecolour);
+    layer.setVisible(this.treesVisible && !this.field);
+    layer.setPixelsPerRadian(this.pxPerRad);
+    layer.setFade(this.forest !== null);
     this.scene.add(layer.group);
     this.trees = layer;
     this.handlers.onTreesShown?.(layer.stats.shown);
@@ -359,7 +382,64 @@ export class MapScene {
   /** Show the trees (true) or hide them (false). They stay in memory, so turning them back on needs no download. */
   setTreesVisible(on: boolean): void {
     this.treesVisible = on;
-    this.trees?.setVisible(on);
+    this.trees?.setVisible(on && !this.field);
+    this.forestSwitches.uForestOn.value = on ? 1 : 0;
+    this.requestRender();
+  }
+
+  /**
+   * Draw forest in the ground from the canopy maps: the inner map on the inner terrain, the outer map (null when there is no outer
+   * disc) on the outer disc, now or when it is added. Small tree sprites then shrink away. Called once. Returns null when it is used,
+   * or a plain reason (the map stays as it was: no forest stage, every sprite at full size).
+   */
+  setForest(inner: CanopyMap, outer: CanopyMap | null): string | null {
+    if (this.disposed) return 'the 3D map is gone';
+    if (this.forest) return null;
+    if (this.outer && !outer) return 'the outer canopy map is missing';
+    const why = canopyMismatchWith(inner, this.terrain.meta) ?? (outer && this.outer ? canopyMismatchWith(outer, this.outer.data.meta) : null);
+    if (why) return why;
+    this.forest = { inner, outer, outerApplied: false };
+    addForestStage(this.terrainMaterial, this.forestUniforms(inner), 'inner');
+    this.attachOuterForest();
+    this.trees?.setFade(true);
+    this.requestRender();
+    return null;
+  }
+
+  /** The uniforms of one forest material: its own canopy map and placement, the shared switches. */
+  private forestUniforms(map: CanopyMap): ForestUniforms {
+    const a = treeAffine(this.terrain.frame, map.header.grid);
+    return {
+      uCanopy: { value: map.texture },
+      uCanopyOrigin: { value: new Vector2(a.origin[0], a.origin[1]) },
+      uCanopySpan: { value: new Vector2(a.span[0], a.span[1]) },
+      uHeightScale: { value: 255 * map.header.encoding.heightStepM },
+      ...this.forestSwitches,
+    };
+  }
+
+  /** Give the outer disc its forest stage once both it and the outer canopy map exist. */
+  private attachOuterForest(): void {
+    const f = this.forest;
+    if (!f || !f.outer || f.outerApplied || !this.outer) return;
+    const why = canopyMismatchWith(f.outer, this.outer.data.meta);
+    if (why) {
+      this.disableForest(why);
+      this.handlers.onForestShaderError?.(why);
+      return;
+    }
+    addForestStage(this.outer.material, this.forestUniforms(f.outer), 'outer');
+    f.outerApplied = true;
+  }
+
+  /** Back to the plain ground and full-size sprites. */
+  private disableForest(reason: string): void {
+    if (!this.forest) return;
+    console.warn(`The forest texture was turned off (${reason}).`);
+    this.forest = null;
+    removeForestStage(this.terrainMaterial);
+    if (this.outer) removeForestStage(this.outer.material);
+    this.trees?.setFade(false);
     this.requestRender();
   }
 
@@ -441,8 +521,15 @@ export class MapScene {
     const fsLog = gl.getShaderInfoLog(fs)?.trim() ?? '';
     const linkLog = gl.getProgramInfoLog(program)?.trim() ?? '';
     console.error(`WebGL shader error.\nvertex: ${vsLog}\nfragment: ${fsLog}\nprogram: ${linkLog}`);
-    if (!(gl.getShaderSource(vs) ?? '').includes(TREE_SHADER_MARKER)) return;
     const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
+    const source = gl.getShaderSource(vs) ?? '';
+    if (source.includes(FOREST_SHADER_MARKER)) {
+      // Not a black map: drop the stage (the next frame compiles the plain material) and say why.
+      this.disableForest(`the ground shader did not compile on this device (${first})`);
+      this.handlers.onForestShaderError?.(`the ground shader did not compile on this device (${first})`);
+      return;
+    }
+    if (!source.includes(TREE_SHADER_MARKER)) return;
     this.handlers.onTreeShaderError?.(first);
   };
 
@@ -601,6 +688,8 @@ export class MapScene {
     this.labelRenderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    this.trees?.setPixelsPerRadian(this.pxPerRad);
     this.labelPass();
     this.requestRender();
   }
@@ -710,4 +799,9 @@ export class MapScene {
     this.marker.position.set(w.x, (elev / 1000) * this.exaggeration + 0.03, w.z);
     this.marker.visible = true;
   }
+}
+
+/** Null when a canopy map was cut for this grid, else the reason. */
+function canopyMismatchWith(map: CanopyMap, grid: { zoom: number; originPx: { x: number; y: number }; width: number; height: number }): string | null {
+  return canopyGridMismatch(map.header.grid, grid);
 }

@@ -36,6 +36,7 @@ import {
 import { z } from 'zod';
 import type { TerrainFrame } from '../geo';
 import type { GridIdentity } from './photo';
+import { FOREST_COMMON_GLSL, SPRITE_FADE_FROM_PX, SPRITE_FADE_TO_PX } from './forest';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from './shade';
 import { assetUrl } from './terrain';
 
@@ -272,6 +273,8 @@ export function canopyFraction(heightM: number, exaggeration: number, blockKm: n
 const AMBIENT = 0.62;
 /** Brightness at the foot of a tree, relative to its top. */
 const FOOT_DARKEN = 0.8;
+/** Brightness of a sprite in forest colours, tuned by measurement so sprites match the ground forest around them. */
+export const SPRITE_FOREST_GAIN = 2.4;
 /** The tint is multiplied by this (in sRGB, like the photo's own dimming) so trees read as canopy over the photo. */
 export const TREE_TINT = 1;
 
@@ -424,6 +427,8 @@ export const TREE_SHADER_MARKER = 'DULUTH_TREE_SPRITE';
 
 const VERTEX_SHADER = /* glsl */ `
 #define ${TREE_SHADER_MARKER} 1
+const float SPRITE_FOREST_GAIN = ${glsl(SPRITE_FOREST_GAIN)};
+${FOREST_COMMON_GLSL}
 const float TREE_SIZE_BOOST = ${glsl(TREE_SIZE_BOOST)};
 const float REFERENCE_BLOCK_KM = ${glsl(REFERENCE_BLOCK_KM)};
 attribute vec4 aPos;   // x16, y16, ground (1/32 m from -100 m), heightM + 256 * type
@@ -435,11 +440,14 @@ uniform float uBaseBlockKm;
 uniform float uMaxScale;
 uniform float uWidths[${TREE_WIDTHS.length}];
 uniform vec3 uSun;
+uniform float uFadeOn;    // 1: shrink sprites that are small on screen (the ground's forest texture takes over)
+uniform float uPxPerRad;  // CSS pixels per radian of the camera's vertical field
 varying vec2 vXY;      // position in the sprite, half-width units, foot at the origin
 varying vec3 vShape;   // e = sin(pitch), H = apex height on screen, hh = half the tree height
 varying vec2 vPitch;   // sin, cos of the pitch
 varying float vConifer;
 varying vec3 vTint;
+varying vec3 vMottle;  // crown mottling: seed xy, and 1 when the forest stage is on
 varying vec3 vSun;     // the sun in the sprite's axes: across, up the axis, toward the camera
 void main() {
   float type = floor(aPos.w / 256.0);
@@ -453,6 +461,11 @@ void main() {
     uOrigin.x + uSpan.x * (aPos.x / 65535.0),
     (aPos.z / 32.0 - 100.0) / 1000.0 * uExag,
     uOrigin.y + uSpan.y * (aPos.y / 65535.0));
+  vec4 mv = modelViewMatrix * vec4(base, 1.0);
+  // Shrink a sprite to nothing between ${SPRITE_FADE_FROM_PX} and ${SPRITE_FADE_TO_PX} px tall, judged at patch scale 1 so the large far patch trees go too.
+  float s1 = min(hM / 1000.0 * TREE_SIZE_BOOST * uExag * (uBaseBlockKm / REFERENCE_BLOCK_KM), uBaseBlockKm / ratio);
+  float px = s1 * uPxPerRad / max(-mv.z, 1e-4);
+  halfW *= uFadeOn > 0.5 ? smoothstep(${glsl(SPRITE_FADE_TO_PX)}, ${glsl(SPRITE_FADE_FROM_PX)}, px) : 1.0;
   vec3 toCam = cameraPosition - base;
   float sinP = clamp(toCam.y / max(length(toCam), 1e-6), 0.0, 1.0);
   float cosP = sqrt(max(0.0, 1.0 - sinP * sinP));
@@ -465,7 +478,6 @@ void main() {
   float H = 2.0 * hh * cosP;
   float x = position.x;
   float y = mix(-e, H + e, position.y);
-  vec4 mv = modelViewMatrix * vec4(base, 1.0);
   vec3 viewPos = mv.xyz + vec3((across * x + axis * y) * halfW, 0.0);
   gl_Position = projectionMatrix * vec4(viewPos, 1.0);
   // Pull only the depth toward the camera, so the ground in front of the foot does not cut the lower part of the sprite.
@@ -481,10 +493,20 @@ void main() {
   vPitch = vec2(sinP, cosP);
   vConifer = type > ${glsl(FIRST_CONIFER - 0.5)} ? 1.0 : 0.0;
   vTint = aTint.rgb;
+  vMottle = vec3(fract(aPos.xy * 0.0137) * 97.0, uFadeOn);
+  if (uFadeOn > 0.5) {
+    // With the ground's forest stage on, a sprite takes the forest colour of the ground it stands on (the same palette function,
+    // at this position), with a little of its baked tint for variety. Linear for the palette, back to sRGB for the output.
+    vec3 baked = pow(aTint.rgb, vec3(2.2));
+    vec3 forest = fForestColour(baked, base.xz, 0.0);
+    vTint = pow(mix(forest, baked, 0.2) * SPRITE_FOREST_GAIN, vec3(1.0 / 2.2));
+  }
 }
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
+${FOREST_COMMON_GLSL}
+varying vec3 vMottle;
 const float AMBIENT = ${glsl(AMBIENT)};
 const float FOOT_DARKEN = ${glsl(FOOT_DARKEN)};
 const float TREE_TINT = ${glsl(TREE_TINT)};
@@ -541,7 +563,13 @@ void main() {
   float light = AMBIENT + (1.0 - AMBIENT) * max(0.0, dot(n, vSun));
   float foot = FOOT_DARKEN + (1.0 - FOOT_DARKEN) * frac;
   // sRGB tint times the shade, written as sRGB, the way the terrain multiplies its photo bytes by its hillshade.
-  gl_FragColor = vec4(vTint * (light * foot * TREE_TINT), alpha);
+  float mottle = 1.0;
+  if (vMottle.z > 0.5) {
+    // A leafy crown, not a smooth ball: the crown cells, a few across the sprite, as a brightness term.
+    vec4 m = fCrowns(vec2(x, y) + vMottle.xy, 0.34, 0.95);
+    mottle = mix(0.8, 1.04, smoothstep(-0.25, 0.6, m.x)) * mix(0.94, 1.06, m.w);
+  }
+  gl_FragColor = vec4(vTint * (light * foot * TREE_TINT * mottle), alpha);
 }
 `;
 
@@ -556,6 +584,9 @@ export interface TreeUniforms {
   uMaxScale: { value: number };
   uWidths: { value: number[] };
   uSun: { value: Vector3 };
+  uFadeOn: { value: number };
+  uPxPerRad: { value: number };
+  uRecolour: { value: number };
 }
 
 /**
@@ -587,6 +618,8 @@ export class TreeLayer {
     private readonly data: TreeData,
     exaggeration: number,
     multisampled: boolean,
+    /** The forest stage's recolour switch, shared so one assignment reaches the ground and the sprites. */
+    recolour: { value: number } = { value: 1 },
   ) {
     const { header, records } = data;
     const n = records.count;
@@ -617,6 +650,9 @@ export class TreeLayer {
       uMaxScale: { value: header.blocks.maxScale },
       uWidths: { value: [...TREE_WIDTHS] },
       uSun: { value: new Vector3(sun[0], sun[1], sun[2]) },
+      uFadeOn: { value: 0 },
+      uPxPerRad: { value: 1000 },
+      uRecolour: recolour,
     };
     this.material = new ShaderMaterial({
       name: 'tree sprites',
@@ -699,6 +735,16 @@ export class TreeLayer {
 
   setVisible(on: boolean): void {
     this.group.visible = on;
+  }
+
+  /** Shrink sprites that are small on screen (true, when the ground draws the forest) or draw every one at full size (false). */
+  setFade(on: boolean): void {
+    this.uniforms.uFadeOn.value = on ? 1 : 0;
+  }
+
+  /** CSS pixels per radian of the camera's vertical field of view; call on resize. */
+  setPixelsPerRadian(v: number): void {
+    this.uniforms.uPxPerRad.value = v;
   }
 
   /** Sprites drawn now, their triangles (two each), the draw calls (one) and the GPU bytes per tree. */

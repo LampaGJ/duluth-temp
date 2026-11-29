@@ -9,7 +9,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 ## What you see
 
 - The terrain of greater Duluth and Superior, WI, in 3D, with an aerial photo draped on the land. Drag to orbit, scroll to zoom. The height is drawn 5 times taller than life by default; a slider in the menu sets it from 1x to 10x.
-- Simulated tree cover: about 110,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life; outside the centre rectangle each tree stands for a patch that grows with distance, so the edge of the rectangle does not show in the trees. Switches in the menu turn the photo and the trees off.
+- Simulated tree cover: about 110,000 small tree shapes placed from USGS 3DEP lidar. A block's chance of getting a tree equals its measured canopy cover, and its tree takes the measured canopy height. Each tree stands for a patch of forest and is drawn larger than life; outside the centre rectangle each tree stands for a patch that grows with distance, so the edge of the rectangle does not show in the trees. Farther away, the ground itself is drawn as forest: a small canopy map from the same lidar tells the ground's shader where the forest is, and the shader draws treetops with a lit and a shaded side, ragged forest edges and short shadows. Tree shapes shrink away where they would be only a few pixels tall, so the forest texture takes over. Switches in the menu turn the photo and the trees (both kinds) off.
 - Around that detailed area, a wider disc of coarser terrain about 69 km in radius, for context. Its rim fades out. Stations are shown for the detailed area only.
 - One value per station, printed in bold at the station's position and coloured by temperature (blue for cold, red for hot). An underlined value is an agency station, a plain value is a privately owned citizen station, and `≈` marks a water temperature. Where values would overlap, some hide until you zoom in.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
@@ -65,6 +65,7 @@ npm run build:terrain                          # public/terrain/duluth*.png + du
 npm run build:imagery   -- --date YYYY-MM-DD # public/terrain/duluth*-photo.jpg + .json (aerial photo)
 npm run build:canopy    -- --date YYYY-MM-DD # data/raw/canopy-*.png (lidar canopy cover and height; needs PDAL and GDAL)
 npm run build:trees                            # public/terrain/duluth-trees.bin + .json (simulated tree cover)
+npm run build:canopy-map                       # public/terrain/duluth-canopy.png + .json, duluth-outer-canopy.png + .json (forest texture)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
 ```

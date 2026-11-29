@@ -4,6 +4,7 @@ import { MapScene } from './scene/mapScene';
 import { loadOuterTerrain } from './scene/outer';
 import { loadPhoto } from './scene/photo';
 import { loadTrees } from './scene/trees';
+import { loadCanopyMap } from './scene/forest';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
 import { bindDetail } from './ui/detail';
@@ -174,6 +175,7 @@ async function main(): Promise<void> {
         },
         onTreeShaderError: (reason) =>
           store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
+        onForestShaderError: (reason) => store.set({ forest: { status: 'failed', reason } }),
       });
       store.set({ view: 'ready' });
       // A handle for measuring and checking the scene from the browser console during development; absent from the build.
@@ -226,9 +228,10 @@ async function main(): Promise<void> {
       .then((photo) => scene?.setPhoto(photo.pixels))
       .catch((err: unknown) => console.warn(`The aerial photo could not be added (${errorText(err)}); showing the map in plain colours.`))
       .finally(() => veil.settle('photo'));
-    // The simulated tree cover, in parallel with the photo. A failure is one warning, no banner. The veil waits for it
-    // (or its failure) so the trees do not pop in after the veil lifts; the outer trees join when the outer terrain is there.
-    loadTrees(t.meta)
+    // The outer disc's elevation grid; the outer disc, its photo and the outer canopy map all wait for it.
+    const outerTerrain = loadOuterTerrain(t.frame);
+    // The simulated tree cover, in parallel with the photo. A failure is one warning, no banner.
+    const treesLoaded = loadTrees(t.meta)
       .then((trees) => {
         // setTrees reports the count through onTreesShown; false means the scene is gone or already has trees.
         if (!scene?.setTrees(trees) && store.get().trees.status === 'loading') store.set({ trees: { status: 'failed', reason: 'the 3D map was not there to draw them' } });
@@ -236,12 +239,33 @@ async function main(): Promise<void> {
       .catch((err: unknown) => {
         console.warn(`The tree cover could not be added (${errorText(err)}); showing the map without it.`);
         store.set({ trees: { status: 'failed', reason: errorText(err) } });
+      });
+    // The forest texture: the canopy maps the ground shader draws forest from. Both must load (the outer one only when there is an
+    // outer disc); on any failure the map stays as it was, with every tree sprite at full size, and the status line says why.
+    const innerCanopy = loadCanopyMap('duluth-canopy', t.meta);
+    const outerCanopy = outerTerrain.then((outer) => loadCanopyMap('duluth-outer-canopy', outer.meta));
+    const forestLoaded = Promise.allSettled([innerCanopy, outerTerrain, outerCanopy])
+      .then(([inner, outerGrid, outer]) => {
+        if (inner.status === 'rejected') throw inner.reason;
+        let outerMap = null;
+        if (outerGrid.status === 'fulfilled') {
+          if (outer.status === 'rejected') throw outer.reason;
+          outerMap = outer.value;
+        }
+        const why = scene ? scene.setForest(inner.value, outerMap) : 'the 3D map was not there to draw it';
+        if (why) throw new Error(why);
+        if (store.get().forest.status === 'loading') store.set({ forest: { status: 'ready' } });
       })
-      .finally(() => veil.settle('trees'));
+      .catch((err: unknown) => {
+        console.warn(`The forest texture could not be added (${errorText(err)}); drawing every tree sprite instead.`);
+        store.set({ forest: { status: 'failed', reason: errorText(err) } });
+      });
+    // The veil waits for the sprites and the canopy maps (or their failure), so the forest does not pop in after it lifts.
+    void Promise.allSettled([treesLoaded, forestLoaded]).then(() => veil.settle('trees'));
     // The outer disc, then its photo. The outer photo does not hold the veil.
     void (async () => {
       try {
-        const outer = await loadOuterTerrain(t.frame);
+        const outer = await outerTerrain;
         scene?.setOuterTerrain(outer);
         veil.settle('outer');
         try {

@@ -1,0 +1,48 @@
+{
+  "format": "duluth-canopy-map",
+  "version": 1,
+  "grid": {
+    "zoom": 11,
+    "originPx": {
+      "x": 127503,
+      "y": 184512
+    },
+    "width": 875,
+    "height": 745
+  },
+  "encoding": {
+    "coverChannel": "r",
+    "coverLevels": 16,
+    "heightChannel": "g",
+    "heightStepM": 2,
+    "heightMaxM": 60,
+    "note": "cover = round(r / 255 x (coverLevels - 1)) / (coverLevels - 1); canopy height m = g x heightStepM; b is 0. Cover and height are 3 x 3 box-smoothed before quantising. Zero on water (ground at or below waterLevelM + waterMarginM) and where lidar has no answer."
+  },
+  "waterLevelM": 183.5,
+  "waterMarginM": 1,
+  "stats": {
+    "cells": 651875,
+    "forestCells": 495980,
+    "waterCells": 135043
+  },
+  "png": {
+    "file": "duluth-canopy.png",
+    "bytes": 373895,
+    "sha256": "1594be4987500cdb31359c01f51327d943c773c799bacc96687cc3dd7e4619d6"
+  },
+  "inputs": [
+    {
+      "path": "data/raw/canopy-inner.png",
+      "bytes": 1017569,
+      "sha256": "d5777b43103ab060793aac0877988fbcd5a8e34a688aad6fd78c25f448493074"
+    },
+    {
+      "path": "public/terrain/duluth.png",
+      "bytes": 949987,
+      "sha256": "d4c75ac461d4c2c9942003e43ca8a600bd5f5144f37c93a8b6a71e80b51566d3"
+    }
+  ],
+  "inputHash": "ff0d81bf6050b93b6b3e681ada4cca93bfdd51f0955f6edbf3ced1ecdabc3b19",
+  "codeSha256": "1701025a1d691040dbea672b05adf1428d9b6030a0a644be01d8cfd29d904b62",
+  "source": "USGS 3DEP lidar canopy cover and height (data/raw/canopy-inputs.json), public domain"
+}

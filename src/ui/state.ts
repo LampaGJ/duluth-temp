@@ -24,6 +24,9 @@ export type ViewStatus = 'starting' | 'ready' | 'no-webgl' | 'failed';
 /** What happened to the tree cover: still loading, drawn (with the count), or why it is missing. */
 export type TreeState = { status: 'loading' } | { status: 'ready'; shown: number } | { status: 'failed'; reason: string };
 
+/** What happened to the forest texture (the canopy maps the ground shader draws forest from): loading, on, or why it is not. */
+export type ForestState = { status: 'loading' } | { status: 'ready' } | { status: 'failed'; reason: string };
+
 export interface AppState {
   unit: Unit;
   layers: Layers;
@@ -43,6 +46,7 @@ export interface AppState {
   /** Updated every 30 s so ages ("9 min ago") stay current. */
   now: Date;
   trees: TreeState;
+  forest: ForestState;
 }
 
 export type AppStore = Store<AppState>;
@@ -82,6 +86,7 @@ export function createAppStore(): AppStore {
     unplaced: [],
     now: new Date(),
     trees: { status: 'loading' },
+    forest: { status: 'loading' },
   });
 }
 
