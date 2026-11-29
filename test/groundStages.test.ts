@@ -12,8 +12,8 @@ describe('ground stages', () => {
     expect(stageKey({ forest: null, hood }, 'inner')).toBe('duluth-hood-inner');
     expect(stageKey({ forest, hood }, 'inner')).toBe('duluth-forest-hood-inner');
   });
-  it('sizes the overlay at least 2048 px on the long side and within the GPU limit', () => {
-    expect(875 * overlayScale(875, 745, 16384)).toBeGreaterThanOrEqual(2048);
+  it('sizes the overlay at the photo size of 1750 px on the long side and within the GPU limit', () => {
+    expect(875 * overlayScale(875, 745, 16384)).toBe(1750);
     expect(875 * overlayScale(875, 745, 2048)).toBeLessThanOrEqual(2048);
   });
 });

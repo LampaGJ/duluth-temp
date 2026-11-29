@@ -468,7 +468,7 @@ export class MapScene {
    * Add the neighborhoods: the overlay canvas the inner ground composites, and the names on the ground. Called once. The fills
    * and the average lines come with `setHoodAverages`. Returns the texture bytes allocated, for the record.
    */
-  setNeighborhoods(list: readonly Neighborhood[]): { overlay: [number, number]; labelBytes: number; labelTriangles: number } | null {
+  setNeighborhoods(list: readonly Neighborhood[]): { overlay: [number, number]; labelAtlas: { width: number; height: number; bytes: number }; labelTriangles: number } | null {
     if (this.disposed || this.hoods) return null;
     const caps = this.renderer.capabilities;
     const overlay = makeOverlayTarget(this.terrain.meta.width, this.terrain.meta.height, caps.maxTextureSize, caps.getMaxAnisotropy());
@@ -483,7 +483,7 @@ export class MapScene {
     this.hoodUniforms.uHoodOn.value = this.hoodsVisible ? 1 : 0;
     this.applyInnerStages();
     this.requestRender();
-    return { overlay: [overlay.canvas.width, overlay.canvas.height], labelBytes: labels.textureBytes, labelTriangles: labels.triangles };
+    return { overlay: [overlay.canvas.width, overlay.canvas.height], labelAtlas: labels.atlas, labelTriangles: labels.triangles };
   }
 
   /** Colour each neighborhood by its average and write the averages on the labels. Repaints only when something changed. */

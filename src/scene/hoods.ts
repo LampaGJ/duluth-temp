@@ -47,11 +47,11 @@ export const CHAR_ASPECT = 0.82;
 /** The average line's letters, relative to the name's. */
 export const AVG_SCALE = 0.62;
 /** Letter height limits, km: the cap keeps big areas from shouting, the floor keeps small ones readable. */
-export const LETTER_MAX_KM = 0.42;
+export const LETTER_MAX_KM = 0.25;
 export const LETTER_MIN_KM = 0.11;
 /** Share of the room the text block may take along and across the axis. */
-export const ROOM_ALONG = 0.8;
-export const ROOM_ACROSS = 0.62;
+export const ROOM_ALONG = 0.72;
+export const ROOM_ACROSS = 0.58;
 /** Line height / letter height. */
 export const LINE_GAP = 1.2;
 
@@ -259,4 +259,49 @@ export function placePhrase(point: { lat: number; lon: number }, hoods: HoodLook
   const km = haversineKm(DOWNTOWN.lat, DOWNTOWN.lon, point.lat, point.lon);
   const dir = EIGHT[Math.round(bearingDeg(DOWNTOWN.lat, DOWNTOWN.lon, point.lat, point.lon) / 45) % 8] ?? 'north';
   return `${Math.round(km)} km ${dir} of downtown`;
+}
+
+// ---- label atlas -------------------------------------------------------------------------------------------
+
+export interface AtlasRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Shelf-pack rectangles (integer pixels) into one atlas no wider than `maxSide`, tallest first (ties by input order), with
+ * `pad` pixels around each. Returns the rectangles in input order and the atlas size, or null when they do not fit in
+ * `maxSide` x `maxSide`. Deterministic.
+ */
+export function packAtlas(sizes: readonly { w: number; h: number }[], maxSide: number, pad = 2): { rects: AtlasRect[]; width: number; height: number } | null {
+  const order = sizes.map((s, i) => i).sort((a, b) => (sizes[b] as { h: number }).h - (sizes[a] as { h: number }).h || a - b);
+  const rects: AtlasRect[] = new Array<AtlasRect>(sizes.length);
+  let x = 0;
+  let y = 0;
+  let shelf = 0;
+  let width = 0;
+  for (const i of order) {
+    const s = sizes[i] as { w: number; h: number };
+    const w = s.w + 2 * pad;
+    const h = s.h + 2 * pad;
+    if (w > maxSide) return null;
+    if (x + w > maxSide) {
+      y += shelf;
+      x = 0;
+      shelf = 0;
+    }
+    rects[i] = { x: x + pad, y: y + pad, w: s.w, h: s.h };
+    x += w;
+    shelf = Math.max(shelf, h);
+    width = Math.max(width, x);
+  }
+  const height = y + shelf;
+  return height > maxSide ? null : { rects, width, height };
+}
+
+/** A strip's (u, v) (v = 1 at the top of the letters) mapped into its rectangle of an atlas drawn with v = 1 at the canvas top. */
+export function atlasUv(r: AtlasRect, atlasW: number, atlasH: number, u: number, v: number): [number, number] {
+  return [(r.x + u * r.w) / atlasW, 1 - (r.y + (1 - v) * r.h) / atlasH];
 }

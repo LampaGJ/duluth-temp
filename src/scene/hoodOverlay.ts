@@ -17,13 +17,26 @@ export const HOOD_SHADER_MARKER = 'DULUTH_HOOD_OVERLAY';
 /** Alpha of a fill in the canvas; anything at or below it is a fill, an outline is painted at 1. */
 export const FILL_ALPHA = 0.5;
 /** How strongly a fill tints the ground (0..1). */
-export const FILL_STRENGTH = 0.7;
+export const FILL_STRENGTH = 0.85;
+/** The ground brightness (linear luminance) at which a fill shows its scale colour unchanged, and the range of the relief. */
+export const RELIEF_REF_LUM = 0.08;
+export const RELIEF_MIN = 0.65;
+export const RELIEF_MAX = 1.12;
+/** A fill's lightness at the reference ground (slightly under 1, so pale colours do not glare). */
+export const FILL_LIGHT = 0.92;
+
+/** The fill's colour over a ground colour (both linear RGB 0..1); the shader's `hoodTint` does the same sum. */
+export function fillPaint(base: readonly [number, number, number], hood: readonly [number, number, number]): [number, number, number] {
+  const lb = 0.2126 * base[0] + 0.7152 * base[1] + 0.0722 * base[2];
+  const k = Math.min(RELIEF_MAX, Math.max(RELIEF_MIN, lb / RELIEF_REF_LUM)) * FILL_LIGHT;
+  return [hood[0] * k, hood[1] * k, hood[2] * k];
+}
 
 /** Canvas pixels per grid cell: the long side at least 2048 px, at most the GPU's texture limit and 4096. */
 export function overlayScale(gridW: number, gridH: number, maxTextureSize: number): number {
   const long = Math.max(gridW, gridH);
   const cap = Math.min(4096, maxTextureSize);
-  const k = Math.min(3, cap / long);
+  const k = Math.min(2, cap / long);
   return Math.max(1, k);
 }
 
@@ -56,12 +69,11 @@ vec4 hoodAt(vec2 p) {
   float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
   return vec4(h.rgb, h.a * inside);
 }
-// A fill's colour that keeps the brightness of the colour it tints (linear RGB in and out).
+// A fill's colour: the scale colour itself, made lighter or darker by the ground's brightness around a typical ground brightness,
+// within a limited range, so the relief reads through and typical ground shows the true colour. Mirrored by \`fillPaint\`.
 vec3 hoodTint(vec3 base, vec3 hood) {
-  vec3 L = vec3(0.2126, 0.7152, 0.0722);
-  float lb = dot(base, L);
-  float lh = max(dot(hood, L), 1e-3);
-  return hood * (clamp(lb / lh, 0.0, 3.0) * 1.1 + 0.05);
+  float lb = dot(base, vec3(0.2126, 0.7152, 0.0722));
+  return hood * clamp(lb / ${f(RELIEF_REF_LUM)}, ${f(RELIEF_MIN)}, ${f(RELIEF_MAX)}) * ${f(FILL_LIGHT)};
 }
 `;
 
@@ -162,7 +174,7 @@ function hatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
   if (!g) return `rgba(225, 229, 233, ${FILL_ALPHA * 0.5})`;
   g.fillStyle = `rgba(200, 205, 210, ${FILL_ALPHA * 0.2})`;
   g.fillRect(0, 0, 12, 12);
-  g.strokeStyle = `rgba(235, 238, 242, ${FILL_ALPHA * 0.7})`;
+  g.strokeStyle = `rgba(235, 238, 242, ${FILL_ALPHA * 0.4})`;
   g.lineWidth = 2;
   g.beginPath();
   for (const o of [-12, 0, 12]) {

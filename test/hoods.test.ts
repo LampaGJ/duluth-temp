@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot, Station } from '../src/contract';
 import {
   LETTER_MAX_KM,
+  atlasUv,
+  packAtlas,
+  type AtlasRect,
   LETTER_MIN_KM,
   buildLabelStrip,
   hoodAverages,
@@ -17,6 +20,7 @@ import {
   stripAxes,
   stripSegments,
 } from '../src/scene/hoods';
+import { FILL_LIGHT, RELIEF_MAX, RELIEF_MIN, RELIEF_REF_LUM, fillPaint } from '../src/scene/hoodOverlay';
 import { toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
 import { titleLine } from '../src/ui/summary';
 
@@ -215,5 +219,49 @@ describe('placePhrase and the summary low and high', () => {
     const line = titleLine(snap, 'F', (s) => placePhrase(s, hoods));
     expect(line).toBe('2 live readings · low 34° in Piedmont Heights · high 45° in Piedmont Heights');
     expect(line.includes('Station')).toBe(false);
+  });
+});
+
+describe('label atlas', () => {
+  const sizes = Array.from({ length: 31 }, (_, i) => ({ w: 100 + ((i * 37) % 400), h: 40 + ((i * 13) % 90) }));
+  const packed = packAtlas(sizes, 1024);
+  it('packs every label inside the atlas without overlaps, the same way every time', () => {
+    expect(packed).not.toBeNull();
+    if (!packed) return;
+    const r = packed.rects;
+    let bad = 0;
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i] as AtlasRect;
+      if (!(a.x >= 0 && a.y >= 0 && a.x + a.w <= packed.width && a.y + a.h <= packed.height && packed.width <= 1024 && packed.height <= 1024)) bad++;
+      if (!(a.w === sizes[i]?.w && a.h === sizes[i]?.h)) bad++;
+      for (let j = i + 1; j < r.length; j++) {
+        const b = r[j] as AtlasRect;
+        if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) bad++;
+      }
+    }
+    expect(bad).toBe(0);
+    expect(packAtlas(sizes, 1024)).toEqual(packed);
+  });
+  it('says so when the labels do not fit', () => {
+    expect(packAtlas([{ w: 3000, h: 10 }], 2048)).toBeNull();
+    expect(packAtlas(sizes, 256)).toBeNull();
+  });
+  it('maps a strip\'s corners to its rectangle', () => {
+    const r = { x: 10, y: 20, w: 100, h: 50 };
+    expect(atlasUv(r, 200, 100, 0, 1)).toEqual([0.05, 0.8]);
+    const [u, v] = atlasUv(r, 200, 100, 1, 0);
+    expect(u).toBeCloseTo(0.55, 9);
+    expect(v).toBeCloseTo(0.3, 9);
+  });
+});
+
+describe('fillPaint', () => {
+  it('shows the scale colour on typical ground and keeps a limited relief', () => {
+    const hood: [number, number, number] = [0.3, 0.6, 0.8];
+    const typical = fillPaint([RELIEF_REF_LUM, RELIEF_REF_LUM, RELIEF_REF_LUM], hood);
+    expect(typical[1] / typical[2]).toBeCloseTo(0.75, 6);
+    expect(typical[2]).toBeCloseTo(0.8 * FILL_LIGHT, 6);
+    expect(fillPaint([0, 0, 0], hood)[2]).toBeCloseTo(0.8 * RELIEF_MIN * FILL_LIGHT, 6);
+    expect(fillPaint([1, 1, 1], hood)[2]).toBeCloseTo(0.8 * RELIEF_MAX * FILL_LIGHT, 6);
   });
 });
