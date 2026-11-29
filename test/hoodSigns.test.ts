@@ -110,7 +110,10 @@ describe('poles', () => {
     expect(rises).toEqual(hoods.map((n) => b.get(n.id) as number));
     const odd = rises.filter((r) => Math.abs(r / TIER_STEP - Math.round(r / TIER_STEP)) > 1e-9 || r < 0 || Math.round(r / TIER_STEP) >= MAX_POLE_TIERS);
     expect(odd.length).toBe(0);
-  });
+    // These synthetic anchors sit within a few km of each other, so every area conflicts with every other: the layout's worst
+    // case (about 1 s a call here, against milliseconds on the real, spread-out areas). The default 5 s limit is too tight on a
+    // loaded CI runner.
+  }, 30_000);
 
   it('give two clustered neighbours different heights', () => {
     const r = poleRises(places().slice(0, 2).map((p, i) => ({ ...p, x: i * 0.1, z: 0 })));
