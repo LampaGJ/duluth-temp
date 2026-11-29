@@ -61,10 +61,11 @@ describe('modelGrid', () => {
 });
 
 describe('request URLs', () => {
-  it('asks for current 2 m temperature at all 143 points in one request', () => {
+  it('asks for current 2 m temperature and 10 m wind at all 143 points in one request', () => {
     const url = new URL(modelFieldUrl());
     expect(url.origin + url.pathname).toBe('https://api.open-meteo.com/v1/forecast');
-    expect(url.searchParams.get('current')).toBe('temperature_2m');
+    // Wind was added to this one request (see openMeteoWind.test.ts); temperature stays first.
+    expect(url.searchParams.get('current')).toBe('temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m');
     expect(url.searchParams.get('latitude')!.split(',')).toHaveLength(143);
     expect(url.searchParams.get('longitude')!.split(',')).toHaveLength(143);
   });

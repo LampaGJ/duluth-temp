@@ -11,6 +11,7 @@ import {
   type SourceId,
   type SourceReport,
   type Station,
+  type Wind,
 } from '../contract';
 import { distanceKm } from './util';
 
@@ -43,6 +44,23 @@ interface Draft {
   readings: Reading[];
   headline: Reading;
   stale: boolean;
+  wind: Wind | null;
+}
+
+/**
+ * The station's wind: the freshest valid wind among its air readings. Ties on time go to the source that names
+ * the station (SOURCE_PRIORITY), then to the reading id, so the answer is the same on every run. A wind on a
+ * water or pavement reading is ignored. The wind may come from a different reading than the headline temperature.
+ */
+function stationWind(readings: readonly Reading[]): Wind | null {
+  const withWind = readings.filter((r): r is Reading & { wind: Wind } => r.kind === 'air' && !!r.wind);
+  withWind.sort(
+    (a, b) =>
+      new Date(b.wind.observedAt).getTime() - new Date(a.wind.observedAt).getTime() ||
+      priorityOf(a.source) - priorityOf(b.source) ||
+      compareText(a.id, b.id),
+  );
+  return withWind[0]?.wind ?? null;
 }
 
 /**
@@ -78,6 +96,7 @@ export function buildStations(reports: readonly SourceReport[], now: Date): Stat
       readings,
       headline,
       stale: (now.getTime() - timeOf(headline)) / 60_000 > STALE_AFTER_MIN,
+      wind: stationWind(readings),
     });
   }
   drafts.sort((a, b) => compareText(a.key, b.key));

@@ -1,0 +1,88 @@
+{
+  "observations": {
+    "KDLH": {
+      "properties": {
+        "timestamp": "2026-11-29T01:55:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 3.3
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 24.12
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 280
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        }
+      }
+    },
+    "AW294": {
+      "properties": {
+        "timestamp": "2026-11-29T01:36:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 3.33
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 9.648
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 283
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 16.092
+        }
+      }
+    },
+    "AR992": {
+      "properties": {
+        "timestamp": "2026-11-29T01:45:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 3.89
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 20.916
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 304
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        }
+      }
+    },
+    "MN080": {
+      "properties": {
+        "timestamp": "2026-11-29T02:05:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": null
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": null
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 36.72
+        }
+      }
+    }
+  }
+}

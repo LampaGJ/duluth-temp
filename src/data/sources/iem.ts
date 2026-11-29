@@ -1,10 +1,11 @@
 // Iowa Environmental Mesonet: one `currents` request for every inventory station.
-import type { Operator, Reading, SourceReport } from '../../contract';
+import type { Operator, Reading, SourceReport, Wind, WindCounts } from '../../contract';
 import { describeError, fetchJson } from '../http';
 import { getInventory } from '../stationInventory';
-import { IemCurrentsSchema, IemRowSchema, type Inventory } from '../schemas';
+import { IemCurrentsSchema, IemRowSchema, IemWindSchema, type Inventory } from '../schemas';
 import { fToC, toIsoUtc } from '../util';
-import { emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import { checkWind, emptyWindCounts, knotsToMs } from '../wind';
+import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
 
 export type IemStation = Inventory['iem'][number];
 
@@ -22,6 +23,8 @@ const pairKey = (station: string, network: string) => `${station}|${network}`;
  * another state's network). An RWIS row also yields a pavement reading from its first non-null
  * `tsf0`..`tsf3`. An inventory station with no valid row in the response counts as unreachable.
  * The source is an error when the envelope is wrong or no inventory station came back at all.
+ * Wind (`sknt` knots, `drct` degrees, `gust` knots) is read from the same row, apart from the temperature,
+ * and rides on the row's air reading.
  */
 export function parseIem(json: unknown, inventory: readonly IemStation[], now: Date): SourceReport {
   const envelope = IemCurrentsSchema.safeParse(json);
@@ -30,6 +33,7 @@ export function parseIem(json: unknown, inventory: readonly IemStation[], now: D
   const wanted = new Map(inventory.map((s) => [pairKey(s.id, s.network), s]));
   const answered = new Set<string>();
   const counts = { ...emptyCounts(), stationsInArea: inventory.length };
+  const windCounts = emptyWindCounts();
   const readings: Reading[] = [];
   let badRows = 0;
   let firstShapeProblem: string | null = null;
@@ -60,13 +64,22 @@ export function parseIem(json: unknown, inventory: readonly IemStation[], now: D
     } as const;
 
     const found: Reading[] = [];
-    if (row.tmpf !== null) found.push(makeReading({ ...base, kind: 'air', tempC: fToC(row.tmpf) }));
+    let air: Reading | null = null;
+    if (row.tmpf !== null) {
+      air = makeReading({ ...base, kind: 'air', tempC: fToC(row.tmpf) });
+      found.push(air);
+    }
     if (row.network.endsWith('_RWIS')) {
       const pavementF = [row.tsf0, row.tsf1, row.tsf2, row.tsf3].find((t) => typeof t === 'number');
       if (pavementF !== undefined) found.push(makeReading({ ...base, kind: 'pavement', tempC: fToC(pavementF) }));
     }
     if (found.length === 0) counts.withoutTemperature += 1;
-    for (const reading of found) keepOrExpire(reading, counts, readings, now);
+    let airKept: Reading | null = null;
+    for (const reading of found) {
+      const kept = keepOrExpire(reading, counts, readings, now);
+      if (reading === air) airKept = kept;
+    }
+    attachWind(iemWind(raw, base.observedAt, now, windCounts), airKept, windCounts);
   }
 
   if (answered.size === 0) {
@@ -77,7 +90,27 @@ export function parseIem(json: unknown, inventory: readonly IemStation[], now: D
     return errorReport('iem', now, why, inventory.length);
   }
   counts.unreachable = inventory.length - answered.size;
-  return okReport('iem', now, counts, readings);
+  return okReport('iem', now, counts, readings, windCounts);
+}
+
+/** The checked wind of one row (knots to m/s), or null with the reason counted. A wind of the wrong shape counts as a bad speed. */
+function iemWind(raw: unknown, observedAt: string, now: Date, windCounts: WindCounts): Wind | null {
+  const parsed = IemWindSchema.safeParse(raw);
+  if (!parsed.success) {
+    windCounts.badSpeed += 1;
+    return null;
+  }
+  const { sknt, drct, gust } = parsed.data;
+  return checkWind(
+    {
+      speedMs: sknt === null || sknt === undefined ? null : knotsToMs(sknt),
+      fromDeg: drct,
+      gustMs: gust === null || gust === undefined ? null : knotsToMs(gust),
+      observedAt,
+    },
+    now,
+    windCounts,
+  );
 }
 
 /** Read every inventory station in one request. Never rejects. */

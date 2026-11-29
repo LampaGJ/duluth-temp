@@ -1,0 +1,126 @@
+{
+  "data": [
+    {
+      "_id": "601d9dc2477aa70001f54f73",
+      "info": {
+        "name": "Miles",
+        "slug": "8fc6f50c64e9d22f8318d685a18eb56e",
+        "coords": {
+          "coords": {
+            "lat": 46.6821044,
+            "lon": -92.4456912
+          },
+          "elevation": 367.8647155761719
+        }
+      },
+      "lastData": {
+        "dateutc": 1745079360000
+      }
+    },
+    {
+      "_id": "6803cd78d624499b30f76974",
+      "info": {
+        "name": "DU148",
+        "slug": "33b322e98d70b6ded57eaec221b4624c",
+        "coords": {
+          "coords": {
+            "lat": 46.707,
+            "lon": -92.3631
+          },
+          "elevation": 359.5285339355469
+        }
+      },
+      "lastData": {
+        "tempf": 57,
+        "dateutc": 1781790120000,
+        "windspeedmph": 3.4,
+        "winddir": 31,
+        "windgustmph": 5.8
+      }
+    },
+    {
+      "_id": "5f29ee80f0ad0100011193b7",
+      "info": {
+        "name": "Esko Weather Station",
+        "slug": "4f4a311d88264b08cd8e5acb83fd5edf",
+        "coords": {
+          "coords": {
+            "lat": 46.7157,
+            "lon": -92.3998
+          },
+          "elevation": 367.3047180175781
+        }
+      },
+      "lastData": {
+        "tempf": 37.8,
+        "dateutc": 1795919340000,
+        "windspeedmph": 7.6,
+        "winddir": 202,
+        "windgustmph": 11.4
+      }
+    },
+    {
+      "_id": "61fb0ccbb255640001a52918",
+      "info": {
+        "name": "Maplewood Ave",
+        "slug": "ab33d6a9885332b3032290ace84614d0",
+        "coords": {
+          "coords": {
+            "lat": 46.7030041,
+            "lon": -92.44358419999999
+          },
+          "elevation": 361.9251708984375
+        }
+      },
+      "lastData": {
+        "tempf": 37.2,
+        "dateutc": 1795919400000,
+        "windspeedmph": 2.2,
+        "winddir": 342,
+        "windgustmph": 3.4
+      }
+    },
+    {
+      "_id": "6693fe7ab43b64d321995168",
+      "info": {
+        "name": "Home weather",
+        "slug": "b7988fea3788033c9daf812b58c4a56a",
+        "coords": {
+          "coords": {
+            "lat": 46.7524050345507,
+            "lon": -92.38291701435963
+          },
+          "elevation": ""
+        }
+      },
+      "lastData": {
+        "tempf": 37,
+        "dateutc": 1795919400000,
+        "windspeedmph": 6.93,
+        "winddir": 253,
+        "windgustmph": 11.41
+      }
+    },
+    {
+      "_id": "6a2f4e94d543ca891ab0a22d",
+      "info": {
+        "name": "db_esko",
+        "slug": "9e46fbe40f705cb6440b26a4e74da36c",
+        "coords": {
+          "coords": {
+            "lat": 46.7528,
+            "lon": -92.4078
+          },
+          "elevation": 406.7317504882812
+        }
+      },
+      "lastData": {
+        "tempf": 36.9,
+        "dateutc": 1795919400000,
+        "windspeedmph": 0.22,
+        "winddir": 214,
+        "windgustmph": 1.12
+      }
+    }
+  ]
+}

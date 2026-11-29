@@ -181,14 +181,14 @@ describe('loadSnapshot', () => {
     expect(c.url.searchParams.get('parameterCd')).toBe('00010,00020');
   });
 
-  it('asks CO-OPS for both products', async () => {
+  it('asks CO-OPS for air, water and (the gauge has an anemometer) wind', async () => {
     const net = network();
     await loadSnapshot(NOW);
     const products = net.calls
       .filter((x) => x.url.host === 'api.tidesandcurrents.noaa.gov')
       .map((x) => x.url.searchParams.get('product'))
       .sort();
-    expect(products).toEqual(['air_temperature', 'water_temperature']);
+    expect(products).toEqual(['air_temperature', 'water_temperature', 'wind']);
   });
 
   it('sends every request with a timeout signal and no custom headers', async () => {

@@ -1,11 +1,12 @@
 // National Weather Service: one `observations/latest` request per inventory station.
-import type { Operator, SourceReport } from '../../contract';
+import type { Operator, SourceReport, Wind, WindCounts } from '../../contract';
 import { describeError, fetchOutcome, mapPool, type Outcome } from '../http';
 import { getInventory } from '../stationInventory';
 import type { Inventory } from '../schemas';
-import { NwsObservationSchema } from '../schemas';
+import { NWS_DIRECTION_UNIT, NwsObservationSchema, NwsWindSchema } from '../schemas';
 import { round2, toIsoUtc } from '../util';
-import { emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import { checkWind, emptyWindCounts, nwsQuantityToMs } from '../wind';
+import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
 
 export type NwsStation = Inventory['nws'][number];
 
@@ -31,12 +32,37 @@ export function nwsNetwork(id: string, provider: string): { network: string; ope
 }
 
 /**
+ * The checked wind of one observation, or null with the reason counted. The wind is parsed apart from the
+ * temperature, so a wind of the wrong shape counts as a bad speed and the temperature is untouched.
+ */
+function nwsWind(json: unknown, observedAt: string, now: Date, windCounts: WindCounts): Wind | null {
+  const parsed = NwsWindSchema.safeParse(json);
+  if (!parsed.success) {
+    windCounts.badSpeed += 1;
+    return null;
+  }
+  const { windSpeed, windDirection, windGust } = parsed.data.properties;
+  const direction =
+    windDirection === null || windDirection === undefined || windDirection.value === null
+      ? null
+      : windDirection.unitCode === NWS_DIRECTION_UNIT
+        ? windDirection.value
+        : Number.NaN;
+  return checkWind(
+    { speedMs: nwsQuantityToMs(windSpeed), fromDeg: direction, gustMs: nwsQuantityToMs(windGust), observedAt },
+    now,
+    windCounts,
+  );
+}
+
+/**
  * Turn the probes into a report. Position, name and elevation come from the inventory, because the
  * observation rounds them. A 404 or a failed request counts as unreachable; a null temperature counts
  * as without temperature. The source is an error only when no station returned a usable observation.
  */
 export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
   const counts = { ...emptyCounts(), stationsInArea: probes.length };
+  const windCounts = emptyWindCounts();
   const readings: SourceReport['readings'] = [];
   let answered = 0;
   let firstProblem: string | null = null;
@@ -59,12 +85,14 @@ export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
     }
     answered += 1;
     const { timestamp, temperature } = parsed.data.properties;
+    const wind = nwsWind(outcome.json, toIsoUtc(timestamp), now, windCounts);
     if (temperature.value === null) {
       counts.withoutTemperature += 1;
+      attachWind(wind, null, windCounts);
       continue;
     }
     const { network, operator } = nwsNetwork(station.id, station.provider);
-    keepOrExpire(
+    const kept = keepOrExpire(
       makeReading({
         source: 'nws',
         network,
@@ -83,12 +111,13 @@ export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
       readings,
       now,
     );
+    attachWind(wind, kept, windCounts);
   }
 
   if (answered === 0) {
     return errorReport('nws', now, firstProblem ?? 'No station returned a recent observation.', probes.length);
   }
-  return okReport('nws', now, counts, readings);
+  return okReport('nws', now, counts, readings, windCounts);
 }
 
 /** Read every inventory station's latest observation, six at a time. Never rejects. */

@@ -1,9 +1,10 @@
 // Open-Meteo: a weather MODEL's estimate of air temperature, not a measurement.
 // One request fills the grid; a second kind of request answers a clicked point.
-import { MAP_BOUNDS, type ModelField, type PointEstimate } from '../contract';
+import { MAP_BOUNDS, type ModelField, type PointEstimate, type WindGrid } from '../contract';
 import { describeError, fetchJson } from './http';
-import { MODEL_GRID_POINTS, OpenMeteoGridSchema, OpenMeteoPointSchema } from './schemas';
+import { MODEL_GRID_POINTS, OpenMeteoGridSchema, OpenMeteoPointSchema, type OpenMeteoPoint } from './schemas';
 import { cleanElevation, toIsoUtc } from './util';
+import { cleanWindValues } from './wind';
 
 export const GRID_COLS = 13;
 export const GRID_ROWS = 11;
@@ -37,10 +38,16 @@ export function modelGrid(): { lats: number[]; lons: number[]; requestLats: numb
   return { lats, lons, requestLats, requestLons };
 }
 
-/** The one request that fills the grid. */
+/**
+ * The one request that fills the grid: 2 m temperature and 10 m wind. The wind speed unit is set explicitly
+ * (`ms`, metres per second); the service's default is km/h.
+ */
 export function modelFieldUrl(): string {
   const { requestLats, requestLons } = modelGrid();
-  return `${ENDPOINT}?latitude=${requestLats.join(',')}&longitude=${requestLons.join(',')}&current=temperature_2m`;
+  return (
+    `${ENDPOINT}?latitude=${requestLats.join(',')}&longitude=${requestLons.join(',')}` +
+    '&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms'
+  );
 }
 
 /** The request for one clicked point. */
@@ -50,6 +57,26 @@ export function pointEstimateUrl(lat: number, lon: number): string {
 
 /** Open-Meteo times are GMT with no zone suffix, e.g. `2026-11-28T16:15`. */
 const modelTimeToIso = (t: string) => toIsoUtc(`${t}:00Z`);
+
+/**
+ * The wind grid of the points, in request order, or null when any point has no usable wind (no speed, or a speed
+ * outside 0 to 75 m/s). The cell rules are the station rules (see `cleanWindValues`): a calm cell has no
+ * direction, 360 is 0, and a gust below the speed is null. One bad cell makes the whole grid null, because a
+ * wind field with holes would draw wind socks that disagree with their neighbours for no visible reason.
+ */
+function windGrid(points: readonly OpenMeteoPoint[]): WindGrid | null {
+  const speedMs: number[] = [];
+  const fromDeg: (number | null)[] = [];
+  const gustMs: (number | null)[] = [];
+  for (const p of points) {
+    const cell = cleanWindValues(p.current.wind_speed_10m, p.current.wind_direction_10m, p.current.wind_gusts_10m);
+    if (cell === null) return null;
+    speedMs.push(cell.speedMs);
+    fromDeg.push(cell.fromDeg);
+    gustMs.push(cell.gustMs);
+  }
+  return { speedMs, fromDeg, gustMs };
+}
 
 /** Turn the 143-point response into a ModelField. Throws when the response is not exactly that. */
 export function parseModelField(json: unknown, now: Date): ModelField {
@@ -70,6 +97,7 @@ export function parseModelField(json: unknown, now: Date): ModelField {
     lats,
     lons,
     tempC: points.map((p) => p.current.temperature_2m),
+    wind: windGrid(points),
   };
 }
 

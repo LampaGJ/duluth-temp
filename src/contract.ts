@@ -3,8 +3,9 @@
  * (`src/scene/`, `src/ui/`). The data layer produces these shapes; the map only
  * consumes them. Neither side reaches into the other's files.
  *
- * Temperatures are always degrees Celsius here. Times are always ISO-8601 UTC
- * strings. Coordinates are WGS84 decimal degrees. Unit conversion and local
+ * Temperatures are always degrees Celsius here. Wind speeds are always metres per
+ * second and wind directions are always degrees (see `Wind`). Times are always
+ * ISO-8601 UTC strings. Coordinates are WGS84 decimal degrees. Unit conversion and local
  * time formatting happen at display time only.
  */
 
@@ -31,6 +32,24 @@ export type ReadingKind = 'air' | 'water' | 'pavement';
  */
 export type Operator = 'government' | 'citizen' | 'research';
 
+/**
+ * One wind observation, already checked (see `checkWind` in `src/data/wind.ts`).
+ * Speeds are metres per second. `fromDeg` is the meteorological direction the wind
+ * blows FROM, in degrees clockwise from north (0 = from the north, 90 = from the
+ * east, 180 = from the south, 270 = from the west), 0 to just under 360. It is null
+ * when the wind is calm (speed under 0.3 m/s), or the source gave no usable direction.
+ */
+export interface Wind {
+  /** Sustained speed, m/s, 0 to 75. */
+  speedMs: number;
+  /** Direction the wind blows FROM, degrees; null when calm, variable or not reported. */
+  fromDeg: number | null;
+  /** Gust speed, m/s, never below `speedMs`; null when not reported or not believable. */
+  gustMs: number | null;
+  /** When the sensor took the wind observation. ISO-8601 UTC. */
+  observedAt: string;
+}
+
 /** One temperature measurement from one sensor at one time, as one source reports it. */
 export interface Reading {
   /** `${source}:${stationId}:${kind}` — unique within a snapshot. */
@@ -54,6 +73,12 @@ export interface Reading {
   observedAt: string;
   /** A page a person can open to check this reading at its source. */
   sourceUrl: string;
+  /**
+   * The wind the same sensor reported with this reading, when it reported a valid one.
+   * Absent or null both mean "no wind": a bad wind never removes the temperature it came with.
+   * Only air readings carry wind.
+   */
+  wind?: Wind | null;
 }
 
 /** Why a station's reading was left out or marked. Counts are per source, so a zero is always explained. */
@@ -68,6 +93,28 @@ export interface SourceCounts {
   expired: number;
 }
 
+/**
+ * Why a wind was left out, per source, so a zero is always explained. Every station a source
+ * answered for lands in exactly one of `reporting`, `unattached`, `absent`, `badSpeed` or
+ * `expired`; `badDirection` and `droppedGust` count repairs inside a wind that was kept.
+ */
+export interface WindCounts {
+  /** Winds kept: valid and carried by an air reading in `readings`. */
+  reporting: number;
+  /** Stations that answered but gave no wind speed (including a failed wind request). */
+  absent: number;
+  /** Winds dropped: speed below 0, above 75 m/s, not a number, in an unknown unit or of the wrong shape. */
+  badSpeed: number;
+  /** Winds dropped: older than EXPIRED_AFTER_MIN, or stamped more than 10 minutes ahead. */
+  expired: number;
+  /** Valid winds with no air reading to ride on (no temperature, or the temperature expired). Not shown. */
+  unattached: number;
+  /** Winds kept whose direction was out of range or unreadable; their `fromDeg` is null. */
+  badDirection: number;
+  /** Winds kept whose gust was below the speed or not believable; their `gustMs` is null. */
+  droppedGust: number;
+}
+
 /** The outcome of reading one source once. A failed source is reported, never silently empty. */
 export interface SourceReport {
   source: SourceId;
@@ -80,6 +127,8 @@ export interface SourceReport {
   error: string | null;
   fetchedAt: string;
   counts: SourceCounts;
+  /** Wind counts. Absent for a source that carries no wind (USGS) and for a source that failed. */
+  windCounts?: WindCounts;
   readings: Reading[];
 }
 
@@ -104,6 +153,11 @@ export interface Station {
    * marked and left out of the colour scale and the low/high summary.
    */
   suspect: boolean;
+  /**
+   * The freshest valid wind among this station's air readings (ties go to the source that names the
+   * station), or null. Absent and null both mean "no wind".
+   */
+  wind?: Wind | null;
 }
 
 export interface SnapshotSummary {
@@ -142,6 +196,19 @@ export interface ModelField {
   /** Longitude of each column, west to east. Length `cols`. */
   lons: number[];
   tempC: number[];
+  /** The model's 10 m wind on the same grid and in the same order as `tempC`; null when the response held no usable wind. */
+  wind?: WindGrid | null;
+}
+
+/**
+ * A weather model's 10 m wind on the model grid, one entry per grid point in the same order as
+ * `ModelField.tempC`. Speeds are m/s; `fromDeg` is the direction the wind blows FROM (see `Wind`),
+ * null where calm; `gustMs` is null where the model gave none or one below the speed.
+ */
+export interface WindGrid {
+  speedMs: number[];
+  fromDeg: (number | null)[];
+  gustMs: (number | null)[];
 }
 
 /** A model estimate for one clicked point. Not a measurement. */

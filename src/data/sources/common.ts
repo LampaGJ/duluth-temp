@@ -5,6 +5,8 @@ import {
   type SourceCounts,
   type SourceId,
   type SourceReport,
+  type Wind,
+  type WindCounts,
 } from '../../contract';
 import { describeError, sentence } from '../http';
 import { canonicalStationKey } from '../keys';
@@ -43,13 +45,41 @@ export function makeReading(r: Omit<Reading, 'id' | 'stationKey'>): Reading {
   return { id: readingId(r), stationKey: canonicalStationKey(r.source, r.stationId), ...r };
 }
 
-/** Add a reading to the report, or count it as expired when it is too old (or too far in the future). */
-export function keepOrExpire(reading: Reading, counts: SourceCounts, readings: Reading[], now: Date): void {
-  if (isExpired(reading.observedAt, now)) counts.expired += 1;
-  else readings.push(reading);
+/**
+ * Add a reading to the report, or count it as expired when it is too old (or too far in the future).
+ * Returns the reading when it was kept, else null.
+ */
+export function keepOrExpire(reading: Reading, counts: SourceCounts, readings: Reading[], now: Date): Reading | null {
+  if (isExpired(reading.observedAt, now)) {
+    counts.expired += 1;
+    return null;
+  }
+  readings.push(reading);
+  return reading;
 }
 
-export function okReport(source: SourceId, now: Date, counts: SourceCounts, readings: Reading[]): SourceReport {
+/**
+ * Put a checked wind on the air reading that carries it and count it `reporting`; when there is no reading to
+ * carry it (the station had no temperature, or its temperature expired), count it `unattached` instead.
+ * Does nothing for a null wind: `checkWind` has already counted why there is none.
+ */
+export function attachWind(wind: Wind | null, carrier: Reading | null, windCounts: WindCounts): void {
+  if (wind === null) return;
+  if (carrier === null) {
+    windCounts.unattached += 1;
+    return;
+  }
+  carrier.wind = wind;
+  windCounts.reporting += 1;
+}
+
+export function okReport(
+  source: SourceId,
+  now: Date,
+  counts: SourceCounts,
+  readings: Reading[],
+  windCounts?: WindCounts,
+): SourceReport {
   const meta = SOURCE_META[source];
   return {
     source,
@@ -59,6 +89,7 @@ export function okReport(source: SourceId, now: Date, counts: SourceCounts, read
     error: null,
     fetchedAt: now.toISOString(),
     counts,
+    ...(windCounts ? { windCounts } : {}),
     readings,
   };
 }

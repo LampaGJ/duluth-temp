@@ -68,6 +68,27 @@ export const NwsObservationSchema = z.object({
   }),
 });
 
+/** One NWS measured quantity: a unit code and a value that may be null (not reported). */
+const NwsQuantitySchema = z.object({ unitCode: z.string(), value: z.number().nullable() });
+
+/**
+ * The wind of one NWS latest observation, parsed on its own so a bad wind can never sink the temperature.
+ *
+ * @displayName NWS observation wind
+ * @strategicPurpose A wind in the wrong unit would draw a wind sock too long or too short without any error, so the unit code travels with each number and the converter reads it.
+ * @tacticalObjective Reads `properties.windSpeed`, `windDirection` and `windGust`, each `{ unitCode, value }` (km/h or m/s for speeds, degrees for direction); a missing or null quantity means "not reported".
+ */
+export const NwsWindSchema = z.object({
+  properties: z.object({
+    windSpeed: NwsQuantitySchema.nullish(),
+    windDirection: NwsQuantitySchema.nullish(),
+    windGust: NwsQuantitySchema.nullish(),
+  }),
+});
+
+/** The unit code NWS gives a wind direction. */
+export const NWS_DIRECTION_UNIT = 'wmoUnit:degree_(angle)';
+
 // ---------------------------------------------------------------------------
 // Iowa Environmental Mesonet
 // ---------------------------------------------------------------------------
@@ -91,6 +112,19 @@ export const IemRowSchema = z.object({
   tsf1: z.number().nullish(),
   tsf2: z.number().nullish(),
   tsf3: z.number().nullish(),
+});
+
+/**
+ * The wind columns of one IEM `currents` row, parsed on their own so a bad wind can never sink the row's temperature.
+ *
+ * @displayName IEM current-conditions wind
+ * @strategicPurpose The wind sock needs a speed, a direction and a gust in known units; IEM sends knots and degrees, and a row that lost them must read as "no wind", not as zero wind.
+ * @tacticalObjective Reads `sknt` (speed, knots), `drct` (direction the wind blows from, degrees) and `gust` (gust, knots); each may be null or missing.
+ */
+export const IemWindSchema = z.object({
+  sknt: z.number().nullish(),
+  drct: z.number().nullish(),
+  gust: z.number().nullish(),
 });
 
 /**
@@ -134,6 +168,23 @@ export const AmbientDeviceSchema = z.object({
 });
 
 /**
+ * The wind fields of one public Ambient Weather device, parsed on their own so a bad wind can never sink the temperature.
+ *
+ * @displayName Ambient Weather device wind
+ * @strategicPurpose Citizen stations report wind in miles per hour; the schema reads only the three wind numbers so nothing else from `lastData` reaches a reading.
+ * @tacticalObjective Reads `lastData.windspeedmph` (mph), `lastData.winddir` (degrees the wind blows from) and `lastData.windgustmph` (mph); each may be null or missing.
+ */
+export const AmbientWindSchema = z.object({
+  lastData: z
+    .object({
+      windspeedmph: z.number().nullish(),
+      winddir: z.number().nullish(),
+      windgustmph: z.number().nullish(),
+    })
+    .nullish(),
+});
+
+/**
  * The Ambient `devices` envelope.
  *
  * @displayName Ambient Weather devices response
@@ -166,6 +217,27 @@ const CoopsSuccessSchema = z.object({
 const CoopsErrorSchema = z.object({
   error: z.object({ message: z.string() }),
 });
+
+const CoopsWindSuccessSchema = z.object({
+  data: z.array(
+    z.object({
+      t: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/),
+      // Speed, direction and gust as text; any may be empty.
+      s: z.string().optional(),
+      d: z.string().optional(),
+      g: z.string().optional(),
+    }),
+  ),
+});
+
+/**
+ * A CO-OPS `product=wind` response: either data or an error envelope.
+ *
+ * @displayName NOAA CO-OPS wind response
+ * @strategicPurpose A harbor gauge's wind comes from its own product; a missing or empty product must read as "no wind", never as a calm.
+ * @tacticalObjective Accepts `{ data: [{ t, s, d, g }] }` (`t` is GMT `YYYY-MM-DD HH:mm`; `s` speed, `g` gust in the unit the request asked for, metric = m/s; `d` degrees the wind blows from; all text and may be empty) or `{ error: { message } }`.
+ */
+export const CoopsWindResponseSchema = z.union([CoopsWindSuccessSchema, CoopsErrorSchema]);
 
 /**
  * A CO-OPS data-getter response: either data or an error envelope.
@@ -223,12 +295,15 @@ export const UsgsResponseSchema = z.object({
 // Open-Meteo (model estimate)
 // ---------------------------------------------------------------------------
 
+/** A model wind number: a number, or null when missing or malformed (so a bad wind cannot reject the temperature). */
+const modelWindNumber = z.number().nullish().catch(null);
+
 /**
  * One Open-Meteo point (a grid cell or a clicked point).
  *
  * @displayName Open-Meteo point forecast
  * @strategicPurpose The model layer is an estimate, not a measurement; a point with no temperature must reject the whole field instead of drawing a hole in it.
- * @tacticalObjective Reads `latitude`, `longitude`, `elevation` and `current.{time, temperature_2m}`; `time` is GMT with no zone suffix.
+ * @tacticalObjective Reads `latitude`, `longitude`, `elevation` and `current.{time, temperature_2m, wind_speed_10m, wind_direction_10m, wind_gusts_10m}` (wind in m/s and degrees, optional); `time` is GMT with no zone suffix.
  */
 export const OpenMeteoPointSchema = z.object({
   latitude: z.number(),
@@ -237,6 +312,10 @@ export const OpenMeteoPointSchema = z.object({
   current: z.object({
     time: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
     temperature_2m: z.number(),
+    // Wind (the request sets `wind_speed_unit=ms`): a missing or malformed one reads as "no wind here" and never rejects the temperature.
+    wind_speed_10m: modelWindNumber,
+    wind_direction_10m: modelWindNumber,
+    wind_gusts_10m: modelWindNumber,
   }),
 });
 
@@ -290,6 +369,10 @@ export const InventorySchema = z.object({
 export type NwsStationFeature = z.infer<typeof NwsStationFeatureSchema>;
 export type NwsObservation = z.infer<typeof NwsObservationSchema>;
 export type IemRow = z.infer<typeof IemRowSchema>;
+export type NwsWind = z.infer<typeof NwsWindSchema>;
+export type IemWind = z.infer<typeof IemWindSchema>;
+export type AmbientWind = z.infer<typeof AmbientWindSchema>;
+export type CoopsWindResponse = z.infer<typeof CoopsWindResponseSchema>;
 export type AmbientDevice = z.infer<typeof AmbientDeviceSchema>;
 export type CoopsResponse = z.infer<typeof CoopsResponseSchema>;
 export type UsgsTimeSeries = z.infer<typeof UsgsTimeSeriesSchema>;

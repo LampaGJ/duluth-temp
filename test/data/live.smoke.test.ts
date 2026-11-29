@@ -17,7 +17,9 @@ describe.skipIf(process.env.LIVE !== '1')('live data layer', () => {
           `withoutTemp=${c.withoutTemperature} unreachable=${c.unreachable} expired=${c.expired}` +
           (s.error ? ` error="${s.error}"` : ''),
       );
+      if (s.windCounts) console.log(`         wind ${JSON.stringify(s.windCounts)}`);
     }
+    console.log(`stations with wind ${snap.stations.filter((s) => s.wind).length} of ${snap.stations.length}`);
     const stale = snap.stations.filter((s) => s.stale).length;
     const suspect = snap.stations.filter((s) => s.suspect);
     console.log(`merged stations=${snap.stations.length} stale=${stale} suspect=${suspect.length}`);
@@ -34,6 +36,9 @@ describe.skipIf(process.env.LIVE !== '1')('live data layer', () => {
         `min ${Math.min(...field.tempC)} max ${Math.max(...field.tempC)}`,
     );
     expect(field.tempC).toHaveLength(143);
+    console.log(
+      `model wind ${field.wind ? `speed ${Math.min(...field.wind.speedMs)}..${Math.max(...field.wind.speedMs)} m/s` : 'none'}`,
+    );
     const point = await loadPointEstimate(46.7867, -92.1005);
     console.log(`point estimate ${JSON.stringify(point)}`);
     expect(typeof point.tempC).toBe('number');
