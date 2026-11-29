@@ -21,6 +21,9 @@ export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
 /** What the 3D view is doing: not started, running, or why it is not available. */
 export type ViewStatus = 'starting' | 'ready' | 'no-webgl' | 'failed';
 
+/** What happened to the tree cover: still loading, drawn (with the count), or why it is missing. */
+export type TreeState = { status: 'loading' } | { status: 'ready'; shown: number } | { status: 'failed'; reason: string };
+
 export interface AppState {
   unit: Unit;
   layers: Layers;
@@ -39,6 +42,7 @@ export interface AppState {
   unplaced: Station[];
   /** Updated every 30 s so ages ("9 min ago") stay current. */
   now: Date;
+  trees: TreeState;
 }
 
 export type AppStore = Store<AppState>;
@@ -77,6 +81,7 @@ export function createAppStore(): AppStore {
     viewError: null,
     unplaced: [],
     now: new Date(),
+    trees: { status: 'loading' },
   });
 }
 

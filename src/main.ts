@@ -13,6 +13,7 @@ import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { bindSources } from './ui/sources';
+import { bindTreeStatus } from './ui/treeStatus';
 import { createAppStore, scaleFor, type AppState } from './ui/state';
 import { filterStations } from './ui/summary';
 import { bindTable } from './ui/table';
@@ -129,6 +130,7 @@ async function main(): Promise<void> {
   }
 
   bindSources(store, terrain?.meta.attribution ?? null);
+  bindTreeStatus(store);
   // Terrain elevation for the detail panel: the inner grid first, then the outer disc once it is loaded.
   const detailFrame = terrain
     ? { ...terrain.frame, elevationAt: (lon: number, lat: number) => (scene ? scene.elevationAt(lon, lat) : terrain.frame.elevationAt(lon, lat)) }
@@ -166,8 +168,16 @@ async function main(): Promise<void> {
         onSelectPoint: (lat, lon) => store.set({ selection: { kind: 'point', lat, lon } }),
         onHover: () => {},
         onViewBearing: (deg) => needle.setAttribute('transform', `rotate(${(-deg).toFixed(1)} 24 24)`),
+        // A shader failure is final: a later count must not hide it.
+        onTreesShown: (shown) => {
+          if (store.get().trees.status !== 'failed') store.set({ trees: { status: 'ready', shown } });
+        },
+        onTreeShaderError: (reason) =>
+          store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
       });
       store.set({ view: 'ready' });
+      // A handle for measuring and checking the scene from the browser console during development; absent from the build.
+      if (import.meta.env.DEV) (window as unknown as { __duluth?: unknown }).__duluth = { scene, store };
     } catch (err) {
       scene = null;
       showFallback(`The 3D map could not start (${errorText(err)}). The readings are in the table in the menu.`, 'failed');
@@ -219,8 +229,14 @@ async function main(): Promise<void> {
     // The simulated tree cover, in parallel with the photo. A failure is one warning, no banner. The veil waits for it
     // (or its failure) so the trees do not pop in after the veil lifts; the outer trees join when the outer terrain is there.
     loadTrees(t.meta)
-      .then((trees) => scene?.setTrees(trees))
-      .catch((err: unknown) => console.warn(`The tree cover could not be added (${errorText(err)}); showing the map without it.`))
+      .then((trees) => {
+        // setTrees reports the count through onTreesShown; false means the scene is gone or already has trees.
+        if (!scene?.setTrees(trees) && store.get().trees.status === 'loading') store.set({ trees: { status: 'failed', reason: 'the 3D map was not there to draw them' } });
+      })
+      .catch((err: unknown) => {
+        console.warn(`The tree cover could not be added (${errorText(err)}); showing the map without it.`);
+        store.set({ trees: { status: 'failed', reason: errorText(err) } });
+      })
       .finally(() => veil.settle('trees'));
     // The outer disc, then its photo. The outer photo does not hold the veil.
     void (async () => {

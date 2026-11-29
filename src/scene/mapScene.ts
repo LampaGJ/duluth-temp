@@ -45,7 +45,7 @@ import {
 import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
-import { TreeLayer, type TreeData } from './trees';
+import { TREE_SHADER_MARKER, TreeLayer, type TreeData } from './trees';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -75,6 +75,10 @@ export interface SceneHandlers {
   onHover(key: string | null): void;
   /** Compass bearing the camera looks toward, degrees. Called when it changes. */
   onViewBearing(deg: number): void;
+  /** How many trees are drawn: called when the tree layer starts and when the outer trees join. */
+  onTreesShown?(shown: number): void;
+  /** The tree shader failed to compile or link on this device; `reason` is the first line of the driver's log. */
+  onTreeShaderError?(reason: string): void;
 }
 
 export class MapScene {
@@ -146,6 +150,7 @@ export class MapScene {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(dpr);
+    this.renderer.debug.onShaderError = this.onShaderError;
     this.renderer.domElement.className = 'gl';
     container.appendChild(this.renderer.domElement);
 
@@ -338,10 +343,14 @@ export class MapScene {
    */
   setTrees(data: TreeData): boolean {
     if (this.disposed || this.trees) return false;
-    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration);
+    const gl = this.renderer.getContext();
+    // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
+    const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
+    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled);
     layer.setVisible(this.treesVisible);
     this.scene.add(layer.group);
     this.trees = layer;
+    this.handlers.onTreesShown?.(layer.stats.shown);
     this.attachOuterTrees();
     this.requestRender();
     return true;
@@ -416,9 +425,26 @@ export class MapScene {
   /** Hand the outer elevation grid to the trees, once both exist. A grid that is not the one they were placed on is one warning. */
   private attachOuterTrees(): void {
     if (!this.trees || !this.outer) return;
+    const before = this.trees.stats.shown;
     const why = this.trees.setOuter(this.outer.data);
     if (why) console.warn(`The outer tree cover was left out (${why}).`);
+    else if (this.trees.stats.shown !== before) this.handlers.onTreesShown?.(this.trees.stats.shown);
   }
+
+  /**
+   * three's shader failure hook (`renderer.debug.onShaderError(gl, program, vertexShader, fragmentShader)`, three 0.187
+   * `WebGLProgram.js`). Setting it replaces three's own report, so every failure is logged here; a failure of the tree
+   * program (its vertex source carries `TREE_SHADER_MARKER`) is also handed to `onTreeShaderError`.
+   */
+  private onShaderError = (gl: WebGLRenderingContext, program: WebGLProgram, vs: WebGLShader, fs: WebGLShader): void => {
+    const vsLog = gl.getShaderInfoLog(vs)?.trim() ?? '';
+    const fsLog = gl.getShaderInfoLog(fs)?.trim() ?? '';
+    const linkLog = gl.getProgramInfoLog(program)?.trim() ?? '';
+    console.error(`WebGL shader error.\nvertex: ${vsLog}\nfragment: ${fsLog}\nprogram: ${linkLog}`);
+    if (!(gl.getShaderSource(vs) ?? '').includes(TREE_SHADER_MARKER)) return;
+    const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
+    this.handlers.onTreeShaderError?.(first);
+  };
 
   // ---- painting ------------------------------------------------------------
 
@@ -512,6 +538,23 @@ export class MapScene {
     this.render();
     if (moved) this.requestRender(); // damping keeps going until it settles
   };
+
+  /**
+   * Development measurement only (the page never calls it): the renderer's counters for one frame, and the mean time of `n`
+   * forced renders each followed by `gl.finish()`. A desktop GPU's time says nothing about a phone.
+   */
+  measureRender(n: number): { triangles: number; calls: number; meanMs: number } {
+    const gl = this.renderer.getContext();
+    this.renderer.render(this.scene, this.camera);
+    gl.finish();
+    const { triangles, calls } = this.renderer.info.render;
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) {
+      this.renderer.render(this.scene, this.camera);
+      gl.finish();
+    }
+    return { triangles, calls, meanMs: (performance.now() - t0) / Math.max(1, n) };
+  }
 
   private render(): void {
     const dist = this.camera.position.distanceTo(this.controls.target);

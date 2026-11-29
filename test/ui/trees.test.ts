@@ -1,20 +1,29 @@
+import { CustomBlending, OneFactor, ZeroFactor } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createTerrainFrame } from '../../src/geo';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from '../../src/scene/shade';
 import {
-  ARCHETYPE_TRIANGLES,
   TREE_RECORD_BYTES,
+  TREE_WIDTHS,
   TREE_SIZE_BOOST,
   TYPICAL_TREE_HEIGHT_M,
   TreeLayer,
   TreesJsonSchema,
-  buildArchetypes,
+  broadleafField,
   canopyFraction,
+  coniferField,
+  decodeGround,
   decodeTrees,
+  encodeGround,
+  fetchTreeRecords,
   gridMismatch,
   lightDirection,
   oldLayoutMessage,
+  packTrees,
   sampleHeights,
+  spriteExtent,
+  treeAffine,
+  treeBinUrl,
   treeScale,
   treeWorldXZ,
   unpackRgb565,
@@ -68,52 +77,6 @@ describe('decodeTrees', () => {
   });
 });
 
-describe('archetypes', () => {
-  const archetypes = buildArchetypes();
-
-  it('has five: three icosahedra of 20 triangles and two cones of 6', () => {
-    expect(archetypes).toHaveLength(5);
-    expect(archetypes.map((a) => a.triangles)).toEqual([20, 20, 20, 6, 6]);
-    expect(ARCHETYPE_TRIANGLES).toEqual([20, 20, 20, 6, 6]);
-    expect(archetypes.map((a) => a.kind)).toEqual(['broadleaf', 'broadleaf', 'broadleaf', 'conifer', 'conifer']);
-  });
-
-  it('the triangle count is what the geometry holds', () => {
-    for (const a of archetypes) {
-      const pos = a.geometry.getAttribute('position');
-      const tris = a.geometry.index ? a.geometry.index.count / 3 : pos.count / 3;
-      expect(tris).toBe(a.triangles);
-    }
-  });
-
-  it('is about one unit tall, sits on the ground, and has a baked colour per vertex', () => {
-    for (const a of archetypes) {
-      a.geometry.computeBoundingBox();
-      const box = a.geometry.boundingBox;
-      expect(box?.max.y).toBeCloseTo(1, 6);
-      expect(box?.min.y).toBeLessThan(0);
-      expect(box?.min.y).toBeGreaterThan(-0.2);
-      const color = a.geometry.getAttribute('color');
-      expect(color.itemSize).toBe(3);
-      expect(color.count).toBe(a.geometry.getAttribute('position').count);
-      for (let i = 0; i < color.array.length; i++) {
-        expect(color.array[i]).toBeGreaterThan(0);
-        expect(color.array[i]).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  it('records the measured canopy width, which the broadleaf shapes have more of than the conifers', () => {
-    for (const a of archetypes) {
-      a.geometry.computeBoundingBox();
-      const box = a.geometry.boundingBox;
-      const width = Math.max((box?.max.x ?? 0) - (box?.min.x ?? 0), (box?.max.z ?? 0) - (box?.min.z ?? 0));
-      expect(a.canopyRatio).toBeCloseTo(width, 6);
-    }
-    expect(Math.min(...archetypes.slice(0, 3).map((a) => a.canopyRatio))).toBeGreaterThan(Math.max(...archetypes.slice(3).map((a) => a.canopyRatio)));
-  });
-});
-
 describe('baked light', () => {
   it('points from the hillshade sun: north-west and 45 degrees up, in x east, y up, z south', () => {
     const [x, y, z] = lightDirection();
@@ -134,7 +97,7 @@ describe('baked light', () => {
 });
 
 describe('tree size on screen', () => {
-  const widths = buildArchetypes().map((a) => a.canopyRatio);
+  const widths = [...TREE_WIDTHS];
   const mean = widths[0]! * 0.7 / 3 + widths[1]! * 0.7 / 3 + widths[2]! * 0.7 / 3 + widths[3]! * 0.15 + widths[4]! * 0.15;
 
   it('a typical lidar tree (13 m) at 5x exaggeration has a canopy of about 0.55 of its block, for the inner and the outer block alike', () => {
@@ -307,45 +270,207 @@ describe('TreeLayer', () => {
     return { header, records: rec };
   };
 
-  it('shows only the inner trees until the outer grid is set', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5);
-    expect(layer.stats.shown).toBe(2);
-    expect(layer.stats.triangles).toBe(20 + 6);
-    expect(layer.group.children).toHaveLength(5);
-    for (const m of layer.group.children) expect(m.frustumCulled).toBe(false);
+  it('shows only the inner trees until the outer grid is set, as one draw call of two triangles per tree', () => {
+    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
+    expect(layer.stats).toEqual({ shown: 2, triangles: 4, drawCalls: 1, bytesPerTree: 12 });
+    expect(layer.group.children).toHaveLength(1);
+    expect(layer.mesh.frustumCulled).toBe(false);
+    expect(layer.mesh.geometry.instanceCount).toBe(2);
+    expect(layer.canopyRatios).toEqual([...TREE_WIDTHS]);
   });
 
   it('adds the outer tree when the outer grid arrives, and says why when it does not fit', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5);
+    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
     expect(layer.setOuter({ meta: { ...outer.meta, width: 23 }, heights: outer.heights })).toMatch(/22x22/);
     expect(layer.stats.shown).toBe(2);
     expect(layer.setOuter(outer)).toBeNull();
     expect(layer.stats.shown).toBe(3);
-    expect(layer.stats.triangles).toBe(20 + 6 + 20);
+    expect(layer.stats.triangles).toBe(6);
+    expect(layer.mesh.geometry.instanceCount).toBe(3);
   });
 
-  it('puts each tree on the ground times the exaggeration, and re-anchors when the exaggeration changes', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5);
+  it('grounds each tree on its grid, and the exaggeration is only a uniform', () => {
+    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
     layer.setOuter(outer);
-    const yOf = (type: number) => {
-      const mesh = layer.group.children[type] as import('three').InstancedMesh;
-      return { y: mesh.instanceMatrix.array[13] as number, s: mesh.instanceMatrix.array[0] as number };
-    };
-    expect(yOf(0).y).toBeCloseTo(0.25 * 5, 6); // inner grid, 250 m
-    expect(yOf(1).y).toBeCloseTo(0.3 * 5, 6); // outer grid, 300 m
+    expect(layer.groundM(0)).toBeCloseTo(250, 1); // inner grid
+    expect(layer.groundM(2)).toBeCloseTo(300, 1); // outer grid
+    const before = Array.from(layer.packed.pos);
     layer.setExaggeration(2);
-    expect(yOf(0).y).toBeCloseTo(0.25 * 2, 6);
-    expect(yOf(1).y).toBeCloseTo(0.3 * 2, 6);
-    expect(yOf(0).s).toBeCloseTo(treeScale(15, 2, 0.2, layer.canopyRatios[0] as number), 6);
-    expect(yOf(1).s).toBeCloseTo(treeScale(15, 2, 0.6, layer.canopyRatios[1] as number), 6);
+    expect(layer.uniforms.uExag.value).toBe(2);
+    expect(Array.from(layer.packed.pos)).toEqual(before);
+  });
+
+  it('turns on alpha to coverage only when the drawing buffer is multisampled, and cuts at 0.5 otherwise', () => {
+    const ms = new TreeLayer(frame, innerHeights, data(), 5, true);
+    expect(ms.material.alphaToCoverage).toBe(true);
+    expect(ms.material.transparent).toBe(false);
+    expect(ms.material.defines?.TREE_HARD_EDGE).toBeUndefined();
+    const plain = new TreeLayer(frame, innerHeights, data(), 5, false);
+    expect(plain.material.alphaToCoverage).toBe(false);
+    expect(plain.material.defines?.TREE_HARD_EDGE).toBe(1);
+    expect(plain.material.fragmentShader).toMatch(/alpha < 0\.5/);
+  });
+
+  it('replaces the colour but keeps the alpha already in the drawing buffer (the canvas is composited over the page)', () => {
+    const m = new TreeLayer(frame, innerHeights, data(), 5, true).material;
+    expect(m.blending).toBe(CustomBlending);
+    expect([m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([OneFactor, ZeroFactor, ZeroFactor, OneFactor]);
   });
 
   it('hides and shows the whole layer', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5);
+    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
     expect(layer.group.visible).toBe(true);
     layer.setVisible(false);
     expect(layer.group.visible).toBe(false);
     layer.setVisible(true);
     expect(layer.group.visible).toBe(true);
+  });
+});
+
+describe('packed instance data', () => {
+  it('stores the ground in 1/32 m steps from -100 m, and clamps', () => {
+    for (const m of [-100, -3.2, 0, 183.5, 250.03, 601.9, 1900]) {
+      expect(Math.abs(decodeGround(encodeGround(m)) - m)).toBeLessThanOrEqual(1 / 64 + 1e-9);
+    }
+    expect(encodeGround(-500)).toBe(0);
+    expect(encodeGround(5000)).toBe(65535);
+    expect(encodeGround(Number.NaN)).toBe(0);
+    expect(decodeGround(0)).toBe(-100);
+  });
+
+  it('packs 12 bytes per tree: x16, y16, ground, height + 256 type; tint bytes and the inner/outer flag', () => {
+    const records = {
+      count: 2,
+      x: Uint16Array.from([7, 65535]),
+      y: Uint16Array.from([9, 1]),
+      heightM: Uint8Array.from([12, 35]),
+      type: Uint8Array.from([0, 4]),
+      rgb: Uint8Array.from([10, 20, 30, 40, 50, 60]),
+    };
+    const p = packTrees(records, 1, Float32Array.from([250, Number.NaN]));
+    expect(p.pos).toBeInstanceOf(Uint16Array);
+    expect(p.tint).toBeInstanceOf(Uint8Array);
+    expect(p.pos.byteLength + p.tint.byteLength).toBe(2 * 12);
+    expect(Array.from(p.pos)).toEqual([7, 9, encodeGround(250), 12, 65535, 1, 0, 35 + 256 * 4]);
+    expect(Array.from(p.tint)).toEqual([10, 20, 30, 0, 40, 50, 60, 255]);
+  });
+});
+
+describe('treeAffine', () => {
+  const inner = { zoom: 11, originPx: { x: 1000, y: 2000 }, width: 100, height: 80, bounds: { west: 0, east: 0, south: 0, north: 0 }, waterLevelM: null };
+  const frame = createTerrainFrame(inner);
+  const box = { zoom: 9, originPx: { x: 240, y: 495 }, width: 30, height: 30 };
+
+  it('equals treeWorldXZ at any fraction', () => {
+    const { origin, span } = treeAffine(frame, box);
+    for (const [fx, fy] of [[0, 0], [1, 1], [0.25, 0.8], [0.5, 0.5], [0.913, 0.07]] as const) {
+      const w = treeWorldXZ(frame, box, fx, fy);
+      expect(origin[0] + span[0] * fx).toBeCloseTo(w.x, 9);
+      expect(origin[1] + span[1] * fy).toBeCloseTo(w.z, 9);
+    }
+  });
+});
+
+describe('sprite silhouettes', () => {
+  const pitches = Array.from({ length: 19 }, (_, k) => (k * 5 * Math.PI) / 180); // 0 to 90 degrees
+
+  it('a conifer seen from the side is a triangle: inside low in the middle, outside beside the apex', () => {
+    const ratio = 0.45;
+    const H = 2 / ratio;
+    expect(coniferField(0, 0.2, ratio, 0)).toBeLessThan(0);
+    expect(coniferField(0.9, 0.05, ratio, 0)).toBeLessThan(0);
+    expect(coniferField(0.5, H * 0.9, ratio, 0)).toBeGreaterThan(0);
+    expect(coniferField(0, H * 0.98, ratio, 0)).toBeLessThan(0);
+    expect(coniferField(0, H * 1.02, ratio, 0)).toBeGreaterThan(0);
+    expect(coniferField(1.05, 0.05, ratio, 0)).toBeGreaterThan(0);
+  });
+
+  it('both shapes are the unit circle from straight above', () => {
+    for (const ratio of TREE_WIDTHS) {
+      for (const field of [coniferField, broadleafField]) {
+        for (let k = 0; k < 16; k++) {
+          const a = (k * Math.PI) / 8;
+          expect(field(0.97 * Math.cos(a), 0.97 * Math.sin(a), ratio, 1)).toBeLessThan(0);
+          expect(field(1.03 * Math.cos(a), 1.03 * Math.sin(a), ratio, 1)).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('the apex of a conifer is inside at every pitch below straight down', () => {
+    for (const ratio of TREE_WIDTHS.slice(3)) {
+      for (const p of pitches.slice(0, -1)) {
+        const H = (2 / ratio) * Math.cos(p);
+        expect(coniferField(0, H * 0.99, ratio, Math.sin(p))).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('a broadleaf crown seen from the side is an ellipse of half-height 1/ratio standing on the base', () => {
+    const ratio = 0.8;
+    const hh = 1 / ratio;
+    expect(broadleafField(0, hh, ratio, 0)).toBeCloseTo(-1, 9);
+    expect(broadleafField(0, 2 * hh - 0.01, ratio, 0)).toBeLessThan(0);
+    expect(broadleafField(0, 2 * hh + 0.01, ratio, 0)).toBeGreaterThan(0);
+    expect(broadleafField(0.99, hh, ratio, 0)).toBeLessThan(0);
+    expect(broadleafField(1.01, hh, ratio, 0)).toBeGreaterThan(0);
+  });
+
+  it('the one quad contains both silhouettes at every pitch and for every width', () => {
+    for (const ratio of TREE_WIDTHS) {
+      for (const p of pitches) {
+        const sinP = Math.sin(p);
+        const q = spriteExtent(ratio, sinP);
+        expect(q.across).toBe(1);
+        // every point of a fine grid around the quad that is outside it is outside both shapes
+        const pad = 0.5;
+        const n = 120;
+        for (let i = 0; i <= n; i++) {
+          for (let j = 0; j <= n; j++) {
+            const x = -1 - pad + ((2 + 2 * pad) * i) / n;
+            const y = q.low - pad + ((q.high - q.low + 2 * pad) * j) / n;
+            const inQuad = Math.abs(x) <= 1 && y >= q.low && y <= q.high;
+            if (inQuad) continue;
+            expect(coniferField(x, y, ratio, sinP)).toBeGreaterThan(0);
+            expect(broadleafField(x, y, ratio, sinP)).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('loading the record file', () => {
+  const header = { bin: { file: 'duluth-trees.bin', bytes: 16, sha256: '0123456789abcdef'.repeat(4) }, counts: { total: 2 } } as const;
+
+  it('puts the first 16 hex digits of the hash in the URL, so a new file is a new URL', () => {
+    expect(treeBinUrl(header)).toMatch(/terrain\/duluth-trees\.bin\?v=0123456789abcdef$/);
+  });
+
+  const respond = (bytes: number, ok = true, status = 200) =>
+    ({ ok, status, arrayBuffer: async () => new ArrayBuffer(bytes) }) as unknown as Response;
+
+  it('returns the body when its length is right, with one request', async () => {
+    const calls: (RequestInit | undefined)[] = [];
+    const buf = await fetchTreeRecords('u', 16, async (_u, init) => (calls.push(init), respond(16)));
+    expect(buf.byteLength).toBe(16);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('retries once with cache reload when the length is wrong, and succeeds if the reload is right', async () => {
+    const calls: (RequestInit | undefined)[] = [];
+    const sizes = [24, 16];
+    const buf = await fetchTreeRecords('u', 16, async (_u, init) => (calls.push(init), respond(sizes.shift() as number)));
+    expect(buf.byteLength).toBe(16);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.cache).toBe('reload');
+  });
+
+  it('fails with both byte counts when the reload is still wrong', async () => {
+    await expect(fetchTreeRecords('u', 16, async () => respond(24))).rejects.toThrow(/24 bytes.*16 bytes/);
+  });
+
+  it('fails with the HTTP status', async () => {
+    await expect(fetchTreeRecords('u', 16, async () => respond(0, false, 404))).rejects.toThrow(/HTTP 404/);
   });
 });

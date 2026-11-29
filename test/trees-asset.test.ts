@@ -5,7 +5,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { createTerrainFrame } from '../src/geo';
 import { decodeTerrarium } from '../src/scene/terrain';
-import { ARCHETYPE_TRIANGLES, TreeLayer, TreesJsonSchema, decodeTrees, treeWorldXZ, type TreeData } from '../src/scene/trees';
+import { TREE_WIDTHS, TreeLayer, treeScale, TreesJsonSchema, decodeTrees, treeWorldXZ, type TreeData } from '../src/scene/trees';
 
 // The committed bake (scripts/build-trees.mjs) checked against the files it was cut for.
 const dir = join(__dirname, '..', 'public', 'terrain');
@@ -100,24 +100,22 @@ describe('the committed tree bake', () => {
     expect({ outsideInner, outsideDisc, badHeight }).toEqual({ outsideInner: 0, outsideDisc: 0, badHeight: 0 });
   });
 
-  it('draws within the triangle budget, with every tree on land above the lake', () => {
+  it('draws every tree as two triangles in one call, with every tree on land above the lake', () => {
     const frame = createTerrainFrame(inner.meta, inner.heights);
-    const layer = new TreeLayer(frame, inner.heights, data, 5);
+    const layer = new TreeLayer(frame, inner.heights, data, 5, true);
     expect(layer.setOuter({ meta: outer.meta, heights: outer.heights })).toBeNull();
     expect(layer.stats.shown).toBe(header.counts.total);
-    const expected = header.counts.byType.reduce((n, c, t) => n + c * (ARCHETYPE_TRIANGLES[t] as number), 0);
-    expect(layer.stats.triangles).toBe(expected);
-    expect(layer.stats.triangles).toBeLessThanOrEqual(1_600_000);
+    expect(layer.stats.triangles).toBe(header.counts.total * 2);
+    expect(layer.stats.drawCalls).toBe(1);
     const water = inner.meta.waterLevelM as number;
+    const innerBlockKm = header.blocks.innerM / 1000;
+    const outerBlockKm = header.blocks.outerM / 1000;
     let atOrBelowLake = 0;
     let zeroScale = 0;
-    for (const mesh of layer.group.children as import('three').InstancedMesh[]) {
-      const arr = mesh.instanceMatrix.array;
-      for (let s = 0; s < mesh.count; s++) {
-        const y = arr[s * 16 + 13] as number;
-        if (!(y / 5 > water / 1000)) atOrBelowLake++;
-        if (!((arr[s * 16] as number) > 0)) zeroScale++;
-      }
+    for (let i = 0; i < records.count; i++) {
+      if (!(layer.groundM(i) > water)) atOrBelowLake++;
+      const block = i < header.counts.inner ? innerBlockKm : outerBlockKm;
+      if (!(treeScale(records.heightM[i] as number, 5, block, TREE_WIDTHS[records.type[i] as number] as number) > 0)) zeroScale++;
     }
     expect({ atOrBelowLake, zeroScale }).toEqual({ atOrBelowLake: 0, zeroScale: 0 });
   });
