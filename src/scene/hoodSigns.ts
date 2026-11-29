@@ -21,6 +21,11 @@
  * and the shared `flagFade` give each vertex program one factor that grows the whole flag, pole height and size alike, out of its
  * base, and collapses a hidden flag off screen. `poleTop` and the temperature labels repeat it. The pole tiers do not change with it.
  *
+ * A pole also rises over the relief around its anchor as drawn (issue #46, `poleRelief.ts`): each area carries the highest terrain
+ * above its anchor ground at eight radii (two vec4 attributes, computed once at load), the cloth's reach at its drawn scale picks
+ * the value, and the clearance is the larger of the existing clearance and that relief times the terrain exaggeration plus a margin.
+ * The exaggeration is a uniform, so the slider moves the poles with no work on the CPU per frame.
+ *
  * Positions are world km computed in the shader; the parent group's transform is NOT applied (the terrain group's vertical
  * exaggeration would stretch the signs), so the group may sit in the terrain group or the scene. Not pickable.
  */
@@ -55,6 +60,7 @@ import { FLAG_LOD_GLSL, NO_EXTENT_KM, areaScreenPx, flagExtentKm, flagFade, poly
 import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
 import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import { MAX_POLE_TIERS, poleTiers } from './poleLayout';
+import { RELIEF_GLSL, poleClearanceOver, reliefAtReach, reliefProfileM } from './poleRelief';
 import { START_ELEVATION_DEG, START_LOOK_BEARING_DEG } from './startView';
 
 // ---- reference constants (homegrown index.html; reference units: the cloth is FABRIC_H tall) ----------------------------
@@ -99,7 +105,8 @@ export const POLE_MIN_PX = 2;
 /**
  * Pole clearance under the cloth's lowest point (its bottom edge or calm belly), km: clears the trees. The same for every area
  * (issue #41): the heights now come from the tier layout, one cloth height apart at any zoom, and a clearance that varied by id
- * in km would move one pole against its neighbour's by more than a close-up tier step, so the flags could cut again.
+ * in km would move one pole against its neighbour's by more than a close-up tier step, so the flags could cut again. It is the
+ * minimum: a pole in a valley rises over the relief around it as drawn (issue #46, `poleClearanceOver` in poleRelief.ts).
  */
 export const POLE_CLEARANCE_KM = 0.12;
 /**
@@ -343,13 +350,27 @@ export interface PoleTopInput {
   rise: number;
   /** The area's extent for the flag fade, km (`flagExtentKm`, read by `flagFade`); absent: the flag is always whole. */
   extentKm?: number;
+  /** The cloth width, reference units, and the relief around the anchor at each `RELIEF_RADII_KM` (true metres, `reliefProfileM`); both present: the pole rises over the relief. */
+  fabricW?: number;
+  reliefM?: ArrayLike<number>;
+}
+
+/**
+ * The pole clearance at the start view's cloth scale, km, for the tier layout: the cloth at its world-size cap reaches
+ * `fabricW * CLOTH_MAX_KM / FABRIC_H` from its pole, which is the reach `poleRises` plans for.
+ */
+export function startClearanceKm(p: PoleTopInput, exag: number, structExag: number): number {
+  const clear0 = poleClearanceFor(p.clearKm, p.obstacleM, structExag);
+  if (!p.reliefM || p.fabricW === undefined) return clear0;
+  return poleClearanceOver(clear0, reliefAtReach(p.reliefM, (p.fabricW * CLOTH_MAX_KM) / FABRIC_H), exag);
 }
 
 /**
  * The top of a pole's ball cap, world km, for a camera at `cam`: where the area's temperature stands. It repeats the vertex
  * shader's pose (`signPose`): the pole base at ground x exaggeration, the clearance (over trees and nearby buildings), the
  * sign scale from the distance to the hoist point, the cloth and cap room and the tier rise at that scale, then the cap's
- * own radius, which the shader holds to the pole's pixel floor at a distance. `pxK` is the world size of one CSS px at unit distance.
+ * own radius, which the shader holds to the pole's pixel floor at a distance. The clearance includes the relief around the anchor
+ * when the area carries it (`reliefM`, `fabricW`; `poleRelief.ts`), and is returned as `clearKm`. `pxK` is the world size of one CSS px at unit distance.
  * A flag still fading in (`flagFade`, issue #43) grows from the pole base: the shader multiplies every height above the base and
  * the cap's radius by the fade, and so does this, so the temperature stands on the cap at every fade; at fade 0 the flag is hidden.
  */
@@ -359,15 +380,22 @@ export function poleTop(
   structExag: number,
   cam: { x: number; y: number; z: number },
   pxK: number,
-): { x: number; y: number; z: number; distKm: number; sS: number; fade: number } {
-  const clear = poleClearanceFor(p.clearKm, p.obstacleM, structExag);
+): { x: number; y: number; z: number; distKm: number; sS: number; fade: number; clearKm: number } {
+  const clear0 = poleClearanceFor(p.clearKm, p.obstacleM, structExag);
   const baseY = p.groundKm * exag;
+  // Over the relief (issue #46): the cloth's reach comes from the scale at the distance to the hoist at the existing clearance, so
+  // no value depends on itself; the shader's `signPose` does the same.
+  let clear = clear0;
+  if (p.reliefM && p.fabricW !== undefined) {
+    const reachDist = Math.hypot(cam.x - p.x, cam.y - (baseY + clear0), cam.z - p.z);
+    clear = poleClearanceOver(clear0, reliefAtReach(p.reliefM, p.fabricW * signScale(reachDist, pxK)), exag);
+  }
   const distKm = Math.hypot(cam.x - p.x, cam.y - (baseY + clear), cam.z - p.z);
   const sS = signScale(distKm, pxK);
   const fade = p.extentKm === undefined ? 1 : flagFade(p.extentKm, distKm, pxK);
   const capY = baseY + (clear + (CENTER_ABOVE + CAP_ABOVE + p.rise) * sS) * fade;
   const capRadius = CAP_R * Math.max(sS, (0.5 * POLE_MIN_PX * distKm * pxK) / POLE_R) * fade;
-  return { x: p.x, y: capY + capRadius, z: p.z, distKm, sS, fade };
+  return { x: p.x, y: capY + capRadius, z: p.z, distKm, sS, fade, clearKm: clear };
 }
 
 /**
@@ -487,6 +515,8 @@ export interface SignSpec {
   rise?: number;
   /** The area's extent for the flag fade, km (`flagExtentKm`): the flag fades with the area's size on screen (`flagFade`). Default: always whole. */
   extentKm?: number;
+  /** The relief around the anchor at each of `RELIEF_RADII_KM`, true metres (`reliefProfileM`). Default none (zeros). */
+  reliefM?: readonly number[];
 }
 
 const PART_POLE = 0;
@@ -570,9 +600,20 @@ export function partTemplateCounts(): { pole: { verts: number; indices: number }
   return { pole: { verts: p.position.length / 3, indices: p.index.length }, totalVerts, totalIndices };
 }
 
-/** Per-flag attribute values: anchor (x, ground km, z), flag (clearance km, phase offset, cloth width, 0). */
-function flagAttrs(s: SignSpec): { anchor: [number, number, number]; flag: [number, number, number, number] } {
-  return { anchor: [s.x, s.groundKm, s.z], flag: [POLE_CLEARANCE_KM, phaseOffset(s.id), s.fabricW, 0] };
+/** Per-flag attribute values: anchor (x, ground km, z), flag (clearance km, phase offset, cloth width, 0) and the relief profile in two vec4. */
+function flagAttrs(s: SignSpec): {
+  anchor: [number, number, number];
+  flag: [number, number, number, number];
+  reliefA: [number, number, number, number];
+  reliefB: [number, number, number, number];
+} {
+  const r = (k: number): number => s.reliefM?.[k] ?? 0;
+  return {
+    anchor: [s.x, s.groundKm, s.z],
+    flag: [POLE_CLEARANCE_KM, phaseOffset(s.id), s.fabricW, 0],
+    reliefA: [r(0), r(1), r(2), r(3)],
+    reliefB: [r(4), r(5), r(6), r(7)],
+  };
 }
 
 /** The two geometries for all signs: cloths, and poles with caps, rings and ropes. Wind starts at the light default. */
@@ -589,6 +630,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const cText = new Float32Array(cv * 4);
   const cRise = new Float32Array(cv);
   const cExtent = new Float32Array(cv);
+  const cReliefA = new Float32Array(cv * 4);
+  const cReliefB = new Float32Array(cv * 4);
   const cIdx = new Uint32Array(specs.length * FABRIC_SEGS * 6);
   let v = 0;
   let ii = 0;
@@ -607,6 +650,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         cText.set([s.textU?.[0] ?? 0, s.textU?.[1] ?? 0, s.uv.u0, s.uv.u1], v * 4);
         cRise[v] = s.rise ?? 0;
         cExtent[v] = s.extentKm ?? NO_EXTENT_KM;
+        cReliefA.set(a.reliefA, v * 4);
+        cReliefB.set(a.reliefB, v * 4);
         v++;
       }
     }
@@ -627,6 +672,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   cloth.setAttribute('aText', new BufferAttribute(cText, 4));
   cloth.setAttribute('aRise', new BufferAttribute(cRise, 1));
   cloth.setAttribute('aExtent', new BufferAttribute(cExtent, 1));
+  cloth.setAttribute('aReliefA', new BufferAttribute(cReliefA, 4));
+  cloth.setAttribute('aReliefB', new BufferAttribute(cReliefB, 4));
   cloth.setIndex(new BufferAttribute(cIdx, 1));
 
   const t = partTemplates();
@@ -641,6 +688,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const pHead = new Float32Array(pv * 3);
   const pRise = new Float32Array(pv);
   const pExtent = new Float32Array(pv);
+  const pReliefA = new Float32Array(pv * 4);
+  const pReliefB = new Float32Array(pv * 4);
   const pIdx = new Uint32Array(specs.length * counts.totalIndices);
   v = 0;
   ii = 0;
@@ -658,6 +707,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         pHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
         pRise[v] = s.rise ?? 0;
         pExtent[v] = s.extentKm ?? NO_EXTENT_KM;
+        pReliefA.set(a.reliefA, v * 4);
+        pReliefB.set(a.reliefB, v * 4);
         pPart.set([tp.part, tp.seg ? (tp.seg[k] as number) : 0, tp.end ? (tp.end[k] as number) : 0], v * 3);
         v++;
       }
@@ -674,6 +725,8 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   parts.setAttribute('aHead', new BufferAttribute(pHead, 3));
   parts.setAttribute('aRise', new BufferAttribute(pRise, 1));
   parts.setAttribute('aExtent', new BufferAttribute(pExtent, 1));
+  parts.setAttribute('aReliefA', new BufferAttribute(pReliefA, 4));
+  parts.setAttribute('aReliefB', new BufferAttribute(pReliefB, 4));
   parts.setIndex(new BufferAttribute(pIdx, 1));
   return { cloth, parts, meshes: 2 };
 }
@@ -698,7 +751,10 @@ attribute vec2 aWind;
 attribute vec3 aHead;
 attribute float aRise;
 attribute float aExtent;
+attribute vec4 aReliefA;
+attribute vec4 aReliefB;
 ${FLAG_LOD_GLSL}
+${RELIEF_GLSL}
 const float FABRIC_H = ${f(FABRIC_H)};
 const float CENTER_ABOVE = ${f(CENTER_ABOVE)};
 const float CAP_ABOVE = ${f(CAP_ABOVE)};
@@ -727,7 +783,12 @@ void signPose() {
   float t = uTime;
   sPole = vec3(aAnchor.x, aAnchor.y * uExag, aAnchor.z);
   // poleClearanceFor: the common clearance, or over the tallest nearby building (aFlag.w, true metres).
-  float clear = aFlag.w > 0.0 ? max(aFlag.x, aFlag.w * 0.001 * uStructExag + OBSTACLE_MARGIN_KM) : aFlag.x;
+  float clear0 = aFlag.w > 0.0 ? max(aFlag.x, aFlag.w * 0.001 * uStructExag + OBSTACLE_MARGIN_KM) : aFlag.x;
+  // poleClearanceOver (poleRelief.ts, issue #46): over the relief around the anchor, times the terrain exaggeration. The relief is
+  // read at the cloth's reach, whose scale comes from the distance to the hoist at the existing clearance, so no value depends on itself.
+  float reachDist = distance(cameraPosition, sPole + vec3(0.0, clear0, 0.0));
+  float reach = aFlag.z * clamp(TARGET_PX * reachDist * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
+  float clear = reliefClearance(clear0, reliefAt(reach, aReliefA, aReliefB), uExag);
   vec3 hoist = sPole + vec3(0.0, clear, 0.0);
   sDist = distance(cameraPosition, hoist);
   sS = clamp(TARGET_PX * sDist * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
@@ -991,11 +1052,20 @@ export class HoodSignLayer implements AnimatedLayer {
       const l = layouts[i] as ClothLayout;
       const x = (n.anchor.x / NEIGHBORHOOD_QUANTUM - width / 2) * frame.kmPerPx;
       const z = (n.anchor.y / NEIGHBORHOOD_QUANTUM - height / 2) * frame.kmPerPx;
-      const groundKm = meshHeightM(heights, width, height, meshStep, n.anchor.x / NEIGHBORHOOD_QUANTUM, n.anchor.y / NEIGHBORHOOD_QUANTUM) / 1000;
-      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H };
+      const au = n.anchor.x / NEIGHBORHOOD_QUANTUM;
+      const av = n.anchor.y / NEIGHBORHOOD_QUANTUM;
+      const groundKm = meshHeightM(heights, width, height, meshStep, au, av) / 1000;
+      // The relief around the anchor in the drawn mesh at each radius, true metres, worked out once here (issue #46).
+      const reliefM = reliefProfileM(heights, width, height, meshStep, au, av, frame.kmPerPx);
+      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H, reliefM };
     });
     const exaggeration = options.exaggeration ?? 5;
-    const rises = poleRises(places.map((p) => ({ ...p, baseKm: p.groundKm * exaggeration })));
+    const rises = poleRises(
+      places.map((p) => ({
+        ...p,
+        baseKm: p.groundKm * exaggeration + startClearanceKm({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise: 0, fabricW: p.fabricW, reliefM: p.reliefM }, exaggeration, structureExaggeration(exaggeration)),
+      })),
+    );
     const tops: PoleTopInput[] = [];
     const specs: SignSpec[] = places.map((p, i) => {
       const rect = packed.rects[i] as AtlasRect;
@@ -1007,8 +1077,8 @@ export class HoodSignLayer implements AnimatedLayer {
       // The ground extent for the flag fade, worked out once here from the polygons (quanta of 1/8 grid px).
       const hood = neighborhoods[i] as Neighborhood;
       const extentKm = flagExtentKm(polygonsAreaKm2(hood.polygons, frame.kmPerPx / NEIGHBORHOOD_QUANTUM), hood.kind);
-      tops.push({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise, extentKm });
-      return { id: p.id, x: p.x, z: p.z, groundKm: p.groundKm, fabricW: p.fabricW, uv: { u0, v0, u1, v1 }, textU, rise, extentKm };
+      tops.push({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise, extentKm, fabricW: p.fabricW, reliefM: p.reliefM });
+      return { id: p.id, x: p.x, z: p.z, groundKm: p.groundKm, fabricW: p.fabricW, uv: { u0, v0, u1, v1 }, textU, rise, extentKm, reliefM: p.reliefM };
     });
     const geo = buildSignGeometry(specs);
     const counts = partTemplateCounts();
@@ -1205,7 +1275,7 @@ export class HoodSignLayer implements AnimatedLayer {
         x: e.top.x,
         z: e.top.z,
         fabricW: (e.layout.cw / e.layout.ch) * FABRIC_H,
-        baseKm: e.top.groundKm * exag + poleClearanceFor(e.top.clearKm, e.top.obstacleM, structExag),
+        baseKm: e.top.groundKm * exag + startClearanceKm(e.top, exag, structExag),
       })),
     );
     const geos = [this.cloth.geometry, this.parts.geometry];
