@@ -451,6 +451,7 @@ varying float vConifer;
 varying vec3 vTint;
 varying vec3 vMottle;  // crown mottling: seed xy, and 1 when the forest stage is on
 varying vec3 vSun;     // the sun in the sprite's axes: across, up the axis, toward the camera
+varying vec3 vWxTreeWorld;
 void main() {
   float type = floor(aPos.w / 256.0);
   float hM = aPos.w - 256.0 * type;
@@ -488,6 +489,8 @@ void main() {
   float d = s * sinP + halfW * cosP + 2.0 * halfW * sinP;
   vec4 biased = projectionMatrix * vec4(viewPos.xy, min(viewPos.z + d, 0.5 * viewPos.z), 1.0);
   gl_Position.z = max(biased.z / biased.w, -0.9999) * gl_Position.w;
+  // The weather's fog takes the foot's world position: the biased depth would put the sprite nearer than it is.
+  vWxTreeWorld = base;
   vec3 sunView = (viewMatrix * vec4(uSun, 0.0)).xyz;
   vSun = vec3(dot(sunView.xy, across), dot(sunView.xy, axis), sunView.z);
   vXY = vec2(x, y);
@@ -511,6 +514,7 @@ ${HOOD_SPRITE_BODY}
 const FRAGMENT_SHADER = /* glsl */ `
 ${FOREST_COMMON_GLSL}
 varying vec3 vMottle;
+varying vec3 vWxTreeWorld;
 const float AMBIENT = ${glsl(AMBIENT)};
 const float FOOT_DARKEN = ${glsl(FOOT_DARKEN)};
 const float TREE_TINT = ${glsl(TREE_TINT)};
@@ -573,7 +577,17 @@ void main() {
     vec4 m = fCrowns(vec2(x, y) + vMottle.xy, 0.34, 0.95);
     mottle = mix(0.8, 1.04, smoothstep(-0.25, 0.6, m.x)) * mix(0.94, 1.06, m.w);
   }
-  gl_FragColor = vec4(vTint * (light * foot * TREE_TINT * mottle), alpha);
+  vec3 treeCol = vTint * (light * foot * TREE_TINT * mottle);
+#ifdef DULUTH_WX_FOG
+  // Weather (weatherGlsl.ts adds the declarations): snow lies on the upper, outer side of the crown, in clumps.
+  if (uWxOn > 0.5 && uWxTreeSnow > 0.0) {
+    float upward = smoothstep(0.15, 0.85, n.y * 0.9 + frac * 0.55 - 0.1);
+    float clump = fHash12(floor(vec2(x, y) * 5.0 + vMottle.xy * 11.0));
+    float s = clamp(uWxTreeSnow * upward * mix(0.55, 1.15, clump) * 1.25, 0.0, 1.0);
+    treeCol = mix(treeCol, vec3(0.9, 0.92, 0.96) * (0.6 + 0.4 * light), s);
+  }
+#endif
+  gl_FragColor = vec4(treeCol, alpha);
 }
 `;
 

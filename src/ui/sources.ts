@@ -15,6 +15,9 @@ export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery
 /** The note that goes with the simulated tree cover, shown in the Sources fine print. */
 export const TREE_COVER_NOTE = 'Tree cover is simulated from USGS 3DEP lidar canopy cover and height; each drawn tree stands for a patch of forest, and farther away the ground is drawn as forest from the same lidar.';
 
+/** The note about "My location" in the fine print: where the device's position goes (nowhere). */
+export const LOCATION_NOTE = "My location uses your device's position only inside this page; it is not sent or stored.";
+
 /** The credit for the neighborhood outlines; shown in the Sources list. */
 export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Planning Division.';
 
@@ -88,6 +91,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, BUILDINGS_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
+        el('p', null, LOCATION_NOTE),
       ),
     );
   };

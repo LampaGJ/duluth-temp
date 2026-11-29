@@ -98,6 +98,11 @@ ${COMMON_GLSL}
     float line = smoothstep(HOOD_FILL_ALPHA + 0.1, 0.95, h.a);
     float amount = mix(HOOD_FILL_STRENGTH * min(h.a / HOOD_FILL_ALPHA, 1.0), h.a, line);
     vec3 paint = mix(hoodTint(diffuseColor.rgb, hc), hc, line);
+#ifdef DULUTH_WX_GROUND
+    // Over snow the fill stays a clear tint of its colour, lighter, and lets a little of the white through (0 snow: unchanged).
+    paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
+    amount *= 1.0 - 0.3 * gWxSnow;
+#endif
     diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
   }
 }

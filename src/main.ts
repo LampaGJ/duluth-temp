@@ -12,6 +12,8 @@ import { bindDrawer } from './ui/drawer';
 import { byId } from './ui/dom';
 import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
+import { bindLocateUi } from './ui/locateUi';
+import { createLocator, type GeoApi } from './ui/locate';
 import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { bindSources } from './ui/sources';
 import { bindTreeStatus } from './ui/treeStatus';
@@ -373,6 +375,49 @@ async function main(): Promise<void> {
       void refreshField();
     }
   });
+
+  // ---- my location ---------------------------------------------------------------
+  // The device's position lives in memory only: it goes into the store and the scene, never into a URL, a request,
+  // storage or the console.
+
+  const locateButton = byId<HTMLButtonElement>('locate-toggle');
+  if (!terrain || !scene) {
+    // Without the 3D map there is no ground to stand on and no marker to draw.
+    locateButton.hidden = true;
+  } else {
+    const frame = terrain.frame;
+    const locator = createLocator({
+      api: (typeof navigator !== 'undefined' ? (navigator.geolocation as GeoApi | undefined) : undefined) ?? null,
+      contains: (lon, lat) => frame.contains(lon, lat),
+      now: () => Date.now(),
+      onChange: (location) => store.set({ location }),
+    });
+    bindLocateUi({
+      store,
+      locator,
+      elevationAt: (lon, lat) => (scene ? scene.elevationAt(lon, lat) : frame.elevationAt(lon, lat)),
+      selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
+    });
+    const narrowScreen = window.matchMedia('(max-width: 719px)');
+    let focused = false; // the view moves to the person once per run, on the first fix inside the map
+    store.subscribe((n, p) => {
+      if (n.location === p.location) return;
+      const loc = n.location;
+      if (loc.status === 'tracking') {
+        scene?.setUserLocation({ lon: loc.lon, lat: loc.lat, accuracyM: loc.accuracyM });
+        if (!focused) {
+          focused = true;
+          scene?.focusOn(loc.lon, loc.lat);
+        }
+      } else {
+        scene?.setUserLocation(null);
+        if (loc.status === 'idle' || loc.status === 'denied' || loc.status === 'unavailable') focused = false;
+      }
+      // On a phone the open menu would cover the card, so starting closes it (as selecting a station does).
+      if (loc.status === 'asking' && narrowScreen.matches && drawer.isOpen()) drawer.close();
+    });
+    document.addEventListener('visibilitychange', () => locator.setHidden(document.hidden));
+  }
 
   // ---- keyboard, timers, visibility ---------------------------------------------
 

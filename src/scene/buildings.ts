@@ -369,6 +369,8 @@ uniform vec3 uWall[${TONES}];
 uniform sampler2D uGround;  // the inner ground's texture: the aerial photo, or the model colours
 uniform float uGroundOn;
 varying vec3 vColour;
+varying float vWxRoof;
+varying float vWxLight;
 void main() {
   float wM = aSize.x / ${glsl(BUILDING_SIZE_SCALE)};
   wM *= wM;
@@ -437,13 +439,25 @@ ${HOOD_SPRITE_BODY}
 ${HOOD_SPRITE_BODY}
   wall = mix(wall, vTint, ${glsl(HOOD_SHARE)});
   vColour = (isRoof ? roof : wall) * (light * foot);
+  vWxRoof = isRoof ? 1.0 : 0.0;
+  vWxLight = light * foot;
 }
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
 varying vec3 vColour;
+varying float vWxRoof;
+varying float vWxLight;
 void main() {
-  gl_FragColor = vec4(vColour, 1.0);
+  vec3 col = vColour;
+#ifdef DULUTH_WX_FOG
+  // Weather (weatherGlsl.ts adds the declarations): roofs turn white under snow, walls stay; wet walls and roofs darken a little.
+  if (uWxOn > 0.5) {
+    col *= 1.0 - 0.18 * uWxWet;
+    col = mix(col, vec3(0.88, 0.9, 0.94) * min(vWxLight, 1.1), uWxRoofSnow * vWxRoof);
+  }
+#endif
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 

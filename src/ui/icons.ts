@@ -21,8 +21,10 @@ import holidayVillage from '@material-symbols/svg-400/outlined/holiday_village.s
 import home from '@material-symbols/svg-400/outlined/home.svg?raw';
 import landscape from '@material-symbols/svg-400/outlined/landscape.svg?raw';
 import map from '@material-symbols/svg-400/outlined/map.svg?raw';
+import locationSearching from '@material-symbols/svg-400/outlined/location_searching.svg?raw';
 import menu from '@material-symbols/svg-400/outlined/menu.svg?raw';
 import myLocation from '@material-symbols/svg-400/outlined/my_location.svg?raw';
+import myLocationFill from '@material-symbols/svg-400/outlined/my_location-fill.svg?raw';
 import nearMe from '@material-symbols/svg-400/outlined/near_me.svg?raw';
 import openInNew from '@material-symbols/svg-400/outlined/open_in_new.svg?raw';
 import pinDrop from '@material-symbols/svg-400/outlined/pin_drop.svg?raw';
@@ -56,8 +58,10 @@ export const ICON_SVG = {
   home,
   landscape,
   map,
+  location_searching: locationSearching,
   menu,
   my_location: myLocation,
+  my_location_fill: myLocationFill,
   near_me: nearMe,
   open_in_new: openInNew,
   pin_drop: pinDrop,

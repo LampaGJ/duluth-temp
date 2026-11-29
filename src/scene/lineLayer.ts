@@ -145,6 +145,18 @@ void main() {
     float r = (1.0 - smoothstep(0.05 - aw, 0.05 + aw, abs(a - 0.42))) * clamp(0.1 / aw, 0.0, 1.0);
     col = mix(col, vec3(0.74, 0.74, 0.72), r * 0.9);
   }
+#ifdef DULUTH_WX_FOG
+  // Weather (weatherGlsl.ts adds the declarations): ploughed roads keep a little snow at the edges; wet roads darken and catch
+  // a faint sheen of the sky toward the horizon.
+  if (uWxOn > 0.5) {
+    col = mix(col, vec3(0.8, 0.83, 0.87), uWxRoadSnow * mix(0.7, 1.0, smoothstep(0.4, 0.9, a)));
+    if (uWxWet > 0.0) {
+      vec3 V = normalize(cameraPosition - wxWorldFromFrag());
+      float graze = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
+      col = col * (1.0 - 0.35 * uWxWet) + uWxFogColor * (0.08 + 0.3 * graze) * uWxWet;
+    }
+  }
+#endif
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -464,6 +476,11 @@ export class LineLayer {
 
   setVisible(on: boolean): void {
     this.group.visible = on;
+  }
+
+  /** The ribbon material and the bridge solids' materials, for the weather's fog. */
+  get materials(): { ribbons: ShaderMaterial; solids: MeshBasicMaterial[] } {
+    return { ribbons: this.ribbons.material, solids: this.solids.map((m) => m.material) };
   }
 
   dispose(): void {

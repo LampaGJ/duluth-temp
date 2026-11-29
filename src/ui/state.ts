@@ -5,6 +5,7 @@ import { createColorScale, type ColorScale } from '../scene/colorScale';
 import type { Selection } from '../scene/mapScene';
 import type { Unit } from './format';
 import { loadExaggeration } from './exaggeration';
+import type { LocationState } from './locate';
 import { createStore, type Store } from './store';
 import { airHeadlinesC } from './summary';
 
@@ -62,6 +63,8 @@ export interface AppState {
   linesStatus: 'loading' | 'ready' | 'failed';
   /** The buildings: loading, drawn, or failed (the file or their shader). */
   buildingsStatus: 'loading' | 'ready' | 'failed';
+  /** "My location": what the device's position is doing. In memory only; never stored or sent. */
+  location: LocationState;
 }
 
 export type AppStore = Store<AppState>;
@@ -106,6 +109,7 @@ export function createAppStore(): AppStore {
     hoodsStatus: 'loading',
     linesStatus: 'loading',
     buildingsStatus: 'loading',
+    location: { status: 'idle' },
   });
 }
 

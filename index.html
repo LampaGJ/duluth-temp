@@ -99,7 +99,11 @@
         </details>
       </div>
 
-      <aside class="panel detail" id="detail" aria-live="polite" aria-label="Selected station or point" hidden></aside>
+      <!-- The bottom stack on a phone: the location card above the detail sheet, so neither covers the other. -->
+      <div class="dock">
+        <section id="locate-card" class="panel locate-card" aria-live="polite" aria-label="My location" hidden></section>
+        <aside class="panel detail" id="detail" aria-live="polite" aria-label="Selected station or point" hidden></aside>
+      </div>
 
       <div class="compass" id="compass" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="44" height="44">
@@ -111,6 +115,8 @@
           </g>
         </svg>
       </div>
+
+      <button id="locate-toggle" type="button" class="locate-btn" aria-pressed="false" aria-label="Show my location" title="My location"><span data-icon="my_location"></span></button>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

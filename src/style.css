@@ -179,7 +179,8 @@ body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: '. detail';
-  padding: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap)) calc(var(--safe-right) + var(--gap))
+  /* Two buttons stack at the upper right (the compass, then My location), so the detail column starts below both. */
+  padding: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap) + var(--ctl) + var(--gap)) calc(var(--safe-right) + var(--gap))
     calc(var(--safe-bottom) + var(--gap)) calc(var(--safe-left) + var(--gap));
   pointer-events: none;
 }
@@ -884,11 +885,6 @@ output {
     width: auto;
   }
   .detail {
-    position: fixed;
-    left: calc(var(--safe-left) + 8px);
-    right: calc(var(--safe-right) + 8px);
-    bottom: calc(var(--safe-bottom) + 8px);
-    z-index: 30;
     max-height: 52vh;
     border-radius: 14px 14px 10px 10px;
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
@@ -900,5 +896,175 @@ output {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---- my location ------------------------------------------------------- */
+
+/* Under the compass at the upper right; below the open menu (z-index 40) on a phone. */
+.locate-btn {
+  position: fixed;
+  z-index: 35;
+  top: calc(var(--safe-top) + var(--gap) + var(--ctl) + var(--gap));
+  right: calc(var(--safe-right) + var(--gap));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ctl);
+  height: var(--ctl);
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.locate-btn:hover {
+  background: rgba(40, 52, 62, 0.92);
+}
+.locate-btn .icon {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  vertical-align: baseline;
+}
+.locate-btn[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.locate-btn[data-mode='problem'] {
+  color: #f2c14e;
+  border-color: rgba(242, 193, 78, 0.6);
+}
+.locate-btn .icon.pulse {
+  animation: locate-pulse 1.1s ease-in-out infinite;
+}
+@keyframes locate-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* The dock holds the location card and the detail card. On a wide screen it takes no space of its own (the detail card
+   stays in the overlay's grid); on a phone it is the bottom stack (see the narrow-screen block). */
+.dock {
+  display: contents;
+}
+.dock > * {
+  pointer-events: auto;
+}
+
+.locate-card {
+  position: fixed;
+  z-index: 30;
+  left: calc(var(--safe-left) + var(--gap));
+  bottom: calc(var(--safe-bottom) + var(--gap));
+  width: min(340px, calc(100vw - 2 * var(--gap) - var(--safe-left) - var(--safe-right)));
+  max-height: 45vh;
+  overflow: auto;
+}
+.locate-card[hidden] {
+  display: none;
+}
+/* The open menu is 360 px wide at the left; the card moves right of it. */
+body:has(#drawer:not([hidden])) .locate-card {
+  left: calc(var(--safe-left) + 2 * var(--gap) + 360px);
+}
+.locate-card[data-tone='problem'] {
+  border-color: rgba(242, 193, 78, 0.55);
+}
+.locate-card h2.name {
+  margin: 0;
+  font-size: 16px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.locate-line {
+  margin: 4px 0 0;
+}
+.locate-actions {
+  margin: 8px 0 0;
+}
+.locate-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+/* The blue dot on the map: a white-ringed core with a soft pulse. */
+.me-dot {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+.me-dot-core,
+.me-dot-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.me-dot-core {
+  background: #2a7bf6;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 1px 5px rgba(0, 0, 0, 0.55);
+}
+.me-dot-pulse {
+  background: rgba(42, 123, 246, 0.45);
+  animation: me-pulse 2.2s ease-out infinite;
+}
+@keyframes me-pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .me-dot-pulse {
+    animation: none;
+    opacity: 0.35;
+    transform: scale(1.7);
+  }
+}
+
+/* On a phone the dock is the bottom stack: the location card above the detail sheet, so neither covers the other. */
+@media (max-width: 719px) {
+  /* The bottom stack: the location card above the detail sheet. Each keeps its own height, so neither covers the other. */
+  .dock {
+    position: fixed;
+    z-index: 30;
+    left: calc(var(--safe-left) + 8px);
+    right: calc(var(--safe-right) + 8px);
+    bottom: calc(var(--safe-bottom) + 8px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* Never reach up into the two buttons at the upper right; a card that does not fit scrolls. */
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2 * var(--ctl) - 5 * var(--gap) - 8px);
+    pointer-events: none;
+  }
+  /* The card keeps its full height (its small print must show); the long detail sheet is what shrinks and scrolls. */
+  .locate-card {
+    position: static;
+    flex: none;
+    width: auto;
+    max-height: 44vh;
+    border-radius: 14px 14px 10px 10px;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+  }
+  /* While a station's detail sheet is open below it, the card drops its button (that station is already shown). */
+  .dock:has(.detail:not([hidden])) .locate-actions {
+    display: none;
+  }
+  /* The open menu spans the screen on a phone, so the card steps aside until it closes. */
+  body:has(#drawer:not([hidden])) .locate-card {
+    display: none;
   }
 }

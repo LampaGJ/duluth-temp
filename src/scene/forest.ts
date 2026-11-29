@@ -321,6 +321,11 @@ const FRAGMENT_BODY = /* glsl */ `
       // Ground in a gap of a forested area is shaded understorey, not bare photo.
       vec3 under = mix(col, tinted * 0.8, 0.8) * 0.78;
       col = mix(mix(col, under, smoothstep(0.2, 0.6, ch.x)), forest, mask);
+#ifdef DULUTH_WX_GROUND
+      // For the weather stage's snow: where the forest is, and whether a crown or a gap is here.
+      gWxForest = mask;
+      gWxCrown = h;
+#endif
     }
     col *= 1.0 - 0.32 * shadow;
     diffuseColor.rgb = col;

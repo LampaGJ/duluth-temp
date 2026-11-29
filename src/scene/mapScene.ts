@@ -31,6 +31,7 @@ import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer } from './places';
+import { LocationMarker, focusPose, type UserLocation } from './locationMarker';
 import {
   fitGroundDistance,
   START_EAST,
@@ -58,6 +59,10 @@ import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer'
 import type { LinesJson } from './lineData';
 import type { BuildingData } from './buildingData';
 import { BUILDING_SHADER_MARKER, BuildingLayer } from './buildings';
+import { windToVector } from '../data/wind';
+import { WEATHER_OFF, parseHex, particlesAllowed, skyColour, toHex, toLevel, weatherOn, weatherParams, type Weather } from './weather';
+import { WX_GROUND_MARKER, addWeatherFog, applyWeatherFog, makeWeatherUniforms, type WeatherUniforms } from './weatherGlsl';
+import { WX_PARTICLE_MARKER, WeatherParticles } from './weatherParticles';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -71,6 +76,10 @@ const MAX_DISTANCE_KM = 260;
 const CAMERA_FAR_KM = 700;
 /** The transparent outer mesh draws before every other transparent object (pins, markers), so they composite over it. */
 const OUTER_RENDER_ORDER = -10;
+/** Lake Superior's level, metres, when the terrain does not carry one. */
+const LAKE_LEVEL_M = 183;
+/** The drift until `setWeatherWind` gives the real mean wind: a light westerly. */
+const DEFAULT_WEATHER_WIND = { speedMs: 3, fromDeg: 270 } as const;
 
 /** A canvas the terrain is painted into, and the texture that shows it. */
 interface PaintTarget {
@@ -158,6 +167,17 @@ export class MapScene {
   private buildingsVisible = true;
   /** False once the building shader failed: the layer stays hidden. */
   private buildingsOk = true;
+  /** The weather: one uniforms object shared by every material, the state set by hand, the drift and the falling particles. */
+  private readonly wx: WeatherUniforms = makeWeatherUniforms();
+  private weather: Weather = { ...WEATHER_OFF };
+  private weatherWind: { speedMs: number; fromDeg: number } = { ...DEFAULT_WEATHER_WIND };
+  private readonly particles: WeatherParticles;
+  /** False once the ground's weather stage failed to compile: the ground goes on without snow and wet (fog stays on the rest). */
+  private wxGroundOk = true;
+  private readonly reduceMotion: boolean;
+  /** The page's own sky colour and theme colour, restored when the weather is off. */
+  private readonly skyBase: string;
+  private readonly themeBase: string | null;
   private pxPerRad = 1000;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
@@ -214,9 +234,12 @@ export class MapScene {
 
     // The same sky blue as the page behind the browser's bars, so the map's faded rim blends into it.
     const sky = getComputedStyle(document.documentElement).getPropertyValue('--sky').trim();
+    this.skyBase = parseHex(sky) ? sky : BACKGROUND;
+    this.themeBase = document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null;
     this.scene.background = new Color(sky || BACKGROUND);
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.reduceMotion = reduceMotion;
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !reduceMotion;
     this.controls.dampingFactor = 0.08;
@@ -248,6 +271,14 @@ export class MapScene {
     this.terrainGroup.add(this.terrainMesh, this.skirtMesh);
     this.terrainGroup.scale.y = this.exaggeration;
     this.scene.add(this.terrainGroup);
+    // The weather from the start (off: no visible change): the ground's stage, the skirt's fog, the falling particles.
+    this.setWeatherExaggeration(this.exaggeration);
+    this.applyInnerStages();
+    applyWeatherFog(this.skirtMesh.material as MeshBasicMaterial, this.wx, 'skirt');
+    this.particles = new WeatherParticles(this.wx);
+    this.particles.setWind(windToVector(this.weatherWind.speedMs, this.weatherWind.fromDeg));
+    this.scene.add(this.particles.group);
+    this.ticker.add(this.particles);
 
     this.pins = new PinLayer(frame);
     this.places = new PlaceLayer(frame, this.exaggeration);
@@ -326,6 +357,7 @@ export class MapScene {
     this.lines?.setExaggeration(f);
     this.hoods?.labels.setExaggeration(f);
     this.forestSwitches.uExag.value = f;
+    this.setWeatherExaggeration(f);
     // Keep the ground under the camera target where it was on screen.
     const dy = this.controls.target.y * (f / prev) - this.controls.target.y;
     this.controls.target.y += dy;
@@ -382,6 +414,7 @@ export class MapScene {
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     });
+    applyGroundStages(material, { forest: null, hood: null, weather: this.wxGroundStage() }, 'outer');
     const mesh = new Mesh(built.geometry, material);
     mesh.renderOrder = OUTER_RENDER_ORDER;
     this.terrainGroup.add(mesh);
@@ -389,6 +422,7 @@ export class MapScene {
     // the terrain at the edge (land or water) instead of the dark block colour, so it reads as ground, not an outline.
     const darkSkirt = this.skirtMesh.material;
     const skirtMaterial = new MeshBasicMaterial({ map: this.activeTarget().texture, side: DoubleSide });
+    applyWeatherFog(skirtMaterial, this.wx, 'skirt');
     this.skirtMesh.material = skirtMaterial;
     this.innerTextured.push(skirtMaterial);
     if (!Array.isArray(darkSkirt)) darkSkirt.dispose();
@@ -409,6 +443,7 @@ export class MapScene {
     // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
     const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
     const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled, this.forestSwitches.uRecolour, this.hoodUniforms);
+    addWeatherFog(layer.material, this.wx, 'vWxTreeWorld');
     layer.setVisible(this.treesVisible && !this.field);
     layer.setPixelsPerRadian(this.pxPerRad);
     layer.setFade(this.forest !== null);
@@ -469,7 +504,7 @@ export class MapScene {
       this.handlers.onForestShaderError?.(why);
       return;
     }
-    applyGroundStages(this.outer.material, { forest: this.forestUniforms(f.outer), hood: null }, 'outer');
+    applyGroundStages(this.outer.material, { forest: this.forestUniforms(f.outer), hood: null, weather: this.wxGroundStage() }, 'outer');
     f.outerApplied = true;
   }
 
@@ -479,7 +514,7 @@ export class MapScene {
     console.warn(`The forest texture was turned off (${reason}).`);
     this.forest = null;
     this.applyInnerStages();
-    if (this.outer) applyGroundStages(this.outer.material, { forest: null, hood: null }, 'outer');
+    if (this.outer) applyGroundStages(this.outer.material, { forest: null, hood: null, weather: this.wxGroundStage() }, 'outer');
     this.trees?.setFade(false);
     this.requestRender();
   }
@@ -488,9 +523,28 @@ export class MapScene {
   private applyInnerStages(): void {
     applyGroundStages(
       this.terrainMaterial,
-      { forest: this.forest?.innerUniforms ?? null, hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null },
+      {
+        forest: this.forest?.innerUniforms ?? null,
+        hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null,
+        weather: this.wxGroundStage(),
+      },
       'inner',
     );
+  }
+
+  /** The ground's weather stage uniforms, or null once that stage failed to compile. */
+  private wxGroundStage(): WeatherUniforms | null {
+    return this.wxGroundOk ? this.wx : null;
+  }
+
+  /** Re-apply every ground material's stages (after the weather stage was dropped). */
+  private applyAllGroundStages(): void {
+    this.applyInnerStages();
+    const o = this.outer;
+    if (!o) return;
+    const f = this.forest;
+    const forest = f && f.outer && f.outerApplied ? this.forestUniforms(f.outer) : null;
+    applyGroundStages(o.material, { forest, hood: null, weather: this.wxGroundStage() }, 'outer');
   }
 
   /**
@@ -507,6 +561,8 @@ export class MapScene {
     labels.setVisible(this.hoodsVisible && this.signsOk);
     // The flags make their own world positions (the terrain group's vertical scale would stretch them), so they join the scene.
     this.scene.add(labels.group);
+    addWeatherFog(labels.cloth.material, this.wx);
+    addWeatherFog(labels.parts.material, this.wx);
     this.ticker.add(labels);
     this.hoods = { list, overlay, labels, painted: '' };
     this.raiseFlagsOverBuildings();
@@ -555,6 +611,8 @@ export class MapScene {
   setLines(data: LinesJson): LineLayerStats | null {
     if (this.disposed || this.lines) return null;
     const layer = new LineLayer(this.terrain.frame, this.terrain.heights, this.step, data, lightDirection());
+    addWeatherFog(layer.materials.ribbons, this.wx);
+    layer.materials.solids.forEach((m, i) => applyWeatherFog(m, this.wx, `solids-${i}`));
     layer.setViewHeight(this.height);
     layer.setExaggeration(this.exaggeration);
     layer.setVisible(this.linesVisible && this.linesOk);
@@ -588,6 +646,7 @@ export class MapScene {
       this.exaggeration,
       this.hoodUniforms,
     );
+    addWeatherFog(layer.material, this.wx);
     layer.setPixelsPerRadian(this.pxPerRad);
     layer.setGround(this.activeTarget().texture);
     layer.setVisible(this.buildingsVisible && this.buildingsOk);
@@ -653,6 +712,101 @@ export class MapScene {
     return this.terrain.frame.elevationAt(lon, lat) ?? this.outer?.frame.elevationAt(lon, lat) ?? null;
   }
 
+  /** The device's position (see locationMarker.ts); created on the first fix. It sits in the terrain group, so it follows the exaggeration. */
+  private userMarker: LocationMarker | null = null;
+
+  /** Shows the ring and dot at the device's position, or hides them with null. Never picked, never stored. */
+  setUserLocation(loc: UserLocation | null): void {
+    if (this.disposed) return;
+    if (loc) (this.userMarker ??= new LocationMarker(this.terrain.frame, this.terrainGroup)).set(loc);
+    else this.userMarker?.set(null);
+    this.requestRender();
+  }
+
+  /** Moves the orbit target to a position, keeping the view direction and (within limits) the distance. */
+  focusOn(lon: number, lat: number): void {
+    const ground = this.terrain.frame.elevationAt(lon, lat);
+    if (this.disposed || ground === null) return;
+    const w = this.terrain.frame.lonLatToWorld(lon, lat);
+    const pose = focusPose(this.camera.position, this.controls.target, { x: w.x, y: (ground / 1000) * this.exaggeration, z: w.z });
+    this.controls.target.set(pose.target.x, pose.target.y, pose.target.z);
+    this.camera.position.set(pose.camera.x, pose.camera.y, pose.camera.z);
+    this.controls.update();
+    this.requestRender();
+  }
+
+  /**
+   * The simulated weather, set by hand (not live conditions): snow, rain and fog, each 0 off, 1 min, 2 med, 3 max, combinable.
+   * Levels outside 0..3 are rounded and clamped. All off brings back the page exactly as it was, and the map renders on demand again.
+   */
+  setWeather(w: Weather): void {
+    if (this.disposed) return;
+    const next: Weather = { snow: toLevel(w.snow), rain: toLevel(w.rain), fog: toLevel(w.fog) };
+    this.weather = next;
+    const p = weatherParams(next);
+    const on = weatherOn(next);
+    const u = this.wx;
+    u.uWxOn.value = on ? 1 : 0;
+    u.uWxFogDensity.value = p.fogDensity;
+    u.uWxFogFalloff.value = p.fogFalloffKm * this.exaggeration;
+    u.uWxHaze.value = p.haze;
+    u.uWxOvercast.value = p.overcast;
+    u.uWxSnow.value = p.snowCover;
+    u.uWxTreeSnow.value = p.treeSnow;
+    u.uWxRoofSnow.value = p.roofSnow;
+    u.uWxRoadSnow.value = p.roadSnow;
+    u.uWxWet.value = p.wetness;
+    this.applySky(next);
+    this.particles.setParams(p, particlesAllowed(next, this.reduceMotion));
+    this.requestRender();
+  }
+
+  /** The weather set by hand (a copy). */
+  getWeather(): Weather {
+    return { ...this.weather };
+  }
+
+  /** The wind the falling snow and rain drift with: speed m/s and the compass direction it blows FROM, degrees. */
+  setWeatherWind(wind: { speedMs: number; fromDeg: number }): void {
+    const speedMs = Number.isFinite(wind.speedMs) ? Math.max(0, wind.speedMs) : 0;
+    const fromDeg = Number.isFinite(wind.fromDeg) ? wind.fromDeg : DEFAULT_WEATHER_WIND.fromDeg;
+    this.weatherWind = { speedMs, fromDeg };
+    this.particles.setWind(windToVector(speedMs, fromDeg));
+    this.requestRender();
+  }
+
+  /** The falling particles drawn now (0 when off or under reduced motion), for the record. */
+  get weatherParticleCounts(): { snow: number; rain: number } {
+    return this.particles.counts;
+  }
+
+  /** Sky, fog colour, the page's `--sky` and the theme colour follow the weather; all off restores the page's own values. */
+  private applySky(w: Weather): void {
+    const base = parseHex(this.skyBase) ?? [0.53, 0.81, 0.92];
+    const c = skyColour(base, w);
+    this.wx.uWxFogColor.value.set(c[0], c[1], c[2]);
+    const root = document.documentElement.style;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!weatherOn(w)) {
+      this.scene.background = new Color(this.skyBase);
+      root.removeProperty('--sky');
+      if (meta && this.themeBase !== null) meta.setAttribute('content', this.themeBase);
+      return;
+    }
+    const hex = toHex(c);
+    this.scene.background = new Color(hex);
+    root.setProperty('--sky', hex);
+    meta?.setAttribute('content', hex);
+  }
+
+  /** The weather numbers that follow the exaggeration: the lake level's world height and the fog's height scale. */
+  private setWeatherExaggeration(f: number): void {
+    const lakeM = this.terrain.meta.waterLevelM ?? LAKE_LEVEL_M;
+    this.wx.uWxExag.value = f;
+    this.wx.uWxLakeY.value = (lakeM / 1000) * f;
+    this.wx.uWxFogFalloff.value = weatherParams(this.weather).fogFalloffKm * f;
+  }
+
   requestRender(): void {
     if (this.frameQueued || this.disposed) return;
     this.frameQueued = true;
@@ -666,7 +820,9 @@ export class MapScene {
     this.controls.dispose();
     this.pins.dispose();
     this.places.dispose();
+    this.userMarker?.dispose();
     this.trees?.dispose();
+    this.particles.dispose();
     this.ticker.dispose();
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
@@ -699,6 +855,25 @@ export class MapScene {
     const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
     const source = gl.getShaderSource(vs) ?? '';
     const log = `${vsLog}\n${fsLog}\n${linkLog}`;
+    if (source.includes(WX_PARTICLE_MARKER)) {
+      // Not a blank map: no falling snow or rain; cover, wet ground, fog and sky stay.
+      console.warn(`The falling snow and rain were turned off (their shader did not compile on this device: ${first}).`);
+      this.particles.disable();
+      this.requestRender();
+      return;
+    }
+    // The weather's ground stage goes first when the log names it, or when it is the only ground stage in the program.
+    if (
+      source.includes(WX_GROUND_MARKER) &&
+      this.wxGroundOk &&
+      (/wx/i.test(log) || (!source.includes(FOREST_SHADER_MARKER) && !source.includes(HOOD_SHADER_MARKER)))
+    ) {
+      console.warn(`The snow cover, wet ground and ground fog were turned off (the ground shader did not compile on this device: ${first}).`);
+      this.wxGroundOk = false;
+      this.applyAllGroundStages();
+      this.requestRender();
+      return;
+    }
     if (source.includes(LINE_SHADER_MARKER)) {
       // Not a blank map: hide the roads and rail and say why.
       console.warn(`The roads and railroads were turned off (their shader did not compile on this device: ${first}).`);
@@ -858,6 +1033,12 @@ export class MapScene {
     const dist = this.camera.position.distanceTo(this.controls.target);
     this.marker.children.forEach((c) => c.scale.setScalar(Math.min(2, Math.max(0.12, dist / 30))));
     // Only as many buildings as the view can show: the prefix follows the camera's distance, its tilt and its field of view.
+    // The weather: the world position from the window position (fog on every layer), and the particle cube around the camera.
+    this.camera.updateMatrixWorld();
+    this.wx.uWxInvViewProj.value.multiplyMatrices(this.camera.matrixWorld, this.camera.projectionMatrixInverse);
+    const gl = this.renderer.getContext();
+    this.wx.uWxViewport.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight);
+    this.particles.setView(this.camera, dist, gl.drawingBufferWidth, gl.drawingBufferHeight);
     if (this.buildings) {
       const lift = this.camera.position.y - this.controls.target.y;
       this.buildings.setView(dist, Math.asin(Math.min(1, Math.max(-1, lift / Math.max(dist, 1e-6)))), this.camera.fov);

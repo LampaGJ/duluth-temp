@@ -17,6 +17,7 @@ Duluth climbs about 250 metres from the Lake Superior shore to the top of the hi
 - A station that reports a default position (the geocoded centre of Duluth, or exactly the same spot as another citizen station with a different name) is drawn with a dashed frame and listed, and its temperature still counts for the colour scale. It is left out of the neighborhood averages and wind, and the summary never names a place for it. The rule is in `src/data/position.ts`.
 - Click a value for the reading, when it was measured, its GPS coordinates, its elevation, and a link back to the source.
 - Click bare ground for a model estimate at that exact point, plus the three nearest real measurements. An estimate is always labelled as an estimate.
+- A round "My location" button under the compass shows where you are, if you allow it: a blue dot and a ring as wide as the position's accuracy on the map, and a card that says which place you are in, the ground height there, and the nearest reading. "Nearest" counts height as well as distance: 100 m of height counts like 2 km of distance (the weight is 2 and one metre of climb counts as ten metres of ground, `src/ui/locate.ts`), and both heights come from the map's own terrain. Your position stays in the page's memory: it is never sent anywhere, put in a link or stored.
 - A menu button at the upper left opens the summary, the colour legend, the controls, the Sources list and a table of every reading. The compass sits at the upper right. Readings refresh by themselves every 5 minutes.
 
 ## Where the data comes from
