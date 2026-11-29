@@ -20,23 +20,20 @@ import {
   ROPE_VERTS,
   SIGN_TARGET_PX,
   DEFAULT_HEADING,
-  DROOP_MAX,
+  CALM_RIPPLE,
   HEAD_BLEND_S,
   blendHeading,
   buildSignGeometry,
-  droopAngle,
   headingFor,
   mirrorTextU,
   clothLayout,
   estimateTextPx,
   gustScale,
-  luffing,
   partTemplateCounts,
   poleClearanceKm,
   rippleZ,
   signScale,
   signText,
-  windLift,
   windStrength,
 } from '../src/scene/hoodSigns';
 
@@ -130,25 +127,13 @@ describe('on-screen size', () => {
 });
 
 describe('cloth motion, mirrored from the reference', () => {
-  it('ripples as sin(u*freq - t*speed + phase) * u^2 * amp * gust * (1 - luffing*0.7)', () => {
+  it('ripples as sin(u*freq - t*speed + phase) * u^2 * amp * gust, a calm cloth keeping CALM_RIPPLE of the amplitude', () => {
     // t = 0: dynAmpMul = 0.6 + 0.5 sin(1.1), dynFreqMul = 0.8 + 0.3 sin(3.7), gust = 1 + 0.9 * max(0, sin(0))^4 = 1.
     const amp = 0.35 * (0.6 + 0.5 * Math.sin(1.1));
     const freq = 5.5 * (0.8 + 0.3 * Math.sin(3.7));
-    const lf = luffing(1);
-    expect(lf).toBe(0);
     expect(rippleZ(1, 0, 0, 1, 1)).toBeCloseTo(Math.sin(freq) * amp, 9);
+    expect(rippleZ(1, 0, 0, 0, 1)).toBeCloseTo(Math.sin(freq) * amp * CALM_RIPPLE, 9);
     expect(rippleZ(0, 0, 0, 1, 1)).toBe(0);
-    expect(rippleZ(0.5, 0, 0, 0, 1)).toBe(0);
-  });
-  it('luffs below half strength: (max(0, 1 - 2s))^2', () => {
-    expect(luffing(0)).toBe(1);
-    expect(luffing(0.25)).toBeCloseTo(0.25, 9);
-    expect(luffing(0.5)).toBe(0);
-  });
-  it('lifts as sin(u*3.5 - t*liftSpeed + 0.8 phase) * u^2 * 0.4 * gust * strength, and droops by -u^2 * luffing * 0.6', () => {
-    // t = 0, phase = 0, u = 1, strength 1: sin(3.5) * 0.4; strength 0: the droop -0.6.
-    expect(windLift(1, 0, 0, 1, 1)).toBeCloseTo(Math.sin(3.5) * 0.4, 9);
-    expect(windLift(1, 0, 0, 0, 1)).toBeCloseTo(-0.6, 9);
   });
 });
 
@@ -170,23 +155,6 @@ describe('downwind heading', () => {
     expect(Math.abs(Math.cos(mid) - Math.cos(Math.PI))).toBeLessThan(1e-9);
     expect(blendHeading(from, to, 0, HEAD_BLEND_S * 2)).toBeCloseTo(from + (20 * Math.PI) / 180, 9);
     expect(blendHeading(from, to, 0, 0)).toBe(from);
-  });
-});
-
-describe('droop', () => {
-  it('hangs the fly end near the pole in calm air and stands it straight out at full strength', () => {
-    expect(droopAngle(0)).toBe(DROOP_MAX);
-    expect(droopAngle(1)).toBe(0);
-    // Calm air: the shear plus the reference's gravity droop (-0.6 at the fly end) stays within 50 degrees below level for any
-    // cloth from 3 to 8 reference units long, so a name stays readable; and it is never limp (at least 25 degrees).
-    let tooLimp = 0;
-    for (let fw = 3; fw <= 8; fw += 0.5) {
-      const deg = (Math.atan2(Math.sin(DROOP_MAX) * fw + 0.6, Math.cos(DROOP_MAX) * fw) * 180) / Math.PI;
-      if (deg > 50 || deg < 25) tooLimp++;
-    }
-    expect(tooLimp).toBe(0);
-    expect(droopAngle(0.5)).toBeGreaterThan(0);
-    expect(droopAngle(0.5)).toBeLessThan(DROOP_MAX / 2);
   });
 });
 

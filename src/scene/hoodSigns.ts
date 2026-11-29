@@ -51,7 +51,7 @@ export const FABRIC_H = 1.4;
 /** Cloth segments along its length (index.html:1622). */
 export const FABRIC_SEGS = 20;
 /** Pole radius, 4 sides (index.html:1734). */
-const POLE_R = 0.05;
+const POLE_R = 0.07;
 /** Ball cap radius (index.html:1780). */
 const CAP_R = 0.22;
 /** Ring torus major and tube radius (index.html:1790). */
@@ -61,8 +61,6 @@ const RING_TUBE = 0.025;
 const RING_BASE = 0.32;
 /** Pole above the cloth centre: half the cloth plus 0.2 (index.html:1775). */
 const CAP_ABOVE = FABRIC_H * 0.5 + 0.2;
-/** Ring play: the cloth's vertical bob is clamped to it (index.html:1442). */
-const RING_PLAY = 0.095;
 /** Eyelet inset from the hoist edge, for the rings (index.html:1462). */
 const EYELET_X = 0.12;
 /** Wave amplitude, speed and frequency (index.html:3383-3385). */
@@ -75,15 +73,22 @@ const ROPE_R = 0.03;
 // ---- this map's own constants ----------------------------------------------------------------------------------------
 
 /** Target on-screen height of the whole cloth canvas, CSS px. */
-export const SIGN_TARGET_PX = 40;
+export const SIGN_TARGET_PX = 60;
 /** World-size clamps of the cloth height, km: close up not a pinhead, from afar not a billboard hiding the city. */
-export const CLOTH_MIN_KM = 0.07;
-export const CLOTH_MAX_KM = 0.42;
-/** Pole clearance under the cloth's hoist (cloth centre minus its half height and bob room), km: clears the trees. */
+export const CLOTH_MIN_KM = 0.1;
+export const CLOTH_MAX_KM = 0.62;
+/** The pole is at least this many CSS px wide on screen, however small the sign. */
+export const POLE_MIN_PX = 2;
+/** Pole clearance under the cloth's lowest point (its bottom edge or calm belly), km: clears the trees. */
 export const POLE_MIN_KM = 0.12;
 export const POLE_MAX_KM = 0.26;
-/** Cloth centre above the clearance point, reference units: half the cloth plus the ring play and droop room. */
-const CENTER_ABOVE = FABRIC_H * 0.5 + 0.15;
+/**
+ * The slack belly of a calm cloth: its lower fly corner sags this much, reference units (a tenth of the cloth height), fading
+ * to none at full strength and to none along the top edge, which stays level (issue #33: no slant, level text).
+ */
+export const BELLY = 0.1 * FABRIC_H;
+/** Cloth centre above the clearance point, reference units: half the cloth plus the belly, so nothing hangs below it. */
+const CENTER_ABOVE = FABRIC_H * 0.5 + BELLY;
 /** The reference phases its flags by position along the wind (index.html:3419) in its own units; km scaled to match. */
 const PHASE_PER_KM = 1.0;
 /** Wind strength for a sign without a wind measurement: a light breeze. */
@@ -98,7 +103,7 @@ export const ATLAS_MAX = 2048;
 const ATLAS_PAD = 4;
 /** The page's UI font stack (src/style.css `--font`) at weight 700; the reference's Space Grotesk is not loaded here. */
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
-export const NAME_FONT_PX = 22;
+export const NAME_FONT_PX = 26;
 export const AVG_FONT_PX = 16;
 const CHIP_PX = 10;
 const CHIP_GAP = 5;
@@ -221,12 +226,9 @@ export function phaseOffset(id: number): number {
 export const DEFAULT_HEADING = 0;
 /** Seconds a flag takes to swing to a new heading. */
 export const HEAD_BLEND_S = 1.5;
-/**
- * The fly end's sag in calm air, radians below the horizontal (a shear, so the hoist edge stays on the pole). With the
- * reference's gravity droop on top, a calm flag hangs about 40 to 45 degrees below level: a very light breeze, never limp,
- * so its name stays readable.
- */
-export const DROOP_MAX = 0.65;
+/** Share of the full ripple amplitude a calm cloth keeps, and of the full ripple speed: a slow, small ripple. */
+export const CALM_RIPPLE = 0.12;
+export const CALM_SPEED = 0.35;
 
 /**
  * The yaw that streams a flag downwind: toward `fromDeg + 180`. three's yaw turns local +x to (cos h, 0, -sin h), and world
@@ -250,11 +252,6 @@ function shortTurn(from: number, to: number): number {
   return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
 }
 
-/** The geometric sag of the fly end for a wind strength: `DROOP_MAX` in calm air, none at full strength; the shader mirrors it. */
-export function droopAngle(strength: number): number {
-  return DROOP_MAX * Math.max(0, 1 - strength) ** 1.5;
-}
-
 /** Back faces: u mirrored inside the text box [t0, t1] (cloth fractions) only, so the text reads and the pennant keeps its shape. */
 export function mirrorTextU(u: number, t0: number, t1: number): number {
   return u >= t0 && u <= t1 ? t0 + t1 - u : u;
@@ -269,26 +266,76 @@ export function signScale(distKm: number, pxK: number): number {
   return Math.min(CLOTH_MAX_KM, Math.max(CLOTH_MIN_KM, SIGN_TARGET_PX * distKm * pxK)) / FABRIC_H;
 }
 
-/** Luffing below half strength (index.html:3439). */
-export function luffing(strength: number): number {
-  return Math.max(0, 1 - strength * 2) ** 2;
+/** Name capital height on screen, CSS px, for a cloth canvas `clothPx` tall (a bold sans cap is about 0.72 of its size). */
+export function nameCapPx(clothPx: number): number {
+  const l = clothLayout(0, 0);
+  return (clothPx * NAME_FONT_PX * 0.72) / l.ch;
+}
+
+/** Pole radius, km: the reference's at the sign scale, but never under half of `POLE_MIN_PX` on screen. Mirrored by the shader. */
+export function poleRadiusKm(sS: number, distKm: number, pxK: number): number {
+  return Math.max(POLE_R * sS, 0.5 * POLE_MIN_PX * distKm * pxK);
+}
+
+/**
+ * The cloth centre's height above its pole base, km: the clearance (over trees and nearby buildings) plus half the cloth and
+ * the belly, so the cloth's lowest point (its bottom edge, or the belly's fly corner) is never below the clearance and so
+ * never below the base. Before issue #33 a drooping cloth reached below its base and the water plane hid that part. The
+ * shader does the same, with the hillside stagger on top.
+ */
+export function signCenterAboveKm(clearKm: number, sS: number): number {
+  return clearKm + CENTER_ABOVE * sS;
+}
+
+/**
+ * A cloth vertex in the flag's own frame before the yaw, reference units: x along the cloth from the hoist (`x` of `fabricW`),
+ * y up, z out of the cloth's plane. x and the top edge never move; the bottom edge's fly corner bellies down in calm air;
+ * the ripple moves only z. The shader does the same.
+ */
+export function clothLocal(x: number, y: number, fabricW: number, t: number, phase: number, strength: number, gs: number): [number, number, number] {
+  const u = x / fabricW;
+  const belly = u * u * BELLY * Math.max(0, 1 - strength) * (0.5 - y / FABRIC_H);
+  return [x, y - belly, rippleZ(u, t, phase, strength, gs)];
+}
+
+/**
+ * A pole vertex, world km: the template (x, z within the unit radius `POLE_R`, y 0..1) on the vertical through the base,
+ * `radiusKm` thick, from the base up to the cap height `topY`. Nothing of the wind or the time enters, so the pole is
+ * exactly vertical. The shader does the same.
+ */
+export function poleVertex(base: readonly [number, number, number], tx: number, ty: number, tz: number, radiusKm: number, topY: number): [number, number, number] {
+  const k = radiusKm / POLE_R;
+  return [base[0] + tx * k, base[1] + ty * (topY - base[1]), base[2] + tz * k];
+}
+
+/**
+ * Extra pole height, reference units (cloth heights times FABRIC_H), for the crowded eastern hillside row seen from the start
+ * view: the farther flags rise by different amounts so one name does not hide another. Every other flag: 0.
+ */
+const HILLSIDE_STAGGER: Readonly<Record<string, number>> = {
+  'Central Hillside': 0,
+  'East Hillside': 0,
+  Endion: 0.35,
+  'Chester Park-UMD': 0.7,
+  'Congdon Park': 0.35,
+  'Hunters Park': 1.0,
+};
+export function staggerRise(label: string): number {
+  return (HILLSIDE_STAGGER[label] ?? 0) * FABRIC_H;
 }
 
 const gustAt = (t: number, phase: number, gs: number): number => 1 + 0.9 * gs * Math.max(0, Math.sin(t * 0.4 + phase * 0.3)) ** 4;
 
-/** The cloth's billow toward the viewer at u (0 hoist, 1 fly), index.html:3505-3516; mirrored by the shader. */
+/**
+ * The cloth's ripple out of its plane at u (0 hoist, 1 fly), after index.html:3505-3516: growing as u*u, so the hoist is still.
+ * Strength shows in the motion, not an angle: a calm cloth keeps `CALM_RIPPLE` of the amplitude at `CALM_SPEED` of the speed,
+ * a strong one the reference's full ripple with the gust pulse. Mirrored by the shader.
+ */
 export function rippleZ(u: number, t: number, phase: number, strength: number, gs: number): number {
-  const dynAmp = WAVE_AMP * (0.6 + 0.5 * Math.sin(t * 0.23 + 1.1)) * strength;
-  const dynSpeed = WAVE_SPEED * (0.7 + 0.4 * Math.sin(t * 0.17 + 2.3));
+  const dynAmp = WAVE_AMP * (0.6 + 0.5 * Math.sin(t * 0.23 + 1.1)) * (CALM_RIPPLE + (1 - CALM_RIPPLE) * strength);
+  const dynSpeed = WAVE_SPEED * (0.7 + 0.4 * Math.sin(t * 0.17 + 2.3)) * (CALM_SPEED + (1 - CALM_SPEED) * strength);
   const dynFreq = WAVE_FREQ * (0.8 + 0.3 * Math.sin(t * 0.13 + 3.7));
-  return Math.sin(u * dynFreq - t * dynSpeed + phase) * u * u * dynAmp * gustAt(t, phase, gs) * (1 - luffing(strength) * 0.7);
-}
-
-/** The cloth's lift and droop at u (index.html:3518-3522); mirrored by the shader. */
-export function windLift(u: number, t: number, phase: number, strength: number, gs: number): number {
-  const liftSpeed = 2.1 * (0.7 + 0.4 * Math.sin(t * 0.19 + 0.5));
-  const lift = Math.sin(u * 3.5 - t * liftSpeed + phase * 0.8) * u * u * 0.4 * gustAt(t, phase, gs) * strength;
-  return lift - u * u * luffing(strength) * 0.6;
+  return Math.sin(u * dynFreq - t * dynSpeed + phase) * u * u * dynAmp * gustAt(t, phase, gs);
 }
 
 // ---- geometry -------------------------------------------------------------------------------------------------------
@@ -306,6 +353,8 @@ export interface SignSpec {
   uv: { u0: number; v0: number; u1: number; v1: number };
   /** The text box across the cloth, fractions 0..1 from the hoist; mirrored on the back. Default none. */
   textU?: readonly [number, number];
+  /** Extra pole height, reference units (`staggerRise`). Default 0. */
+  rise?: number;
 }
 
 const PART_POLE = 0;
@@ -406,6 +455,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const cWind = new Float32Array(cv * 2);
   const cHead = new Float32Array(cv * 3);
   const cText = new Float32Array(cv * 4);
+  const cRise = new Float32Array(cv);
   const cIdx = new Uint32Array(specs.length * FABRIC_SEGS * 6);
   let v = 0;
   let ii = 0;
@@ -422,6 +472,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         cWind.set([DEFAULT_WIND_STRENGTH, 1], v * 2);
         cHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
         cText.set([s.textU?.[0] ?? 0, s.textU?.[1] ?? 0, s.uv.u0, s.uv.u1], v * 4);
+        cRise[v] = s.rise ?? 0;
         v++;
       }
     }
@@ -440,6 +491,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   cloth.setAttribute('aWind', new BufferAttribute(cWind, 2));
   cloth.setAttribute('aHead', new BufferAttribute(cHead, 3));
   cloth.setAttribute('aText', new BufferAttribute(cText, 4));
+  cloth.setAttribute('aRise', new BufferAttribute(cRise, 1));
   cloth.setIndex(new BufferAttribute(cIdx, 1));
 
   const t = partTemplates();
@@ -452,6 +504,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const pWind = new Float32Array(pv * 2);
   const pPart = new Float32Array(pv * 3);
   const pHead = new Float32Array(pv * 3);
+  const pRise = new Float32Array(pv);
   const pIdx = new Uint32Array(specs.length * counts.totalIndices);
   v = 0;
   ii = 0;
@@ -467,6 +520,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         pFlag.set(a.flag, v * 4);
         pWind.set([DEFAULT_WIND_STRENGTH, 1], v * 2);
         pHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
+        pRise[v] = s.rise ?? 0;
         pPart.set([tp.part, tp.seg ? (tp.seg[k] as number) : 0, tp.end ? (tp.end[k] as number) : 0], v * 3);
         v++;
       }
@@ -481,6 +535,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   parts.setAttribute('aWind', new BufferAttribute(pWind, 2));
   parts.setAttribute('aPart', new BufferAttribute(pPart, 3));
   parts.setAttribute('aHead', new BufferAttribute(pHead, 3));
+  parts.setAttribute('aRise', new BufferAttribute(pRise, 1));
   parts.setIndex(new BufferAttribute(pIdx, 1));
   return { cloth, parts, meshes: 2 };
 }
@@ -503,8 +558,8 @@ attribute vec3 aAnchor;
 attribute vec4 aFlag;
 attribute vec2 aWind;
 attribute vec3 aHead;
+attribute float aRise;
 const float FABRIC_H = ${f(FABRIC_H)};
-const float RING_PLAY = ${f(RING_PLAY)};
 const float CENTER_ABOVE = ${f(CENTER_ABOVE)};
 const float CAP_ABOVE = ${f(CAP_ABOVE)};
 const float TARGET_PX = ${f(SIGN_TARGET_PX)};
@@ -513,19 +568,17 @@ const float CLOTH_MAX_KM = ${f(CLOTH_MAX_KM)};
 const float PHASE_PER_KM = ${f(PHASE_PER_KM)};
 const float OBSTACLE_MARGIN_KM = ${f(OBSTACLE_MARGIN_KM)};
 const float HEAD_BLEND_S = ${f(HEAD_BLEND_S)};
-const float DROOP_MAX = ${f(DROOP_MAX)};
 float sS;
+float sDist;
 vec3 sPole;
 float sCenterY;
 float sCapY;
 float sHead;
-float sDroop;
 float sRotY;
 vec2 sRight;
+vec2 sFly;
 vec3 sFlagPos;
 float sStrength;
-float sLuff;
-float sGap;
 float sFlutter;
 float sPhase;
 float sGust;
@@ -535,25 +588,25 @@ void signPose() {
   // poleClearanceFor: the id-varied height, or over the tallest nearby building (aFlag.w, true metres).
   float clear = aFlag.w > 0.0 ? max(aFlag.x, aFlag.w * 0.001 * uStructExag + OBSTACLE_MARGIN_KM) : aFlag.x;
   vec3 hoist = sPole + vec3(0.0, clear, 0.0);
-  sS = clamp(TARGET_PX * distance(cameraPosition, hoist) * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
+  sDist = distance(cameraPosition, hoist);
+  sS = clamp(TARGET_PX * sDist * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
   // The downwind heading, swinging the short way from the previous one over HEAD_BLEND_S (headingFor, blendHeading).
   float turn = mod(aHead.y - aHead.x + PI, 2.0 * PI) - PI;
   sHead = aHead.x + turn * clamp((t - aHead.z) / HEAD_BLEND_S, 0.0, 1.0);
   sRight = vec2(cos(sHead), -sin(sHead));
   // index.html:3419: flags downwind of others get the wave slightly later (here along the real wind) plus a per-flag offset.
   sPhase = dot(aAnchor.xz, sRight) * PHASE_PER_KM + aFlag.y;
-  // index.html:3427-3431: local turbulence and the hoist flutter, here a wobble about the downwind heading.
+  // index.html:3427-3431: local turbulence and the hoist flutter, here a small yaw wobble about the pole's vertical axis.
   sStrength = clamp(aWind.x + sin(t * 2.5 + sPhase * 4.0) * 0.08, 0.0, 1.0);
   sFlutter = sin(t * 1.3 + sPhase * 2.1) * 0.35 * sStrength;
   sRotY = sHead + sFlutter;
-  sDroop = DROOP_MAX * pow(max(0.0, 1.0 - sStrength), 1.5);
-  // index.html:3439-3452: luffing, the bob clamped to the ring play, the sway of the gap to the pole.
-  sLuff = pow(max(0.0, 1.0 - sStrength * 2.0), 2.0);
-  float vert = clamp(sin(t * 0.55 + sPhase * 1.3) * 0.15 - sLuff * 0.3, -RING_PLAY, RING_PLAY);
-  sGap = 0.22 + sin(t * 0.8 + sPhase * 0.9) * 0.06;
-  sCenterY = sPole.y + clear + CENTER_ABOVE * sS;
+  sFly = vec2(cos(sRotY), -sin(sRotY));
+  // signCenterAboveKm: the cloth's lowest point (bottom edge, calm belly) stays at the clearance above the pole base, so
+  // the water plane never hides it (issue #33); then the hillside stagger. No bob, no sway, no droop: the hoist edge runs
+  // straight down the pole axis and the cloth lies in a vertical plane through it.
+  sCenterY = sPole.y + clear + CENTER_ABOVE * sS + aRise * sS;
   sCapY = sCenterY + CAP_ABOVE * sS;
-  sFlagPos = vec3(sPole.x + sRight.x * sGap * sS, sCenterY + vert * sS, sPole.z + sRight.y * sGap * sS);
+  sFlagPos = vec3(sPole.x, sCenterY, sPole.z);
   // index.html:3512: the gust pulse, scaled by the measured gust ratio.
   sGust = 1.0 + 0.9 * aWind.y * pow(max(0.0, sin(t * 0.4 + sPhase * 0.3)), 4.0);
 }
@@ -566,6 +619,9 @@ ${POSE_GLSL}
 const float WAVE_AMP = ${f(WAVE_AMP)};
 const float WAVE_SPEED = ${f(WAVE_SPEED)};
 const float WAVE_FREQ = ${f(WAVE_FREQ)};
+const float BELLY = ${f(BELLY)};
+const float CALM_RIPPLE = ${f(CALM_RIPPLE)};
+const float CALM_SPEED = ${f(CALM_SPEED)};
 attribute vec4 aText;
 varying vec2 vUv;
 varying float vLocalU;
@@ -574,17 +630,14 @@ void main() {
   signPose();
   float t = uTime;
   float u = position.x / aFlag.z;
-  // index.html:3505-3516: the billow.
-  float dynAmp = WAVE_AMP * (0.6 + 0.5 * sin(t * 0.23 + 1.1)) * sStrength;
-  float dynSpeed = WAVE_SPEED * (0.7 + 0.4 * sin(t * 0.17 + 2.3));
+  // rippleZ (index.html:3505-3516): the ripple out of the plane only, growing as u*u; calm keeps a slow, small one.
+  float dynAmp = WAVE_AMP * (0.6 + 0.5 * sin(t * 0.23 + 1.1)) * (CALM_RIPPLE + (1.0 - CALM_RIPPLE) * sStrength);
+  float dynSpeed = WAVE_SPEED * (0.7 + 0.4 * sin(t * 0.17 + 2.3)) * (CALM_SPEED + (1.0 - CALM_SPEED) * sStrength);
   float dynFreq = WAVE_FREQ * (0.8 + 0.3 * sin(t * 0.13 + 3.7));
-  float z = sin(u * dynFreq - t * dynSpeed + sPhase) * u * u * dynAmp * sGust * (1.0 - sLuff * 0.7);
-  // index.html:3518-3522: lift and gravity droop.
-  float liftSpeed = 2.1 * (0.7 + 0.4 * sin(t * 0.19 + 0.5));
-  float y = position.y + sin(u * 3.5 - t * liftSpeed + sPhase * 0.8) * u * u * 0.4 * sGust * sStrength - u * u * sLuff * 0.6;
-  // The droop: a shear that sags the fly end toward the ground as the wind falls, the hoist edge staying on the pole.
-  float x = position.x * cos(sDroop);
-  y -= position.x * sin(sDroop);
+  float z = sin(u * dynFreq - t * dynSpeed + sPhase) * u * u * dynAmp * sGust;
+  // clothLocal: x and the top edge never move; the calm belly sags the bottom fly corner by at most BELLY.
+  float x = position.x;
+  float y = position.y - u * u * BELLY * max(0.0, 1.0 - sStrength) * (0.5 - position.y / FABRIC_H);
   float c = cos(sRotY);
   float s = sin(sRotY);
   vec3 local = vec3(x * c + z * s, y, -x * s + z * c);
@@ -633,14 +686,13 @@ const float RING_BASE = ${f(RING_BASE)};
 const float RING_MAJOR = ${f(RING_MAJOR)};
 const float EYELET_X = ${f(EYELET_X)};
 const float EYE_TOP = ${f(RING_BASE * FABRIC_H)};
+const float POLE_R = ${f(POLE_R)};
+const float POLE_MIN_PX = ${f(POLE_MIN_PX)};
 attribute vec3 aPart;
 varying vec3 vNormalW;
 varying float vRope;
 mat3 rotX(float a) { float c = cos(a); float s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 rotZ(float a) { float c = cos(a); float s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
-vec3 ringCentre(float eyY) {
-  return vec3(sFlagPos.x + sRight.x * EYELET_X * sS, sFlagPos.y + eyY * sS, sFlagPos.z + sRight.y * EYELET_X * sS);
-}
 void main() {
   signPose();
   float t = uTime;
@@ -648,30 +700,29 @@ void main() {
   vec3 p;
   vec3 n = normal;
   vRope = 0.0;
+  // poleRadiusKm: never thinner than POLE_MIN_PX on screen; the cap and rings grow with it so they still wrap the pole.
+  float rad = max(POLE_R * sS, 0.5 * POLE_MIN_PX * sDist * uPxK) / POLE_R;
   if (part < 0.5) {
-    p = sPole + vec3(position.x * sS, position.y * (sCapY - sPole.y), position.z * sS);
+    // poleVertex: on the vertical through the base, nothing of the wind or the time; exactly vertical.
+    p = sPole + vec3(position.x * rad, position.y * (sCapY - sPole.y), position.z * rad);
   } else if (part < 1.5) {
-    p = vec3(sPole.x, sCapY, sPole.z) + position * sS;
+    p = vec3(sPole.x, sCapY, sPole.z) + position * rad;
   } else if (part < 3.5) {
-    // index.html:3456-3481: rings at the eyelets, tilted by the bob against the halyard, rocked by the flutter, jangling.
+    // Rings round the pole at the eyelet heights, lying flat, with a little jangle in the wind (index.html:3456-3481).
     float top = step(part, 2.5);
-    float eyY = mix(-EYE_TOP, EYE_TOP, top);
-    vec3 c = ringCentre(eyY);
-    float vertDiff = (c.y - (sCenterY + mix(-RING_BASE, RING_BASE, top) * FABRIC_H * sS)) / sS;
-    float tilt = atan(vertDiff * 1.5, max(0.15, sGap));
+    vec3 c = vec3(sPole.x, sCenterY + mix(-EYE_TOP, EYE_TOP, top) * sS, sPole.z);
     float jangle = mix(sin(t * 7.5 + sPhase * 3.1 + 1.7) * 0.05, sin(t * 9.0 + sPhase * 2.3) * 0.06, top) * sStrength;
-    mat3 r = rotX(PI * 0.5 + sFlutter * 0.6) * rotZ(tilt + jangle);
-    p = c + r * position * sS;
+    mat3 r = rotX(PI * 0.5 + jangle) * rotZ(jangle);
+    p = c + r * position * rad;
     n = r * normal;
   } else {
-    // index.html:3484-3493: the halyard from the cap through the pole side of each ring to the pole base.
+    // The halyard: straight down the pole's lee side, from the cap to the base, parallel to the pole.
     vRope = 1.0;
-    vec3 p0 = vec3(sPole.x, sCapY, sPole.z);
-    vec3 rt = ringCentre(EYE_TOP);
-    vec3 rb = ringCentre(-EYE_TOP);
-    vec3 p1 = rt - vec3(sRight.x, 0.0, sRight.y) * RING_MAJOR * sS;
-    vec3 p2 = rb - vec3(sRight.x, 0.0, sRight.y) * RING_MAJOR * sS;
-    vec3 p3 = sPole;
+    vec3 side = -vec3(sFly.x, 0.0, sFly.y) * (POLE_R + 0.03) * rad;
+    vec3 p0 = vec3(sPole.x, sCapY, sPole.z) + side;
+    vec3 p3 = sPole + side;
+    vec3 p1 = mix(p3, p0, 0.66);
+    vec3 p2 = mix(p3, p0, 0.33);
     vec3 a = aPart.y < 0.5 ? p0 : (aPart.y < 1.5 ? p1 : p2);
     vec3 b = aPart.y < 0.5 ? p1 : (aPart.y < 1.5 ? p2 : p3);
     vec3 dir = normalize(b - a + vec3(0.0, 1e-6, 0.0));
@@ -783,7 +834,7 @@ export class HoodSignLayer implements AnimatedLayer {
       const [u0, v0] = atlasUv(rect, packed.width, packed.height, 0, 0);
       const [u1, v1] = atlasUv(rect, packed.width, packed.height, 1, 1);
       const textU: [number, number] = [(l.fx + l.padL - 2) / l.cw, (l.fx + l.fw - l.tail - l.padR + 2) / l.cw];
-      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H, uv: { u0, v0, u1, v1 }, textU };
+      return { id: n.id, x, z, groundKm, fabricW: (l.cw / l.ch) * FABRIC_H, uv: { u0, v0, u1, v1 }, textU, rise: staggerRise(n.label) };
     });
     const geo = buildSignGeometry(specs);
     const counts = partTemplateCounts();
