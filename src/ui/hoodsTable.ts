@@ -1,4 +1,4 @@
-import { AREA_KIND_TITLES, hoodTableRows } from '../scene/hoods';
+import { AREA_KIND_TITLES, hoodTableRows, hoodWindNote } from '../scene/hoods';
 import { AREA_KINDS } from '../scene/neighborhoodData';
 import { byId, clear, el } from './dom';
 import { formatHoodWind } from './format';
@@ -28,7 +28,10 @@ export function bindHoodsTable(store: AppStore): void {
         'tbody',
         null,
         ...g.rows.map((r) => {
-          return el('tr', null, el('th', { scope: 'row' }, r.name), el('td', null, String(r.count)), el('td', null, r.average), el('td', null, formatHoodWind(wind.get(r.id), s.unit)));
+          // A wind that is not from a station inside the area says so: the word "estimate" under it, with the reason in the tooltip.
+          const w = wind.get(r.id);
+          const note = hoodWindNote(w);
+          return el('tr', null, el('th', { scope: 'row' }, r.name), el('td', null, String(r.count)), el('td', null, r.average), el('td', note ? { title: note.title } : null, formatHoodWind(w, s.unit), note ? el('span', { class: 'wind-est' }, note.label) : null));
         }),
       ),
     ]);
@@ -39,7 +42,7 @@ export function bindHoodsTable(store: AppStore): void {
         el(
           'caption',
           { class: 'muted' },
-          `${rows.length} areas, grouped by kind and then by name. The average uses fresh air readings only, and leaves out stations with no set position. A reading counts for the most specific area that holds it. The wind is the one the flags show.`,
+          `${rows.length} areas, grouped by kind and then by name. The average uses fresh air readings only, and leaves out stations with no set position. A reading counts for the most specific area that holds it. The wind is the one the flags show; where no station stands inside an area it is marked estimate and comes from stations nearby or the weather model.`,
         ),
         el('thead', null, el('tr', null, ...['Area', 'Readings', 'Average', 'Wind'].map((t) => el('th', { scope: 'col' }, t)))),
         ...tables,

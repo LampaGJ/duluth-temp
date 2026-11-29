@@ -179,8 +179,15 @@ export function atlasUv(r: AtlasRect, atlasW: number, atlasH: number, u: number,
 
 // ---- wind per neighborhood ---------------------------------------------------------------------------------
 
-/** A neighborhood with no station inside takes the nearest station with a wind direction within this distance of its anchor, km. */
-export const WIND_NEAR_KM = 5;
+/** An area with no station inside averages the nearest stations that have a wind direction and lie within this distance of its anchor, km. */
+export const WIND_NEARBY_KM = 15;
+/** How many of the nearest stations the fallback averages. */
+export const WIND_NEAREST_COUNT = 4;
+/** The distance of a station from an anchor counts as at least this much in the weights, km, so one very close station cannot swamp the rest. */
+export const WIND_MIN_KM = 0.5;
+
+/** Where an area's wind came from: stations inside it, stations within `WIND_NEARBY_KM`, the model wind grid, or the nearest stations at any distance. */
+export type HoodWindSource = 'inside' | 'nearby' | 'model' | 'distant';
 
 export interface HoodWind {
   /** Mean sustained speed, m/s. */
@@ -189,6 +196,19 @@ export interface HoodWind {
   fromDeg: number | null;
   /** Mean gust of the sources that report one; null when none does. */
   gustMs: number | null;
+  /** Where this wind came from; anything but 'inside' is an estimate for the area. */
+  source: HoodWindSource;
+  /** How many stations it was made from (0 for the model grid). */
+  count: number;
+}
+
+/** What the table says under an area's wind when it is an estimate: the word, and the longer reason for a tooltip. Null for stations inside. */
+export function hoodWindNote(wind: Pick<HoodWind, 'source' | 'count'> | null | undefined): { label: string; title: string } | null {
+  if (!wind || wind.source === 'inside') return null;
+  const label = 'estimate';
+  if (wind.source === 'model') return { label, title: `Estimate: the weather model, because no station is within ${WIND_NEARBY_KM} km` };
+  const which = wind.count === 1 ? 'the nearest station' : `the average of the ${wind.count} nearest stations`;
+  return { label, title: `Estimate: ${which}, ${wind.source === 'nearby' ? `within ${WIND_NEARBY_KM} km` : `all more than ${WIND_NEARBY_KM} km away`}` };
 }
 
 /** The parts of `ModelField` the wind fallback reads. */
@@ -203,29 +223,55 @@ const mean = (xs: readonly number[]): number => {
   return sum / xs.length;
 };
 
-/** The direction of a set of winds, averaged as vectors (never as degrees); null when none has a direction or they cancel. */
-export function meanFromDeg(winds: readonly { speedMs: number; fromDeg: number | null }[]): number | null {
+/**
+ * The direction of a set of winds, averaged as vectors (never as degrees), each unit vector times its weight (1 when no weight is
+ * given); null when none has a direction or they cancel.
+ */
+export function meanFromDeg(winds: readonly { speedMs: number; fromDeg: number | null }[], weights?: readonly number[]): number | null {
   let east = 0;
   let north = 0;
   let any = false;
-  for (const w of winds) {
-    if (w.fromDeg === null) continue;
-    // Unit vectors, so a strong and a weak station weigh alike on direction.
+  winds.forEach((w, i) => {
+    if (w.fromDeg === null) return;
+    // Unit vectors, so a strong and a weak station weigh alike on direction (only the weight differs).
     const v = windToVector(1, w.fromDeg);
-    east += v.east;
-    north += v.north;
+    const k = weights?.[i] ?? 1;
+    east += v.east * k;
+    north += v.north * k;
     any = true;
-  }
+  });
   if (!any || Math.hypot(east, north) < 1e-9) return null;
   // The vector points where the wind blows TO; FROM is the opposite.
   const deg = (Math.atan2(-east, -north) * 180) / Math.PI;
   return ((deg % 360) + 360) % 360;
 }
 
+/** The weighted mean of stations' winds: weight 1 / distance squared (the distance at least `WIND_MIN_KM`); the direction as a weighted vector mean. */
+function weightedWind(picks: readonly { w: { s: { wind: { speedMs: number; gustMs: number | null; fromDeg: number | null } } }; km: number }[]): Pick<HoodWind, 'speedMs' | 'fromDeg' | 'gustMs'> {
+  const weights = picks.map((p) => 1 / Math.max(p.km, WIND_MIN_KM) ** 2);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let speed = 0;
+  let gust = 0;
+  let gustWeight = 0;
+  picks.forEach((p, i) => {
+    const k = weights[i] as number;
+    speed += p.w.s.wind.speedMs * k;
+    if (p.w.s.wind.gustMs !== null) {
+      gust += p.w.s.wind.gustMs * k;
+      gustWeight += k;
+    }
+  });
+  return { speedMs: speed / total, fromDeg: meanFromDeg(picks.map((p) => p.w.s.wind), weights), gustMs: gustWeight > 0 ? gust / gustWeight : null };
+}
+
 /**
- * The wind at each neighborhood, by id: the stations with wind inside it (speeds and gusts by mean, direction by vector mean),
- * else the nearest station with a direction within `WIND_NEAR_KM` of its anchor, else the nearest cell of the model wind grid
- * when one is given, else no entry. Stations whose position is not set are left out. Pure.
+ * The wind at each area, by id, with where it came from (`source`) and how many stations it used (`count`):
+ *  1. 'inside': the stations with wind inside it (speeds and gusts by mean, direction by vector mean);
+ *  2. 'nearby': none inside, so the mean of the `WIND_NEAREST_COUNT` nearest stations with a wind direction within `WIND_NEARBY_KM` of its
+ *     anchor, weighted by 1 / distance squared (distance at least `WIND_MIN_KM`); speed and gust by weighted mean, direction by weighted vector mean;
+ *  3. 'model': none within that distance, so the nearest cell of the model wind grid when one is given;
+ *  4. 'distant': no model grid, so the same weighted mean of the nearest stations at any distance.
+ * An area has no entry only when no station reports a wind direction (and there is no model grid). Stations whose position is not set are left out. Pure.
  */
 export function windByNeighborhood(
   neighborhoods: readonly Neighborhood[],
@@ -236,7 +282,7 @@ export function windByNeighborhood(
   const windy = stations
     .filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind && !s.positionNotSet)
     .map((s) => ({ s, q: toQuantisedPx(grid, s.lon, s.lat) }));
-  const cells: { q: { xQ: number; yQ: number }; w: HoodWind }[] = [];
+  const cells: { q: { xQ: number; yQ: number }; w: Pick<HoodWind, 'speedMs' | 'fromDeg' | 'gustMs'> }[] = [];
   const mw = modelWind?.wind;
   if (modelWind && mw) {
     for (let r = 0; r < modelWind.rows; r++) {
@@ -263,26 +309,35 @@ export function windByNeighborhood(
         speedMs: mean(inside.map((w) => w.s.wind.speedMs)),
         fromDeg: meanFromDeg(inside.map((w) => w.s.wind)),
         gustMs: gusts.length > 0 ? mean(gusts) : null,
+        source: 'inside',
+        count: inside.length,
       });
       continue;
     }
-    let best: { km: number; w: (typeof windy)[number] } | null = null;
-    for (const w of windy) {
-      if (w.s.wind.fromDeg === null) continue;
-      const dq = Math.hypot(w.q.xQ - n.anchor.x, w.q.yQ - n.anchor.y) / NEIGHBORHOOD_QUANTUM;
-      const km = (dq * metresPerPx(grid.zoom, w.s.lat)) / 1000;
-      if (km <= WIND_NEAR_KM && (!best || km < best.km)) best = { km, w };
-    }
-    if (best) {
-      out.set(n.id, { speedMs: best.w.s.wind.speedMs, fromDeg: best.w.s.wind.fromDeg, gustMs: best.w.s.wind.gustMs });
+    // The stations with a direction, nearest first (a tie goes to the key, so the order never depends on the input order).
+    const ranked = windy
+      .filter((w) => w.s.wind.fromDeg !== null)
+      .map((w) => {
+        const dq = Math.hypot(w.q.xQ - n.anchor.x, w.q.yQ - n.anchor.y) / NEIGHBORHOOD_QUANTUM;
+        return { w, km: (dq * metresPerPx(grid.zoom, w.s.lat)) / 1000 };
+      })
+      .sort((x, y) => x.km - y.km || (x.w.s.key < y.w.s.key ? -1 : x.w.s.key > y.w.s.key ? 1 : 0));
+    const nearby = ranked.filter((r) => r.km <= WIND_NEARBY_KM).slice(0, WIND_NEAREST_COUNT);
+    if (nearby.length > 0) {
+      out.set(n.id, { ...weightedWind(nearby), source: 'nearby', count: nearby.length });
       continue;
     }
-    let cell: { d: number; w: HoodWind } | null = null;
+    let cell: { d: number; w: (typeof cells)[number]['w'] } | null = null;
     for (const c of cells) {
       const d = Math.hypot(c.q.xQ - n.anchor.x, c.q.yQ - n.anchor.y);
       if (!cell || d < cell.d) cell = { d, w: c.w };
     }
-    if (cell) out.set(n.id, { ...cell.w });
+    if (cell) {
+      out.set(n.id, { ...cell.w, source: 'model', count: 0 });
+      continue;
+    }
+    const distant = ranked.slice(0, WIND_NEAREST_COUNT);
+    if (distant.length > 0) out.set(n.id, { ...weightedWind(distant), source: 'distant', count: distant.length });
   }
   return out;
 }

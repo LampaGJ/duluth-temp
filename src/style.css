@@ -1132,6 +1132,17 @@ a {
   padding-left: 3px;
   padding-right: 3px;
 }
+/* The wind cell may carry the word "estimate" under the wind, and a name or "no readings" may wrap, so the four columns fit a phone. */
+#hoods-wrap .readings-table th[scope='row'],
+#hoods-wrap .readings-table td:nth-child(3),
+#hoods-wrap .readings-table td:nth-child(4) {
+  white-space: normal;
+}
+.wind-est {
+  display: block;
+  color: var(--mut);
+  font-size: 11px;
+}
 .readings-table tbody tr {
   cursor: pointer;
 }

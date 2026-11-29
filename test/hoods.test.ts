@@ -11,6 +11,7 @@ import {
   hoodTableRows,
   meshHeightM,
   overlayStyles,
+  hoodWindNote,
   placePhrase,
   windByNeighborhood,
 } from '../src/scene/hoods';
@@ -216,17 +217,78 @@ describe('windByNeighborhood', () => {
     expect(out.get(1)?.gustMs).toBe(8);
     expect(close(out.get(1)?.fromDeg, 0)).toBe(true);
   });
-  it('falls back to the nearest station with a direction within 5 km, then the model grid, then none', () => {
-    const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat, 10)];
-    const near = windByNeighborhood(hoods, [windAt('F', HILL.lon, HILL.lat + 0.01, 9, 90), windAt('N', HILL.lon, HILL.lat, 3, 200, 5), windAt('C', DT.lon + 0.01, DT.lat, 7, null)], GRID);
-    expect(near.get(1)).toEqual({ speedMs: 3, fromDeg: 200, gustMs: 5 });
-    const far = [windAt('Z', DT.lon + 0.2, DT.lat + 0.2, 3, 90)];
-    expect(windByNeighborhood(hoods, far, GRID).has(1)).toBe(false);
+  it('marks the wind of the stations inside as such, with how many were used', () => {
+    const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat)];
+    const out = windByNeighborhood(hoods, [windAt('A', DT.lon, DT.lat, 4, 350, 8), windAt('B', DT.lon + 0.0005, DT.lat, 6, 10)], GRID);
+    expect(out.get(1)).toMatchObject({ source: 'inside', count: 2 });
+  });
+
+  // One kilometre of longitude at downtown's latitude, so a test can put a station a known distance from the anchor.
+  const KM_LON = 1 / (111.32 * Math.cos((DT.lat * Math.PI) / 180));
+  const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat, 10)];
+  const east = (km: number, key: string, speedMs: number, fromDeg: number | null, gustMs: number | null = null) => windAt(key, DT.lon + km * KM_LON, DT.lat, speedMs, fromDeg, gustMs);
+
+  it('with no station inside, takes the inverse-distance-squared mean of the nearest stations with a direction within 15 km', () => {
+    // 1 km and 2 km away: weights 1 and 1/4, so the speed is (10 + 4 / 4) / 1.25 = 8.8.
+    const out = windByNeighborhood(hoods, [east(1, 'A', 10, 90, 20), east(2, 'B', 4, 90, 10)], GRID).get(1);
+    expect(out?.source).toBe('nearby');
+    expect(out?.count).toBe(2);
+    expect(out?.speedMs).toBeCloseTo(8.8, 1);
+    expect(out?.gustMs).toBeCloseTo(18, 1);
+    expect(close(out?.fromDeg, 90)).toBe(true);
+  });
+  it('averages the direction as a weighted vector: 350 and 10 degrees at equal distance give 0, not 180', () => {
+    const out = windByNeighborhood(hoods, [east(3, 'A', 2, 350), windAt('B', DT.lon - 3 * KM_LON, DT.lat, 6, 10)], GRID).get(1);
+    expect(out?.speedMs).toBeCloseTo(4, 1);
+    // Equal distances up to the rounding of the anchor to an eighth of a pixel, so the direction is 0 within a small fraction of a degree.
+    expect(Math.abs((((out?.fromDeg ?? NaN) + 180) % 360) - 180)).toBeLessThan(0.5);
+  });
+  it('floors the distance at 0.5 km, so one very close station cannot swamp the rest', () => {
+    const out = windByNeighborhood(hoods, [east(0.2, 'A', 10, 90), windAt('B', DT.lon - 0.5 * KM_LON, DT.lat, 2, 90)], GRID).get(1);
+    expect(out?.source).toBe('nearby');
+    expect(out?.speedMs).toBeCloseTo(6, 0); // 0.2 km counts as 0.5 km, so both weigh the same (the anchor sits within a few metres of its exact place)
+  });
+  it('uses at most the 4 nearest, and leaves out a station without a direction', () => {
+    const stations = [east(1, 'A', 1, 90), east(2, 'B', 1, 90), east(3, 'C', 1, 90), east(4, 'D', 1, 90), east(5, 'E', 100, 90), east(0.6, 'N', 50, null)];
+    const out = windByNeighborhood(hoods, stations, GRID).get(1);
+    expect(out?.count).toBe(4);
+    expect(out?.speedMs).toBe(1);
+  });
+  it('leaves out a station farther than 15 km from the nearby average, and a station with no set position anywhere', () => {
+    const far = east(16, 'Z', 3, 90);
+    expect(windByNeighborhood(hoods, [far], GRID).get(1)?.source).toBe('distant');
+    const unset = station('U', DT.lon + KM_LON, DT.lat, 0, { positionNotSet: true, wind: { speedMs: 20, gustMs: null, fromDeg: 90, observedAt: '2026-01-15T16:00:00Z' } });
+    expect(windByNeighborhood(hoods, [unset], GRID).has(1)).toBe(false);
+  });
+  it('with none within 15 km takes the nearest cell of the model grid, then the nearest stations at any distance', () => {
+    const far = [east(40, 'Z', 3, 90), east(60, 'Y', 9, 90)];
     const model = {
       cols: 2, rows: 1, lats: [DT.lat], lons: [DT.lon - 0.3, DT.lon + 0.001],
       wind: { speedMs: [1, 8], fromDeg: [0, 270], gustMs: [null, 12] },
     };
-    expect(windByNeighborhood(hoods, far, GRID, model).get(1)).toEqual({ speedMs: 8, fromDeg: 270, gustMs: 12 });
+    expect(windByNeighborhood(hoods, far, GRID, model).get(1)).toEqual({ speedMs: 8, fromDeg: 270, gustMs: 12, source: 'model', count: 0 });
+    const distant = windByNeighborhood(hoods, far, GRID).get(1);
+    expect(distant?.source).toBe('distant');
+    expect(distant?.count).toBe(2);
+    expect(distant?.speedMs).toBeGreaterThan(3);
+    expect(distant?.speedMs).toBeLessThan(9);
+  });
+  it('gives every area a wind whenever one station reports a direction, and none when no station does', () => {
+    const many = [hoodAround(1, 'A', DT.lon, DT.lat), hoodAround(2, 'B', HILL.lon, HILL.lat), hoodAround(3, 'C', -92.0, 46.85)];
+    expect(windByNeighborhood(many, [east(30, 'Z', 3, 90)], GRID).size).toBe(3);
+    expect(windByNeighborhood(many, [east(30, 'Z', 3, null)], GRID).size).toBe(0);
+    expect(windByNeighborhood(many, [], GRID).size).toBe(0);
+  });
+});
+
+describe('hoodWindNote (what the table says about where a wind came from)', () => {
+  it('says nothing for stations inside, and calls every other source an estimate in plain words', () => {
+    expect(hoodWindNote({ source: 'inside', count: 2 })).toBeNull();
+    expect(hoodWindNote({ source: 'nearby', count: 3 })).toMatchObject({ label: 'estimate', title: 'Estimate: the average of the 3 nearest stations, within 15 km' });
+    expect(hoodWindNote({ source: 'nearby', count: 1 })?.title).toBe('Estimate: the nearest station, within 15 km');
+    expect(hoodWindNote({ source: 'model', count: 0 })?.title).toBe('Estimate: the weather model, because no station is within 15 km');
+    expect(hoodWindNote({ source: 'distant', count: 4 })?.title).toBe('Estimate: the average of the 4 nearest stations, all more than 15 km away');
+    expect(hoodWindNote(undefined)).toBeNull();
   });
 });
 
@@ -261,7 +323,7 @@ describe('hoodWindFor (the wind the flags get)', () => {
   const snapshot = { stations: [withWind] } as unknown as Snapshot;
   it('recomputes only when the snapshot, the outlines or the model field change', () => {
     const a = hoodWindFor({ snapshot, hoodsData, field: null });
-    expect(a.get(1)).toEqual({ speedMs: 4, fromDeg: 270, gustMs: null });
+    expect(a.get(1)).toEqual({ speedMs: 4, fromDeg: 270, gustMs: null, source: 'inside', count: 1 });
     expect(hoodWindFor({ snapshot, hoodsData, field: null })).toBe(a);
     const field = { cols: 1, rows: 1, lats: [DT.lat], lons: [DT.lon], wind: { speedMs: [9], fromDeg: [0], gustMs: [null] } } as unknown as ModelField;
     expect(hoodWindFor({ snapshot, hoodsData, field })).not.toBe(a);
