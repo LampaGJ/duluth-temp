@@ -1,6 +1,7 @@
 import { byId, clear, el } from './dom';
 import { formatClock } from './format';
 import { icon } from './icons';
+import { outerFieldLine } from './outerFieldStatus';
 import type { AppState, AppStore } from './state';
 import { positionCountsSentence, sourcesSummary, windCountsSentence } from './summary';
 
@@ -86,6 +87,12 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
       );
     }
 
+    const outerLine = outerFieldLine({ ...s, hoodsOn: s.layers.hoods });
+    if (outerLine) {
+      const ok = s.outerFieldStatus === 'ready';
+      body.appendChild(el('div', { class: 'source-row' }, statusMark(ok), el('span', { class: ok ? 'detail-line' : 'error-line' }, outerLine)));
+    }
+
     body.appendChild(
       el(
         'div',
@@ -107,7 +114,9 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
 
   render(store.get());
   store.subscribe((n, p) => {
-    if (n.snapshot !== p.snapshot || n.fieldStatus !== p.fieldStatus || n.field !== p.field || n.fieldError !== p.fieldError) {
+    const outerChanged =
+      n.outerFieldStatus !== p.outerFieldStatus || n.outerFieldStations !== p.outerFieldStations || n.outerFieldError !== p.outerFieldError || n.layers.hoods !== p.layers.hoods;
+    if (n.snapshot !== p.snapshot || n.fieldStatus !== p.fieldStatus || n.field !== p.field || n.fieldError !== p.fieldError || outerChanged) {
       render(n);
     }
   });

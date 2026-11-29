@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAP_BOUNDS } from '../../src/contract';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MAP_BOUNDS, OUTER_BOUNDS } from '../../src/contract';
 import { getInventory } from '../../src/data/stationInventory';
+import { inOuterDisc } from '../../src/data/util';
 import { InventorySchema } from '../../src/data/schemas';
 import raw from '../../src/data/inventory.json';
 
@@ -19,15 +22,29 @@ describe('inventory.json', () => {
     expect(inv.capturedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('has stations from both feeds, all inside the bounds', () => {
+  it('captured IEM for exactly the outer box', () => {
+    expect(inv.iemBounds).toEqual(OUTER_BOUNDS);
+  });
+
+  it('has stations from both feeds: NWS inside the map bounds, IEM inside the outer box', () => {
     expect(inv.nws.length).toBeGreaterThan(0);
     expect(inv.iem.length).toBeGreaterThan(0);
-    for (const s of [...inv.nws, ...inv.iem]) {
-      expect(s.lon).toBeGreaterThanOrEqual(MAP_BOUNDS.west);
-      expect(s.lon).toBeLessThanOrEqual(MAP_BOUNDS.east);
-      expect(s.lat).toBeGreaterThanOrEqual(MAP_BOUNDS.south);
-      expect(s.lat).toBeLessThanOrEqual(MAP_BOUNDS.north);
-    }
+    const inBox = (s: { lat: number; lon: number }, b: typeof MAP_BOUNDS | typeof OUTER_BOUNDS) =>
+      s.lon >= b.west && s.lon <= b.east && s.lat >= b.south && s.lat <= b.north;
+    expect(inv.nws.filter((s) => !inBox(s, MAP_BOUNDS))).toEqual([]);
+    expect(inv.iem.filter((s) => !inBox(s, OUTER_BOUNDS))).toEqual([]);
+  });
+
+  it('has IEM stations outside the inner map', () => {
+    const outside = inv.iem.filter((s) => s.lon < MAP_BOUNDS.west || s.lon > MAP_BOUNDS.east || s.lat < MAP_BOUNDS.south || s.lat > MAP_BOUNDS.north);
+    expect(outside.length).toBeGreaterThan(5);
+    expect(outside.filter((s) => !inOuterDisc(s.lat, s.lon))).toEqual([]);
+  });
+
+  it('takes both boxes from the contract, so the script cannot drift from the page', () => {
+    const script = readFileSync(join(__dirname, '../../scripts/capture-inventory.mjs'), 'utf8');
+    expect(script).toMatch(/import \{[^}]*MAP_BOUNDS[^}]*OUTER_BOUNDS[^}]*\} from '\.\.\/src\/contract\.ts'/);
+    expect(script).not.toMatch(/-92\.45|-93\.05/);
   });
 
   it('is sorted by id, then network, and has no repeats', () => {

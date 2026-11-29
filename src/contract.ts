@@ -17,6 +17,24 @@ export const MAP_BOUNDS = {
   north: 46.95,
 } as const;
 
+/**
+ * The outer box: the square around the outer disc (about 69 km radius, `public/terrain/duluth-outer.json`). Readings and the
+ * outer model grid come from here; the inner MAP_BOUNDS keep every meaning they had (LOW and HIGH, NWS, USGS, CO-OPS).
+ */
+export const OUTER_BOUNDS = {
+  west: -93.05,
+  east: -91.25,
+  south: 46.15,
+  north: 47.39,
+} as const;
+
+/**
+ * Outside the inner map a station is kept only within this ground distance of the map centre: the outer disc is 68.7 km in
+ * radius and fully opaque to 0.9 of it (61.8 km), so a station farther out (a corner of OUTER_BOUNDS) would stand on fading
+ * or missing ground.
+ */
+export const OUTER_DISC = { lat: 46.775, lon: -92.15, radiusKm: 60 } as const;
+
 export type Bounds = { west: number; east: number; south: number; north: number };
 
 /** A live feed this site reads. */
@@ -228,6 +246,24 @@ export interface WindGrid {
   speedMs: number[];
   fromDeg: (number | null)[];
   gustMs: (number | null)[];
+}
+
+/**
+ * The forecast model's air temperature on a coarse grid over OUTER_BOUNDS, with the height the model used at each point:
+ * the background of the continuous temperature field. Not a measurement. Same order as `ModelField.tempC`.
+ */
+export interface OuterModelField {
+  provider: string;
+  homepage: string;
+  fetchedAt: string;
+  validAt: string;
+  cols: number;
+  rows: number;
+  lats: number[];
+  lons: number[];
+  tempC: number[];
+  /** The model's height for each point, metres; null where the response gave none. */
+  elevM: (number | null)[];
 }
 
 /** A model estimate for one clicked point. Not a measurement. */

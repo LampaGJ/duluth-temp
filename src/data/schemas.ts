@@ -331,6 +331,18 @@ export const MODEL_GRID_POINTS = 13 * 11;
  */
 export const OpenMeteoGridSchema = z.array(OpenMeteoPointSchema).length(MODEL_GRID_POINTS);
 
+/** Number of points in the outer model grid: 17 columns by 17 rows (about 8.5 km apart each way). */
+export const OUTER_GRID_POINTS = 17 * 17;
+
+/**
+ * The Open-Meteo multi-point response for the outer grid: an array in request order.
+ *
+ * @displayName Open-Meteo outer grid response
+ * @strategicPurpose The continuous temperature field over the outer disc is built from request order, so a response of the wrong length would shift every cell; it is rejected instead.
+ * @tacticalObjective Checks for exactly 289 OpenMeteoPointSchema entries (temperature and model height are read; wind is not asked for).
+ */
+export const OpenMeteoOuterGridSchema = z.array(OpenMeteoPointSchema).length(OUTER_GRID_POINTS);
+
 // ---------------------------------------------------------------------------
 // Station inventory (a committed capture, read as a foreign file)
 // ---------------------------------------------------------------------------
@@ -345,6 +357,11 @@ export const OpenMeteoGridSchema = z.array(OpenMeteoPointSchema).length(MODEL_GR
 export const InventorySchema = z.object({
   capturedOn: z.iso.date(),
   bounds: z.object({ west: z.number(), east: z.number(), south: z.number(), north: z.number() }),
+  /**
+   * The box the IEM list was captured for (OUTER_BOUNDS); the NWS list keeps to `bounds`, because each NWS station costs a
+   * request. Absent in a capture made before the outer box existed: its IEM list is inside `bounds`.
+   */
+  iemBounds: z.object({ west: z.number(), east: z.number(), south: z.number(), north: z.number() }).optional(),
   nws: z.array(
     z.object({
       id: z.string().min(1),

@@ -1,8 +1,8 @@
 // Ambient Weather Network: one request for every public device inside the map box.
-import { MAP_BOUNDS, type SourceReport, type Wind, type WindCounts } from '../../contract';
+import { MAP_BOUNDS, OUTER_BOUNDS, type Bounds, type SourceReport, type Wind, type WindCounts } from '../../contract';
 import { describeError, fetchJson } from '../http';
 import { AmbientDeviceSchema, AmbientResponseSchema, AmbientWindSchema } from '../schemas';
-import { cleanElevation, fToC, inBounds, toIsoUtc } from '../util';
+import { cleanElevation, fToC, inBounds, inOuterDisc, toIsoUtc } from '../util';
 import { checkWind, emptyWindCounts, mphToMs } from '../wind';
 import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
 
@@ -12,13 +12,16 @@ import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, make
  */
 const SOURCE_URL = 'https://ambientweather.net/';
 
-/** The one request: all public devices inside the map bounds. `$`, `[` and `]` are percent-encoded by URLSearchParams. */
-export function ambientUrl(): string {
+/**
+ * The one request: all public devices inside a box (the map bounds by default; OUTER_BOUNDS for the slower outer request).
+ * `$`, `[` and `]` are percent-encoded by URLSearchParams.
+ */
+export function ambientUrl(box: Bounds = MAP_BOUNDS): string {
   const q = new URLSearchParams();
-  q.set('$publicBox[0][0]', String(MAP_BOUNDS.west));
-  q.set('$publicBox[0][1]', String(MAP_BOUNDS.south));
-  q.set('$publicBox[1][0]', String(MAP_BOUNDS.east));
-  q.set('$publicBox[1][1]', String(MAP_BOUNDS.north));
+  q.set('$publicBox[0][0]', String(box.west));
+  q.set('$publicBox[0][1]', String(box.south));
+  q.set('$publicBox[1][0]', String(box.east));
+  q.set('$publicBox[1][1]', String(box.north));
   q.set('$limit', '500');
   return `https://lightning.ambientweather.net/devices?${q.toString()}`;
 }
@@ -30,7 +33,7 @@ export function ambientUrl(): string {
  * and street address never reach a reading. Wind (`windspeedmph`, `winddir`, `windgustmph`) is read apart from the
  * temperature, so a bad wind cannot drop it.
  */
-export function parseAmbient(json: unknown, now: Date): SourceReport {
+export function parseAmbient(json: unknown, now: Date, keep: (lat: number, lon: number) => boolean = inBounds): SourceReport {
   const envelope = AmbientResponseSchema.safeParse(json);
   if (!envelope.success) return errorReport('ambient', now, describeError(envelope.error));
 
@@ -47,7 +50,7 @@ export function parseAmbient(json: unknown, now: Date): SourceReport {
     }
     const device = parsed.data;
     const { lat, lon } = device.info.coords.coords;
-    if (!inBounds(lat, lon)) continue;
+    if (!keep(lat, lon)) continue;
     counts.stationsInArea += 1;
 
     const { tempf, dateutc } = device.lastData;
@@ -112,6 +115,26 @@ function ambientWind(raw: unknown, dateutc: number | undefined, now: Date, windC
 export async function fetchAmbient(now: Date): Promise<SourceReport> {
   try {
     return parseAmbient(await fetchJson(ambientUrl()), now);
+  } catch (e) {
+    return failureReport('ambient', now, e);
+  }
+}
+
+/** Outside the inner map and inside the outer disc (OUTER_DISC): the devices only the outer request contributes. */
+const outerOnly = (lat: number, lon: number) => inOuterDisc(lat, lon) && !inBounds(lat, lon);
+
+/** The outer response as a report of the devices outside the inner map (the inner request keeps those inside). */
+export function parseAmbientOuter(json: unknown, now: Date): SourceReport {
+  return parseAmbient(json, now, outerOnly);
+}
+
+/**
+ * Read the public devices of the outer box in one request (about 1 MB, so the caller asks for it on a slower timer than the
+ * inner box; see AMBIENT_OUTER_EVERY_MS in src/data/snapshot.ts). Never rejects.
+ */
+export async function fetchAmbientOuter(now: Date): Promise<SourceReport> {
+  try {
+    return parseAmbientOuter(await fetchJson(ambientUrl(OUTER_BOUNDS)), now);
   } catch (e) {
     return failureReport('ambient', now, e);
   }

@@ -14,7 +14,7 @@ import {
   type Wind,
 } from '../contract';
 import { classifyPositions } from './position';
-import { distanceKm } from './util';
+import { distanceKm, inBounds } from './util';
 
 /** Which source's position, name, elevation and operator win when several describe one station. */
 const SOURCE_PRIORITY: readonly SourceId[] = ['nws', 'iem', 'coops', 'usgs', 'ambient'];
@@ -135,7 +135,8 @@ function findSuspects(drafts: readonly Draft[]): Set<string> {
 
 /** Count and extremes over stations with a fresh, non-suspect air headline. */
 export function summarise(stations: readonly Station[]): SnapshotSummary {
-  const used = stations.filter((s) => s.headline.kind === 'air' && !s.stale && !s.suspect);
+  // The LOW and HIGH card is about the inner map: a station on the outer disc never names the coldest or warmest place.
+  const used = stations.filter((s) => s.headline.kind === 'air' && !s.stale && !s.suspect && inBounds(s.lat, s.lon));
   let min: Station | null = null;
   let max: Station | null = null;
   for (const s of used) {

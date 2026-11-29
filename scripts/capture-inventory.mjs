@@ -1,9 +1,12 @@
 // @manipulation capture-inventory
 //   in:     NwsStationsPageSchema / NwsStationFeatureSchema, IemCurrentsSchema / IemRowSchema (src/data/schemas.ts)
 //   out:    InventorySchema (src/data/schemas.ts), checked before the file is written
-//   effect: reduces (keeps only stations inside the map bounds; drops nonsense elevations to null)
+//   effect: reduces (keeps NWS stations inside the map bounds, IEM stations inside the outer box; drops nonsense elevations to null)
 //
-// Captures the station inventory inside the map area and writes src/data/inventory.json.
+// Captures the station inventory and writes src/data/inventory.json. NWS keeps to the inner map (MAP_BOUNDS), because
+// the page asks NWS once per station. IEM covers the outer box (OUTER_BOUNDS), because the page asks IEM for every
+// station in one request; outside the inner map an IEM row is kept only within OUTER_DISC of the centre and when it
+// carries an air temperature (`tmpf`) at capture time, so river gauges and dead stations stay out.
 //
 //   node scripts/capture-inventory.mjs --date 2026-11-28
 //
@@ -20,9 +23,11 @@ import {
   NwsStationFeatureSchema,
   NwsStationsPageSchema,
 } from '../src/data/schemas.ts';
+import { MAP_BOUNDS, OUTER_BOUNDS, OUTER_DISC } from '../src/contract.ts';
 
-// Keep in step with MAP_BOUNDS in src/contract.ts (test/data/inventory.test.ts checks they match).
-const BOUNDS = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
+// One source of truth: the page's own boxes (test/data/inventory.test.ts checks the import and the written bounds).
+const BOUNDS = { ...MAP_BOUNDS };
+const IEM_BOUNDS = { ...OUTER_BOUNDS };
 const USER_AGENT = 'duluth-temp-map/0.1 (static demo)';
 const IEM_NETWORKS = [
   'MN_ASOS', 'MN_RWIS', 'MN_DCP', 'MN_COOP',
@@ -38,8 +43,16 @@ if (!capturedOn || !/^\d{4}-\d{2}-\d{2}$/.test(capturedOn)) {
   process.exit(2);
 }
 
-const inside = (lat, lon) =>
-  lon >= BOUNDS.west && lon <= BOUNDS.east && lat >= BOUNDS.south && lat <= BOUNDS.north;
+const inBox = (b, lat, lon) => lon >= b.west && lon <= b.east && lat >= b.south && lat <= b.north;
+const inside = (lat, lon) => inBox(BOUNDS, lat, lon);
+/** Great-circle km (haversine), the same sum as `distanceKm` in src/data/util.ts. */
+function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.sqrt(h));
+}
+/** Inside the outer box and within OUTER_DISC of the centre (a box corner lies beyond the drawn disc). */
+const inOuter = (lat, lon) => inBox(IEM_BOUNDS, lat, lon) && distanceKm(OUTER_DISC, { lat, lon }) <= OUTER_DISC.radiusKm;
 /** One metre figure or null: a buoy reports 1.037e+38, so anything outside -100..9000 is nonsense. */
 const cleanElevation = (v) => (typeof v === 'number' && v >= -100 && v <= 9000 ? v : null);
 /** Code-unit order, never locale order, so the file is the same on every machine. */
@@ -88,7 +101,7 @@ async function captureNws() {
   return [...kept.values()].sort(byIdThenNetwork);
 }
 
-const IemInventoryRow = IemRowSchema.pick({ station: true, name: true, network: true, lat: true, lon: true });
+const IemInventoryRow = IemRowSchema.pick({ station: true, name: true, network: true, lat: true, lon: true, tmpf: true });
 
 async function captureIem() {
   const kept = new Map();
@@ -97,7 +110,7 @@ async function captureIem() {
     let inArea = 0;
     for (const raw of env.data) {
       const r = IemInventoryRow.parse(raw);
-      if (!inside(r.lat, r.lon)) continue;
+      if (!inside(r.lat, r.lon) && (!inOuter(r.lat, r.lon) || r.tmpf === null)) continue;
       inArea += 1;
       kept.set(`${r.station}|${r.network}`, { id: r.station, network: r.network, name: r.name, lat: r.lat, lon: r.lon });
     }
@@ -110,6 +123,6 @@ const [nws, iem] = await Promise.all([captureNws(), captureIem()]);
 if (nws.length === 0 || iem.length === 0) {
   throw new Error(`refusing to write an empty inventory (nws ${nws.length}, iem ${iem.length})`);
 }
-const inventory = InventorySchema.parse({ capturedOn, bounds: BOUNDS, nws, iem });
+const inventory = InventorySchema.parse({ capturedOn, bounds: BOUNDS, iemBounds: IEM_BOUNDS, nws, iem });
 writeFileSync(OUT, `${JSON.stringify(inventory, null, 2)}\n`);
 console.log(`wrote ${OUT}: ${nws.length} NWS and ${iem.length} IEM stations`);

@@ -1,5 +1,5 @@
 // Small pure helpers shared by the source normalisers and the merge. No clock, no network.
-import { MAP_BOUNDS } from '../contract';
+import { MAP_BOUNDS, OUTER_BOUNDS, OUTER_DISC } from '../contract';
 
 /** Round to hundredths of a degree; never returns negative zero. */
 export function round2(n: number): number {
@@ -29,6 +29,18 @@ export function inBounds(lat: number, lon: number): boolean {
   return (
     lon >= MAP_BOUNDS.west && lon <= MAP_BOUNDS.east && lat >= MAP_BOUNDS.south && lat <= MAP_BOUNDS.north
   );
+}
+
+/** True when the point is inside the outer box (OUTER_BOUNDS), edges included. */
+export function inOuterBounds(lat: number, lon: number): boolean {
+  return (
+    lon >= OUTER_BOUNDS.west && lon <= OUTER_BOUNDS.east && lat >= OUTER_BOUNDS.south && lat <= OUTER_BOUNDS.north
+  );
+}
+
+/** True when the point is inside the outer box and within OUTER_DISC.radiusKm of the map centre. */
+export function inOuterDisc(lat: number, lon: number): boolean {
+  return inOuterBounds(lat, lon) && distanceKm(OUTER_DISC, { lat, lon }) <= OUTER_DISC.radiusKm;
 }
 
 /** Great-circle distance in kilometres (haversine). */

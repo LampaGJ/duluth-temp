@@ -1,4 +1,4 @@
-import type { ModelField, Snapshot, Station } from '../contract';
+import type { ModelField, OuterModelField, Snapshot, Station } from '../contract';
 import { hoodAverages, windByNeighborhood, type HoodLookup, type HoodWind } from '../scene/hoods';
 import type { NeighborhoodMean } from '../scene/neighborhoodData';
 import { createColorScale, type ColorScale } from '../scene/colorScale';
@@ -48,6 +48,12 @@ export interface AppState {
   field: ModelField | null;
   fieldStatus: FieldStatus;
   fieldError: string | null;
+  /** The outer model grid behind the continuous temperature field (fetched hourly while the Areas layer is on). */
+  outerField: OuterModelField | null;
+  outerFieldStatus: FieldStatus;
+  outerFieldError: string | null;
+  /** How many stations corrected the field as drawn; null while no field shows. */
+  outerFieldStations: number | null;
   selection: Selection;
   view: ViewStatus;
   viewError: string | null;
@@ -103,6 +109,10 @@ export function createAppStore(): AppStore {
     field: null,
     fieldStatus: 'idle',
     fieldError: null,
+    outerField: null,
+    outerFieldStatus: 'idle',
+    outerFieldError: null,
+    outerFieldStations: null,
     selection: null,
     view: 'starting',
     viewError: null,

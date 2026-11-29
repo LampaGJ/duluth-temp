@@ -22,13 +22,15 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import type { ModelField, Station } from '../contract';
+import type { ModelField, OuterModelField, Station } from '../contract';
 import { createTerrainFrame, globalPxToLonLat, type TerrainFrame } from '../geo';
+import { fieldTexels } from './outerField';
+import { setFieldTexture } from './fieldTexture';
 import type { Unit } from '../ui/format';
 import type { ColorScale } from './colorScale';
 import { declutter } from './declutter';
 import { averagesAreDrawing } from './pinVisibility';
-import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from './outer';
+import { buildOuterGeometry, pixelSizeKm, RIM_START_FRACTION, rimAlpha, type OuterTerrainData } from './outer';
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
 import { PlaceLayer, placesCoveredByAreas } from './places';
@@ -197,6 +199,9 @@ export class MapScene {
 
   private exaggeration = DEFAULT_EXAGGERATION;
   private field: ModelField | null = null;
+  /** The continuous temperature field's last inputs (kept so it is built when the outer disc arrives) and its station count. */
+  private outerFieldInput: { model: OuterModelField; stations: readonly Station[]; scale: ColorScale } | null = null;
+  private outerFieldStations: number | null = null;
   private fieldTemps: Float32Array | null = null;
   private fieldTempsFor: ModelField | null = null;
   private scale: ColorScale | null = null;
@@ -398,6 +403,39 @@ export class MapScene {
   }
 
   /**
+   * The continuous temperature field under the area fills (tempField.ts): the outer model grid corrected toward these stations,
+   * coloured by `scale`, on the inner ground and the outer disc. Null takes it off (the ground looks as it did without it). Built
+   * now when the outer disc exists, else when it arrives. Returns how many stations corrected the field, or null when none shows.
+   */
+  setOuterField(model: OuterModelField | null, stations: readonly Station[], scale: ColorScale): number | null {
+    this.outerFieldInput = model ? { model, stations, scale } : null;
+    this.buildOuterField();
+    return this.outerFieldStations;
+  }
+
+  private buildOuterField(): void {
+    const input = this.outerFieldInput;
+    const o = this.outer;
+    if (!input || !o) {
+      setFieldTexture(this.hoodUniforms, null, 0);
+      this.outerFieldStations = null;
+      this.requestRender();
+      return;
+    }
+    const texels = fieldTexels({
+      model: input.model,
+      stations: input.stations,
+      radiusKm: o.data.radiusKm,
+      worldToLonLat: (x, z) => this.terrain.frame.worldToLonLat(x, z),
+      groundM: (lon, lat) => this.elevationAt(lon, lat),
+      colour: (c) => input.scale.rgbAtC(c),
+    });
+    setFieldTexture(this.hoodUniforms, texels, o.data.radiusKm);
+    this.outerFieldStations = texels.stationCount;
+    this.requestRender();
+  }
+
+  /**
    * Add the wider, coarser disc around the map. Called once, after the inner terrain is on screen.
    * The mesh joins the terrain group, so it shares the vertical exaggeration.
    */
@@ -440,6 +478,14 @@ export class MapScene {
     this.outerStats = { step: built.step, vertexCount: built.vertexCount, triangleCount: built.triangleCount };
     this.attachOuterTrees();
     this.attachOuterForest();
+    this.applyAllGroundStages(); // the outer disc takes the neighborhood stage too (the field and its water test)
+    // A station beyond the inner terrain stands on the outer disc, inside the part of it that shows (the rim fades out at R).
+    const discR = data.radiusKm * RIM_START_FRACTION;
+    this.pins.setOuterGround((lon, lat) => {
+      const w = this.terrain.frame.lonLatToWorld(lon, lat);
+      return Math.hypot(w.x, w.z) <= discR ? (this.outer?.frame.elevationAt(lon, lat) ?? null) : null;
+    });
+    this.buildOuterField();
     this.requestRender();
   }
 
@@ -514,7 +560,7 @@ export class MapScene {
       this.handlers.onForestShaderError?.(why);
       return;
     }
-    applyGroundStages(this.outer.material, { forest: this.forestUniforms(f.outer), hood: null, weather: this.wxGroundStage() }, 'outer');
+    applyGroundStages(this.outer.material, { forest: this.forestUniforms(f.outer), hood: this.hoodGroundStage(), weather: this.wxGroundStage() }, 'outer');
     f.outerApplied = true;
   }
 
@@ -524,7 +570,7 @@ export class MapScene {
     console.warn(`The forest texture was turned off (${reason}).`);
     this.forest = null;
     this.applyInnerStages();
-    if (this.outer) applyGroundStages(this.outer.material, { forest: null, hood: null, weather: this.wxGroundStage() }, 'outer');
+    if (this.outer) applyGroundStages(this.outer.material, { forest: null, hood: this.hoodGroundStage(), weather: this.wxGroundStage() }, 'outer');
     this.trees?.setFade(false);
     this.requestRender();
   }
@@ -547,6 +593,11 @@ export class MapScene {
     return this.wxGroundOk ? this.wx : null;
   }
 
+  /** The neighborhood stage for any ground (inner or outer), or null before the areas load or once that stage failed. */
+  private hoodGroundStage(): HoodUniforms | null {
+    return this.hoods && this.hoodStageOk ? this.hoodUniforms : null;
+  }
+
   /** Re-apply every ground material's stages (after the weather stage was dropped). */
   private applyAllGroundStages(): void {
     this.applyInnerStages();
@@ -554,7 +605,7 @@ export class MapScene {
     if (!o) return;
     const f = this.forest;
     const forest = f && f.outer && f.outerApplied ? this.forestUniforms(f.outer) : null;
-    applyGroundStages(o.material, { forest, hood: null, weather: this.wxGroundStage() }, 'outer');
+    applyGroundStages(o.material, { forest, hood: this.hoodGroundStage(), weather: this.wxGroundStage() }, 'outer');
   }
 
   /**
@@ -584,7 +635,7 @@ export class MapScene {
     this.hoodUniforms.uHoodOrigin.value.set(a.origin[0], a.origin[1]);
     this.hoodUniforms.uHoodSpan.value.set(a.span[0], a.span[1]);
     this.hoodUniforms.uHoodOn.value = this.hoodsVisible ? 1 : 0;
-    this.applyInnerStages();
+    this.applyAllGroundStages(); // the outer disc takes the stage too, for the continuous field
     this.requestRender();
     return { overlay: [overlay.canvas.width, overlay.canvas.height], labelAtlas: labels.atlas, labelTriangles: labels.triangles };
   }
@@ -983,7 +1034,7 @@ export class MapScene {
     if (source.includes(HOOD_SHADER_MARKER) && this.hoodStageOk && (/hood/i.test(log) || !source.includes(FOREST_SHADER_MARKER))) {
       console.warn(`The neighborhood shading was turned off (the ground shader did not compile on this device: ${first}).`);
       this.hoodStageOk = false;
-      this.applyInnerStages();
+      this.applyAllGroundStages(); // the inner ground and the outer disc both drop it (and with it the field)
       this.requestRender();
       return;
     }

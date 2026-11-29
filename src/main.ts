@@ -14,7 +14,10 @@ import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { bindLocateUi } from './ui/locateUi';
 import { createLocator, type GeoApi } from './ui/locate';
-import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
+import { isDue, MODEL_EVERY_MS, OUTER_FIELD_EVERY_MS, OUTER_FIELD_RETRY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
+import { loadOuterField } from './data/outerModel';
+import { fetchAmbientOuter } from './data/sources/ambient';
+import { AMBIENT_OUTER_EVERY_MS } from './data/snapshot';
 import { bindSources } from './ui/sources';
 import { bindTreeStatus } from './ui/treeStatus';
 import { createAppStore, hoodAveragesFor, hoodWindFor, scaleFor, type AppState } from './ui/state';
@@ -28,7 +31,7 @@ import { loadAirports } from './scene/airportData';
 import { bindTitle } from './ui/title';
 import { bindVeil } from './ui/veil';
 import { meanWeatherWind } from './ui/chrome';
-import type { Station } from './contract';
+import type { SourceReport, Station } from './contract';
 
 const TICK_MS = 30_000;
 
@@ -71,6 +74,10 @@ async function main(): Promise<void> {
   let lastFieldAttempt: number | null = null;
   let snapshotInFlight = false;
   let fieldInFlight = false;
+  let outerAmbient: SourceReport | null = null;
+  let lastOuterAmbientAttempt: number | null = null;
+  let lastOuterFieldAttempt: number | null = null;
+  let outerFieldInFlight = false;
 
   // ---- data refresh ---------------------------------------------------------
 
@@ -80,7 +87,16 @@ async function main(): Promise<void> {
     lastSnapshotAttempt = Date.now();
     store.set({ loading: true });
     try {
-      const snapshot = await loadSnapshot();
+      // The outer Ambient box (about 1 MB) rides along every AMBIENT_OUTER_EVERY_MS; in between, the last good report is reused.
+      let outer: Promise<SourceReport | null> | SourceReport | null = outerAmbient;
+      if (isDue(Date.now(), lastOuterAmbientAttempt, AMBIENT_OUTER_EVERY_MS, false)) {
+        lastOuterAmbientAttempt = Date.now();
+        outer = fetchAmbientOuter(new Date()).then((r) => {
+          if (r.status === 'ok') outerAmbient = r;
+          return outerAmbient;
+        });
+      }
+      const snapshot = await loadSnapshot(undefined, outer);
       store.set({ snapshot, loading: false, refreshError: null, now: new Date() });
     } catch (err) {
       // loadSnapshot should not reject, but if it does the old snapshot stays on screen.
@@ -111,12 +127,31 @@ async function main(): Promise<void> {
     }
   }
 
+  /** The outer model grid behind the continuous field: hourly while the Areas layer is on. A failure keeps an older grid. */
+  async function refreshOuterField(): Promise<void> {
+    if (outerFieldInFlight) return;
+    outerFieldInFlight = true;
+    lastOuterFieldAttempt = Date.now();
+    if (!store.get().outerField) store.set({ outerFieldStatus: 'loading', outerFieldError: null });
+    try {
+      const outerField = await loadOuterField();
+      store.set({ outerField, outerFieldStatus: 'ready', outerFieldError: null });
+    } catch (err) {
+      if (!store.get().outerField) store.set({ outerFieldStatus: 'error', outerFieldError: errorText(err) });
+      // Try again after OUTER_FIELD_RETRY_MS instead of a full hour.
+      lastOuterFieldAttempt = Date.now() - OUTER_FIELD_EVERY_MS + OUTER_FIELD_RETRY_MS;
+    } finally {
+      outerFieldInFlight = false;
+    }
+  }
+
   function tick(): void {
     const s = store.get();
     store.set({ now: new Date() });
     const now = Date.now();
     if (isDue(now, lastSnapshotAttempt, SNAPSHOT_EVERY_MS, document.hidden)) void refreshSnapshot();
     if (s.layers.model && isDue(now, lastFieldAttempt, MODEL_EVERY_MS, document.hidden)) void refreshField();
+    if (s.layers.hoods && isDue(now, lastOuterFieldAttempt, OUTER_FIELD_EVERY_MS, document.hidden)) void refreshOuterField();
   }
 
   // ---- panels that do not need the terrain --------------------------------------
@@ -134,6 +169,7 @@ async function main(): Promise<void> {
   bindTable(store, (key) => store.set({ selection: { kind: 'station', key } }));
   bindHoodsTable(store);
   void refreshSnapshot();
+  if (store.get().layers.hoods) void refreshOuterField();
 
   // ---- terrain -----------------------------------------------------------------
 
@@ -239,6 +275,12 @@ async function main(): Promise<void> {
   const syncModel = (s: AppState) => {
     scene?.setModel(s.layers.model && s.field ? s.field : null, scaleFor(s));
   };
+  /** The continuous field under the area fills: the outer grid corrected toward every station (also those on the outer disc). */
+  const syncOuterField = (s: AppState) => {
+    if (!scene) return;
+    const count = scene.setOuterField(s.layers.hoods ? s.outerField : null, s.snapshot?.stations ?? [], scaleFor(s));
+    if (count !== store.get().outerFieldStations) store.set({ outerFieldStations: count });
+  };
 
   /** The falling snow and rain drift with the mean station wind; without any station wind the scene keeps its default. */
   const syncWeatherWind = (s: AppState) => {
@@ -275,6 +317,9 @@ async function main(): Promise<void> {
       if (n.snapshot !== p.snapshot) syncWeatherWind(n);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
+      const outerInputs = n.layers.hoods !== p.layers.hoods || n.outerField !== p.outerField || n.snapshot !== p.snapshot || n.unit !== p.unit;
+      if (outerInputs && (n.layers.hoods || p.layers.hoods)) syncOuterField(n);
+      if (n.layers.hoods && !p.layers.hoods && isDue(Date.now(), lastOuterFieldAttempt, OUTER_FIELD_EVERY_MS, document.hidden)) void refreshOuterField();
     });
   }
 
@@ -326,6 +371,8 @@ async function main(): Promise<void> {
       try {
         const outer = await outerTerrain;
         scene?.setOuterTerrain(outer);
+        syncPins(store.get()); // stations beyond the inner map now have ground to stand on
+        syncOuterField(store.get());
         veil.settle('outer');
         try {
           const photo = await loadPhoto('duluth-outer-photo', outer.meta);

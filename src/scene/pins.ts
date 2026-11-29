@@ -109,14 +109,24 @@ export class PinLayer {
     this.group.add(this.ring);
   }
 
-  /** Rebuild the values for these stations. Returns the stations that fall outside the baked terrain. */
+  /**
+   * The outer disc's ground height (metres) at a point, or null where the disc does not show it. A station outside the inner
+   * terrain stands on it; without it (no outer disc yet) such a station is unplaced. Takes effect at the next `setData`.
+   */
+  private outerGround: ((lon: number, lat: number) => number | null) | null = null;
+
+  setOuterGround(fn: ((lon: number, lat: number) => number | null) | null): void {
+    this.outerGround = fn;
+  }
+
+  /** Rebuild the values for these stations. Returns the stations that fall outside the baked terrain and the outer disc. */
   setData(stations: readonly Station[], scale: ColorScale, unit: Unit, now: Date): Station[] {
     for (const e of this.entries) this.group.remove(e.label);
     this.entries = [];
     this.byKey.clear();
     const unplaced: Station[] = [];
     for (const station of stations) {
-      const elev = this.frame.elevationAt(station.lon, station.lat);
+      const elev = this.frame.elevationAt(station.lon, station.lat) ?? this.outerGround?.(station.lon, station.lat) ?? null;
       if (elev === null) {
         unplaced.push(station);
         continue;
