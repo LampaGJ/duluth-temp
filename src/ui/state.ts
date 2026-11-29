@@ -64,6 +64,8 @@ export interface AppState {
   linesStatus: 'loading' | 'ready' | 'failed';
   /** The buildings: loading, drawn, or failed (the file or their shader). */
   buildingsStatus: 'loading' | 'ready' | 'failed';
+  /** The airports (runways with the roads, modelled buildings with the buildings): loading, drawn, or failed (the file or their shader). */
+  airportStatus: 'loading' | 'ready' | 'failed';
   /** "My location": what the device's position is doing. In memory only; never stored or sent. */
   location: LocationState;
   /** The simulated weather set by hand in the sheet (snow, rain, fog, each 0..3). All off at start; not remembered. */
@@ -112,6 +114,7 @@ export function createAppStore(): AppStore {
     hoodsStatus: 'loading',
     linesStatus: 'loading',
     buildingsStatus: 'loading',
+    airportStatus: 'loading',
     location: { status: 'idle' },
     weather: { ...WEATHER_OFF },
   });

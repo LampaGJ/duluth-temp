@@ -97,6 +97,24 @@ export class SolidSink {
   }
 }
 
+/**
+ * One triangle a-b-c added to `sink`, its normal turned away from `inside` and shaded under `sun` (unit or not; pass the sink's own sun
+ * so it matches its quads). `base` gives each corner's base as in `SolidSink.quad`; a corner without one is its own base.
+ */
+export function addTriangle(sink: SolidSink, sun: Vec3, a: Vec3, b: Vec3, c: Vec3, rgb: Vec3, inside: Vec3, base?: readonly [number, number, number]): void {
+  let n = norm(cross(sub(b, a), sub(c, a)));
+  const centre: Vec3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+  if (dot(n, sub(centre, inside)) < 0) n = [-n[0], -n[1], -n[2]];
+  const s = faceShade(n, norm(sun));
+  const pts = [a, b, c];
+  for (let k = 0; k < 3; k++) {
+    const p = pts[k] as Vec3;
+    sink.positions.push(p[0], p[1], p[2]);
+    sink.colors.push(rgb[0] * s, rgb[1] * s, rgb[2] * s);
+    sink.bases.push(base ? (base[k] as number) : p[1]);
+  }
+}
+
 /** The eight corners of a box beam from a to b (y up), as `SolidSink.beam` builds it. */
 export function beamCorners(a: Vec3, b: Vec3, w: number, h: number): Vec3[] {
   const dir = norm(sub(b, a));

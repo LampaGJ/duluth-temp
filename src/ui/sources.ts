@@ -25,11 +25,11 @@ export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Plan
 export const AREAS_CREDIT =
   'Airport outline: OpenStreetMap contributors (ODbL). Town and township boundaries: US Census Bureau TIGERweb (public domain). Area outlines for Miller Hill and Canal Park drawn for this map.';
 
-/** The credit for the highways, railroads and bridges; shown in the Sources list. */
-export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).';
+/** The credit for the highways, railroads, bridges and airport runways; shown in the Sources list. */
+export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL).';
 
 /** The credit for the buildings; shown in the Sources list. */
-export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed.';
+export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed. Duluth International Airport buildings modelled on OpenStreetMap footprints.';
 
 /** The credit for the page's typeface, bundled with the page. */
 export const FONT_CREDIT = 'Typeface: Inter by Rasmus Andersson (SIL Open Font License 1.1).';

@@ -298,8 +298,9 @@ describe('buildingPrefixCount', () => {
   const tails = tailSizesM(real, counts, heightFactor);
   const at = (km: number) => buildingPrefixCount(km, PHONE_PX_PER_RAD, counts, tails);
 
-  it('reads the real sidecar: 2,000, 10,000, 30,000 and all 90,154', () => {
-    expect(counts).toEqual([2000, 10000, 30000, 90154]);
+  // 90,142: the 90,154 boxes less the 12 under the modelled Duluth International buildings (scripts/build-buildings.mjs).
+  it('reads the real sidecar: 2,000, 10,000, 30,000 and all 90,142', () => {
+    expect(counts).toEqual([2000, 10000, 30000, 90142]);
     expect(tails.length).toBe(counts.length - 1);
   });
 

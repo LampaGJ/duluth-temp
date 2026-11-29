@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // @manipulation build-buildings
 //   in:     data/cache/buildings-overture.ndjson (the cached Overture Maps capture; not committed; its sha256 is checked against data/raw/buildings-inputs.json first),
-//           public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test)
+//           public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test),
+//           data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against data/raw/airports-inputs.json)
 //   out:    public/terrain/duluth-buildings.bin (8-byte building records, largest first) + public/terrain/duluth-buildings.json (layout, counts, percentiles, prefix table, source, code hashes)
 //   effect: reduces (about 98,000 footprints become one record each: the largest part of a MultiPolygon, a rectangle of the same area; footprints under the minimum area,
-//           centres outside the grid and centres on open water are dropped, and the counts of each are recorded)
+//           centres outside the grid and centres on open water are dropped, and so are the boxes whose centre lies under a modelled airport building
+//           (inside its footprint or within MODEL_MARGIN_M of it), so the model and a box never draw in one place; the counts of each are recorded)
 // @pocTriage: not a throwaway. This is the committed, deterministic buildings bake, wired as `npm run build:buildings` in package.json; nothing further to promote.
 //
 //   node scripts/build-buildings.mjs [--min-area 40]
@@ -56,7 +58,9 @@ import {
   packBuildings,
   percentile,
   prefixTable,
+  underModel,
 } from './lib/buildings.mjs';
+import { modelRings, parseAirportsPinned } from './lib/airports.mjs';
 import { makeIsWater } from './lib/lines.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { gridProjector, metresPerPixel } from './lib/vector.mjs';
@@ -64,6 +68,8 @@ import { gridProjector, metresPerPixel } from './lib/vector.mjs';
 const PREFIX_THRESHOLDS = [2000, 10_000, 30_000];
 const WATER_MARGIN_M = 1;
 const MIN_AREA_STEP_M2 = 5;
+/** A box centred this close outside a modelled airport building's outline is left out too (a footprint traced a little differently). */
+const MODEL_MARGIN_M = 4;
 
 const here = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -106,6 +112,12 @@ const isWater = makeIsWater(heights, grid.width, grid.height, gridJson.waterLeve
 const project = gridProjector(grid);
 const mPerPx = metresPerPixel(grid);
 
+// The modelled airport buildings' footprints, in grid pixels: no generic box is kept under one.
+const airportsManifest = JSON.parse(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'));
+const airportsBytes = readFileSync(here(airportsManifest.file));
+if (sha256(airportsBytes) !== airportsManifest.sha256) fail(`STOP: ${airportsManifest.file} does not match data/raw/airports-inputs.json. Re-run capture:airports, or restore the file.`);
+const modelPx = modelRings(parseAirportsPinned(airportsBytes.toString('utf8'))).map((m) => m.ring.map(([lon, lat]) => project(lon, lat)));
+
 // ---- footprints (computed once; the drop rules and the budget loop reuse them) --------------------------------------------------
 
 const lines = cacheBytes.toString('utf8').trimEnd().split('\n');
@@ -123,13 +135,17 @@ if (buildings.length !== manifest.rows) fail(`the cache holds ${buildings.length
 // ---- drop rules, ordering, budgets -----------------------------------------------------------------------------------------------
 
 function select(minAreaM2) {
-  const dropped = { tooSmall: 0, outsideGrid: 0, onWater: 0 };
+  const dropped = { tooSmall: 0, outsideGrid: 0, onWater: 0, underAirportModel: 0 };
   let keptOnPier = 0;
   const kept = [];
   for (const b of buildings) {
     const d = dropReason({ areaM2: b.areaM2, cx: b.cxPx, cy: b.cyPx }, { width: grid.width, height: grid.height, minAreaM2, isWater });
     if (d.reason !== null) {
       dropped[d.reason]++;
+      continue;
+    }
+    if (underModel(b.cxPx, b.cyPx, modelPx, MODEL_MARGIN_M / mPerPx)) {
+      dropped.underAirportModel++;
       continue;
     }
     if (d.pier) keptOnPier++;
@@ -173,7 +189,7 @@ const stats = (values) => {
 const prefix = prefixTable(kept, [...PREFIX_THRESHOLDS, kept.length]).map((r) => ({ count: r.count, minAreaM2: round(r.minAreaM2, 1), minHeightM: round(r.minHeightM, 1) }));
 
 const code = {};
-for (const p of ['scripts/build-buildings.mjs', 'scripts/lib/buildings.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-buildings.mjs', 'scripts/lib/buildings.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'scripts/lib/airports.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
 
 const header = {
   format: 'duluth-buildings',
@@ -187,6 +203,7 @@ const header = {
   stats: { heightM: stats(kept.map((b) => b.heightM)), areaM2: stats(kept.map((b) => b.areaM2)) },
   prefix,
   source: { release: manifest.release, capturedOn: manifest.capturedOn, rawSha256: manifest.sha256, rows: manifest.rows, credit: manifest.credit, licence: manifest.licence },
+  airportModels: { file: airportsManifest.file, rawSha256: airportsManifest.sha256, models: modelPx.length, marginM: MODEL_MARGIN_M },
   code,
   bin: { file: 'duluth-buildings.bin', bytes: bin.length, sha256: sha256(bin) },
 };

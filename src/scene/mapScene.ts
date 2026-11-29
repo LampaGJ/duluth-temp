@@ -60,6 +60,8 @@ import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer'
 import type { LinesJson } from './lineData';
 import type { BuildingData } from './buildingData';
 import { BUILDING_SHADER_MARKER, BuildingLayer } from './buildings';
+import { AIRPORT_SHADER_MARKER, AirportLayer, type AirportLayerStats } from './airport';
+import type { AirportsJson } from './airportData';
 import { windToVector } from '../data/wind';
 import { WEATHER_OFF, parseHex, particlesAllowed, skyColour, toHex, toLevel, weatherOn, weatherParams, type Weather } from './weather';
 import { WX_GROUND_MARKER, addWeatherFog, applyWeatherFog, makeWeatherUniforms, type WeatherUniforms } from './weatherGlsl';
@@ -107,6 +109,8 @@ export interface SceneHandlers {
   onLinesShaderError?(reason: string): void;
   /** The building shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
   onBuildingsShaderError?(reason: string): void;
+  /** The airport shader (ground or models) failed to compile or link; the airports are hidden. `reason` is the first line of the log. */
+  onAirportShaderError?(reason: string): void;
 }
 
 export class MapScene {
@@ -168,6 +172,10 @@ export class MapScene {
   private buildingsVisible = true;
   /** False once the building shader failed: the layer stays hidden. */
   private buildingsOk = true;
+  /** The airports, once loaded: the ground goes with the roads switch, the models with the buildings switch. In the terrain group. */
+  private airport: AirportLayer | null = null;
+  /** False once an airport shader failed: the airports stay hidden. */
+  private airportOk = true;
   /** The weather: one uniforms object shared by every material, the state set by hand, the drift and the falling particles. */
   private readonly wx: WeatherUniforms = makeWeatherUniforms();
   private weather: Weather = { ...WEATHER_OFF };
@@ -356,6 +364,7 @@ export class MapScene {
     this.trees?.setExaggeration(f);
     this.buildings?.setExaggeration(f);
     this.lines?.setExaggeration(f);
+    this.airport?.setExaggeration(f);
     this.hoods?.labels.setExaggeration(f);
     this.forestSwitches.uExag.value = f;
     this.setWeatherExaggeration(f);
@@ -634,9 +643,29 @@ export class MapScene {
   setLinesVisible(on: boolean): void {
     this.linesVisible = on;
     this.lines?.setVisible(on && this.linesOk);
+    this.airport?.setGroundVisible(on && this.airportOk);
     this.places.setBridgesVisible(on);
     this.labelPass();
     this.requestRender();
+  }
+
+  /**
+   * Add the airports: runways, taxiways and aprons (shown with the roads) and the modelled Duluth International buildings (shown with
+   * the buildings). Called once. Returns the layer's counts, or null when the scene is gone or already has them.
+   */
+  setAirports(data: AirportsJson): AirportLayerStats | null {
+    if (this.disposed || this.airport) return null;
+    const layer = new AirportLayer(this.terrain.frame, this.terrain.heights, this.step, data, lightDirection());
+    addWeatherFog(layer.materials.ground, this.wx);
+    if (layer.materials.models) applyWeatherFog(layer.materials.models, this.wx, 'airport-models');
+    layer.setViewHeight(this.height);
+    layer.setExaggeration(this.exaggeration);
+    layer.setGroundVisible(this.linesVisible && this.airportOk);
+    layer.setModelsVisible(this.buildingsVisible && this.airportOk);
+    this.terrainGroup.add(layer.ground, layer.models);
+    this.airport = layer;
+    this.requestRender();
+    return layer.stats;
   }
 
   /**
@@ -677,6 +706,7 @@ export class MapScene {
   setBuildingsVisible(on: boolean): void {
     this.buildingsVisible = on;
     this.buildings?.setVisible(on && this.buildingsOk);
+    this.airport?.setModelsVisible(on && this.airportOk);
     this.requestRender();
   }
 
@@ -863,6 +893,7 @@ export class MapScene {
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
     this.lines?.dispose();
+    this.airport?.dispose();
     this.buildings?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -907,6 +938,16 @@ export class MapScene {
       console.warn(`The snow cover, wet ground and ground fog were turned off (the ground shader did not compile on this device: ${first}).`);
       this.wxGroundOk = false;
       this.applyAllGroundStages();
+      this.requestRender();
+      return;
+    }
+    if (source.includes(AIRPORT_SHADER_MARKER)) {
+      // Not a blank map: hide the runways and the airport models, and say why.
+      console.warn(`The airports were turned off (their shader did not compile on this device: ${first}).`);
+      this.airportOk = false;
+      this.airport?.setGroundVisible(false);
+      this.airport?.setModelsVisible(false);
+      this.handlers.onAirportShaderError?.(first);
       this.requestRender();
       return;
     }
@@ -1126,6 +1167,7 @@ export class MapScene {
     this.pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.trees?.setPixelsPerRadian(this.pxPerRad);
     this.lines?.setViewHeight(h);
+    this.airport?.setViewHeight(h);
     this.buildings?.setPixelsPerRadian(this.pxPerRad);
     this.labelPass();
     this.requestRender();

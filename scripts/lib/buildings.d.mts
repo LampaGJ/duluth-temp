@@ -90,6 +90,7 @@ export function dropReason(
   b: { areaM2: number; cx: number; cy: number },
   ctx: { width: number; height: number; minAreaM2: number; isWater: (x: number, y: number) => boolean },
 ): { reason: DropRule | null; pier: boolean };
+export function underModel(cx: number, cy: number, rings: readonly (readonly (readonly number[])[])[], marginPx: number): boolean;
 export function percentile(sortedAscending: number[], p: number): number;
 export function prefixTable(
   ordered: { areaM2: number; heightM: number }[],

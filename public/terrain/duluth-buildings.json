@@ -37,16 +37,17 @@
   },
   "counts": {
     "input": 98145,
-    "total": 90154,
+    "total": 90142,
     "byHeightPath": {
       "height": 76180,
-      "floors": 152,
-      "default": 13822
+      "floors": 149,
+      "default": 13813
     },
     "dropped": {
       "tooSmall": 7950,
       "outsideGrid": 0,
-      "onWater": 41
+      "onWater": 41,
+      "underAirportModel": 12
     },
     "keptOnPier": 340
   },
@@ -59,8 +60,8 @@
     },
     "areaM2": {
       "p50": 110.2,
-      "p90": 267.9,
-      "p99": 1400.9,
+      "p90": 267.8,
+      "p99": 1384.8,
       "max": 71480.7
     }
   },
@@ -81,7 +82,7 @@
       "minHeightM": 2.5
     },
     {
-      "count": 90154,
+      "count": 90142,
       "minAreaM2": 40,
       "minHeightM": 2.5
     }
@@ -94,17 +95,24 @@
     "credit": "Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)",
     "licence": "ODbL 1.0 (Open Database License)"
   },
+  "airportModels": {
+    "file": "data/raw/airports-osm.json",
+    "rawSha256": "040f0c4035d403bf82b39098bc3318ebef797b7503bf870298d33b35fe0e71a3",
+    "models": 12,
+    "marginM": 4
+  },
   "code": {
-    "scripts/build-buildings.mjs": "27c8dd5b248042facf71b595d031f70564377ed8b36a870590eff59df864c108",
-    "scripts/lib/buildings.mjs": "5c8dc32ac5b39e2766f86a2934bdcb2a566873c1a0b9062f849d35f16812938c",
+    "scripts/build-buildings.mjs": "a0d411b18e6f3dcc5815c579717aade71e054a036066ec5e84edcd4a4f456121",
+    "scripts/lib/buildings.mjs": "feb882aec57925b728174b3255f1a0315714e62185106e613ffe65b3e4b2fa1e",
     "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
     "scripts/lib/lines.mjs": "9274d02775b7808ee6c85fb227596fb7243895197f718976d4a98a3a1f83ea30",
     "scripts/lib/terrarium.mjs": "72c9681a37e40a7c43e3d854c1a6c076ad3279ded13b38ee6511420b9523593b",
+    "scripts/lib/airports.mjs": "1570a4d1abef853235f9321836ed2431de0bc8cd42c8828a063c4fbd3dee7f89",
     "src/geo.ts": "003c5043f11570999a618fef830dcd5b2f3f836361ff023c183917caeb4c8b96"
   },
   "bin": {
     "file": "duluth-buildings.bin",
-    "bytes": 721232,
-    "sha256": "90c335556b91f03a6616e4fad6b94490919060c7a0419e19adc168b1e0dc1688"
+    "bytes": 721136,
+    "sha256": "a3358e5f027fe576cf2e5b67fc9cd014b7fb13ce22ea9b9269af63f02dab5cf2"
   }
 }

@@ -24,6 +24,7 @@ import { bindHoodsTable } from './ui/hoodsTable';
 import { loadNeighborhoods } from './scene/neighborhoodData';
 import { loadLines } from './scene/lineData';
 import { loadBuildings } from './scene/buildingData';
+import { loadAirports } from './scene/airportData';
 import { bindTitle } from './ui/title';
 import { bindVeil } from './ui/veil';
 import { meanWeatherWind } from './ui/chrome';
@@ -203,6 +204,8 @@ async function main(): Promise<void> {
         onForestShaderError: (reason) => store.set({ forest: { status: 'failed', reason } }),
         onLinesShaderError: (reason) => linesFailed(`their shader did not compile on this device: ${reason}`),
         onBuildingsShaderError: (reason) => buildingsFailed(`their shader did not compile on this device: ${reason}`),
+        // The roads and buildings switches stay as they are: only the airports are missing (the scene has warned once).
+        onAirportShaderError: () => store.set({ airportStatus: 'failed' }),
       });
       store.set({ view: 'ready' });
       // A handle for measuring and checking the scene from the browser console during development; absent from the build.
@@ -376,8 +379,21 @@ async function main(): Promise<void> {
         console.warn(`The buildings could not be added (${errorText(err)}); showing the map without them.`);
         buildingsFailed(errorText(err));
       });
+    // The airports: runways with the roads, the modelled buildings with the buildings. A failure is one warning; the rest of the map
+    // and both switches go on without them.
+    loadAirports(terrain.meta)
+      .then((file) => {
+        if (!scene) throw new Error('the 3D map is not there to draw them');
+        const made = scene.setAirports(file);
+        if (import.meta.env.DEV && made) console.info('airports', made);
+        if (store.get().airportStatus === 'loading') store.set({ airportStatus: 'ready' });
+      })
+      .catch((err: unknown) => {
+        console.warn(`The airports could not be added (${errorText(err)}); showing the map without them.`);
+        store.set({ airportStatus: 'failed' });
+      });
   } else {
-    store.set({ hoodsStatus: 'failed', linesStatus: 'failed', buildingsStatus: 'failed' });
+    store.set({ hoodsStatus: 'failed', linesStatus: 'failed', buildingsStatus: 'failed', airportStatus: 'failed' });
   }
 
   // The model layer is fetched the first time it is switched on.

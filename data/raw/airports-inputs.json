@@ -1,0 +1,51 @@
+{
+  "format": "duluth-airports-inputs",
+  "version": 1,
+  "capturedOn": "2026-11-29",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "buildingsBox": {
+    "west": -92.225,
+    "east": -92.165,
+    "south": 46.828,
+    "north": 46.858
+  },
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "server": "https://overpass-api.de/api/interpreter",
+  "query": "[out:json][timeout:120];\n(\n  way[\"aeroway\"~\"^(runway|taxiway|apron|terminal|hangar)$\"](46.6,-92.45,46.95,-91.85);\n  way[\"building\"](46.828,-92.225,46.858,-92.165);\n);\nout tags geom;\n",
+  "keptTags": [
+    "aeroway",
+    "building",
+    "building:levels",
+    "height",
+    "military",
+    "name",
+    "ref",
+    "roof:shape",
+    "surface",
+    "width"
+  ],
+  "answer": {
+    "bytes": 259101,
+    "sha256": "e5e1df4ded765b1f15f2814e40be1869ab2b57022a0e3b214f2dac1b6226c124",
+    "committed": false
+  },
+  "file": "data/raw/airports-osm.json",
+  "bytes": 110998,
+  "sha256": "040f0c4035d403bf82b39098bc3318ebef797b7503bf870298d33b35fe0e71a3",
+  "ways": 400,
+  "counts": {
+    "apron": 13,
+    "building": 278,
+    "hangar": 38,
+    "runway": 10,
+    "taxiway": 60,
+    "terminal": 1
+  },
+  "credit": "OpenStreetMap contributors",
+  "licence": "ODbL"
+}

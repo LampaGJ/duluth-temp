@@ -319,6 +319,29 @@ export function dropReason({ areaM2, cx, cy }, { width, height, minAreaM2, isWat
   return { reason: 'onWater', pier: false };
 }
 
+/**
+ * True when (cx, cy) lies inside any of `rings` (closed implicitly, no repeated point) or within `marginPx` of one's outline: the
+ * generic box centred there would stand inside a modelled airport building (scripts/lib/airports.mjs `MODELS`). Pixels throughout.
+ */
+export function underModel(cx, cy, rings, marginPx) {
+  for (const ring of rings) {
+    let inside = false;
+    let near = Infinity;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i];
+      const b = ring[j];
+      if (a[1] > cy !== b[1] > cy && cx < ((b[0] - a[0]) * (cy - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cy - a[1]) * dy) / len2));
+      near = Math.min(near, Math.hypot(cx - (a[0] + t * dx), cy - (a[1] + t * dy)));
+    }
+    if (inside || near <= marginPx) return true;
+  }
+  return false;
+}
+
 /** The nearest-rank percentile of an ascending list. */
 export function percentile(sortedAscending, p) {
   const n = sortedAscending.length;

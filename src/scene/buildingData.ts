@@ -67,7 +67,8 @@ export const BuildingsJsonSchema = z
       /** Records in the file. */
       total: count(),
       byHeightPath: z.object({ height: count(), floors: count(), default: count() }),
-      dropped: z.object({ tooSmall: count(), outsideGrid: count(), onWater: count() }),
+      /** `underAirportModel`: boxes left out because a modelled airport building stands there (`airport.ts` draws it). */
+      dropped: z.object({ tooSmall: count(), outsideGrid: count(), onWater: count(), underAirportModel: count().default(0) }),
       /** Of the records, those whose centre is on water but within one cell of land (piers). */
       keptOnPier: count(),
     }),
@@ -79,7 +80,7 @@ export const BuildingsJsonSchema = z
   .refine((h) => h.counts.total === h.counts.byHeightPath.height + h.counts.byHeightPath.floors + h.counts.byHeightPath.default, {
     error: 'the building height paths do not add up to the total',
   })
-  .refine((h) => h.counts.input === h.counts.total + h.counts.dropped.tooSmall + h.counts.dropped.outsideGrid + h.counts.dropped.onWater, {
+  .refine((h) => h.counts.input === h.counts.total + h.counts.dropped.tooSmall + h.counts.dropped.outsideGrid + h.counts.dropped.onWater + h.counts.dropped.underAirportModel, {
     error: 'the building counts (input, kept and dropped) do not add up',
   })
   .refine((h) => h.counts.keptOnPier <= h.counts.total && h.bin.bytes === h.counts.total * BUILDING_RECORD_BYTES, {
