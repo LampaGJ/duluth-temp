@@ -1,0 +1,22 @@
+{
+  "format": "duluth-buildings-inputs",
+  "version": 1,
+  "source": "Overture Maps buildings theme",
+  "release": "2026-11-18.0",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "sql": "LOAD httpfs;\nLOAD spatial;\nSET s3_region='us-west-2';\nCOPY (\n  SELECT id, height, num_floors, subtype, class, sources[1].dataset AS primary_source, ST_AsGeoJSON(geometry) AS geometry\n  FROM read_parquet('s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/*', hive_partitioning=1)\n  WHERE bbox.xmin <= -91.85 AND bbox.xmax >= -92.45 AND bbox.ymin <= 46.95 AND bbox.ymax >= 46.6\n  ORDER BY id\n) TO 'data/cache/buildings-overture.ndjson.tmp' (FORMAT JSON);\n",
+  "duckdbVersion": "v1.5.5 (Variegata) d8cdaa33fd",
+  "capturedOn": "2026-11-28",
+  "file": "data/cache/buildings-overture.ndjson",
+  "committed": false,
+  "rows": 98145,
+  "bytes": 35075967,
+  "sha256": "d41692be0661292c7dcc7786203e2463a8d20ed7245012e5dae6452a2bac7621",
+  "credit": "Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)",
+  "licence": "ODbL 1.0 (Open Database License)"
+}

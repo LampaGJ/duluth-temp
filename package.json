@@ -18,10 +18,12 @@
     "build:canopy-map": "node scripts/build-canopy-map.mjs",
     "build:neighborhoods": "node scripts/build-neighborhoods.mjs",
     "build:lines": "node scripts/build-lines.mjs",
+    "build:buildings": "node scripts/build-buildings.mjs",
     "capture:inventory": "node scripts/capture-inventory.mjs",
     "capture:fixtures": "node scripts/capture-fixtures.mjs",
     "capture:neighborhoods": "node scripts/capture-neighborhoods.mjs",
-    "capture:lines": "node scripts/capture-lines.mjs"
+    "capture:lines": "node scripts/capture-lines.mjs",
+    "capture:buildings": "node scripts/capture-buildings.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",

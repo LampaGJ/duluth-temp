@@ -1,0 +1,110 @@
+{
+  "format": "duluth-buildings",
+  "version": 1,
+  "record": {
+    "bytes": 8,
+    "layout": [
+      "u16 x",
+      "u16 y",
+      "u8 widthQ",
+      "u8 depthQ",
+      "u8 angleQ",
+      "u8 heightQ"
+    ]
+  },
+  "encoding": {
+    "positionQuantum": 8,
+    "sizeScale": 12,
+    "angleSteps": 256,
+    "heightScale": 2
+  },
+  "grid": {
+    "zoom": 11,
+    "originPx": {
+      "x": 127503,
+      "y": 184512
+    },
+    "width": 875,
+    "height": 745
+  },
+  "quantum": 8,
+  "params": {
+    "minFootprintM2": 40,
+    "waterMarginM": 1,
+    "maxRecords": 110000,
+    "maxBinBytes": 880000,
+    "order": "heightM x sqrt(areaM2) descending, ties by id"
+  },
+  "counts": {
+    "input": 98145,
+    "total": 90154,
+    "byHeightPath": {
+      "height": 76180,
+      "floors": 152,
+      "default": 13822
+    },
+    "dropped": {
+      "tooSmall": 7950,
+      "outsideGrid": 0,
+      "onWater": 41
+    },
+    "keptOnPier": 340
+  },
+  "stats": {
+    "heightM": {
+      "p50": 4,
+      "p90": 6,
+      "p99": 8.6,
+      "max": 86.6
+    },
+    "areaM2": {
+      "p50": 110.2,
+      "p90": 267.9,
+      "p99": 1400.9,
+      "max": 71480.7
+    }
+  },
+  "prefix": [
+    {
+      "count": 2000,
+      "minAreaM2": 63.2,
+      "minHeightM": 2.7
+    },
+    {
+      "count": 10000,
+      "minAreaM2": 42.1,
+      "minHeightM": 2.5
+    },
+    {
+      "count": 30000,
+      "minAreaM2": 40.6,
+      "minHeightM": 2.5
+    },
+    {
+      "count": 90154,
+      "minAreaM2": 40,
+      "minHeightM": 2.5
+    }
+  ],
+  "source": {
+    "release": "2026-11-18.0",
+    "capturedOn": "2026-11-28",
+    "rawSha256": "d41692be0661292c7dcc7786203e2463a8d20ed7245012e5dae6452a2bac7621",
+    "rows": 98145,
+    "credit": "Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)",
+    "licence": "ODbL 1.0 (Open Database License)"
+  },
+  "code": {
+    "scripts/build-buildings.mjs": "27c8dd5b248042facf71b595d031f70564377ed8b36a870590eff59df864c108",
+    "scripts/lib/buildings.mjs": "5c8dc32ac5b39e2766f86a2934bdcb2a566873c1a0b9062f849d35f16812938c",
+    "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
+    "scripts/lib/lines.mjs": "b2c564541e8b0ff878ea4ea241b35afa62f14e9a7b69a658e78377d7116390b8",
+    "scripts/lib/terrarium.mjs": "72c9681a37e40a7c43e3d854c1a6c076ad3279ded13b38ee6511420b9523593b",
+    "src/geo.ts": "003c5043f11570999a618fef830dcd5b2f3f836361ff023c183917caeb4c8b96"
+  },
+  "bin": {
+    "file": "duluth-buildings.bin",
+    "bytes": 721232,
+    "sha256": "90c335556b91f03a6616e4fad6b94490919060c7a0419e19adc168b1e0dc1688"
+  }
+}
