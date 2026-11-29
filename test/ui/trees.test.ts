@@ -417,6 +417,9 @@ describe('sprite silhouettes', () => {
   });
 
   it('the one quad contains both silhouettes at every pitch and for every width', () => {
+    // Offenders are counted and checked once per case: one `expect` per grid point (over a million) runs past the
+    // build server's 5 s test limit.
+    let checked = 0;
     for (const ratio of TREE_WIDTHS) {
       for (const p of pitches) {
         const sinP = Math.sin(p);
@@ -425,18 +428,29 @@ describe('sprite silhouettes', () => {
         // every point of a fine grid around the quad that is outside it is outside both shapes
         const pad = 0.5;
         const n = 120;
+        let coniferInside = 0;
+        let broadleafInside = 0;
         for (let i = 0; i <= n; i++) {
           for (let j = 0; j <= n; j++) {
             const x = -1 - pad + ((2 + 2 * pad) * i) / n;
             const y = q.low - pad + ((q.high - q.low + 2 * pad) * j) / n;
             const inQuad = Math.abs(x) <= 1 && y >= q.low && y <= q.high;
             if (inQuad) continue;
-            expect(coniferField(x, y, ratio, sinP)).toBeGreaterThan(0);
-            expect(broadleafField(x, y, ratio, sinP)).toBeGreaterThan(0);
+            checked++;
+            // `!(f > 0)` also counts a NaN as an offender
+            if (!(coniferField(x, y, ratio, sinP) > 0)) coniferInside++;
+            if (!(broadleafField(x, y, ratio, sinP) > 0)) broadleafInside++;
           }
         }
+        expect({ ratio, pitchDeg: Math.round((p * 180) / Math.PI), coniferInside, broadleafInside }).toEqual({
+          ratio,
+          pitchDeg: Math.round((p * 180) / Math.PI),
+          coniferInside: 0,
+          broadleafInside: 0,
+        });
       }
     }
+    expect(checked).toBeGreaterThan(100_000);
   });
 });
 
