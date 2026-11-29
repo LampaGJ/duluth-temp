@@ -29,6 +29,7 @@ import {
   tierRise,
   type PoleTopInput,
 } from '../src/scene/hoodSigns';
+import { FLAG_HIDE_PX, FLAG_SHOW_PX } from '../src/scene/flagLod';
 import { RANK_HOOD_TEMP, TEMP_FONT_PX, hoodTempCandidates, hoodTempKey, tempBox, type HoodTempItem } from '../src/scene/hoodTemps';
 
 // Issue #37: each area's average stands above its pole top, facing the camera; the cloth carries the name only.
@@ -82,6 +83,34 @@ describe('pole top (where the temperature stands)', () => {
     expect(near.sS).toBeLessThan(far.sS);
     expect(near.sS).toBeGreaterThan(0);
     expect((near.y - AREA.groundKm * 5 - AREA.clearKm) / near.sS).toBeGreaterThan(CENTER_ABOVE + CAP_ABOVE);
+  });
+});
+
+describe('pole top of a flag that is fading in (issue #43)', () => {
+  const extentAt = (px: number, camDist = 16) => (px * PX_K * Math.hypot(MID.y - (AREA.groundKm * 5 + AREA.clearKm), camDist));
+
+  it('is unchanged for an area with no extent, and for one at or above the upper size', () => {
+    const plain = poleTop(AREA, 5, 3, MID, PX_K);
+    const big = poleTop({ ...AREA, extentKm: extentAt(FLAG_SHOW_PX + 5) }, 5, 3, MID, PX_K);
+    expect([plain.fade, big.fade, big.y]).toEqual([1, 1, plain.y]);
+  });
+
+  it('has no fade, and no height, below the lower size: the flag is hidden', () => {
+    const t = poleTop({ ...AREA, extentKm: extentAt(FLAG_HIDE_PX - 5) }, 5, 3, MID, PX_K);
+    expect(t.fade).toBe(0);
+  });
+
+  it('grows the whole pole, from the ground, by the fade: base and clearance first, then the cloth room, the cap and the cap radius', () => {
+    const half = poleTop({ ...AREA, extentKm: extentAt((FLAG_HIDE_PX + FLAG_SHOW_PX) / 2) }, 5, 3, MID, PX_K);
+    const base = AREA.groundKm * 5;
+    const f = half.fade;
+    expect(f).toBeCloseTo(0.5, 2);
+    const capY = base + (AREA.clearKm + (CENTER_ABOVE + CAP_ABOVE) * half.sS) * f;
+    const capRadius = CAP_R * Math.max(half.sS, (0.5 * POLE_MIN_PX * half.distKm * PX_K) / POLE_R) * f;
+    expect(half.y).toBeCloseTo(capY + capRadius, 9);
+    const full = poleTop(AREA, 5, 3, MID, PX_K);
+    expect(half.y).toBeGreaterThan(base);
+    expect(half.y).toBeLessThan(full.y);
   });
 });
 
@@ -161,6 +190,15 @@ describe('the temperature label', () => {
     expect(c?.tieBreak).toBe(9);
     expect((c?.y ?? 0) + (c?.h ?? 0) / 2).toBeCloseTo(200, 9);
     expect([c?.w, c?.h]).toEqual([b.w, b.h]);
+  });
+
+  it('has no label for a hidden flag, which takes no part in declutter, and keeps one that is fading in', () => {
+    const hidden: HoodTempItem = { ...item(1, 100, 200, 9), fade: 0 };
+    const fading: HoodTempItem = { ...item(2, 300, 200, 9), fade: 0.3 };
+    expect(hoodTempCandidates([hidden, fading], project).map((c) => c.id)).toEqual([hoodTempKey(2)]);
+    // A hidden flag that stands nearer cannot push a shown one out.
+    const near: HoodTempItem = { ...item('near', 104, 203, 1), fade: 0 };
+    expect([...declutter(hoodTempCandidates([near, item('far', 100, 200, 12)], project))]).toEqual([hoodTempKey('far')]);
   });
 
   it('has no label for an area with no reading', () => {

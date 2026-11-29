@@ -205,4 +205,18 @@ describe('sign geometry', () => {
     expect(g.parts.getIndex()?.count).toBe(n * t.totalIndices);
     expect(g.meshes).toBe(2);
   });
+
+  it('carries each area ground extent as one attribute in both meshes, and an area with none is never faded out', () => {
+    const specs = [
+      { id: 1, x: 0, z: 0, groundKm: 0.2, fabricW: 4, uv: { u0: 0, v0: 0, u1: 0.1, v1: 0.1 }, extentKm: 0.39 },
+      { id: 2, x: 1, z: 1, groundKm: 0.2, fabricW: 4, uv: { u0: 0, v0: 0, u1: 0.1, v1: 0.1 } },
+    ];
+    const g = buildSignGeometry(specs);
+    const t = partTemplateCounts();
+    const cloth = g.cloth.getAttribute('aExtent');
+    const parts = g.parts.getAttribute('aExtent');
+    expect([cloth.getX(0), cloth.getX(42 - 1), parts.getX(0), parts.getX(t.totalVerts - 1)].map((v) => Math.round(v * 100) / 100)).toEqual([0.39, 0.39, 0.39, 0.39]);
+    expect(cloth.getX(42)).toBeGreaterThan(1000);
+    expect(parts.getX(t.totalVerts)).toBeGreaterThan(1000);
+  });
 });

@@ -39,13 +39,15 @@ export interface HoodTempItem<W = { x: number; y: number; z: number }> {
   world: W;
   /** Distance from the camera to the pole, km: the nearer one wins a collision. */
   distKm: number;
+  /** How much of the flag shows, 0 to 1 (`flagFade`, issue #43); a hidden flag (0) has no label. Absent: whole. */
+  fade?: number;
 }
 
-/** Declutter candidates for the areas that have a reading: the box stands above the projected pole top. */
+/** Declutter candidates for the areas that have a reading and a flag showing: the box stands above the projected pole top. */
 export function hoodTempCandidates<W>(items: readonly HoodTempItem<W>[], project: (world: W) => { x: number; y: number; onScreen: boolean }): LabelCandidate[] {
   const out: LabelCandidate[] = [];
   for (const it of items) {
-    if (it.text === null) continue;
+    if (it.text === null || (it.fade ?? 1) <= 0) continue;
     const p = project(it.world);
     const { w, h } = tempBox(it.text);
     out.push({ id: hoodTempKey(it.id), x: p.x, y: p.y - h / 2, w, h, rank: RANK_HOOD_TEMP, tieBreak: it.distKm, onScreen: p.onScreen });
@@ -60,7 +62,14 @@ interface Slot {
   text: string | null;
   world: Vector3;
   distKm: number;
+  /** The flag's fade, 0 to 1, and the opacity written to the label last (in steps of `OPACITY_STEPS`). */
+  fade: number;
+  opacity: number;
+  wrapper: HTMLElement;
 }
+
+/** The label's opacity follows the flag's fade in this many steps, so a style write happens only when a step changes. */
+const OPACITY_STEPS = 20;
 
 /** One DOM label per area, children of `group` (hidden with the sign layer). */
 export class HoodTempLabels {
@@ -78,7 +87,7 @@ export class HoodTempLabels {
       label.center.set(0.5, 1); // its bottom edge, gap included, rests on the pole top
       label.visible = false;
       this.group.add(label);
-      return { id, label, value, text: null, world: new Vector3(), distKm: 0 };
+      return { id, label, value, text: null, world: new Vector3(), distKm: 0, fade: 1, opacity: 1, wrapper };
     });
   }
 
@@ -96,13 +105,23 @@ export class HoodTempLabels {
     if (text === null) s.label.visible = false;
   }
 
-  /** Move area `i`'s label to its pole top, world km. */
-  place(i: number, x: number, y: number, z: number, distKm: number): void {
+  /**
+   * Move area `i`'s label to its pole top, world km, with the flag's fade (`flagFade`, 0 to 1): the label fades in with its flag,
+   * and a hidden flag (0) hides it at once. It comes back at the next declutter pass, which skips hidden flags.
+   */
+  place(i: number, x: number, y: number, z: number, distKm: number, fade = 1): void {
     const s = this.slots[i];
     if (!s) return;
     s.world.set(x, y, z);
     s.label.position.copy(s.world);
     s.distKm = distKm;
+    s.fade = fade;
+    if (fade <= 0) s.label.visible = false;
+    const step = Math.round(fade * OPACITY_STEPS) / OPACITY_STEPS;
+    if (step !== s.opacity) {
+      s.opacity = step;
+      s.wrapper.style.opacity = step >= 1 ? '' : String(step);
+    }
   }
 
   candidates(project: (world: Vector3) => { x: number; y: number; onScreen: boolean }): LabelCandidate[] {
@@ -111,7 +130,7 @@ export class HoodTempLabels {
 
   /** Show the labels the declutter pass kept. */
   applyKept(kept: ReadonlySet<string>): void {
-    for (const s of this.slots) s.label.visible = s.text !== null && kept.has(hoodTempKey(s.id));
+    for (const s of this.slots) s.label.visible = s.text !== null && s.fade > 0 && kept.has(hoodTempKey(s.id));
   }
 
   /** The labels on screen now, for checks: text and DOM element. */

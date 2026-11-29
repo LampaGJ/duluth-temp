@@ -17,6 +17,10 @@
  * in over `HEAD_BLEND_S` in the shader (an attribute pair and a start time), and the size follows the distance to the camera
  * so the cloth holds a steady height on screen between two world-size clamps.
  *
+ * A flag shows only when its area is large enough on screen to carry it (issue #43, `flagLod.ts`): a per-flag extent attribute
+ * and the shared `flagFade` give each vertex program one factor that grows the whole flag, pole height and size alike, out of its
+ * base, and collapses a hidden flag off screen. `poleTop` and the temperature labels repeat it. The pole tiers do not change with it.
+ *
  * Positions are world km computed in the shader; the parent group's transform is NOT applied (the terrain group's vertical
  * exaggeration would stretch the signs), so the group may sit in the terrain group or the scene. Not pickable.
  */
@@ -47,6 +51,7 @@ import { windToVector } from '../data/wind';
 import { structureExaggeration } from './structures';
 import { formatTemp, type Unit } from '../ui/format';
 import type { AnimatedLayer } from './animation';
+import { FLAG_LOD_GLSL, NO_EXTENT_KM, areaScreenPx, flagExtentKm, flagFade, polygonsAreaKm2 } from './flagLod';
 import { atlasUv, meshHeightM, packAtlas, type AtlasRect } from './hoods';
 import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import { MAX_POLE_TIERS, poleTiers } from './poleLayout';
@@ -332,6 +337,8 @@ export interface PoleTopInput {
   clearKm: number;
   obstacleM: number;
   rise: number;
+  /** The area's extent for the flag fade, km (`flagExtentKm`, read by `flagFade`); absent: the flag is always whole. */
+  extentKm?: number;
 }
 
 /**
@@ -339,14 +346,24 @@ export interface PoleTopInput {
  * shader's pose (`signPose`): the pole base at ground x exaggeration, the clearance (over trees and nearby buildings), the
  * sign scale from the distance to the hoist point, the cloth and cap room and the tier rise at that scale, then the cap's
  * own radius, which the shader holds to the pole's pixel floor at a distance. `pxK` is the world size of one CSS px at unit distance.
+ * A flag still fading in (`flagFade`, issue #43) grows from the pole base: the shader multiplies every height above the base and
+ * the cap's radius by the fade, and so does this, so the temperature stands on the cap at every fade; at fade 0 the flag is hidden.
  */
-export function poleTop(p: PoleTopInput, exag: number, structExag: number, cam: { x: number; y: number; z: number }, pxK: number): { x: number; y: number; z: number; distKm: number; sS: number } {
-  const hoistY = p.groundKm * exag + poleClearanceFor(p.clearKm, p.obstacleM, structExag);
-  const distKm = Math.hypot(cam.x - p.x, cam.y - hoistY, cam.z - p.z);
+export function poleTop(
+  p: PoleTopInput,
+  exag: number,
+  structExag: number,
+  cam: { x: number; y: number; z: number },
+  pxK: number,
+): { x: number; y: number; z: number; distKm: number; sS: number; fade: number } {
+  const clear = poleClearanceFor(p.clearKm, p.obstacleM, structExag);
+  const baseY = p.groundKm * exag;
+  const distKm = Math.hypot(cam.x - p.x, cam.y - (baseY + clear), cam.z - p.z);
   const sS = signScale(distKm, pxK);
-  const capY = hoistY + (CENTER_ABOVE + CAP_ABOVE + p.rise) * sS;
-  const capRadius = CAP_R * Math.max(sS, (0.5 * POLE_MIN_PX * distKm * pxK) / POLE_R);
-  return { x: p.x, y: capY + capRadius, z: p.z, distKm, sS };
+  const fade = p.extentKm === undefined ? 1 : flagFade(p.extentKm, distKm, pxK);
+  const capY = baseY + (clear + (CENTER_ABOVE + CAP_ABOVE + p.rise) * sS) * fade;
+  const capRadius = CAP_R * Math.max(sS, (0.5 * POLE_MIN_PX * distKm * pxK) / POLE_R) * fade;
+  return { x: p.x, y: capY + capRadius, z: p.z, distKm, sS, fade };
 }
 
 /**
@@ -464,6 +481,8 @@ export interface SignSpec {
   textU?: readonly [number, number];
   /** Extra pole height, reference units (`tierRise` of the area's tier in `poleRises`). Default 0. */
   rise?: number;
+  /** The area's extent for the flag fade, km (`flagExtentKm`): the flag fades with the area's size on screen (`flagFade`). Default: always whole. */
+  extentKm?: number;
 }
 
 const PART_POLE = 0;
@@ -565,6 +584,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const cHead = new Float32Array(cv * 3);
   const cText = new Float32Array(cv * 4);
   const cRise = new Float32Array(cv);
+  const cExtent = new Float32Array(cv);
   const cIdx = new Uint32Array(specs.length * FABRIC_SEGS * 6);
   let v = 0;
   let ii = 0;
@@ -582,6 +602,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         cHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
         cText.set([s.textU?.[0] ?? 0, s.textU?.[1] ?? 0, s.uv.u0, s.uv.u1], v * 4);
         cRise[v] = s.rise ?? 0;
+        cExtent[v] = s.extentKm ?? NO_EXTENT_KM;
         v++;
       }
     }
@@ -601,6 +622,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   cloth.setAttribute('aHead', new BufferAttribute(cHead, 3));
   cloth.setAttribute('aText', new BufferAttribute(cText, 4));
   cloth.setAttribute('aRise', new BufferAttribute(cRise, 1));
+  cloth.setAttribute('aExtent', new BufferAttribute(cExtent, 1));
   cloth.setIndex(new BufferAttribute(cIdx, 1));
 
   const t = partTemplates();
@@ -614,6 +636,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   const pPart = new Float32Array(pv * 3);
   const pHead = new Float32Array(pv * 3);
   const pRise = new Float32Array(pv);
+  const pExtent = new Float32Array(pv);
   const pIdx = new Uint32Array(specs.length * counts.totalIndices);
   v = 0;
   ii = 0;
@@ -630,6 +653,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
         pWind.set([DEFAULT_WIND_STRENGTH, 1], v * 2);
         pHead.set([DEFAULT_HEADING, DEFAULT_HEADING, -1e6], v * 3);
         pRise[v] = s.rise ?? 0;
+        pExtent[v] = s.extentKm ?? NO_EXTENT_KM;
         pPart.set([tp.part, tp.seg ? (tp.seg[k] as number) : 0, tp.end ? (tp.end[k] as number) : 0], v * 3);
         v++;
       }
@@ -645,6 +669,7 @@ export function buildSignGeometry(specs: readonly SignSpec[]): { cloth: BufferGe
   parts.setAttribute('aPart', new BufferAttribute(pPart, 3));
   parts.setAttribute('aHead', new BufferAttribute(pHead, 3));
   parts.setAttribute('aRise', new BufferAttribute(pRise, 1));
+  parts.setAttribute('aExtent', new BufferAttribute(pExtent, 1));
   parts.setIndex(new BufferAttribute(pIdx, 1));
   return { cloth, parts, meshes: 2 };
 }
@@ -657,7 +682,7 @@ export const HOOD_SIGN_SHADER_MARKER = 'DULUTH_HOOD_SIGNS';
 const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 /** The flag's pose, shared by both meshes. Every constant is the reference's; see the TS constants above for the lines. */
-const POSE_GLSL = /* glsl */ `
+export const POSE_GLSL = /* glsl */ `
 #define ${HOOD_SIGN_SHADER_MARKER} 1
 uniform float uTime;
 uniform float uExag;
@@ -668,6 +693,8 @@ attribute vec4 aFlag;
 attribute vec2 aWind;
 attribute vec3 aHead;
 attribute float aRise;
+attribute float aExtent;
+${FLAG_LOD_GLSL}
 const float FABRIC_H = ${f(FABRIC_H)};
 const float CENTER_ABOVE = ${f(CENTER_ABOVE)};
 const float CAP_ABOVE = ${f(CAP_ABOVE)};
@@ -678,6 +705,7 @@ const float PHASE_PER_KM = ${f(PHASE_PER_KM)};
 const float OBSTACLE_MARGIN_KM = ${f(OBSTACLE_MARGIN_KM)};
 const float HEAD_BLEND_S = ${f(HEAD_BLEND_S)};
 float sS;
+float sF;
 float sDist;
 vec3 sPole;
 float sCenterY;
@@ -699,6 +727,9 @@ void signPose() {
   vec3 hoist = sPole + vec3(0.0, clear, 0.0);
   sDist = distance(cameraPosition, hoist);
   sS = clamp(TARGET_PX * sDist * uPxK, CLOTH_MIN_KM, CLOTH_MAX_KM) / FABRIC_H;
+  // flagFade (flagLod.ts, issue #43): how much of the flag shows, from the area's size on screen. Every height above the pole
+  // base and every size of the flag takes this one factor, so the whole flag grows out of its base; at 0 the program collapses it.
+  sF = flagFade(aExtent, sDist, uPxK);
   // The downwind heading, swinging the short way from the previous one over HEAD_BLEND_S (headingFor, blendHeading).
   float turn = mod(aHead.y - aHead.x + PI, 2.0 * PI) - PI;
   sHead = aHead.x + turn * clamp((t - aHead.z) / HEAD_BLEND_S, 0.0, 1.0);
@@ -713,15 +744,15 @@ void signPose() {
   // signCenterAboveKm: the cloth's lowest point (bottom edge, calm belly) stays at the clearance above the pole base, so
   // the water plane never hides it (issue #33); then the tier rise (aRise, tierRise). No bob, no sway, no droop: the hoist edge runs
   // straight down the pole axis and the cloth lies in a vertical plane through it.
-  sCenterY = sPole.y + clear + CENTER_ABOVE * sS + aRise * sS;
-  sCapY = sCenterY + CAP_ABOVE * sS;
+  sCenterY = sPole.y + (clear + CENTER_ABOVE * sS + aRise * sS) * sF;
+  sCapY = sCenterY + CAP_ABOVE * sS * sF;
   sFlagPos = vec3(sPole.x, sCenterY, sPole.z);
   // index.html:3512: the gust pulse, scaled by the measured gust ratio.
   sGust = 1.0 + 0.9 * aWind.y * pow(max(0.0, sin(t * 0.4 + sPhase * 0.3)), 4.0);
 }
 `;
 
-const CLOTH_VERT = /* glsl */ `
+export const CLOTH_VERT = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 ${POSE_GLSL}
@@ -737,6 +768,14 @@ varying float vLocalU;
 varying vec4 vText;
 void main() {
   signPose();
+  // A hidden flag (sF 0) goes off screen: every vertex at one point outside the clip volume, so it makes no fragment.
+  if (sF <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vUv = uv;
+    vLocalU = 0.0;
+    vText = aText;
+    return;
+  }
   float t = uTime;
   float u = position.x / aFlag.z;
   // rippleZ (index.html:3505-3516): the ripple out of the plane only, growing as u*u; calm keeps a slow, small one.
@@ -753,7 +792,7 @@ void main() {
   vUv = uv;
   vLocalU = u;
   vText = aText;
-  gl_Position = projectionMatrix * viewMatrix * vec4(sFlagPos + local * sS, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(sFlagPos + local * sS * sF, 1.0);
   #include <logdepthbuf_vertex>
 }
 `;
@@ -787,7 +826,7 @@ void main() {
 }
 `;
 
-const PARTS_VERT = /* glsl */ `
+export const PARTS_VERT = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 ${POSE_GLSL}
@@ -809,8 +848,15 @@ void main() {
   vec3 p;
   vec3 n = normal;
   vRope = 0.0;
-  // poleRadiusKm: never thinner than POLE_MIN_PX on screen; the cap and rings grow with it so they still wrap the pole.
-  float rad = max(POLE_R * sS, 0.5 * POLE_MIN_PX * sDist * uPxK) / POLE_R;
+  // A hidden flag (sF 0) goes off screen, pole, cap, rings and rope alike: no pole is left standing without its cloth.
+  if (sF <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vNormalW = n;
+    return;
+  }
+  // poleRadiusKm: never thinner than POLE_MIN_PX on screen; the cap and rings grow with it so they still wrap the pole. The fade
+  // scales it too, so the cap and the pole narrow to nothing with the flag.
+  float rad = max(POLE_R * sS, 0.5 * POLE_MIN_PX * sDist * uPxK) / POLE_R * sF;
   if (part < 0.5) {
     // poleVertex: on the vertical through the base, nothing of the wind or the time; exactly vertical.
     p = sPole + vec3(position.x * rad, position.y * (sCapY - sPole.y), position.z * rad);
@@ -819,7 +865,7 @@ void main() {
   } else if (part < 3.5) {
     // Rings round the pole at the eyelet heights, lying flat, with a little jangle in the wind (index.html:3456-3481).
     float top = step(part, 2.5);
-    vec3 c = vec3(sPole.x, sCenterY + mix(-EYE_TOP, EYE_TOP, top) * sS, sPole.z);
+    vec3 c = vec3(sPole.x, sCenterY + mix(-EYE_TOP, EYE_TOP, top) * sS * sF, sPole.z);
     float jangle = mix(sin(t * 7.5 + sPhase * 3.1 + 1.7) * 0.05, sin(t * 9.0 + sPhase * 2.3) * 0.06, top) * sStrength;
     mat3 r = rotX(PI * 0.5 + jangle) * rotZ(jangle);
     p = c + r * position * rad;
@@ -838,7 +884,7 @@ void main() {
     vec3 side1 = normalize(cross(dir, abs(dir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
     vec3 side2 = cross(dir, side1);
     vec3 off = side1 * position.x + side2 * position.y;
-    p = mix(a, b, aPart.z) + off * sS;
+    p = mix(a, b, aPart.z) + off * sS * sF;
     n = normalize(off + vec3(0.0, 1e-6, 0.0));
   }
   vNormalW = n;
@@ -954,8 +1000,11 @@ export class HoodSignLayer implements AnimatedLayer {
       const [u1, v1] = atlasUv(rect, packed.width, packed.height, 1, 1);
       const textU: [number, number] = [(l.fx + l.padL - 2) / l.cw, (l.fx + l.fw - l.tail - l.padR + 2) / l.cw];
       const rise = rises.get(p.id) ?? 0;
-      tops.push({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise });
-      return { id: p.id, x: p.x, z: p.z, groundKm: p.groundKm, fabricW: p.fabricW, uv: { u0, v0, u1, v1 }, textU, rise };
+      // The ground extent for the flag fade, worked out once here from the polygons (quanta of 1/8 grid px).
+      const hood = neighborhoods[i] as Neighborhood;
+      const extentKm = flagExtentKm(polygonsAreaKm2(hood.polygons, frame.kmPerPx / NEIGHBORHOOD_QUANTUM), hood.kind);
+      tops.push({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise, extentKm });
+      return { id: p.id, x: p.x, z: p.z, groundKm: p.groundKm, fabricW: p.fabricW, uv: { u0, v0, u1, v1 }, textU, rise, extentKm };
     });
     const geo = buildSignGeometry(specs);
     const counts = partTemplateCounts();
@@ -1022,8 +1071,24 @@ export class HoodSignLayer implements AnimatedLayer {
     const structExag = this.uniforms.uStructExag.value;
     for (let i = 0; i < this.entries.length; i++) {
       const t = poleTop((this.entries[i] as SignEntry).top, exag, structExag, this.camPos, pxK);
-      this.temps.place(i, t.x, t.y, t.z, t.distKm);
+      this.temps.place(i, t.x, t.y, t.z, t.distKm, t.fade);
     }
+  }
+
+  /**
+   * For checks: each flag's size on screen (px), fade (0 hidden, 1 whole; `flagFade`, the same function the shaders repeat) and
+   * name, for this camera and canvas height. Allocates; the page never calls it.
+   */
+  fadeReport(camera: Camera, heightPx: number): { id: SignId; label: string; px: number; fade: number }[] {
+    camera.updateMatrixWorld();
+    camera.getWorldPosition(this.camPos);
+    const pxK = pxPerUnit(camera, heightPx);
+    const exag = this.uniforms.uExag.value;
+    const structExag = this.uniforms.uStructExag.value;
+    return this.entries.map((e) => {
+      const t = poleTop(e.top, exag, structExag, this.camPos, pxK);
+      return { id: e.id, label: e.label, px: areaScreenPx(e.top.extentKm ?? NO_EXTENT_KM, t.distKm, pxK), fade: t.fade };
+    });
   }
 
   /**
