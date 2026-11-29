@@ -16,6 +16,7 @@ import database from '@material-symbols/svg-400/outlined/database.svg?raw';
 import forest from '@material-symbols/svg-400/outlined/forest.svg?raw';
 import gridOn from '@material-symbols/svg-400/outlined/grid_on.svg?raw';
 import height from '@material-symbols/svg-400/outlined/height.svg?raw';
+import holidayVillage from '@material-symbols/svg-400/outlined/holiday_village.svg?raw';
 import home from '@material-symbols/svg-400/outlined/home.svg?raw';
 import landscape from '@material-symbols/svg-400/outlined/landscape.svg?raw';
 import map from '@material-symbols/svg-400/outlined/map.svg?raw';
@@ -49,6 +50,7 @@ export const ICON_SVG = {
   forest,
   grid_on: gridOn,
   height,
+  holiday_village: holidayVillage,
   home,
   landscape,
   map,

@@ -46,7 +46,12 @@ import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
 import { TREE_SHADER_MARKER, TreeLayer, lightDirection, treeAffine, type TreeData } from './trees';
-import { FOREST_SHADER_MARKER, addForestStage, canopyGridMismatch, removeForestStage, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
+import { FOREST_SHADER_MARKER, canopyGridMismatch, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
+import { applyGroundStages } from './groundStages';
+import { HOOD_SHADER_MARKER, makeHoodUniforms, makeOverlayTarget, paintOverlay, type HoodUniforms, type OverlayTarget } from './hoodOverlay';
+import { HoodLabelLayer } from './hoodLabels';
+import { overlayStyles } from './hoods';
+import type { Neighborhood, NeighborhoodMean } from './neighborhoodData';
 
 export const DEFAULT_EXAGGERATION = EXAGGERATION_DEFAULT;
 
@@ -119,7 +124,14 @@ export class MapScene {
   /** Switches shared by every forest material (one object each, so one assignment reaches them all). */
   private readonly forestSwitches: ForestSwitches;
   /** The canopy maps, once accepted; `outer` waits here until the outer disc exists. Null: no forest stage (the fallback). */
-  private forest: { inner: CanopyMap; outer: CanopyMap | null; outerApplied: boolean } | null = null;
+  private forest: { inner: CanopyMap; innerUniforms: ForestUniforms; outer: CanopyMap | null; outerApplied: boolean } | null = null;
+  /** The neighborhood overlay's uniforms, shared by the inner ground and the tree sprites. */
+  private readonly hoodUniforms: HoodUniforms = makeHoodUniforms();
+  /** The neighborhoods, their overlay canvas and their ground labels, once loaded. */
+  private hoods: { list: readonly Neighborhood[]; overlay: OverlayTarget; labels: HoodLabelLayer; painted: string } | null = null;
+  /** False once the overlay stage failed to compile: the ground goes on without it. */
+  private hoodStageOk = true;
+  private hoodsVisible = true;
   private pxPerRad = 1000;
   private readonly shade: Float32Array;
   private readonly colLon: Float64Array;
@@ -367,7 +379,7 @@ export class MapScene {
     const gl = this.renderer.getContext();
     // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
     const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
-    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled, this.forestSwitches.uRecolour);
+    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled, this.forestSwitches.uRecolour, this.hoodUniforms);
     layer.setVisible(this.treesVisible && !this.field);
     layer.setPixelsPerRadian(this.pxPerRad);
     layer.setFade(this.forest !== null);
@@ -398,8 +410,8 @@ export class MapScene {
     if (this.outer && !outer) return 'the outer canopy map is missing';
     const why = canopyMismatchWith(inner, this.terrain.meta) ?? (outer && this.outer ? canopyMismatchWith(outer, this.outer.data.meta) : null);
     if (why) return why;
-    this.forest = { inner, outer, outerApplied: false };
-    addForestStage(this.terrainMaterial, this.forestUniforms(inner), 'inner');
+    this.forest = { inner, innerUniforms: this.forestUniforms(inner), outer, outerApplied: false };
+    this.applyInnerStages();
     this.attachOuterForest();
     this.trees?.setFade(true);
     this.requestRender();
@@ -428,7 +440,7 @@ export class MapScene {
       this.handlers.onForestShaderError?.(why);
       return;
     }
-    addForestStage(this.outer.material, this.forestUniforms(f.outer), 'outer');
+    applyGroundStages(this.outer.material, { forest: this.forestUniforms(f.outer), hood: null }, 'outer');
     f.outerApplied = true;
   }
 
@@ -437,9 +449,62 @@ export class MapScene {
     if (!this.forest) return;
     console.warn(`The forest texture was turned off (${reason}).`);
     this.forest = null;
-    removeForestStage(this.terrainMaterial);
-    if (this.outer) removeForestStage(this.outer.material);
+    this.applyInnerStages();
+    if (this.outer) applyGroundStages(this.outer.material, { forest: null, hood: null }, 'outer');
     this.trees?.setFade(false);
+    this.requestRender();
+  }
+
+  /** The inner ground's stages: the forest when it is on, then the neighborhood overlay when it is loaded and compiles. */
+  private applyInnerStages(): void {
+    applyGroundStages(
+      this.terrainMaterial,
+      { forest: this.forest?.innerUniforms ?? null, hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null },
+      'inner',
+    );
+  }
+
+  /**
+   * Add the neighborhoods: the overlay canvas the inner ground composites, and the names on the ground. Called once. The fills
+   * and the average lines come with `setHoodAverages`. Returns the texture bytes allocated, for the record.
+   */
+  setNeighborhoods(list: readonly Neighborhood[]): { overlay: [number, number]; labelBytes: number; labelTriangles: number } | null {
+    if (this.disposed || this.hoods) return null;
+    const caps = this.renderer.capabilities;
+    const overlay = makeOverlayTarget(this.terrain.meta.width, this.terrain.meta.height, caps.maxTextureSize, caps.getMaxAnisotropy());
+    const labels = new HoodLabelLayer(this.terrain.frame, this.terrain.heights, this.step, list, caps.getMaxAnisotropy());
+    labels.setVisible(this.hoodsVisible);
+    this.terrainGroup.add(labels.group);
+    const a = treeAffine(this.terrain.frame, this.terrain.meta);
+    this.hoodUniforms.uHoodMap.value = overlay.texture;
+    this.hoodUniforms.uHoodOrigin.value.set(a.origin[0], a.origin[1]);
+    this.hoodUniforms.uHoodSpan.value.set(a.span[0], a.span[1]);
+    this.hoods = { list, overlay, labels, painted: '' };
+    this.hoodUniforms.uHoodOn.value = this.hoodsVisible ? 1 : 0;
+    this.applyInnerStages();
+    this.requestRender();
+    return { overlay: [overlay.canvas.width, overlay.canvas.height], labelBytes: labels.textureBytes, labelTriangles: labels.triangles };
+  }
+
+  /** Colour each neighborhood by its average and write the averages on the labels. Repaints only when something changed. */
+  setHoodAverages(means: readonly NeighborhoodMean[], scale: ColorScale, unit: Unit): void {
+    const h = this.hoods;
+    if (!h) return;
+    const styles = overlayStyles(h.list, means, (c) => scale.rgbAtC(c));
+    const sig = JSON.stringify(styles);
+    if (sig !== h.painted) {
+      paintOverlay(h.overlay, h.list, styles);
+      h.painted = sig;
+    }
+    h.labels.setAverages(means, unit);
+    this.requestRender();
+  }
+
+  /** Show the neighborhood fills and names (true) or hide both (false). */
+  setHoodsVisible(on: boolean): void {
+    this.hoodsVisible = on;
+    this.hoodUniforms.uHoodOn.value = on && this.hoods ? 1 : 0;
+    this.hoods?.labels.setVisible(on);
     this.requestRender();
   }
 
@@ -497,6 +562,8 @@ export class MapScene {
     this.pins.dispose();
     this.places.dispose();
     this.trees?.dispose();
+    this.hoods?.labels.dispose();
+    this.hoods?.overlay.texture.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelRenderer.domElement.remove();
@@ -523,6 +590,15 @@ export class MapScene {
     console.error(`WebGL shader error.\nvertex: ${vsLog}\nfragment: ${fsLog}\nprogram: ${linkLog}`);
     const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
     const source = gl.getShaderSource(vs) ?? '';
+    const log = `${vsLog}\n${fsLog}\n${linkLog}`;
+    // The overlay stage goes first when the log names it, or when it is the only ground stage in the program.
+    if (source.includes(HOOD_SHADER_MARKER) && this.hoodStageOk && (/hood/i.test(log) || !source.includes(FOREST_SHADER_MARKER))) {
+      console.warn(`The neighborhood shading was turned off (the ground shader did not compile on this device: ${first}).`);
+      this.hoodStageOk = false;
+      this.applyInnerStages();
+      this.requestRender();
+      return;
+    }
     if (source.includes(FOREST_SHADER_MARKER)) {
       // Not a black map: drop the stage (the next frame compiles the plain material) and say why.
       this.disableForest(`the ground shader did not compile on this device (${first})`);

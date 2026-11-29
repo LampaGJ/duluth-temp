@@ -49,7 +49,7 @@ export function bindLegend(store: AppStore): void {
     );
 
     clear(root);
-    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, modelNote(s)]);
+    append(root, [el('div', { class: 'muted' }, icon('thermometer'), `Air temperature, ${unitName}`), ramp, labels, key, hoodNote(s), modelNote(s)]);
   };
 
   render(store.get());
@@ -59,11 +59,19 @@ export function bindLegend(store: AppStore): void {
       n.unit !== p.unit ||
       n.layers.model !== p.layers.model ||
       n.fieldStatus !== p.fieldStatus ||
-      n.field !== p.field
+      n.field !== p.field ||
+      n.layers.hoods !== p.layers.hoods ||
+      n.hoodsStatus !== p.hoodsStatus
     ) {
       render(n);
     }
   });
+}
+
+/** One line on the neighborhood shading, while it is shown. */
+function hoodNote(s: AppState): HTMLElement | null {
+  if (!s.layers.hoods || s.hoodsStatus !== 'ready') return null;
+  return el('div', { class: 'muted' }, 'Shaded area = neighborhood average. Striped grey = no readings there.');
 }
 
 /** Words for the ground colouring: always names it an estimate. */

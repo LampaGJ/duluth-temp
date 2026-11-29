@@ -1,9 +1,14 @@
 import { STALE_AFTER_MIN, type Snapshot, type SourceReport, type Station } from '../contract';
 import { formatTemp, type Unit } from './format';
 
+/** The stations with a fresh, non-suspect air headline: the colour scale's input and the neighborhood averages'. */
+export function airHeadlineStations<T extends Pick<Station, 'stale' | 'suspect' | 'headline'>>(stations: readonly T[]): T[] {
+  return stations.filter((s) => !s.stale && !s.suspect && s.headline.kind === 'air');
+}
+
 /** Celsius values of the fresh, non-suspect air headlines: the colour scale's input. */
 export function airHeadlinesC(stations: readonly Station[]): number[] {
-  return stations.filter((s) => !s.stale && !s.suspect && s.headline.kind === 'air').map((s) => s.headline.tempC);
+  return airHeadlineStations(stations).map((s) => s.headline.tempC);
 }
 
 export interface LayerFilters {
@@ -20,19 +25,24 @@ export function filterStations<T extends Pick<Station, 'operator' | 'headline'>>
   });
 }
 
-/** `112 live readings · low 34° at Thompson Hill · high 45° at Park Point`. */
-export function titleLine(snapshot: Snapshot, unit: Unit): string {
+/**
+ * `112 live readings · low 34° in Piedmont Heights · high 45° near Superior`. `placeOf` words where a station is (never its
+ * name; see `placePhrase`); without it the station's name is used (`at Thompson Hill`).
+ */
+export function titleLine(snapshot: Snapshot, unit: Unit, placeOf?: (station: Station) => string): string {
   const live = snapshot.stations.filter((s) => !s.stale).length;
   const old = snapshot.stations.length - live;
   const parts = [`${live} live reading${live === 1 ? '' : 's'}`];
   if (old > 0) parts.push(`${old} older than ${STALE_AFTER_MIN} min`);
   const { summary } = snapshot;
-  const nameOf = (key: string | null) => snapshot.stations.find((s) => s.key === key)?.name;
+  const whereOf = (key: string | null): string => {
+    const st = snapshot.stations.find((s) => s.key === key);
+    if (!st) return '';
+    return placeOf ? ` ${placeOf(st)}` : ` at ${st.name}`;
+  };
   if (summary.minAirC !== null && summary.maxAirC !== null) {
-    const lowName = nameOf(summary.minAirStationKey);
-    const highName = nameOf(summary.maxAirStationKey);
-    parts.push(`low ${formatTemp(summary.minAirC, unit)}${lowName ? ` at ${lowName}` : ''}`);
-    parts.push(`high ${formatTemp(summary.maxAirC, unit)}${highName ? ` at ${highName}` : ''}`);
+    parts.push(`low ${formatTemp(summary.minAirC, unit)}${whereOf(summary.minAirStationKey)}`);
+    parts.push(`high ${formatTemp(summary.maxAirC, unit)}${whereOf(summary.maxAirStationKey)}`);
   }
   return parts.join(' · ');
 }

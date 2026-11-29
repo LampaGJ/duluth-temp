@@ -32,6 +32,7 @@ export function bindControls(store: AppStore): void {
   layerBox('layer-model', 'model');
   layerBox('layer-photo', 'photo');
   layerBox('layer-trees', 'trees');
+  layerBox('layer-hoods', 'hoods');
 
   const range = byId<HTMLInputElement>('exaggeration');
   const out = byId('exaggeration-value');

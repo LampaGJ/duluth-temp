@@ -15,9 +15,11 @@ import { bindLegend } from './ui/legend';
 import { isDue, MODEL_EVERY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { bindSources } from './ui/sources';
 import { bindTreeStatus } from './ui/treeStatus';
-import { createAppStore, scaleFor, type AppState } from './ui/state';
+import { createAppStore, hoodAveragesFor, scaleFor, type AppState } from './ui/state';
 import { filterStations } from './ui/summary';
 import { bindTable } from './ui/table';
+import { bindHoodsTable } from './ui/hoodsTable';
+import { loadNeighborhoods } from './scene/neighborhoodData';
 import { bindTitle } from './ui/title';
 import { bindVeil } from './ui/veil';
 
@@ -118,6 +120,7 @@ async function main(): Promise<void> {
   bindControls(store);
   bindLegend(store);
   bindTable(store, (key) => store.set({ selection: { kind: 'station', key } }));
+  bindHoodsTable(store);
   void refreshSnapshot();
 
   // ---- terrain -----------------------------------------------------------------
@@ -195,6 +198,9 @@ async function main(): Promise<void> {
     const prev = store.get().unplaced;
     if (unplaced.length !== prev.length || unplaced.some((u, i) => u.key !== prev[i]?.key)) store.set({ unplaced });
   };
+  const syncHoods = (s: AppState) => {
+    scene?.setHoodAverages(hoodAveragesFor(s), scaleFor(s), s.unit);
+  };
   const syncModel = (s: AppState) => {
     scene?.setModel(s.layers.model && s.field ? s.field : null, scaleFor(s));
   };
@@ -205,6 +211,7 @@ async function main(): Promise<void> {
     syncModel(store.get());
     scene.setPhotoVisible(store.get().layers.photo);
     scene.setTreesVisible(store.get().layers.trees);
+    scene.setHoodsVisible(store.get().layers.hoods);
     store.subscribe((n, p) => {
       if (!scene) return;
       const filtersChanged =
@@ -213,6 +220,8 @@ async function main(): Promise<void> {
       if (n.exaggeration !== p.exaggeration) scene.setExaggeration(n.exaggeration);
       if (n.layers.photo !== p.layers.photo) scene.setPhotoVisible(n.layers.photo);
       if (n.layers.trees !== p.layers.trees) scene.setTreesVisible(n.layers.trees);
+      if (n.layers.hoods !== p.layers.hoods) scene.setHoodsVisible(n.layers.hoods);
+      if (n.snapshot !== p.snapshot || n.unit !== p.unit || n.hoodsData !== p.hoodsData) syncHoods(n);
       if (n.selection !== p.selection) scene.setSelection(n.selection);
       const modelInputs = n.layers.model !== p.layers.model || n.field !== p.field || n.snapshot !== p.snapshot || n.unit !== p.unit;
       if (modelInputs && (n.layers.model || p.layers.model)) syncModel(n);
@@ -281,6 +290,24 @@ async function main(): Promise<void> {
     })();
     // The map is drawn and holds whatever readings have arrived so far.
     veil.settle('map');
+  }
+
+  if (terrain) {
+    // The neighborhood outlines: fills in the ground and names on it. A failure is one warning; the switch says so.
+    loadNeighborhoods(terrain.meta)
+      .then((file) => {
+        const made = scene?.setNeighborhoods(file.neighborhoods);
+        if (import.meta.env.DEV && made) console.info('neighborhoods', made);
+        store.set({ hoodsData: { neighborhoods: file.neighborhoods, grid: file.grid }, hoodsStatus: 'ready' });
+      })
+      .catch((err: unknown) => {
+        console.warn(`The neighborhoods could not be added (${errorText(err)}); showing the map without them.`);
+        store.set({ hoodsStatus: 'failed' });
+        byId<HTMLInputElement>('layer-hoods').disabled = true;
+        byId('layer-hoods-text').textContent = 'Neighborhoods (did not load)';
+      });
+  } else {
+    store.set({ hoodsStatus: 'failed' });
   }
 
   // The model layer is fetched the first time it is switched on.

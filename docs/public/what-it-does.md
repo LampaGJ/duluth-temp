@@ -20,6 +20,7 @@ Duluth sits on a steep hill beside Lake Superior. The ground climbs about 250 me
 - **Switch units.** The page starts in Fahrenheit and has a toggle for Celsius in the upper right of the menu. It remembers your choice in your own browser.
 - **Change the view.** You can hide the agency, citizen or water pins. A slider stretches the height of the land. An optional layer colours the ground by the weather model's estimate. It is off until you switch it on.
 - **See the forest.** Where laser height scans of the ground say there are trees (USGS 3DEP lidar, a survey that measures the land and treetops from an aircraft), the ground itself is drawn as forest, with treetops lit from one side, ragged edges and short shadows. Close to you, single tree shapes stand on top of it. A "Tree cover" switch turns both off.
+- **See the neighborhoods.** Each Duluth neighborhood is shaded with the colour of the average of the readings inside it, and striped grey when it has none. Its name and that average lie flat on the ground inside it.
 - **Read instead of orbit.** A table lists every reading for people who prefer text.
 - **Check the sources.** A Sources list in the menu lists each data feed. For each one it shows how many readings it returned, how many stations had no temperature, how many could not be reached, and how many were too old to use.
 

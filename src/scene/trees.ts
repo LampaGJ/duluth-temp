@@ -37,6 +37,7 @@ import { z } from 'zod';
 import type { TerrainFrame } from '../geo';
 import type { GridIdentity } from './photo';
 import { FOREST_COMMON_GLSL, SPRITE_FADE_FROM_PX, SPRITE_FADE_TO_PX } from './forest';
+import { HOOD_SPRITE_BODY, HOOD_SPRITE_DECL, makeHoodUniforms, type HoodUniforms } from './hoodOverlay';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from './shade';
 import { assetUrl } from './terrain';
 
@@ -429,6 +430,7 @@ const VERTEX_SHADER = /* glsl */ `
 #define ${TREE_SHADER_MARKER} 1
 const float SPRITE_FOREST_GAIN = ${glsl(SPRITE_FOREST_GAIN)};
 ${FOREST_COMMON_GLSL}
+${HOOD_SPRITE_DECL}
 const float TREE_SIZE_BOOST = ${glsl(TREE_SIZE_BOOST)};
 const float REFERENCE_BLOCK_KM = ${glsl(REFERENCE_BLOCK_KM)};
 attribute vec4 aPos;   // x16, y16, ground (1/32 m from -100 m), heightM + 256 * type
@@ -501,6 +503,8 @@ void main() {
     vec3 forest = fForestColour(baked, base.xz, 0.0);
     vTint = pow(mix(forest, baked, 0.2) * SPRITE_FOREST_GAIN, vec3(1.0 / 2.2));
   }
+  // A sprite standing in a filled neighborhood takes its tint, like the ground around it.
+${HOOD_SPRITE_BODY}
 }
 `;
 
@@ -620,6 +624,8 @@ export class TreeLayer {
     multisampled: boolean,
     /** The forest stage's recolour switch, shared so one assignment reaches the ground and the sprites. */
     recolour: { value: number } = { value: 1 },
+    /** The neighborhood overlay's uniforms, shared with the ground so one assignment reaches both. */
+    hood: HoodUniforms = makeHoodUniforms(),
   ) {
     const { header, records } = data;
     const n = records.count;
@@ -653,6 +659,7 @@ export class TreeLayer {
       uFadeOn: { value: 0 },
       uPxPerRad: { value: 1000 },
       uRecolour: recolour,
+      ...hood,
     };
     this.material = new ShaderMaterial({
       name: 'tree sprites',

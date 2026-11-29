@@ -1,0 +1,219 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Snapshot, Station } from '../src/contract';
+import {
+  LETTER_MAX_KM,
+  LETTER_MIN_KM,
+  buildLabelStrip,
+  hoodAverages,
+  hoodLabelSize,
+  hoodLabelText,
+  hoodTableRows,
+  meshHeightM,
+  overlayStyles,
+  placePhrase,
+  splitName,
+  stripAxes,
+  stripSegments,
+} from '../src/scene/hoods';
+import { toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
+import { titleLine } from '../src/ui/summary';
+
+const GRID = { zoom: 11, originPx: { x: 127503, y: 184512 }, width: 875, height: 745 };
+
+/** A square neighborhood of `halfQ` quanta around a lon/lat. */
+function hoodAround(id: number, label: string, lon: number, lat: number, halfQ = 100): Neighborhood {
+  const { xQ, yQ } = toQuantisedPx(GRID, lon, lat);
+  const ring = [xQ - halfQ, yQ - halfQ, xQ + halfQ, yQ - halfQ, xQ + halfQ, yQ + halfQ, xQ - halfQ, yQ + halfQ];
+  return { id, name: label, label, polygons: [[ring]], areaKm2: 1, anchor: { x: xQ, y: yQ }, angleDeg: 0, lengthKm: 2, widthKm: 1 };
+}
+
+function station(key: string, lon: number, lat: number, tempC: number, extra: Partial<Station> = {}): Station {
+  const reading = {
+    id: `nws:${key}:air`,
+    source: 'nws' as const,
+    network: 'ASOS',
+    stationId: key,
+    stationKey: key,
+    name: `Station ${key}`,
+    lat,
+    lon,
+    stationElevM: null,
+    kind: 'air' as const,
+    operator: 'government' as const,
+    tempC,
+    observedAt: '2026-01-15T16:00:00Z',
+    sourceUrl: 'https://example.test',
+  };
+  return { key, name: `Station ${key}`, lat, lon, stationElevM: null, operator: 'government', readings: [reading], headline: reading, stale: false, suspect: false, ...extra };
+}
+
+// Downtown Duluth and a point about 3 km up the hill.
+const DT = { lon: -92.1005, lat: 46.7867 };
+const HILL = { lon: -92.12, lat: 46.81 };
+
+describe('hoodAverages', () => {
+  const hoods = [hoodAround(1, 'Downtown', DT.lon, DT.lat), hoodAround(2, 'Hillside', HILL.lon, HILL.lat), hoodAround(3, 'Empty', -92.0, 46.85)];
+  it('averages the colour scale readings inside each neighborhood and leaves an empty one without an average', () => {
+    const stations = [station('a', DT.lon, DT.lat, 2), station('b', DT.lon + 0.001, DT.lat, 4), station('c', HILL.lon, HILL.lat, -1)];
+    const m = hoodAverages(hoods, stations, GRID);
+    expect(m).toEqual([
+      { id: 1, count: 2, meanC: 3 },
+      { id: 2, count: 1, meanC: -1 },
+      { id: 3, count: 0, meanC: null },
+    ]);
+  });
+  it('leaves out stale, suspect and water readings, as the colour scale does', () => {
+    const water = station('w', DT.lon, DT.lat, 10);
+    const waterStation = { ...water, headline: { ...water.headline, kind: 'water' as const } };
+    const stations = [station('a', DT.lon, DT.lat, 2), station('s', DT.lon, DT.lat, 20, { stale: true }), station('q', DT.lon, DT.lat, 20, { suspect: true }), waterStation];
+    expect(hoodAverages(hoods, stations, GRID)[0]).toEqual({ id: 1, count: 1, meanC: 2 });
+  });
+});
+
+describe('label text', () => {
+  it('splits a name at the space nearest its middle', () => {
+    expect(splitName('PIEDMONT HEIGHTS')).toEqual(['PIEDMONT', 'HEIGHTS']);
+    expect(splitName('LAKESIDE')).toBeNull();
+  });
+  it('gives the average in the current unit, or no line without one', () => {
+    expect(hoodLabelText(['DOWNTOWN'], 5, 'F')).toEqual({ nameLines: ['DOWNTOWN'], avgLine: 'AVG 41°' });
+    expect(hoodLabelText(['DOWNTOWN'], 5, 'C').avgLine).toBe('AVG 5°');
+    expect(hoodLabelText(['DOWNTOWN'], -3.4, 'C').avgLine).toBe('AVG −3°');
+    expect(hoodLabelText(['DOWNTOWN'], null, 'F').avgLine).toBeNull();
+  });
+});
+
+describe('hoodLabelSize', () => {
+  it('writes the name in capitals and sizes it to the room', () => {
+    const s = hoodLabelSize('Lakeside', 3, 1.5);
+    expect(s.nameLines).toEqual(['LAKESIDE']);
+    expect(s.widthKm).toBeLessThanOrEqual(3);
+    expect(s.heightKm).toBeLessThanOrEqual(1.5);
+  });
+  it('caps the letters in a big area and floors them in a tiny one', () => {
+    expect(hoodLabelSize('Ely', 40, 40).letterKm).toBe(LETTER_MAX_KM);
+    expect(hoodLabelSize('Very Long Neighborhood Name', 0.3, 0.1).letterKm).toBe(LETTER_MIN_KM);
+  });
+  it('puts a long name on two lines when the room is short and deep', () => {
+    expect(hoodLabelSize('Piedmont Heights', 1.2, 1.5).nameLines).toEqual(['PIEDMONT', 'HEIGHTS']);
+    expect(hoodLabelSize('Piedmont Heights', 6, 0.5).nameLines).toEqual(['PIEDMONT HEIGHTS']);
+  });
+  it('fits every real neighborhood label inside its room unless the floor forces it', () => {
+    const file = JSON.parse(readFileSync(join(__dirname, '..', 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')) as { neighborhoods: Neighborhood[] };
+    let bad = 0;
+    for (const n of file.neighborhoods) {
+      const s = hoodLabelSize(n.label, n.lengthKm, n.widthKm);
+      const fits = s.widthKm <= n.lengthKm && s.heightKm <= n.widthKm;
+      if (!(fits || s.letterKm === LETTER_MIN_KM)) bad++;
+    }
+    expect(bad).toBe(0);
+  });
+});
+
+describe('buildLabelStrip', () => {
+  const ground = (x: number, z: number) => 0.2 + 0.05 * Math.sin(x * 3) + 0.03 * z;
+  const spec = { cx: 1, cz: -2, angleDeg: 30, widthKm: 2, heightKm: 0.6, cols: 40, rows: 3, groundKm: ground, liftKm: 0.004 };
+  const strip = buildLabelStrip(spec);
+  it('has (cols + 1) x (rows + 1) vertices and two triangles per cell', () => {
+    expect(strip.positions.length).toBe(41 * 4 * 3);
+    expect(strip.index.length).toBe(40 * 3 * 6);
+  });
+  it('puts every vertex at the ground under it plus the lift', () => {
+    let bad = 0;
+    for (let k = 0; k < strip.positions.length; k += 3) {
+      const x = strip.positions[k] as number;
+      const y = strip.positions[k + 1] as number;
+      const z = strip.positions[k + 2] as number;
+      if (!(Math.abs(y - ground(x, z) - 0.004) < 1e-5)) bad++;
+    }
+    expect(bad).toBe(0);
+  });
+  it('runs along angleDeg, clockwise from east (toward +z, the south), with the letters\' top toward the north', () => {
+    const p = strip.positions;
+    const last = 40 * 3; // the end of the top row
+    const dx = (p[last] as number) - (p[0] as number);
+    const dz = (p[last + 2] as number) - (p[2] as number);
+    expect(Math.atan2(dz, dx) * (180 / Math.PI)).toBeCloseTo(30, 4);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(2, 4);
+    expect(stripAxes(0).up).toEqual([0, -1]);
+    expect(strip.uvs[1]).toBe(1); // the first row is the top of the letters
+  });
+  it('takes about one segment per ground cell', () => {
+    expect(stripSegments(2, 0.3, 0.1)).toEqual({ cols: 20, rows: 3 });
+    expect(stripSegments(0.1, 0.05, 0.1)).toEqual({ cols: 4, rows: 2 });
+  });
+});
+
+describe('meshHeightM', () => {
+  // 5 x 3 grid, step 2: mesh vertices at columns 0, 2, 4 and rows 0, 2; heights = column index x 10.
+  const w = 5;
+  const h = 3;
+  const heights = new Float32Array(w * h).map((_, k) => (k % w) * 10);
+  it('interpolates between the mesh\'s own vertices', () => {
+    expect(meshHeightM(heights, w, h, 2, 1.5, 1.5)).toBeCloseTo(10, 6);
+    expect(meshHeightM(heights, w, h, 2, 4.5, 2.5)).toBeCloseTo(40, 6);
+    expect(meshHeightM(heights, w, h, 2, 99, 99)).toBeCloseTo(40, 6);
+  });
+});
+
+describe('overlayStyles', () => {
+  it('fills a neighborhood with the scale colour of its average and gives one without readings the no-data look', () => {
+    const hoods = [hoodAround(1, 'A', DT.lon, DT.lat), hoodAround(2, 'B', HILL.lon, HILL.lat)];
+    const means = [
+      { id: 1, count: 1, meanC: 5 },
+      { id: 2, count: 0, meanC: null },
+    ];
+    const styles = overlayStyles(hoods, means, (c) => [c * 10, 0, 0]);
+    expect(styles).toEqual([
+      { id: 1, fill: [50, 0, 0] },
+      { id: 2, fill: null },
+    ]);
+  });
+});
+
+describe('hoodTableRows', () => {
+  it('lists every neighborhood by name with its count and average', () => {
+    const hoods = [hoodAround(1, 'Lakeside', DT.lon, DT.lat), hoodAround(2, 'Central Hillside', HILL.lon, HILL.lat)];
+    const means = [
+      { id: 1, count: 2, meanC: 5 },
+      { id: 2, count: 0, meanC: null },
+    ];
+    expect(hoodTableRows(hoods, means, 'F')).toEqual([
+      { name: 'Central Hillside', count: 0, average: 'no readings' },
+      { name: 'Lakeside', count: 2, average: '41.0°' },
+    ]);
+    expect(hoodTableRows(hoods, means, 'C')[1]?.average).toBe('5.0°');
+  });
+});
+
+describe('placePhrase and the summary low and high', () => {
+  const hoods = { neighborhoods: [hoodAround(1, 'Piedmont Heights', HILL.lon, HILL.lat)], grid: GRID };
+  it('names the neighborhood a point is in', () => {
+    expect(placePhrase(HILL, hoods)).toBe('in Piedmont Heights');
+  });
+  it('names a nearby town when the point is in no neighborhood', () => {
+    expect(placePhrase({ lon: -92.245, lat: 46.81 }, hoods)).toBe('near Hermantown');
+  });
+  it('falls back to a compass phrase from downtown far from everything', () => {
+    expect(placePhrase({ lon: -92.25, lat: 46.95 }, hoods)).toBe('21 km north-west of downtown');
+  });
+  it('uses the town or compass fallback while there is no neighborhood data', () => {
+    expect(placePhrase(HILL, null)).toBe('near Duluth');
+    expect(placePhrase({ lon: -92.245, lat: 46.81 }, null)).toBe('near Hermantown');
+  });
+  it('words the low and high by place, never by station name, also when both are in one neighborhood', () => {
+    const a = station('a', HILL.lon, HILL.lat, 1.1);
+    const b = station('b', HILL.lon + 0.002, HILL.lat, 7.2);
+    const snap: Snapshot = {
+      generatedAt: '2026-01-15T16:05:00Z',
+      sources: [],
+      stations: [a, b],
+      summary: { freshAirStations: 2, minAirC: 1.1, maxAirC: 7.2, minAirStationKey: 'a', maxAirStationKey: 'b' },
+    } as unknown as Snapshot;
+    const line = titleLine(snap, 'F', (s) => placePhrase(s, hoods));
+    expect(line).toBe('2 live readings · low 34° in Piedmont Heights · high 45° in Piedmont Heights');
+    expect(line.includes('Station')).toBe(false);
+  });
+});

@@ -1,4 +1,6 @@
 import type { ModelField, Snapshot, Station } from '../contract';
+import { hoodAverages, type HoodLookup } from '../scene/hoods';
+import type { NeighborhoodMean } from '../scene/neighborhoodData';
 import { createColorScale, type ColorScale } from '../scene/colorScale';
 import type { Selection } from '../scene/mapScene';
 import type { Unit } from './format';
@@ -15,6 +17,8 @@ export interface Layers {
   photo: boolean;
   /** Show the simulated tree cover (on by default). */
   trees: boolean;
+  /** Shade neighborhoods by their average and write their names on the ground (on by default). */
+  hoods: boolean;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -47,6 +51,9 @@ export interface AppState {
   now: Date;
   trees: TreeState;
   forest: ForestState;
+  /** The neighborhood outlines and the grid they are in; null while loading or after a failure (`hoodsStatus` says which). */
+  hoodsData: HoodLookup;
+  hoodsStatus: 'loading' | 'ready' | 'failed';
 }
 
 export type AppStore = Store<AppState>;
@@ -72,7 +79,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,
@@ -87,6 +94,8 @@ export function createAppStore(): AppStore {
     now: new Date(),
     trees: { status: 'loading' },
     forest: { status: 'loading' },
+    hoodsData: null,
+    hoodsStatus: 'loading',
   });
 }
 
@@ -98,4 +107,15 @@ export function scaleFor(state: Pick<AppState, 'snapshot' | 'unit'>): ColorScale
   const scale = createColorScale(airHeadlinesC(state.snapshot?.stations ?? []), state.unit);
   lastScale = { snapshot: state.snapshot, unit: state.unit, scale };
   return scale;
+}
+
+let lastHoods: { snapshot: Snapshot | null; data: HoodLookup; means: NeighborhoodMean[] } | null = null;
+
+/** Each neighborhood's average of the colour scale's readings (cached until the snapshot or the outlines change); [] without outlines. */
+export function hoodAveragesFor(state: Pick<AppState, 'snapshot' | 'hoodsData'>): NeighborhoodMean[] {
+  if (lastHoods && lastHoods.snapshot === state.snapshot && lastHoods.data === state.hoodsData) return lastHoods.means;
+  const d = state.hoodsData;
+  const means = d ? hoodAverages(d.neighborhoods, state.snapshot?.stations ?? [], d.grid) : [];
+  lastHoods = { snapshot: state.snapshot, data: d, means };
+  return means;
 }

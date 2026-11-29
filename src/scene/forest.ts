@@ -14,7 +14,7 @@
  * Everything except `loadCanopyMap` and `ForestStage` is pure.
  */
 
-import { LinearFilter, NoColorSpace, TextureLoader, Vector2, Vector3, type MeshBasicMaterial, type Texture } from 'three';
+import { LinearFilter, NoColorSpace, TextureLoader, Vector2, Vector3, type Texture } from 'three';
 import { z } from 'zod';
 import type { GridIdentity } from './photo';
 import { assetUrl } from './terrain';
@@ -349,27 +349,5 @@ export interface ForestSwitches {
   uSun: { value: Vector3 };
 }
 
-/**
- * Add the forest stage to a `MeshBasicMaterial` (its map stays the base colour; vertex colours, transparency and texture
- * swapping keep working). `key` keeps its program apart from the plain materials'. Undo with `removeForestStage`.
- */
-export function addForestStage(material: MeshBasicMaterial, uniforms: ForestUniforms, key: string): void {
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_DECL}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_DECL}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT_BODY}`);
-  };
-  material.customProgramCacheKey = () => `duluth-forest-${key}`;
-  material.needsUpdate = true;
-}
-
-/** Take the forest stage off again: the plain material as it was. */
-export function removeForestStage(material: MeshBasicMaterial): void {
-  material.onBeforeCompile = () => {};
-  material.customProgramCacheKey = () => 'duluth-plain';
-  material.needsUpdate = true;
-}
+/** The forest stage's GLSL, for `applyGroundStages` (groundStages.ts) to compose with the other ground stages. */
+export const FOREST_STAGE = { vertexDecl: VERTEX_DECL, vertexBody: VERTEX_BODY, fragmentDecl: FRAGMENT_DECL, fragmentBody: FRAGMENT_BODY } as const;

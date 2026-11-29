@@ -71,6 +71,7 @@
               <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate</label>
               <label class="check"><input type="checkbox" id="layer-photo" checked /> <span data-icon="satellite_alt"></span>Aerial photo</label>
               <label class="check"><input type="checkbox" id="layer-trees" checked /> <span data-icon="forest"></span>Tree cover</label>
+              <label class="check" id="layer-hoods-label"><input type="checkbox" id="layer-hoods" checked /> <span data-icon="holiday_village"></span><span id="layer-hoods-text">Neighborhoods</span></label>
             </div>
             <p id="trees-status" class="field-note muted" role="status" hidden></p>
             <div class="field">
@@ -83,6 +84,11 @@
         <details class="drawer-section table-panel" id="table-panel">
           <summary><span data-icon="table_chart"></span>All readings as a table</summary>
           <div class="table-wrap" id="table-wrap"></div>
+        </details>
+
+        <details class="drawer-section table-panel" id="hoods-panel">
+          <summary><span data-icon="holiday_village"></span>Neighborhood averages as a table</summary>
+          <div class="table-wrap" id="hoods-wrap"></div>
         </details>
 
         <details class="drawer-section sources" id="sources">

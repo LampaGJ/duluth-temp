@@ -33,6 +33,8 @@ Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from US
 
 Aerial photo on the land: USGS National Agriculture Imagery Program (NAIP), public domain, fetched once from the USGS NAIPPlus image service and committed. Lake Superior keeps a painted colour, because the photo mosaic has seams and gaps over open water.
 
+Neighborhood boundaries: City of Duluth Planning Division.
+
 Neighborhood outlines: City of Duluth Planning Division (item licence field: CC BY-NC-ND), fetched once from the City's ArcGIS Online service and committed. Highways and railroads: US Census Bureau TIGER/Line, public domain. Bridges: OpenStreetMap contributors, ODbL. Both are fetched once and committed under `data/raw/`.
 
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.

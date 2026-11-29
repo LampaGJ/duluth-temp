@@ -1,0 +1,209 @@
+/**
+ * The neighborhood overlay: one RGBA canvas over the inner grid with every neighborhood's fill (the scale colour of its average),
+ * the no-data hatch and the outlines, composited by the inner ground's fragment shader after the forest stage (see
+ * groundStages.ts), and mixed into the tree sprites at their foot (trees.ts), so both follow the terrain and cost no geometry.
+ *
+ * The canvas encodes two kinds of paint by alpha: a fill or hatch is painted at most `FILL_ALPHA`, an outline at 1. The shader
+ * draws a fill as a tint that keeps the ground's own light and dark (photo, hillshade, crowns) and an outline as flat colour.
+ */
+
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector2, type Texture } from 'three';
+import { NEIGHBORHOOD_QUANTUM, type Neighborhood } from './neighborhoodData';
+import type { HoodStyle } from './hoods';
+
+/** The marker `MapScene` looks for in a failed program's source, to tell a neighborhood stage error from another one. */
+export const HOOD_SHADER_MARKER = 'DULUTH_HOOD_OVERLAY';
+
+/** Alpha of a fill in the canvas; anything at or below it is a fill, an outline is painted at 1. */
+export const FILL_ALPHA = 0.5;
+/** How strongly a fill tints the ground (0..1). */
+export const FILL_STRENGTH = 0.7;
+
+/** Canvas pixels per grid cell: the long side at least 2048 px, at most the GPU's texture limit and 4096. */
+export function overlayScale(gridW: number, gridH: number, maxTextureSize: number): number {
+  const long = Math.max(gridW, gridH);
+  const cap = Math.min(4096, maxTextureSize);
+  const k = Math.min(3, cap / long);
+  return Math.max(1, k);
+}
+
+export interface HoodUniforms {
+  [name: string]: { value: unknown };
+  uHoodMap: { value: Texture | null };
+  uHoodOn: { value: number };
+  uHoodOrigin: { value: Vector2 };
+  uHoodSpan: { value: Vector2 };
+}
+
+export function makeHoodUniforms(): HoodUniforms {
+  return { uHoodMap: { value: null }, uHoodOn: { value: 0 }, uHoodOrigin: { value: new Vector2() }, uHoodSpan: { value: new Vector2(1, 1) } };
+}
+
+const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+
+/** Shared by the ground stage and the sprites. */
+const COMMON_GLSL = /* glsl */ `
+uniform sampler2D uHoodMap;
+uniform float uHoodOn;
+uniform vec2 uHoodOrigin;
+uniform vec2 uHoodSpan;
+const float HOOD_FILL_ALPHA = ${f(FILL_ALPHA)};
+const float HOOD_FILL_STRENGTH = ${f(FILL_STRENGTH)};
+// The overlay at a world position (x, z km); alpha 0 outside the inner grid.
+vec4 hoodAt(vec2 p) {
+  vec2 uv = (p - uHoodOrigin) / uHoodSpan;
+  vec4 h = texture2D(uHoodMap, clamp(uv, 0.0, 1.0));
+  float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  return vec4(h.rgb, h.a * inside);
+}
+// A fill's colour that keeps the brightness of the colour it tints (linear RGB in and out).
+vec3 hoodTint(vec3 base, vec3 hood) {
+  vec3 L = vec3(0.2126, 0.7152, 0.0722);
+  float lb = dot(base, L);
+  float lh = max(dot(hood, L), 1e-3);
+  return hood * (clamp(lb / lh, 0.0, 3.0) * 1.1 + 0.05);
+}
+`;
+
+export const HOOD_STAGE = {
+  vertexDecl: /* glsl */ `
+#define ${HOOD_SHADER_MARKER} 1
+varying vec3 vHoodWorld;
+`,
+  vertexBody: /* glsl */ `
+vHoodWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+`,
+  fragmentDecl: /* glsl */ `
+#define ${HOOD_SHADER_MARKER} 1
+varying vec3 vHoodWorld;
+${COMMON_GLSL}
+`,
+  fragmentBody: /* glsl */ `
+{
+  vec4 h = hoodAt(vHoodWorld.xz);
+  if (uHoodOn > 0.5 && h.a > 0.003) {
+    vec3 hc = pow(h.rgb, vec3(2.2));
+    float line = smoothstep(HOOD_FILL_ALPHA + 0.1, 0.95, h.a);
+    float amount = mix(HOOD_FILL_STRENGTH * min(h.a / HOOD_FILL_ALPHA, 1.0), h.a, line);
+    vec3 paint = mix(hoodTint(diffuseColor.rgb, hc), hc, line);
+    diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
+  }
+}
+`,
+} as const;
+
+/**
+ * For the tree sprite vertex shader: tint `vTint` (sRGB) toward the fill under the sprite's foot `base.xz`. Outlines are left
+ * out (a sprite on a boundary keeps its colour). Expects `vTint` and `base` in scope.
+ */
+export const HOOD_SPRITE_DECL = COMMON_GLSL;
+export const HOOD_SPRITE_BODY = /* glsl */ `
+  if (uHoodOn > 0.5) {
+    vec4 hs = hoodAt(base.xz);
+    float fillA = hs.a <= HOOD_FILL_ALPHA + 0.05 ? min(hs.a / HOOD_FILL_ALPHA, 1.0) : 0.0;
+    if (fillA > 0.003) {
+      vec3 lin = pow(vTint, vec3(2.2));
+      vec3 t = hoodTint(lin, pow(hs.rgb, vec3(2.2)));
+      vTint = pow(mix(lin, t, HOOD_FILL_STRENGTH * fillA), vec3(1.0 / 2.2));
+    }
+  }
+`;
+
+// ---- the canvas ------------------------------------------------------------------------------------------
+
+export interface OverlayTarget {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: CanvasTexture;
+  /** Canvas pixels per grid cell. */
+  scale: number;
+}
+
+export function makeOverlayTarget(gridW: number, gridH: number, maxTextureSize: number, anisotropy: number): OverlayTarget {
+  const scale = overlayScale(gridW, gridH, maxTextureSize);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(gridW * scale);
+  canvas.height = Math.round(gridH * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas is not available to paint the neighborhoods');
+  const texture = new CanvasTexture(canvas);
+  // Data in sRGB bytes decoded by the shader; v = 0 is the north row like the canopy maps.
+  texture.colorSpace = NoColorSpace;
+  texture.flipY = false;
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = anisotropy;
+  return { canvas, ctx, texture, scale };
+}
+
+function tracePolygons(ctx: CanvasRenderingContext2D, n: Neighborhood, k: number): void {
+  ctx.beginPath();
+  for (const polygon of n.polygons) {
+    for (const ring of polygon) {
+      for (let i = 0; i < ring.length; i += 2) {
+        const x = ((ring[i] as number) / NEIGHBORHOOD_QUANTUM) * k;
+        const y = ((ring[i + 1] as number) / NEIGHBORHOOD_QUANTUM) * k;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+  }
+}
+
+let hatch: CanvasPattern | null = null;
+function hatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  if (hatch) return hatch;
+  const c = document.createElement('canvas');
+  c.width = 12;
+  c.height = 12;
+  const g = c.getContext('2d');
+  if (!g) return `rgba(225, 229, 233, ${FILL_ALPHA * 0.5})`;
+  g.fillStyle = `rgba(200, 205, 210, ${FILL_ALPHA * 0.2})`;
+  g.fillRect(0, 0, 12, 12);
+  g.strokeStyle = `rgba(235, 238, 242, ${FILL_ALPHA * 0.7})`;
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const o of [-12, 0, 12]) {
+    g.moveTo(o, 12);
+    g.lineTo(o + 12, 0);
+  }
+  g.stroke();
+  hatch = ctx.createPattern(c, 'repeat');
+  return hatch ?? `rgba(225, 229, 233, ${FILL_ALPHA * 0.5})`;
+}
+
+/** Outline widths in canvas pixels at overlay scale 3 (about 17 m a pixel): the dark line, and the light line inside it. */
+const DARK_PX = 3;
+const LIGHT_PX = 1.5;
+
+/** Paint every neighborhood: fill or hatch, then a dark outline with a thin light line inside. */
+export function paintOverlay(target: OverlayTarget, neighborhoods: readonly Neighborhood[], styles: readonly HoodStyle[]): void {
+  const { ctx, canvas, scale: k } = target;
+  const byId = new Map(styles.map((s) => [s.id, s]));
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = k / 3;
+  for (const n of neighborhoods) {
+    const fill = byId.get(n.id)?.fill ?? null;
+    tracePolygons(ctx, n, k);
+    ctx.fillStyle = fill ? `rgba(${fill[0]}, ${fill[1]}, ${fill[2]}, ${FILL_ALPHA})` : hatchPattern(ctx);
+    ctx.fill('evenodd');
+    // The light line: a wide stroke clipped to the inside, so it shows only inside the dark one.
+    ctx.save();
+    ctx.clip('evenodd');
+    ctx.strokeStyle = 'rgb(240, 244, 247)';
+    ctx.lineWidth = (DARK_PX + 2 * LIGHT_PX) * w;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle = 'rgb(16, 20, 24)';
+  ctx.lineWidth = DARK_PX * w;
+  ctx.lineJoin = 'round';
+  for (const n of neighborhoods) {
+    tracePolygons(ctx, n, k);
+    ctx.stroke();
+  }
+  target.texture.needsUpdate = true;
+}

@@ -2,6 +2,7 @@ import { byId, clear, el } from './dom';
 import { icon, type IconName } from './icons';
 import { formatClock } from './format';
 import type { AppState, AppStore } from './state';
+import { placePhrase } from '../scene/hoods';
 import { titleLine } from './summary';
 
 /**
@@ -31,7 +32,7 @@ export function bindTitle(store: AppStore): void {
     } else if (snap.sources.length > 0 && snap.sources.every((src) => src.status === 'error')) {
       say(summary, 'Every source failed, so there are no readings to show. The Sources section lists each error.', 'cloud_off');
     } else {
-      say(summary, titleLine(snap, s.unit));
+      say(summary, titleLine(snap, s.unit, (st) => placePhrase(st, s.hoodsData)));
     }
     updated.textContent = snap ? `Updated ${formatClock(snap.generatedAt, true)}` : '';
 
@@ -52,7 +53,8 @@ export function bindTitle(store: AppStore): void {
       next.loading !== prev.loading ||
       next.refreshError !== prev.refreshError ||
       next.unit !== prev.unit ||
-      next.unplaced !== prev.unplaced
+      next.unplaced !== prev.unplaced ||
+      next.hoodsData !== prev.hoodsData
     ) {
       render(next);
     }
