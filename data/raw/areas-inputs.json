@@ -1,0 +1,56 @@
+{
+  "format": "duluth-areas-inputs",
+  "version": 1,
+  "capturedOn": "2026-11-29",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "files": [
+    {
+      "file": "data/raw/areas-towns-places.geojson",
+      "description": "TIGERweb incorporated places (layer 4)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,GEOID&outSR=4326&maxAllowableOffset=0.00005&geometryPrecision=5&f=geojson",
+      "bytes": 27500,
+      "sha256": "23a905e98040be104ee813120aaa56004518edea1813931de954153c5b49fbcf",
+      "features": 11,
+      "credit": "US Census Bureau TIGERweb",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/areas-towns-cdp.geojson",
+      "description": "TIGERweb census designated places (layer 5)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/5/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,GEOID&outSR=4326&maxAllowableOffset=0.00005&geometryPrecision=5&f=geojson",
+      "bytes": 2654,
+      "sha256": "dd5a01dc9067cbd3621cddd91b7cf3b82a27f8b0f3e5b2ed0c731da4ae7d2c82",
+      "features": 1,
+      "credit": "US Census Bureau TIGERweb",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/areas-towns-cousub.geojson",
+      "description": "TIGERweb county subdivisions: townships and Wisconsin towns (layer 1)",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/1/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,GEOID&outSR=4326&maxAllowableOffset=0.00005&geometryPrecision=5&f=geojson",
+      "bytes": 80656,
+      "sha256": "0372e0feb7c3c983cca6a4966b1fcddf3ae53fbed2e6a1ca5b1b5520fe6fd489",
+      "features": 32,
+      "credit": "US Census Bureau TIGERweb",
+      "licence": "public domain"
+    },
+    {
+      "file": "data/raw/areas-airport-osm.json",
+      "description": "OpenStreetMap aerodrome way of Duluth International Airport via Overpass (elements only)",
+      "server": "https://overpass.kumi.systems/api/interpreter",
+      "query": "[out:json][timeout:90];\nway[\"aeroway\"=\"aerodrome\"][\"icao\"=\"KDLH\"](46.6,-92.45,46.95,-91.85);\nout tags geom;\n",
+      "databaseSnapshot": "2026-06-01T08:52:28Z",
+      "bytes": 8473,
+      "sha256": "be36737bb888404f5d6366f47b37db4a4b656ed063c35d47a309c4d91c231711",
+      "features": 1,
+      "credit": "OpenStreetMap contributors",
+      "licence": "ODbL"
+    }
+  ]
+}

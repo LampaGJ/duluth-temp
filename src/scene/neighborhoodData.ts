@@ -1,6 +1,11 @@
 /**
- * Duluth's neighborhood outlines, as baked by `scripts/build-neighborhoods.mjs` into `public/terrain/duluth-neighborhoods.json`
- * (City of Duluth Planning Division, 31 polygons). Everything here is pure except `loadNeighborhoods`.
+ * The map's areas, as baked by `scripts/build-neighborhoods.mjs` into `public/terrain/duluth-neighborhoods.json`: the City of Duluth's
+ * 31 official neighborhoods, a few unofficial areas drawn over them (the airport, Miller Hill, Canal Park) and the towns and
+ * townships round Duluth. The code and the file keep the name "neighborhood" for all of them. Everything here is pure except
+ * `loadNeighborhoods`.
+ *
+ * PRECEDENCE. Every area carries a `rank`, written by the bake from its `KIND_PRECEDENCE` (the one place the order is defined); a
+ * point belongs to the area with the lowest rank that holds it, so a more specific area wins over the area it sits in. See `neighborhoodAt`.
  *
  * Coordinates are integers in eighths of a pixel of the inner elevation grid: x east, y south, from the crop's north-west
  * corner (`NEIGHBORHOOD_QUANTUM` per pixel). A polygon is an array of rings, the outer ring first and then any holes; a ring is
@@ -32,12 +37,28 @@ const FlatRingSchema = z
 
 const PolygonSchema = z.array(FlatRingSchema).min(1, { error: 'a polygon needs an outer ring' });
 
+/**
+ * The kinds of area. `official`: the City's 31 neighborhoods. `unofficial`: inside Duluth, drawn over the official one under it.
+ * `town`: outside Duluth (a place or a township). A new kind is added here, in `AREA_KIND_TITLES` (hoods.ts) and in the bake's
+ * `KIND_PRECEDENCE`.
+ */
+export const AREA_KINDS = ['official', 'unofficial', 'town'] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+/** The rank of an area baked without one (data from before the kinds existed): the rank the bake gives an official neighborhood. */
+export const OFFICIAL_RANK = 1;
+
 const NeighborhoodSchema = z.object({
+  /** The City's ID (1 to 31) for an official neighborhood; 1001 and up for an unofficial area; the Census GEOID (7 to 10 digits) for a town. */
   id: z.int(),
-  /** The name in the City's data. */
+  /** The name in the source data. */
   name: z.string().min(1),
   /** The name to print on the map. */
   label: z.string().min(1),
+  kind: z.enum(AREA_KINDS),
+  /** Precedence: the lowest rank holding a point owns it. Written by the bake from its `KIND_PRECEDENCE`. */
+  rank: z.int().min(0),
+  /** The word before the label in a sentence about a place: "in Hermantown", "at the Airport". */
+  prep: z.enum(['in', 'at the']),
   polygons: z.array(PolygonSchema).min(1, { error: 'a neighborhood needs a polygon' }),
   areaKm2: z.number().positive(),
   /** The pole of inaccessibility of the largest polygon (the interior point farthest from the outline), in quanta. */
@@ -53,25 +74,40 @@ const NeighborhoodSchema = z.object({
 export const NeighborhoodsJsonSchema = z
   .object({
     format: z.literal('duluth-neighborhoods', { error: 'this is not a duluth-neighborhoods file' }),
-    version: z.literal(1, { error: 'unsupported duluth-neighborhoods version' }),
+    version: z.literal(2, { error: 'unsupported duluth-neighborhoods version' }),
     grid: GridSchema,
     quantum: z.literal(NEIGHBORHOOD_QUANTUM),
-    source: z.object({
-      url: z.url(),
-      capturedOn: z.iso.date(),
-      rawSha256: Hex64,
-      credit: z.string().min(1),
-      licence: z.string().min(1),
-    }),
+    /** The kinds in the order they win a point (first wins); each area's `rank` is the index of its kind. */
+    precedence: z.array(z.enum(AREA_KINDS)).min(1),
+    /** Where each kind of area came from: the pinned inputs with their hashes, the credit and the licence. */
+    sources: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          kind: z.enum(AREA_KINDS),
+          inputs: z.array(z.object({ file: z.string().min(1), sha256: Hex64 })).min(1),
+          capturedOn: z.iso.date(),
+          credit: z.string().min(1),
+          licence: z.string().min(1),
+          /** Who drew an authored input (a dated model id); absent for a captured one. */
+          author: z.string().min(1).optional(),
+        }),
+      )
+      .min(1),
     code: z.record(z.string(), Hex64),
-    counts: z.object({ neighborhoods: z.int(), polygons: z.int(), rings: z.int(), points: z.int() }),
+    counts: z.object({ neighborhoods: z.int(), polygons: z.int(), rings: z.int(), points: z.int(), byKind: z.record(z.string(), z.int()) }),
     neighborhoods: z.array(NeighborhoodSchema).min(1, { error: 'the file holds no neighborhood' }),
   })
   .refine((f) => new Set(f.neighborhoods.map((n) => n.id)).size === f.neighborhoods.length, { error: 'two neighborhoods share an id' })
-  .refine((f) => f.counts.neighborhoods === f.neighborhoods.length, { error: 'counts.neighborhoods does not match the list' });
+  .refine((f) => f.counts.neighborhoods === f.neighborhoods.length, { error: 'counts.neighborhoods does not match the list' })
+  .refine((f) => f.neighborhoods.every((n) => f.precedence[n.rank] === n.kind), { error: 'an area has a rank that does not match its kind in the precedence list' });
 
 export type NeighborhoodsJson = z.infer<typeof NeighborhoodsJsonSchema>;
-export type Neighborhood = z.infer<typeof NeighborhoodSchema>;
+/**
+ * One area. `kind`, `rank` and `prep` may be left out by code that builds an area by hand (older tests, helpers): the area then
+ * counts as an official neighborhood. The baked file always carries all three.
+ */
+export type Neighborhood = Omit<z.infer<typeof NeighborhoodSchema>, 'kind' | 'rank' | 'prep'> & { kind?: AreaKind; rank?: number; prep?: 'in' | 'at the' };
 /** One polygon: the outer ring first, then holes; each ring flat `[x0, y0, x1, ...]` in quanta. */
 export type FlatPolygon = number[][];
 
@@ -130,9 +166,28 @@ export function pointInPolygons(xQ: number, yQ: number, polygons: readonly FlatP
   return false;
 }
 
-/** The first neighborhood whose polygons hold the point (in quanta), or null. The 31 outlines do not overlap. */
+export const rankOf = (n: Pick<Neighborhood, 'rank'>): number => n.rank ?? OFFICIAL_RANK;
+
+/** The lists already sorted by rank, so each lookup stops at its first hit. */
+const byRank = new WeakMap<readonly Neighborhood[], readonly Neighborhood[]>();
+function inRankOrder(neighborhoods: readonly Neighborhood[]): readonly Neighborhood[] {
+  let sorted = byRank.get(neighborhoods);
+  if (!sorted) {
+    // Array.prototype.sort is stable, so areas of one rank keep their list order.
+    sorted = [...neighborhoods].sort((a, b) => rankOf(a) - rankOf(b));
+    byRank.set(neighborhoods, sorted);
+  }
+  return sorted;
+}
+
+/**
+ * The area that owns the point (in quanta), or null: of the areas whose polygons hold it, the one with the lowest `rank` (a more
+ * specific area wins over the one it sits in: the airport over Duluth Heights). Areas of one rank do not overlap in the baked
+ * file (a township has its place cut out of it), so list order never decides between baked areas. Every consumer that asks
+ * which area a point is in goes through here.
+ */
 export function neighborhoodAt(neighborhoods: readonly Neighborhood[], xQ: number, yQ: number): Neighborhood | null {
-  for (const n of neighborhoods) if (pointInPolygons(xQ, yQ, n.polygons)) return n;
+  for (const n of inRankOrder(neighborhoods)) if (pointInPolygons(xQ, yQ, n.polygons)) return n;
   return null;
 }
 

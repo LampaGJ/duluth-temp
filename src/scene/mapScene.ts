@@ -30,7 +30,7 @@ import { declutter } from './declutter';
 import { buildOuterGeometry, pixelSizeKm, rimAlpha, type OuterTerrainData } from './outer';
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
-import { PlaceLayer } from './places';
+import { PlaceLayer, placesCoveredByAreas } from './places';
 import { LocationMarker, focusPose, type UserLocation } from './locationMarker';
 import {
   fitGroundDistance,
@@ -565,6 +565,8 @@ export class MapScene {
     addWeatherFog(labels.parts.material, this.wx);
     this.ticker.add(labels);
     this.hoods = { list, overlay, labels, painted: '' };
+    this.places.setCoveredNames(placesCoveredByAreas(list)); // a town with its own flag loses its plain name label while the flags show
+    this.places.setHoodsOn(this.hoodsVisible && this.signsOk);
     this.pins.setHoods({ neighborhoods: list, grid: this.terrain.meta }); // values inside a neighborhood leave room for its average
     this.labelPass();
     this.raiseFlagsOverBuildings();
@@ -597,6 +599,7 @@ export class MapScene {
     this.hoodsVisible = on;
     this.hoodUniforms.uHoodOn.value = on && this.hoods ? 1 : 0;
     this.hoods?.labels.setVisible(on && this.signsOk);
+    this.places.setHoodsOn(on && this.hoods !== null && this.signsOk);
     this.pins.setHoodsVisible(on); // while the averages show, the values inside a neighborhood do not
     this.labelPass();
     this.requestRender();
@@ -918,6 +921,7 @@ export class MapScene {
       console.warn(`The neighborhood flags were turned off (their shader did not compile on this device: ${first}).`);
       this.signsOk = false;
       this.hoods?.labels.setVisible(false);
+      this.places.setHoodsOn(false); // no flag carries a town name now, so the plain label returns
       this.requestRender();
       return;
     }

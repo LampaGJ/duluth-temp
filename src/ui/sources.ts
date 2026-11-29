@@ -21,6 +21,10 @@ export const LOCATION_NOTE = "My location uses your device's position only insid
 /** The credit for the neighborhood outlines; shown in the Sources list. */
 export const NEIGHBORHOOD_CREDIT = 'Neighborhood boundaries: City of Duluth Planning Division.';
 
+/** The credit for the unofficial areas and the towns; shown in the Sources list. */
+export const AREAS_CREDIT =
+  'Airport outline: OpenStreetMap contributors (ODbL). Town and township boundaries: US Census Bureau TIGERweb (public domain). Area outlines for Miller Hill and Canal Park drawn for this map.';
+
 /** The credit for the highways, railroads and bridges; shown in the Sources list. */
 export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).';
 
@@ -90,6 +94,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, IMAGERY_CREDIT),
         el('p', null, TREE_COVER_NOTE),
         el('p', null, NEIGHBORHOOD_CREDIT),
+        el('p', null, AREAS_CREDIT),
         el('p', null, LINES_CREDIT),
         el('p', null, BUILDINGS_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),

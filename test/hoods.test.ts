@@ -124,8 +124,8 @@ describe('hoodTableRows', () => {
       { id: 2, count: 0, meanC: null },
     ];
     expect(hoodTableRows(hoods, means, 'F')).toEqual([
-      { name: 'Central Hillside', count: 0, average: 'no readings' },
-      { name: 'Lakeside', count: 2, average: '41.0°' },
+      { id: 2, name: 'Central Hillside', kind: 'official', count: 0, average: 'no readings' },
+      { id: 1, name: 'Lakeside', kind: 'official', count: 2, average: '41.0°' },
     ]);
     expect(hoodTableRows(hoods, means, 'C')[1]?.average).toBe('5.0°');
   });

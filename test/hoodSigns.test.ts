@@ -39,6 +39,14 @@ import {
 
 const hoods = (JSON.parse(readFileSync(join(__dirname, '..', 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')) as { neighborhoods: Neighborhood[] }).neighborhoods;
 
+/** The 31 areas the page started with; the list has grown since, so the tests assert these are present and never the count. */
+const OFFICIAL_31 = [
+  'Fond du Lac', 'Gary-New Duluth', 'Morgan Park', 'Smithville', 'Riverside', 'Norton Park', 'Cody', 'Fairmount', 'Irving', 'Bayview Heights',
+  'Hunters Park', 'Spirit Valley', 'Oneota', 'Lincoln Park', 'Piedmont Heights', 'East Hillside', 'Duluth Heights', 'Endion', 'Park Point',
+  'Kenwood', 'Central Hillside', 'Woodland', 'Downtown', 'Chester Park-UMD', 'Denfeld', 'Morley Heights / Parkview', 'Congdon Park',
+  'Lakeside-Lester Park', 'North Shore', 'Rice Lake Annex', 'Midway Annex',
+];
+
 describe('wind to flag strength', () => {
   it('is 0 in calm air, 1 at about 12 m/s and above, with a gentle floor in light air', () => {
     expect(windStrength(0)).toBe(0);
@@ -76,8 +84,10 @@ describe('cloth layout and atlas', () => {
     expect(l.ch).toBe(l.fh + 8);
     expect(clothLayout(10, 80).fw).toBe(80 + l.padL + l.padR + l.tail);
   });
-  it('packs all 31 real labels into one atlas within the limit', () => {
-    expect(hoods.length).toBe(31);
+  it('packs every real label, the 31 official names among them, into one atlas within the limit', () => {
+    const labels = new Set(hoods.map((n) => n.label));
+    const missing = OFFICIAL_31.filter((name) => !labels.has(name));
+    expect(missing).toEqual([]);
     const sizes = hoods.map((n) => {
       const l = clothLayout(estimateTextPx(n.label, NAME_FONT_PX), 60);
       return { w: Math.ceil(l.cw * ATLAS_K), h: Math.ceil(l.ch * ATLAS_K) };
@@ -167,17 +177,18 @@ describe('text from the back', () => {
 });
 
 describe('sign geometry', () => {
-  it('draws 31 signs in two meshes with fixed vertex and index counts', () => {
-    const specs = hoods.map((n, i) => ({ id: n.id, x: i, z: -i, groundKm: 0.2, fabricW: 4, uv: { u0: 0, v0: 0, u1: 0.1, v1: 0.1 } }));
+  it('draws every sign in two meshes with fixed vertex and index counts', () => {
+    const n = hoods.length;
+    const specs = hoods.map((h, i) => ({ id: h.id, x: i, z: -i, groundKm: 0.2, fabricW: 4, uv: { u0: 0, v0: 0, u1: 0.1, v1: 0.1 } }));
     const g = buildSignGeometry(specs);
-    expect(g.cloth.getAttribute('position').count).toBe(31 * 42);
-    expect(g.cloth.getIndex()?.count).toBe(31 * 120);
+    expect(g.cloth.getAttribute('position').count).toBe(n * 42);
+    expect(g.cloth.getIndex()?.count).toBe(n * 120);
     const t = partTemplateCounts();
     expect(ROPE_VERTS).toBe(24);
     expect(ROPE_INDICES).toBe(72);
     expect(t.pole).toEqual({ verts: 10, indices: 24 });
-    expect(g.parts.getAttribute('position').count).toBe(31 * t.totalVerts);
-    expect(g.parts.getIndex()?.count).toBe(31 * t.totalIndices);
+    expect(g.parts.getAttribute('position').count).toBe(n * t.totalVerts);
+    expect(g.parts.getIndex()?.count).toBe(n * t.totalIndices);
     expect(g.meshes).toBe(2);
   });
 });

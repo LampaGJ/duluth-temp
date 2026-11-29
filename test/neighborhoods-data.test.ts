@@ -19,18 +19,19 @@ const HEX = 'a'.repeat(64);
 const sq = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
 
 function hood(id: number, polygons: number[][][], over: Partial<Neighborhood> = {}): Neighborhood {
-  return { id, name: `N${id}`, label: `Label ${id}`, polygons, areaKm2: 1, anchor: { x: 50, y: 50 }, angleDeg: 0, lengthKm: 1, widthKm: 1, ...over };
+  return { id, name: `N${id}`, label: `Label ${id}`, kind: 'official', rank: 1, prep: 'in', polygons, areaKm2: 1, anchor: { x: 50, y: 50 }, angleDeg: 0, lengthKm: 1, widthKm: 1, ...over };
 }
 
 function file(neighborhoods: Neighborhood[]) {
   return {
     format: 'duluth-neighborhoods',
-    version: 1,
+    version: 2,
     grid: GRID,
     quantum: 8,
-    source: { url: 'https://example.invalid/x', capturedOn: '2026-11-28', rawSha256: HEX, credit: 'City of Duluth Planning Division', licence: 'CC BY-NC-ND' },
+    precedence: ['unofficial', 'official', 'town'],
+    sources: [{ name: 'official', kind: 'official', inputs: [{ file: 'data/raw/neighborhoods.geojson', sha256: HEX }], capturedOn: '2026-11-28', credit: 'City of Duluth Planning Division', licence: 'CC BY-NC-ND' }],
     code: { 'scripts/build-neighborhoods.mjs': HEX },
-    counts: { neighborhoods: neighborhoods.length, polygons: neighborhoods.length, rings: neighborhoods.length, points: neighborhoods.length * 4 },
+    counts: { neighborhoods: neighborhoods.length, polygons: neighborhoods.length, rings: neighborhoods.length, points: neighborhoods.length * 4, byKind: { official: neighborhoods.length } },
     neighborhoods,
   };
 }
@@ -111,7 +112,8 @@ describe('schema', () => {
   });
   it('refuses a wrong format name, version or quantum', () => {
     expect(NeighborhoodsJsonSchema.safeParse({ ...good, format: 'other' }).success).toBe(false);
-    expect(NeighborhoodsJsonSchema.safeParse({ ...good, version: 2 }).success).toBe(false);
+    expect(NeighborhoodsJsonSchema.safeParse({ ...good, version: 1 }).success).toBe(false);
+    expect(NeighborhoodsJsonSchema.safeParse({ ...good, version: 3 }).success).toBe(false);
     expect(NeighborhoodsJsonSchema.safeParse({ ...good, quantum: 4 }).success).toBe(false);
   });
   it('refuses a ring with an odd number of numbers, fewer than three points, or a fraction', () => {
@@ -124,6 +126,13 @@ describe('schema', () => {
     expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]], { angleDeg: 90 })])).success).toBe(true);
     expect(NeighborhoodsJsonSchema.safeParse(file([])).success).toBe(false);
     expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]], { label: '' })])).success).toBe(false);
+  });
+  it('refuses a kind that is not known, a rank that does not match its kind, and a file without its precedence list', () => {
+    expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]], { kind: 'district' as never })])).success).toBe(false);
+    expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]], { kind: 'unofficial', rank: 1 })])).success).toBe(false);
+    expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]], { kind: 'unofficial', rank: 0, prep: 'at the' })])).success).toBe(true);
+    const { precedence: _p, ...without } = good;
+    expect(NeighborhoodsJsonSchema.safeParse(without).success).toBe(false);
   });
   it('refuses two neighborhoods with one id', () => {
     expect(NeighborhoodsJsonSchema.safeParse(file([hood(1, [[sq(0, 0, 9, 9)]]), hood(1, [[sq(20, 20, 29, 29)]])])).success).toBe(false);

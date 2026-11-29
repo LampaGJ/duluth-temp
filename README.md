@@ -41,11 +41,15 @@ Aerial photo on the land: USGS National Agriculture Imagery Program (NAIP), publ
 
 Neighborhood boundaries: City of Duluth Planning Division.
 
+Unofficial areas and towns: the airport outline is from OpenStreetMap contributors (ODbL); the boundaries of Hermantown, Proctor, Superior, Rice Lake, Oliver, Esko and the townships are from the US Census Bureau TIGERweb service (public domain); the outlines for Miller Hill and Canal Park are drawn for this map.
+
 Highways and railroads: US Census Bureau TIGER/Line. Bridges: OpenStreetMap contributors (ODbL).
 
 Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed.
 
 Neighborhood outlines: City of Duluth Planning Division (item licence field: CC BY-NC-ND), fetched once from the City's ArcGIS Online service and committed. Highways and railroads: US Census Bureau TIGER/Line, public domain. Bridges: OpenStreetMap contributors, ODbL. Both are fetched once and committed under `data/raw/`.
+
+Areas beyond the 31 official neighborhoods (`npm run capture:areas`, then `npm run build:neighborhoods`): the airport's boundary comes from OpenStreetMap (`aeroway=aerodrome`, asked from Overpass with tags and geometry only, so no editor names or edit times are fetched or committed), and the towns and townships come from the Census TIGERweb Places and County Subdivisions layers (name and GEOID only), clipped to the map frame. A township has its place cut out of it, the City of Duluth itself is left out, and an area with less than 1 km2 inside the frame is dropped. Miller Hill and Canal Park have no public boundary, so their two outlines are authored: `data/authored/areas-v1.geojson` records the author (a dated model id), the date and how each edge was chosen, is never edited (a change is a new version file), and its sha256 is in the header of the baked file. Every area carries a kind (`official`, `unofficial`, `town`) and a rank; the area with the lowest rank that holds a point owns it, so the airport takes its readings from Duluth Heights.
 
 Buildings: the Overture Maps release 2026-11-18.0 (credited above). Only the baked records and the capture manifest (`data/raw/buildings-inputs.json`) are committed.
 

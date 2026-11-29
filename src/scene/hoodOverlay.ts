@@ -8,7 +8,7 @@
  */
 
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector2, type Texture } from 'three';
-import { NEIGHBORHOOD_QUANTUM, type Neighborhood } from './neighborhoodData';
+import { NEIGHBORHOOD_QUANTUM, rankOf, type Neighborhood } from './neighborhoodData';
 import type { HoodStyle } from './hoods';
 
 /** The marker `MapScene` looks for in a failed program's source, to tell a neighborhood stage error from another one. */
@@ -176,14 +176,22 @@ function tracePolygons(ctx: CanvasRenderingContext2D, n: Neighborhood, k: number
 export const NO_DATA_ALPHA = FILL_ALPHA * 0.18;
 export const NO_DATA_WASH = `rgba(214, 218, 222, ${NO_DATA_ALPHA})`;
 
-/** Paint every neighborhood's fill, or the faint no-data wash. No outlines: neighbours of one colour read as one area. */
+/**
+ * Paint every area's fill, or the faint no-data wash. No outlines: neighbours of one colour read as one area. The areas with the
+ * highest rank (the least specific: towns, then the official neighborhoods) go first and each area first clears its own shape, so an
+ * unofficial area replaces the official fill under it instead of blending with it (translucent fills would otherwise add up).
+ */
 export function paintOverlay(target: OverlayTarget, neighborhoods: readonly Neighborhood[], styles: readonly HoodStyle[]): void {
   const { ctx, canvas, scale: k } = target;
   const byId = new Map(styles.map((s) => [s.id, s]));
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  for (const n of neighborhoods) {
+  for (const n of [...neighborhoods].sort((a, b) => rankOf(b) - rankOf(a))) {
     const fill = byId.get(n.id)?.fill ?? null;
     tracePolygons(ctx, n, k);
+    ctx.save();
+    ctx.clip('evenodd');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
     ctx.fillStyle = fill ? `rgba(${fill[0]}, ${fill[1]}, ${fill[2]}, ${FILL_ALPHA})` : NO_DATA_WASH;
     ctx.fill('evenodd');
   }

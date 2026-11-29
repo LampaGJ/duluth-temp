@@ -1,0 +1,83 @@
+{
+  "type": "FeatureCollection",
+  "format": "duluth-authored-areas",
+  "version": 1,
+  "author": "claude-sonnet-5-5 (2026-11-29)",
+  "date": "2026-11-29",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "key": "miller-hill",
+        "name": "Miller Hill",
+        "note": "The mall district along Miller Trunk Highway (US 53). North-east edge: the highway centre line itself, using the vertices of the committed US Hwy 53 / Miller Trunk Hwy line (data/raw/lines-roads-secondary.geojson) from (-92.1802, 46.8182) to the Central Entrance interchange at (-92.1540, 46.8045). East end: a straight cut across the lots on both sides of Central Entrance, at about longitude -92.1456 (Decker Road side), drawn on the aerial photo. South edge: the back of the parking lots south of the highway, passing just south of Miller Hill Mall (46.8036, -92.1594) and crossing Trinity Road (US 53 south) at its feet near latitude 46.800. West edge: a straight line at longitude -92.1800 (the Haines Road end of the strip). All edges other than the highway are read by eye from the 2026-11-28 aerial photo (public/terrain/duluth-photo.jpg) where the grey of lots and roofs gives way to forest; this is a drawing for a map with visual fidelity, not a survey."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-92.1802, 46.8182],
+            [-92.1747, 46.8148],
+            [-92.1697, 46.8117],
+            [-92.1661, 46.8095],
+            [-92.1634, 46.8079],
+            [-92.1595, 46.8064],
+            [-92.1569, 46.8056],
+            [-92.154, 46.8045],
+            [-92.1527, 46.8059],
+            [-92.1456, 46.8059],
+            [-92.1456, 46.8008],
+            [-92.1489, 46.8001],
+            [-92.1535, 46.7999],
+            [-92.1567, 46.8004],
+            [-92.1598, 46.8003],
+            [-92.1648, 46.803],
+            [-92.1709, 46.8031],
+            [-92.1745, 46.8073],
+            [-92.18, 46.8075],
+            [-92.1802, 46.8182]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "key": "canal-park",
+        "name": "Canal Park",
+        "note": "The lakefront district between the Duluth ship canal and downtown. West edge: the I-35 centre line, using the vertices of the committed interstate line (data/raw/lines-roads-primary.geojson) from (-92.0973, 46.7859), where Lake Avenue South comes out from under the freeway, down to (-92.1050, 46.7791). North edge: a straight cut from that point east to the Lake Superior shore near (-92.0932, 46.7859). East edge: the shoreline, read by eye from the 2026-11-28 aerial photo (public/terrain/duluth-photo.jpg), down to the north bank of the ship canal at (-92.0910, 46.7798), just north of the Aerial Lift Bridge (46.77899, -92.09291). South edge: the north bank of the canal and the shore of the harbor basin as far south-west as (-92.1033, 46.7764), where the strip between the basin and the freeway narrows to the Duluth Entertainment Convention Center side, which is left out. A drawing for a map with visual fidelity, not a survey."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-92.0973, 46.7859],
+            [-92.0932, 46.7859],
+            [-92.0926, 46.7834],
+            [-92.0913, 46.7807],
+            [-92.091, 46.7798],
+            [-92.095, 46.78],
+            [-92.0989, 46.7789],
+            [-92.1001, 46.7782],
+            [-92.1025, 46.7767],
+            [-92.1033, 46.7764],
+            [-92.105, 46.7791],
+            [-92.1047, 46.7793],
+            [-92.1033, 46.7806],
+            [-92.1026, 46.7812],
+            [-92.1021, 46.7817],
+            [-92.1013, 46.7823],
+            [-92.1005, 46.7829],
+            [-92.1001, 46.7833],
+            [-92.0999, 46.7834],
+            [-92.0996, 46.7836],
+            [-92.0993, 46.7839],
+            [-92.0986, 46.7845],
+            [-92.0983, 46.7849],
+            [-92.0973, 46.7859]
+          ]
+        ]
+      }
+    }
+  ]
+}

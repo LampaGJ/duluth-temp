@@ -1119,6 +1119,13 @@ a {
 .readings-table .link-btn {
   white-space: normal;
 }
+/* The area table's heading row for each kind of area (official, unofficial, town). */
+.readings-table .kind-row th {
+  padding-top: 12px;
+  color: inherit;
+  font-weight: 700;
+  white-space: normal;
+}
 /* The neighborhood table has a Wind column too: a little less padding keeps all four columns in a phone-width view. */
 #hoods-wrap .readings-table th,
 #hoods-wrap .readings-table td {

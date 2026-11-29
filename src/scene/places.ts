@@ -18,6 +18,15 @@ export const PLACES = [
 ] as const;
 
 /**
+ * The names in `PLACES` that a town area carries as its own label ("Hermantown", "Proctor", "Superior", "Esko"). While the
+ * Neighborhoods layer is on, that area has its flag with the same name, so the plain place label is left out; with the layer off it returns.
+ */
+export function placesCoveredByAreas(areas: readonly { kind?: string; label: string }[]): Set<string> {
+  const towns = new Set(areas.filter((a) => a.kind === 'town').map((a) => a.label));
+  return new Set(PLACES.filter((p) => towns.has(p.name)).map((p) => p.name));
+}
+
+/**
  * The landmark bridges' names, shown with the roads and rail layer. Kept apart from `PLACES`, which also names where a reading is
  * ("near Hermantown"). Each label stands this high over the water: the top of the bridge (sheet: Aerial Lift towers about 185 ft over
  * an 18 ft deck; Blatnik arch crown about 250 ft; Bong arch about 205 ft), so it sits on the structure, not in the water under it.
@@ -49,6 +58,9 @@ export class PlaceLayer {
   readonly group = new Group();
   private entries: PlaceEntry[] = [];
   private bridgesVisible = true;
+  /** Place names that a flag already carries, and whether the flags are showing: while both hold, the plain label stays out. */
+  private covered: ReadonlySet<string> = new Set();
+  private hoodsOn = false;
 
   constructor(frame: TerrainFrame, private exaggeration: number) {
     for (const p of PLACES) {
@@ -95,8 +107,18 @@ export class PlaceLayer {
     this.bridgesVisible = on;
   }
 
+  /** The names that town flags carry (`placesCoveredByAreas`); the plain labels of those names hide while the flags show. */
+  setCoveredNames(names: ReadonlySet<string>): void {
+    this.covered = names;
+  }
+
+  /** Whether the Neighborhoods layer is showing its flags. */
+  setHoodsOn(on: boolean): void {
+    this.hoodsOn = on;
+  }
+
   candidates(project: Projector): LabelCandidate[] {
-    return this.entries.filter((e) => this.bridgesVisible || !e.bridge).map((e) => {
+    return this.entries.filter((e) => (this.bridgesVisible || !e.bridge) && !(this.hoodsOn && !e.bridge && this.covered.has(e.name))).map((e) => {
       const p = project(e.anchor);
       return { id: `place:${e.name}`, x: p.x, y: p.y, rank: RANK_PLACE, tieBreak: 0, w: boxWidth(e.name), h: 14, onScreen: p.onScreen };
     });

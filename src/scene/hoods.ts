@@ -8,7 +8,7 @@ import type { ModelField, Station } from '../contract';
 import { windToVector } from '../data/wind';
 import { formatTemp, type Unit } from '../ui/format';
 import { airHeadlineStations } from '../ui/summary';
-import { NEIGHBORHOOD_QUANTUM, meanByNeighborhood, neighborhoodAt, pointInPolygons, toQuantisedPx, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
+import { AREA_KINDS, NEIGHBORHOOD_QUANTUM, meanByNeighborhood, neighborhoodAt, toQuantisedPx, type AreaKind, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import type { GridIdentity } from './photo';
 import { PLACES } from './places';
 
@@ -70,22 +70,32 @@ export function overlayStyles(
 
 // ---- table -------------------------------------------------------------------------------------------------
 
+/** The heading of each kind of area in the table, in the order the groups are listed (an official neighborhood first). */
+export const AREA_KIND_TITLES: Readonly<Record<AreaKind, string>> = {
+  official: 'Official neighborhoods',
+  unofficial: 'Unofficial areas',
+  town: 'Towns and townships',
+};
+
 export interface HoodRow {
+  id: number;
   name: string;
+  kind: AreaKind;
   count: number;
   average: string;
 }
 
-/** One row per neighborhood, sorted by name: its readings and its average in the unit ("no readings" when none). */
+/** One row per area: grouped by kind in the order of `AREA_KIND_TITLES`, then by name; its readings and its average in the unit ("no readings" when none). */
 export function hoodTableRows(neighborhoods: readonly Neighborhood[], means: readonly NeighborhoodMean[], unit: Unit): HoodRow[] {
   const byId = new Map(means.map((m) => [m.id, m]));
+  const groupOf = (kind: AreaKind) => AREA_KINDS.indexOf(kind);
   return neighborhoods
     .map((n) => {
       const m = byId.get(n.id);
       const meanC = m?.meanC ?? null;
-      return { name: n.label, count: m?.count ?? 0, average: meanC === null ? 'no readings' : formatTemp(meanC, unit, 1) };
+      return { id: n.id, name: n.label, kind: n.kind ?? 'official', count: m?.count ?? 0, average: meanC === null ? 'no readings' : formatTemp(meanC, unit, 1) };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    .sort((a, b) => groupOf(a.kind) - groupOf(b.kind) || a.name.localeCompare(b.name, 'en'));
 }
 
 // ---- place phrase ------------------------------------------------------------------------------------------
@@ -101,14 +111,15 @@ const EIGHT = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west
 export type HoodLookup = { neighborhoods: readonly Neighborhood[]; grid: GridIdentity } | null;
 
 /**
- * Where a point is, for the summary's low and high, never a station name: "in Piedmont Heights" inside a neighborhood, else
- * "near Hermantown" within `NEAR_PLACE_KM` of a listed place, else "14 km north-west of downtown".
+ * Where a point is, for the summary's low and high, never a station name: "in Piedmont Heights" inside any area (an official
+ * neighborhood, an unofficial area such as "at the Airport", a town), else "near Hermantown" within `NEAR_PLACE_KM` of a listed
+ * place, else "14 km north-west of downtown".
  */
 export function placePhrase(point: { lat: number; lon: number }, hoods: HoodLookup): string {
   if (hoods) {
     const q = toQuantisedPx(hoods.grid, point.lon, point.lat);
     const n = neighborhoodAt(hoods.neighborhoods, q.xQ, q.yQ);
-    if (n) return `in ${n.label}`;
+    if (n) return `${n.prep ?? 'in'} ${n.label}`;
   }
   let best: { name: string; km: number } | null = null;
   for (const p of PLACES) {
@@ -237,9 +248,15 @@ export function windByNeighborhood(
       }
     }
   }
+  // Each station belongs to the one area that owns its point (`neighborhoodAt`), so the airport takes its stations from Duluth Heights.
+  const stationsIn = new Map<number, typeof windy>();
+  for (const w of windy) {
+    const owner = neighborhoodAt(neighborhoods, w.q.xQ, w.q.yQ);
+    if (owner) stationsIn.set(owner.id, [...(stationsIn.get(owner.id) ?? []), w]);
+  }
   const out = new Map<number, HoodWind>();
   for (const n of neighborhoods) {
-    const inside = windy.filter((w) => pointInPolygons(w.q.xQ, w.q.yQ, n.polygons));
+    const inside = stationsIn.get(n.id) ?? [];
     if (inside.length > 0) {
       const gusts = inside.map((w) => w.s.wind.gustMs).filter((g): g is number => g !== null);
       out.set(n.id, {

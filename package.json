@@ -22,6 +22,7 @@
     "capture:inventory": "node scripts/capture-inventory.mjs",
     "capture:fixtures": "node scripts/capture-fixtures.mjs",
     "capture:neighborhoods": "node scripts/capture-neighborhoods.mjs",
+    "capture:areas": "node scripts/capture-areas.mjs",
     "capture:lines": "node scripts/capture-lines.mjs",
     "capture:buildings": "node scripts/capture-buildings.mjs"
   },

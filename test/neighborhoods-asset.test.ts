@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NeighborhoodsJsonSchema, gridMismatch, neighborhoodAt, pointInPolygons } from '../src/scene/neighborhoodData';
+import { AREA_KINDS, NeighborhoodsJsonSchema, OFFICIAL_RANK, gridMismatch, neighborhoodAt, pointInPolygons, toQuantisedPx } from '../src/scene/neighborhoodData';
 
 // The committed bake (scripts/build-neighborhoods.mjs) checked against the files it was cut for.
 const root = join(__dirname, '..');
@@ -11,8 +11,11 @@ const bytes = readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods
 const data = NeighborhoodsJsonSchema.parse(JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
 const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'neighborhoods-inputs.json'), 'utf8')) as { sha256: string; bytes: number; features: number; capturedOn: string; credit: string; licence: string };
+const areasManifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number }[] };
+const ofKind = (kind: string) => data.neighborhoods.filter((n) => n.kind === kind);
+const official = ofKind('official');
 
-describe('baked neighborhoods', () => {
+describe('baked areas', () => {
   it('stays under the byte budget', () => {
     expect(bytes.length).toBeLessThanOrEqual(160_000);
   });
@@ -20,16 +23,39 @@ describe('baked neighborhoods', () => {
   it('parses with the page schema and was cut for the committed elevation grid', () => {
     expect(gridMismatch(data.grid, grid)).toBeNull();
     expect(data.quantum).toBe(8);
+    expect(data.version).toBe(2);
   });
 
-  it('holds the 31 neighborhoods, each once, with the display names', () => {
-    expect(data.neighborhoods).toHaveLength(31);
-    expect(new Set(data.neighborhoods.map((n) => n.name)).size).toBe(31);
+  it('holds the 31 official neighborhoods, each once, with the display names', () => {
+    expect(official).toHaveLength(31);
+    expect(new Set(official.map((n) => n.name)).size).toBe(31);
+    expect(official.map((n) => n.id).sort((a, b) => a - b)).toEqual(Array.from({ length: 31 }, (_, i) => i + 1));
     const label = (name: string) => data.neighborhoods.find((n) => n.name === name)?.label;
     expect(label('CBD')).toBe('Downtown');
     expect(label('Morley Hts/Parkview')).toBe('Morley Heights / Parkview');
     expect(label('Fond Du Lac')).toBe('Fond du Lac');
     expect(label('Lincoln Park')).toBe('Lincoln Park');
+  });
+
+  it('adds the three unofficial areas and the towns, with ids that cannot meet', () => {
+    expect(ofKind('unofficial').map((n) => n.label).sort()).toEqual(['Airport', 'Canal Park', 'Miller Hill']);
+    expect(ofKind('unofficial').map((n) => n.id).sort()).toEqual([1001, 1002, 1003]);
+    const towns = ofKind('town');
+    expect(towns.length).toBeGreaterThanOrEqual(15);
+    expect(towns.filter((n) => n.id < 1_000_000).map((n) => n.name)).toEqual([]); // a Census GEOID has 7 to 10 digits
+    expect(new Set(data.neighborhoods.map((n) => n.id)).size).toBe(data.neighborhoods.length);
+    expect(new Set(data.neighborhoods.map((n) => n.label)).size).toBe(data.neighborhoods.length);
+    const labels = towns.map((n) => n.label);
+    for (const name of ['Hermantown', 'Proctor', 'Superior', 'Rice Lake', 'Oliver', 'Esko']) expect(labels).toContain(name);
+    for (const name of ['Midway Township', 'Canosia Township', 'Lakewood Township', 'Thomson Township', 'Solway Township', 'Town of Superior', 'Town of Parkland']) expect(labels).toContain(name);
+    expect(labels.some((l) => /^Duluth$/.test(l))).toBe(false); // the City of Duluth is the 31 official areas
+  });
+
+  it('writes the order in which the kinds win once, and gives every area the rank of its kind', () => {
+    expect([...data.precedence].sort()).toEqual([...AREA_KINDS].sort());
+    expect(data.precedence.indexOf('official')).toBe(OFFICIAL_RANK);
+    expect(data.precedence[0]).toBe('unofficial');
+    expect(data.neighborhoods.filter((n) => data.precedence[n.rank] !== n.kind).map((n) => n.name)).toEqual([]);
   });
 
   it('keeps every coordinate inside the grid', () => {
@@ -50,21 +76,21 @@ describe('baked neighborhoods', () => {
     expect(outside).toBe(0);
   });
 
-  it('puts every anchor inside its own polygons', () => {
+  it('puts every anchor inside its own polygons and in no area that takes precedence over it', () => {
     const bad = data.neighborhoods.filter((n) => !pointInPolygons(n.anchor.x, n.anchor.y, n.polygons));
     expect(bad.map((n) => n.name)).toEqual([]);
-    // and in no other neighborhood
+    // the area that owns the anchor is the area itself
     const wrong = data.neighborhoods.filter((n) => neighborhoodAt(data.neighborhoods, n.anchor.x, n.anchor.y)?.id !== n.id);
     expect(wrong.map((n) => n.name)).toEqual([]);
   });
 
-  it('gives every neighborhood room for a label and an angle in (-90, 90]', () => {
+  it('gives every area room for a label and an angle in (-90, 90]', () => {
     const bad = data.neighborhoods.filter((n) => !(n.lengthKm > 0 && n.widthKm > 0 && n.lengthKm >= n.widthKm * 0.5 && n.angleDeg > -90 && n.angleDeg <= 90 && n.areaKm2 > 0));
     expect(bad.map((n) => n.name)).toEqual([]);
   });
 
-  it('adds up: the 31 outlines cover about 186 km2 (Duluth is about 225 km2 with its harbor water)', () => {
-    const total = data.neighborhoods.reduce((s, n) => s + n.areaKm2, 0);
+  it('adds up: the 31 official outlines cover about 186 km2 (Duluth is about 225 km2 with its harbor water)', () => {
+    const total = official.reduce((s, n) => s + n.areaKm2, 0);
     expect(total).toBeGreaterThan(160);
     expect(total).toBeLessThan(215);
   });
@@ -80,22 +106,75 @@ describe('baked neighborhoods', () => {
         for (const r of p) points += r.length / 2;
       }
     }
-    expect(data.counts).toEqual({ neighborhoods: 31, polygons, rings, points });
+    expect(data.counts).toMatchObject({ neighborhoods: data.neighborhoods.length, polygons, rings, points });
+    expect(data.counts.byKind).toEqual({ unofficial: 3, official: 31, town: ofKind('town').length });
   });
 
-  it('records where the data came from and the credit and licence', () => {
-    expect(data.source.credit).toBe('City of Duluth Planning Division');
-    expect(data.source.licence).toBe('CC BY-NC-ND');
-    expect(data.source.rawSha256).toBe(manifest.sha256);
-    expect(data.source.capturedOn).toBe(manifest.capturedOn);
+  it('records each source with its pinned input hashes, the credit and the licence', () => {
+    const named = (name: string) => data.sources.find((s) => s.name === name);
+    expect(named('official')).toMatchObject({ kind: 'official', credit: 'City of Duluth Planning Division', licence: 'CC BY-NC-ND', capturedOn: manifest.capturedOn });
+    expect(named('official')?.inputs[0]?.sha256).toBe(manifest.sha256);
+    expect(named('airport')).toMatchObject({ kind: 'unofficial', credit: 'OpenStreetMap contributors', licence: 'ODbL' });
+    expect(named('towns')).toMatchObject({ kind: 'town', credit: 'US Census Bureau TIGERweb', licence: 'public domain' });
+    expect(named('towns')?.inputs).toHaveLength(3);
+    expect(named('authored')).toMatchObject({ kind: 'unofficial', author: 'claude-sonnet-5-5 (2026-11-29)', capturedOn: '2026-11-29' });
+    expect(named('authored')?.credit).toBe('Area outlines for Miller Hill and Canal Park drawn for this map');
   });
 
-  it('was baked from the pinned raw file, by the committed scripts (staleness gate)', () => {
+  it('was baked from the pinned raw files and the authored file, by the committed scripts (staleness gate)', () => {
     const raw = readFileSync(join(root, 'data', 'raw', 'neighborhoods.geojson'));
     expect(sha(raw)).toBe(manifest.sha256);
     expect(raw.length).toBe(manifest.bytes);
     const stale: string[] = [];
+    for (const source of data.sources) {
+      for (const input of source.inputs) {
+        if (sha(readFileSync(join(root, input.file))) !== input.sha256) stale.push(input.file);
+        const pinned = areasManifest.files.find((f) => f.file === input.file);
+        if (pinned && pinned.sha256 !== input.sha256) stale.push(`${input.file} (manifest)`);
+      }
+    }
     for (const [path, hash] of Object.entries(data.code)) if (sha(readFileSync(join(root, path))) !== hash) stale.push(path);
     expect(stale).toEqual([]);
+  });
+});
+
+describe('which area owns a known point (the baked file)', () => {
+  const owner = (lat: number, lon: number) => {
+    const q = toQuantisedPx(grid, lon, lat);
+    return neighborhoodAt(data.neighborhoods, q.xQ, q.yQ)?.label ?? null;
+  };
+  it('puts the airport, the mall, Canal Park and the towns in their own areas', () => {
+    expect(owner(46.842, -92.194)).toBe('Airport');
+    expect(owner(46.8036, -92.1594)).toBe('Miller Hill');
+    expect(owner(46.781, -92.095)).toBe('Canal Park');
+    expect(owner(46.806, -92.238)).toBe('Hermantown');
+    expect(owner(46.747, -92.225)).toBe('Proctor');
+    expect(owner(46.7208, -92.104)).toBe('Superior');
+  });
+  it('leaves the rest of Duluth Heights and of downtown to the official neighborhoods', () => {
+    expect(owner(46.776, -92.125)).toBe('Duluth Heights');
+    expect(owner(46.7867, -92.1005)).toBe('Downtown');
+  });
+  it('shows what the unofficial areas took from the official ones: the same point is in Duluth Heights without the airport', () => {
+    const q = toQuantisedPx(grid, -92.194, 46.842);
+    const withoutUnofficial = data.neighborhoods.filter((n) => n.kind !== 'unofficial');
+    expect(neighborhoodAt(withoutUnofficial, q.xQ, q.yQ)?.label).toBe('Duluth Heights');
+  });
+});
+
+describe('files added under data/', () => {
+  // The repo is public: no account name, email address or edit record may be in any captured or authored file.
+  const files = [
+    'data/raw/areas-inputs.json',
+    'data/raw/areas-airport-osm.json',
+    'data/raw/areas-towns-places.geojson',
+    'data/raw/areas-towns-cdp.geojson',
+    'data/raw/areas-towns-cousub.geojson',
+    'data/authored/areas-v1.geojson',
+  ];
+  it('carry no email address, account name or edit record', () => {
+    const forbidden = /@|_user|created_|edited|uid|changeset|timestamp/;
+    const hits = files.filter((f) => forbidden.test(readFileSync(join(root, f), 'utf8')));
+        expect(hits).toEqual([]);
   });
 });
