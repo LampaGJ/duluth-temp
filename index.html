@@ -64,12 +64,14 @@
         <section class="drawer-section" aria-labelledby="controls-heading">
           <h2 id="controls-heading"><span data-icon="tune"></span>Controls</h2>
           <div class="controls-body">
-            <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
-            <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
-            <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temperature</label>
-            <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate layer</label>
-            <label class="check"><input type="checkbox" id="layer-photo" checked /> <span data-icon="satellite_alt"></span>Aerial photo</label>
-            <label class="check"><input type="checkbox" id="layer-trees" checked /> <span data-icon="forest"></span>Tree cover</label>
+            <div class="layer-grid" role="group" aria-label="Layers">
+              <label class="check"><input type="checkbox" id="layer-agency" checked /> <span data-icon="account_balance"></span>Agency stations</label>
+              <label class="check"><input type="checkbox" id="layer-citizen" checked /> <span data-icon="home"></span>Citizen stations</label>
+              <label class="check"><input type="checkbox" id="layer-water" checked /> <span data-icon="waves"></span>Water temps</label>
+              <label class="check"><input type="checkbox" id="layer-model" /> <span data-icon="grid_on"></span>Model estimate</label>
+              <label class="check"><input type="checkbox" id="layer-photo" checked /> <span data-icon="satellite_alt"></span>Aerial photo</label>
+              <label class="check"><input type="checkbox" id="layer-trees" checked /> <span data-icon="forest"></span>Tree cover</label>
+            </div>
             <p id="trees-status" class="field-note muted" role="status" hidden></p>
             <div class="field">
               <label for="exaggeration" class="field-label"><span data-icon="height"></span>Vertical exaggeration <output id="exaggeration-value" for="exaggeration">5×</output></label>

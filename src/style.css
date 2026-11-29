@@ -270,8 +270,8 @@ body {
   display: none;
 }
 .drawer-section + .drawer-section {
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .drawer-head {
@@ -397,7 +397,7 @@ details > summary {
 .drawer h2 {
   display: flex;
   align-items: center;
-  margin: 0 0 6px;
+  margin: 0 0 2px;
 }
 .drawer h2 .icon {
   margin-right: 0.45em;
@@ -420,8 +420,23 @@ details > summary {
 .controls-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 4px;
+  margin-top: 4px;
+}
+/* Layer switches: two columns. Each row is a 40px touch target; a label that is too long for its half wraps to a
+   second line instead of overflowing. Takes any even or odd number of items. */
+.layer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+  row-gap: 0;
+}
+.layer-grid .check {
+  min-width: 0;
+  gap: 6px;
+  line-height: 1.25;
+  hyphens: auto; /* a single long word (a later "Neighborhoods") breaks at a syllable, and overflow-wrap is the backstop */
+  overflow-wrap: anywhere;
 }
 .field {
   display: flex;
@@ -439,7 +454,7 @@ details > summary {
   cursor: pointer;
 }
 .field-note {
-  margin: -4px 0 4px 49px; /* checkbox 16 + gap 8 + icon 16.8 (1.2em of 14px) + gap 8: lines up with the label text */
+  margin: 0; /* full width under the layer grid, normal left edge */
   font-size: 12.5px;
 }
 .field-note[hidden] {
