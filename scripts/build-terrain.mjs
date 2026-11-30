@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 // @manipulation build-terrain
-//   in:     Terrarium elevation tiles (Mapzen/Tilezen terrain tiles hosted on AWS Open Data, public PNGs at s3.amazonaws.com/elevation-tiles-prod), fetched live:
-//           the tiles that cover the map box (BOUNDS) at zoom 11, and those that cover the square round the disc at zoom 9. Each tile's sha256 is recorded in the sidecar.
-//   out:    public/terrain/duluth.png + duluth.json (the inner crop) and duluth-outer.png + duluth-outer.json (the outer crop, with its `despike` record); each sidecar is
-//           parsed with the page's own schema (TerrainJsonSchema, OuterTerrainJsonSchema in src/scene/terrain.ts) before any file is written
+//   in:     the pinned Terrarium elevation tiles (Mapzen/Tilezen terrain tiles hosted on AWS Open Data, public PNGs at s3.amazonaws.com/elevation-tiles-prod): the
+//           tile files under data/cache/terrain-tiles (git-ignored; fetched by `node scripts/update.mjs --only elevation-terrarium`) and the committed manifest
+//           data/raw/terrain-tiles-inputs.json, which lists every tile's z/x/y, bytes and sha256 and is checked tile by tile before a pixel is read. The tiles that
+//           cover the map box (BOUNDS) at zoom 11, and those that cover the square round the disc at zoom 9. Each tile's sha256 is recorded in the sidecar.
+//   out:    public/terrain/duluth.png + public/terrain/duluth.json (the inner crop) and public/terrain/duluth-outer.png + public/terrain/duluth-outer.json (the outer
+//           crop, with its `despike` record); each sidecar is parsed with the page's own schema (TerrainJsonSchema, OuterTerrainJsonSchema in src/scene/terrain.ts)
+//           before any file is written
 //   effect: reduces (each crop is a lossless pixel-for-pixel copy of the part of the tiles it covers, so the pixels outside the crop are dropped; on the outer crop only, a
 //           pixel more than DESPIKE_THRESHOLD_M from the median of its 3x3 neighbourhood is replaced by that median, and the count is recorded as `despike.replaced`)
 // @pocTriage: not a throwaway. This is the committed, deterministic terrain bake, already wired as `npm run build:terrain` in package.json; nothing further to promote.
 //
-// Bakes the Duluth terrain: fetches the Terrarium elevation tiles that cover the
-// map area, crops them losslessly (the output keeps the Terrarium RGB encoding)
-// and writes public/terrain/duluth.png plus public/terrain/duluth.json.
+// Bakes the Duluth terrain: reads the pinned Terrarium elevation tiles that cover the
+// map area (this bake makes no request: the data updater fetches the tiles, scripts/lib/update/),
+// crops them losslessly (the output keeps the Terrarium RGB encoding)
+// and writes public/terrain/duluth.png plus public/terrain/duluth.json. The tile maths
+// (which tiles a crop needs, the outer square) is in scripts/lib/terrain-tiles.mjs, shared with the updater's plan.
 //
 // It also bakes a wider, coarser OUTER terrain for the disc around the map: the square
 // that bounds a disc of radius DISC_RADIUS_WIDTHS map widths, centred on the map, cut from
@@ -25,14 +30,15 @@
 // pass, so scan order cannot matter. The count is recorded in duluth-outer.json as `despike`;
 // min/max elevation are taken after it. The inner terrain is never filtered. See scripts/lib/despike.mjs.
 //
-// Deterministic: no clock, no randomness. The same tiles give the same bytes.
+// Deterministic: no clock, no randomness, no network. The same tiles give the same bytes. A missing store, or a tile that does not
+// match the manifest, stops the bake with a plain message that names the updater command that fetches the tiles.
 //
 //   node scripts/build-terrain.mjs [--zoom 11] [--outer-zoom 9]
 //
 // Elevation metres = R*256 + G + B/256 - 32768.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
@@ -40,15 +46,14 @@ import { assertPageCanRead } from './lib/bake-gate.mjs';
 import { despikeElevation } from './lib/despike.mjs';
 import { OuterTerrainJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
+import { TILE_SIZE, cropBox, globalPxToLonLat, outerCropBox, readPinnedTiles, storeProblem, tileLabel, tilesFor } from './lib/terrain-tiles.mjs';
 
 // Same numbers as MAP_BOUNDS in src/contract.ts. Keep the two in step.
 const BOUNDS = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 
-const TILE_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const SOURCE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const ATTRIBUTION = 'Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.';
-const TILE = 256;
-const CONCURRENCY = 4;
+const TILE = TILE_SIZE;
 // The disc around the map spans three map widths: radius = 1.5 x the inner map width.
 // The outer square's half side is this many inner widths, in any zoom's pixels.
 const DISC_RADIUS_WIDTHS = 1.5;
@@ -57,7 +62,8 @@ const DESPIKE_WINDOW = 3;
 const DESPIKE_THRESHOLD_M = 60;
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = join(here, '..', 'public', 'terrain');
+const root = join(here, '..');
+const outDir = join(root, 'public', 'terrain');
 
 function parseZoom(argv, flag, fallback) {
   const i = argv.indexOf(flag);
@@ -67,58 +73,12 @@ function parseZoom(argv, flag, fallback) {
   return z;
 }
 
-/** Global Web-Mercator pixel at zoom z (fractional). */
-function lonLatToGlobalPx(lon, lat, z) {
-  const n = TILE * 2 ** z;
-  const phi = (lat * Math.PI) / 180;
-  const x = ((lon + 180) / 360) * n;
-  const y = ((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * n;
-  return { x, y };
-}
-
-function globalPxToLonLat(x, y, z) {
-  const n = TILE * 2 ** z;
-  const lon = (x / n) * 360 - 180;
-  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
-  return { lon, lat };
-}
-
-async function fetchTile(z, x, y) {
-  const url = TILE_URL(z, x, y);
-  let lastErr;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = Buffer.from(await res.arrayBuffer());
-      const png = PNG.sync.read(bytes);
-      if (png.width !== TILE || png.height !== TILE) throw new Error(`unexpected tile size ${png.width}x${png.height}`);
-      return { z, x, y, png, sha256: createHash('sha256').update(bytes).digest('hex') };
-    } catch (err) {
-      lastErr = err;
-      await new Promise((r) => setTimeout(r, 500 * attempt));
-    }
-  }
-  throw new Error(`tile ${url} failed: ${lastErr?.message ?? lastErr}`);
-}
-
-async function fetchAll(list) {
-  const out = new Array(list.length);
-  let next = 0;
-  async function worker() {
-    while (next < list.length) {
-      const i = next++;
-      const t = list[i];
-      out[i] = await fetchTile(t.z, t.x, t.y);
-    }
-  }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return out;
-}
+const readText = (rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : null);
+const readBytes = (rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel)) : null);
 
 /**
- * Fetch the tiles for the global-pixel box [x0, x1) x [y0, y1) at `zoom`, copy the pixels
- * losslessly into a PNG and collect the elevation statistics. `fixedWaterLevelM`, when given,
+ * Read the pinned tiles for the global-pixel box [x0, x1) x [y0, y1) at `zoom` (each checked against data/raw/terrain-tiles-inputs.json first),
+ * copy the pixels losslessly into a PNG and collect the elevation statistics. `fixedWaterLevelM`, when given,
  * is used as the lake level instead of the most common elevation. `despikeThresholdM`, when
  * given, runs the despike step (see the header) before any statistics are taken.
  */
@@ -126,16 +86,17 @@ async function bakeCrop(zoom, x0, y0, x1, y1, fixedWaterLevelM, despikeThreshold
   const width = x1 - x0;
   const height = y1 - y0;
 
-  const tx0 = Math.floor(x0 / TILE);
-  const ty0 = Math.floor(y0 / TILE);
-  const tx1 = Math.floor((x1 - 1) / TILE);
-  const ty1 = Math.floor((y1 - 1) / TILE);
-  // Built column-major (x outer, y inner), so the list is already ordered by (z, x, y).
-  const wanted = [];
-  for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) wanted.push({ z: zoom, x: tx, y: ty });
+  // Column-major (x outer, y inner), so the list is already ordered by (z, x, y): the same function the updater's plan uses.
+  const wanted = tilesFor({ zoom, originPx: { x: x0, y: y0 }, width, height }, TILE);
 
   console.log(`zoom ${zoom}: crop ${width} x ${height} px, ${wanted.length} tiles`);
-  const tiles = await fetchAll(wanted);
+  const pinned = readPinnedTiles(wanted, { readText, readBytes });
+  const tiles = wanted.map((t) => {
+    const bytes = pinned.get(tileLabel(t));
+    const png = PNG.sync.read(bytes);
+    if (png.width !== TILE || png.height !== TILE) throw new Error(storeProblem(`tile ${tileLabel(t)} is ${png.width}x${png.height}, not ${TILE}x${TILE}`));
+    return { z: t.z, x: t.x, y: t.y, png, sha256: createHash('sha256').update(bytes).digest('hex') };
+  });
   const tileAt = new Map(tiles.map((t) => [`${t.x}/${t.y}`, t]));
 
   // Lossless crop: copy RGB pixel for pixel.
@@ -252,22 +213,14 @@ const outerZoom = parseZoom(process.argv.slice(2), '--outer-zoom', 9);
 if (outerZoom >= zoom) throw new Error(`--outer-zoom (${outerZoom}) must be lower than --zoom (${zoom})`);
 
 // Inner crop: the map bounds at `zoom`.
-const nw = lonLatToGlobalPx(BOUNDS.west, BOUNDS.north, zoom);
-const se = lonLatToGlobalPx(BOUNDS.east, BOUNDS.south, zoom);
-const x0 = Math.floor(nw.x);
-const y0 = Math.floor(nw.y);
-const x1 = Math.ceil(se.x);
-const y1 = Math.ceil(se.y);
+const { x0, y0, x1, y1 } = cropBox(BOUNDS, zoom);
 const inner = await bakeCrop(zoom, x0, y0, x1, y1);
 
 // Outer crop: the square that bounds the disc, centred on the inner crop. Web-Mercator pixels
 // scale by 2 per zoom level, and the world frame is linear in them, so the half side is
 // DISC_RADIUS_WIDTHS inner widths in every zoom. Water level: the same lake, so the inner value.
-const scale = 2 ** (outerZoom - zoom);
-const cx = (x0 + inner.width / 2) * scale;
-const cy = (y0 + inner.height / 2) * scale;
-const half = DISC_RADIUS_WIDTHS * inner.width * scale;
-const outer = await bakeCrop(outerZoom, Math.floor(cx - half), Math.floor(cy - half), Math.ceil(cx + half), Math.ceil(cy + half), inner.waterLevelM, DESPIKE_THRESHOLD_M);
+const box = outerCropBox({ x0, y0, width: inner.width, height: inner.height }, zoom, outerZoom, DISC_RADIUS_WIDTHS);
+const outer = await bakeCrop(outerZoom, box.x0, box.y0, box.x1, box.y1, inner.waterLevelM, DESPIKE_THRESHOLD_M);
 
 const sharedMeta = (crop) => ({
   zoom: crop.zoom,

@@ -89,7 +89,7 @@
   ],
   "source": {
     "release": "2026-11-18.0",
-    "capturedOn": "2026-11-28",
+    "capturedOn": "2026-11-30",
     "rawSha256": "d41692be0661292c7dcc7786203e2463a8d20ed7245012e5dae6452a2bac7621",
     "rows": 98145,
     "credit": "Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)",
@@ -102,7 +102,7 @@
     "marginM": 4
   },
   "code": {
-    "scripts/build-buildings.mjs": "d814b0f5987bfc88f3f6c32827660b297be8f5b41c629fe74989fcd8600464b1",
+    "scripts/build-buildings.mjs": "05ecc514ed37758e7610d087a0631f2650b24663b935d495af1bb3d2106b0854",
     "scripts/lib/buildings.mjs": "2a8d244ef2ef8ec24a5a4368a0dba24d5e3e76d083ae146eea1a0b1bc68a477b",
     "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
     "scripts/lib/lines.mjs": "58816d429aa225413a7aed144b36230a2e9de16a46a50bf9ec50ee6af4d4b5f8",

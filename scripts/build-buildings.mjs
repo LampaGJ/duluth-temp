@@ -64,6 +64,7 @@ import {
 } from './lib/buildings.mjs';
 import { modelRings, parseAirportsPinned } from './lib/airports.mjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { BUILDINGS_LICENCE, OVERTURE_RELEASE } from './lib/buildings-capture.mjs';
 import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { makeIsWater } from './lib/lines.mjs';
 import { BuildingsJsonSchema, TerrainJsonSchema, decodeBuildings as pageDecodeBuildings } from './lib/page-schemas.mjs';
@@ -95,7 +96,9 @@ const { minArea: startMinArea } = parseArgs(process.argv.slice(2));
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = parseInputsManifest(readFileSync(here('data/raw/buildings-inputs.json'), 'utf8'), 'data/raw/buildings-inputs.json', 'duluth-buildings-inputs');
+// The pin of the data updater (`duluth-updater-inputs`, scripts/lib/update/assemble.mjs): the file, its count, bytes and sha256, the capture date and the credit. The
+// release and the licence are not in it: they are the constants of scripts/lib/buildings-capture.mjs, the SQL's own.
+const manifest = parseInputsManifest(readFileSync(here('data/raw/buildings-inputs.json'), 'utf8'), 'data/raw/buildings-inputs.json', 'duluth-updater-inputs');
 const cachePath = here(manifest.file);
 if (!existsSync(cachePath)) fail(`${manifest.file} is missing. Run: npm run capture:buildings -- --date YYYY-MM-DD`);
 const cacheBytes = readFileSync(cachePath);
@@ -135,7 +138,7 @@ for (let i = 0; i < lines.length; i++) {
   const h = heightFor({ height: row.height, numFloors: row.num_floors, areaM2: f.areaM2 });
   buildings.push({ id: row.id, ...f, heightM: h.metres, heightPath: h.path });
 }
-if (buildings.length !== manifest.rows) fail(`the cache holds ${buildings.length} rows, the manifest says ${manifest.rows}`);
+if (buildings.length !== manifest.records) fail(`the cache holds ${buildings.length} rows, the manifest says ${manifest.records}`);
 
 // ---- drop rules, ordering, budgets -----------------------------------------------------------------------------------------------
 
@@ -211,7 +214,7 @@ const header = {
   counts: { input: buildings.length, total: kept.length, byHeightPath, dropped, keptOnPier },
   stats: { heightM: stats(kept.map((b) => b.heightM)), areaM2: stats(kept.map((b) => b.areaM2)) },
   prefix,
-  source: { release: manifest.release, capturedOn: manifest.capturedOn, rawSha256: manifest.sha256, rows: manifest.rows, credit: manifest.credit, licence: manifest.licence },
+  source: { release: OVERTURE_RELEASE, capturedOn: manifest.capturedOn, rawSha256: manifest.sha256, rows: manifest.records, credit: manifest.credit, licence: BUILDINGS_LICENCE },
   airportModels: { file: airportsManifest.file, rawSha256: airportsManifest.sha256, models: modelPx.length, marginM: MODEL_MARGIN_M },
   code,
   bin: { file: 'duluth-buildings.bin', bytes: bin.length, sha256: sha256(bin) },

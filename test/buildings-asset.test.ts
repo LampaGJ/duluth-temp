@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OVERTURE_RELEASE } from '../scripts/lib/buildings-capture.mjs';
+import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { planHash } from '../scripts/lib/update/assemble.mjs';
+import { loadRegistry, sourceByKey } from '../scripts/lib/update/index.mjs';
 import { globalPxToLonLat } from '../src/geo';
 import { BuildingsJsonSchema, decodeBuildings, type BuildingRecords } from '../src/scene/buildingData';
 import { gridMismatch } from '../src/scene/neighborhoodData';
@@ -16,15 +20,8 @@ const bin = readFileSync(join(root, 'public', 'terrain', 'duluth-buildings.bin')
 const rawHeader = JSON.parse(jsonText) as { source: { rawSha256: string } };
 const header = BuildingsJsonSchema.parse(rawHeader);
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'buildings-inputs.json'), 'utf8')) as {
-  sha256: string;
-  rows: number;
-  release: string;
-  credit: string;
-  licence: string;
-  capturedOn: string;
-  committed: boolean;
-};
+const manifest = parseInputsManifest(readFileSync(join(root, 'data', 'raw', 'buildings-inputs.json'), 'utf8'), 'data/raw/buildings-inputs.json', 'duluth-updater-inputs');
+const source = sourceByKey(loadRegistry(), 'buildings-overture');
 const data: BuildingRecords = decodeBuildings(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer, header.counts.total);
 const n = data.count;
 
@@ -51,8 +48,11 @@ describe('baked buildings', () => {
     expect(sha(bin)).toBe(header.bin.sha256);
     expect(n).toBe(header.counts.total);
     expect(rawHeader.source.rawSha256).toBe(manifest.sha256); // the page schema does not keep this field
-    expect(header.counts.input).toBe(manifest.rows);
-    expect(header.source.release).toBe(manifest.release);
+    expect(header.counts.input).toBe(manifest.records);
+    // The manifest is the updater's (duluth-updater-inputs): it holds the hash of the plan, which names the release in its SQL, instead of the release itself.
+    expect(manifest.planSha256).toBe(planHash(source));
+    expect(header.source.release).toBe(OVERTURE_RELEASE);
+    expect(source.request.kind === 'engine-query' && source.request.text.includes(`/release/${header.source.release}/`)).toBe(true);
     expect(header.source.capturedOn).toBe(manifest.capturedOn);
   });
 
@@ -147,7 +147,7 @@ describe('baked buildings', () => {
     expect(header.source.credit).toContain('Microsoft');
     expect(header.source.licence).toMatch(/ODbL/);
     expect(manifest.credit).toBe(header.source.credit);
-    expect(manifest.committed).toBe(false);
+    expect(source.outputs.map((o) => o.store)).toEqual(['cache']); // the capture cache is not committed (the old manifest said `committed: false`)
     expect(jsonText).not.toContain('@');
     expect(readFileSync(join(root, 'data', 'raw', 'buildings-inputs.json'), 'utf8')).not.toContain('@');
   });

@@ -51,6 +51,11 @@
 //            --probe N   (dry run: only the first N chunks of each grid, nothing is written)
 //
 // Needs the `pdal` command-line tool on PATH at bake time only. The page and `npm test` never need it or the network.
+//
+// MANUAL ONLY. The data updater (scripts/update.mjs) never runs this on a schedule: the lidar archive can be reprocessed, the read is hundreds of megabytes through
+// an external tool, and a re-run may not give the same bytes. Its registry entry `canopy-lidar` carries the reason, the command and what to check afterwards; the
+// updater runs it only for `--only canopy-lidar --force`. Its two foreign reads (the footprint index and the PDAL statistics) are parsed with strict schemas in
+// scripts/lib/canopy-reads.mjs.
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -61,6 +66,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PNG } from 'pngjs';
 import { parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { parseFootprintIndex, parsePointCount } from './lib/canopy-reads.mjs';
 import { serialiseCanopyInputs } from './lib/inputs-manifest.mjs';
 import { byChunk } from './lib/order.mjs';
 import { OuterTerrainJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
@@ -163,13 +169,8 @@ async function loadFootprints(scratch) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = Buffer.from(await res.arrayBuffer());
       writeFileSync(path, bytes);
-      const index = JSON.parse(bytes.toString('utf8'));
-      const resources = RESOURCES.map((name) => {
-        const f = index.features.find((x) => x.properties?.name === name);
-        if (!f) throw new Error(`the footprint index has no resource named ${name}`);
-        const polygons = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
-        return { name, url: `${EPT_BASE}/${name}/ept.json`, rings: polygons.map((p) => p[0]) };
-      });
+      // Parsed at the boundary with a strict schema (scripts/lib/canopy-reads.mjs): a changed index stops the run with a plain message.
+      const resources = parseFootprintIndex(bytes.toString('utf8'), RESOURCES).map(({ name, rings }) => ({ name, url: `${EPT_BASE}/${name}/ept.json`, rings }));
       return { resources, sha256: sha256(bytes), bytes: bytes.length };
     } catch (err) {
       lastErr = err;
@@ -271,8 +272,8 @@ async function readChunkResource({ resource, grid, chunk, resolution, margin, di
   const aPath = join(dir, `${resource.name}-a.json`);
   writeFileSync(aPath, JSON.stringify(pipelineA({ eptUrl: resource.url, bounds, resolution, lasPath })));
   await pdal(['pipeline', aPath, '--metadata', metaPath]);
-  const stats = readJson(metaPath).stages?.['filters.stats']?.statistic?.[0];
-  const pointsRead = stats?.count ?? 0;
+  // The statistic must be there: an answer without it is an error, never zero points (scripts/lib/canopy-reads.mjs).
+  const pointsRead = parsePointCount(readJson(metaPath));
   const outs = {};
   const jobs = [
     ['first', { outputType: 'count', dimension: 'Z' }],

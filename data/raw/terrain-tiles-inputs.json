@@ -1,0 +1,217 @@
+{
+  "format": "duluth-tile-store-inputs",
+  "version": 1,
+  "source": "elevation-terrarium",
+  "planSha256": "aec782cd81bdf6a0907e01d512325e22f0ebf61938c3a523f235f9d96ec28ccf",
+  "requestsSha256": "cf1d76740be7a8c4f6a6b18df0f9b460fddb38b63703ae45b9b3f2f015b976ca",
+  "capturedOn": "2026-11-30",
+  "store": "data/cache/terrain-tiles",
+  "urlTemplate": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+  "tileSize": 256,
+  "tiles": [
+    {
+      "z": 9,
+      "x": 123,
+      "y": 179,
+      "bytes": 47005,
+      "sha256": "f7e5a148369171b70ba8b5b895cae95b028c74649058bc9ceec00422bf68c4c3"
+    },
+    {
+      "z": 9,
+      "x": 123,
+      "y": 180,
+      "bytes": 42378,
+      "sha256": "35e24150c62ede9cd8d4bc57f58944a2e5ba14e272f1a8f01e5f21bf1a32442b"
+    },
+    {
+      "z": 9,
+      "x": 123,
+      "y": 181,
+      "bytes": 44850,
+      "sha256": "b414cfa01df72966346bee6c3f3fd8be03e92607a183b7052aba549d0ff45bf6"
+    },
+    {
+      "z": 9,
+      "x": 124,
+      "y": 179,
+      "bytes": 44560,
+      "sha256": "b072666c5149e3f1332a15c79df68959eee8deb9278f0114c425902320a2d7a1"
+    },
+    {
+      "z": 9,
+      "x": 124,
+      "y": 180,
+      "bytes": 48392,
+      "sha256": "3701924e4cf6f58dce2da59f1187792afa34d313c1182d1fc82a4d589e199156"
+    },
+    {
+      "z": 9,
+      "x": 124,
+      "y": 181,
+      "bytes": 47460,
+      "sha256": "858fb78eb6444ea63b1b84521614020812b2dc49e7d9ec9e65d77de5a44044f1"
+    },
+    {
+      "z": 9,
+      "x": 125,
+      "y": 179,
+      "bytes": 47667,
+      "sha256": "53632bb21e691a7778ca9704a1be6b891c148eea3ce4a384f649f93fea63a437"
+    },
+    {
+      "z": 9,
+      "x": 125,
+      "y": 180,
+      "bytes": 28656,
+      "sha256": "d41a996a1a080bb325f858d1a80e55158cfdcf299c5018e52f15a3e1dabe36bd"
+    },
+    {
+      "z": 9,
+      "x": 125,
+      "y": 181,
+      "bytes": 48978,
+      "sha256": "8f9c2a31c8dec8b5b3537be8994d1f0159876fbfd7d6b6d1889ef7d1d487ad21"
+    },
+    {
+      "z": 9,
+      "x": 126,
+      "y": 179,
+      "bytes": 17463,
+      "sha256": "5ad870f31f14a1936a96755e0e3c2b810cc75f458bbe275ff0bf5008ca7f85f7"
+    },
+    {
+      "z": 9,
+      "x": 126,
+      "y": 180,
+      "bytes": 37684,
+      "sha256": "7853e8fdba36d12350d751c04aab011846b042d042178c3f69b77c31488bb77a"
+    },
+    {
+      "z": 9,
+      "x": 126,
+      "y": 181,
+      "bytes": 52401,
+      "sha256": "729ac8c79c3704ed8942d98041c254ddfaef06631b67759fe2320f8f1059a7ab"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 720,
+      "bytes": 112321,
+      "sha256": "01b5312a546c2e1490c5ce10c286d0ac6f57babb4ab5abf4d9ec8fbdf74f38e8"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 721,
+      "bytes": 106423,
+      "sha256": "7661f26184847c469e5310ff0659c1dd213bd0a009617b3e92ed0b637de6f775"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 722,
+      "bytes": 113153,
+      "sha256": "f1bd35575d8406a769ea9de4c7a2738112332fd2e5a06600fd1440d9abb86137"
+    },
+    {
+      "z": 11,
+      "x": 498,
+      "y": 723,
+      "bytes": 119110,
+      "sha256": "7966a379eb5586df55bd99b72a77d5ba1bd46181492c5d1f13928a70f0853c27"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 720,
+      "bytes": 102281,
+      "sha256": "fd34c7ff8c4b64850fb0cb594ea77c554e702758748f18e4d4a12c5504e595b7"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 721,
+      "bytes": 106698,
+      "sha256": "b5bf8368c9ceaab5038401117c3a0dd5a88061cfb96f77954c37adff5ed2eed5"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 722,
+      "bytes": 115144,
+      "sha256": "e8fb07163074fa52b6f4f80945cc0cc04a18c84b2f6c53dd614936636f67a326"
+    },
+    {
+      "z": 11,
+      "x": 499,
+      "y": 723,
+      "bytes": 111220,
+      "sha256": "d568450c7b764f8071810e27767478f0bb78ca07b2db6f7578cdbc7858f89731"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 720,
+      "bytes": 113139,
+      "sha256": "e6dfd5ccda226074713d850d74b8ee77727f999f1c51f5856868e38b90296dba"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 721,
+      "bytes": 94925,
+      "sha256": "91d895dfd3736ed78024e90667edb42c4c42e433e1eb4650755ac0e285673fee"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 722,
+      "bytes": 38056,
+      "sha256": "b5ecb8b542f15ddf6525dd71bd86a0816ca4d266086a8f0d6c0f0ba8340c9c97"
+    },
+    {
+      "z": 11,
+      "x": 500,
+      "y": 723,
+      "bytes": 106085,
+      "sha256": "3b302be9b94e48e0507ceafc1afa6a501bc57fc98014f2e224289694336cb25b"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 720,
+      "bytes": 107322,
+      "sha256": "675ef7782cb5fc979d9db9390d2d375ca526035a3bff6a5d7abffb723c9deaa7"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 721,
+      "bytes": 17850,
+      "sha256": "0bab39f9545383b000690eae21bfc286f542179985f19919736539c309889d70"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 722,
+      "bytes": 14643,
+      "sha256": "9b1ab7c6dfddd2f2df6884c936b344ddb28b9393032b2c2ce2d4b7b529bb3cbd"
+    },
+    {
+      "z": 11,
+      "x": 501,
+      "y": 723,
+      "bytes": 110493,
+      "sha256": "fb93b4fd56c38ef1946ecf7017c0c53c2963b8a0c8633399e7d7593db4c12861"
+    }
+  ],
+  "bytes": 1996357,
+  "sha256": "6a0b38983252bb9e5d9af8c76a3ab7df8497fd1ffad3901840ca204ce77b594f",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": null,
+    "assembler": "5183e9c77ef5906060e847f5a8b61136e39457c8a7607e049d9bc4a0ad5cd43a"
+  },
+  "credit": "Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources."
+}

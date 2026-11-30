@@ -23,6 +23,10 @@
 // BUDGET. The inner JPEG may be at most MAX_INNER_BYTES and the outer at most MAX_OUTER_BYTES. If one
 // is over, lower `--quality`, never the pixel size. The script refuses to write an over-budget file.
 //
+// MANUAL ONLY. The data updater (scripts/update.mjs) never runs this on a schedule: the mosaic can be re-flown, so a new download may not be identical. Its registry
+// entry `imagery-naip` carries the reason, the command and what to check afterwards, and its plan lists the two addresses this would ask for (scripts/lib/imagery.mjs);
+// the updater runs it only for `--only imagery-naip --force`, and without `--update`, so a changed answer still stops the bake.
+//
 //   node scripts/build-imagery.mjs --date YYYY-MM-DD [--quality 80] [--update]
 //
 // Known limits of the source (handled when the photo is painted, see src/scene/shade.ts): open water has
@@ -34,25 +38,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { DEFAULT_QUALITY, INNER_SCALE, OUTER_PHOTO_PX, cropBbox, requestUrl } from './lib/imagery.mjs';
 import { OuterTerrainJsonSchema, PhotoJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 
-const SERVICE = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage';
+// The addresses it asks for (cropBbox, requestUrl, the photo sizes and the default quality) are pure and live in scripts/lib/imagery.mjs, so the updater's plan can list them.
 const SOURCE_NAME = 'USGS NAIPPlus ImageServer';
 const LICENCE = 'Public domain (USGS NAIP)';
 const ATTRIBUTION = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
 const USER_AGENT = 'duluth-temp-map/0.1 (static demo)';
 
-const TILE = 256;
-/** Web Mercator world circumference in metres (EPSG:3857): 2 pi x 6378137. */
-const WORLD_M = 2 * Math.PI * 6378137;
-
-/** Pixel size of the inner photo, in elevation pixels: the photo is this many times finer than the grid. */
-const INNER_SCALE = 2;
-const OUTER_PHOTO_PX = 1024;
-
 const MAX_INNER_BYTES = 900_000;
 const MAX_OUTER_BYTES = 350_000;
-const DEFAULT_QUALITY = 80;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, '..', 'public', 'terrain');
@@ -68,31 +64,6 @@ function parseArgs(argv) {
   const quality = q === -1 ? DEFAULT_QUALITY : Number(argv[q + 1]);
   if (!Number.isInteger(quality) || quality < 1 || quality > 100) throw new Error(`--quality must be an integer from 1 to 100, got ${argv[q + 1]}`);
   return { date, quality, update: flag('--update') !== -1 };
-}
-
-/** The 3857 bounding box of the elevation crop described by a baked sidecar. y grows northward in 3857, southward in pixels. */
-function cropBbox(meta) {
-  const res = WORLD_M / (TILE * 2 ** meta.zoom);
-  const xmin = -WORLD_M / 2 + meta.originPx.x * res;
-  const ymax = WORLD_M / 2 - meta.originPx.y * res;
-  const xmax = xmin + meta.width * res;
-  const ymin = ymax - meta.height * res;
-  const r = (v) => Number(v.toFixed(4)); // 0.1 mm: a stable URL and sidecar
-  return { xmin: r(xmin), ymin: r(ymin), xmax: r(xmax), ymax: r(ymax) };
-}
-
-function requestUrl(bbox, width, height, quality) {
-  const q = new URLSearchParams({
-    bbox: `${bbox.xmin},${bbox.ymin},${bbox.xmax},${bbox.ymax}`,
-    bboxSR: '3857',
-    imageSR: '3857',
-    size: `${width},${height}`,
-    format: 'jpg',
-    compressionQuality: String(quality),
-    f: 'image',
-  });
-  // URLSearchParams escapes the commas; the service reads them either way, but keep the readable form.
-  return `${SERVICE}?${q.toString().replaceAll('%2C', ',')}`;
 }
 
 /** Width and height from the first SOF marker of a JPEG, or null if the bytes are not a JPEG. */
