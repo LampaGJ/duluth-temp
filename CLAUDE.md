@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A static single page: a three.js 3D elevation map of Duluth, MN with live temperature readings. The browser reads every feed itself; there is no server and no key. The repository is public. A push to `main` runs `.github/workflows/pages.yml` (`npm ci`, `npm test`, `npm run build`, deploy to GitHub Pages), so a push to `main` is a production deploy.
+
+The maintainer's standard for drawn features: "i want visual verisimilitude not mathematical survey accuracy". A believable look beats survey precision; an estimate is fine when the page labels it as one.
+
+## Commands
+
+```sh
+npm run dev -- --port 5199 --host 127.0.0.1   # dev server; port 5173 belongs to another project on the maintainer's Mac
+npm test                                      # Vitest, node environment, test/**/*.test.ts
+npx vitest run test/data/merge.test.ts        # one file
+npx vitest run test/data/merge.test.ts -t "front"   # one test by name
+LIVE=1 npx vitest run test/data/live.smoke.test.ts  # real-network smoke run, skipped otherwise
+npm run typecheck                             # tsc --noEmit
+npm run build                                 # tsc --noEmit && vite build, to dist/
+```
+
+There is no linter or formatter script. `tsc` is strict with `noUncheckedIndexedAccess` and `verbatimModuleSyntax` (`tsconfig.json`), so an indexed read is `T | undefined` and a type import needs `import type`.
+
+The `capture:*` and `build:*` scripts and their arguments are listed in `README.md` under "Run it". In dev the page exposes `window.__duluth = { scene, store }` (`src/main.ts:248`).
+
+## Architecture
+
+**One contract.** `src/contract.ts` holds every shape that crosses between the data layer and the map, the unit rules, and the constants (map bounds, stale, expired and suspect thresholds). Inside the contract a temperature is always °C, a wind speed m/s, a time an ISO-8601 UTC string, a coordinate WGS84 degrees. Conversion happens at display time only (`src/ui/format.ts`).
+
+**Data layer (`src/data/`).** Each file in `sources/` reads one feed, parses the response with a Zod 4 schema (`schemas.ts`), and returns a `SourceReport`. `loadSnapshot` (`src/data/snapshot.ts:43`) never rejects: a failed feed becomes a report with status `error`, and per-source counts explain every zero. `merge.ts` joins readings into stations by `stationKey`, keeps every reading, and marks `stale` and `suspect`; `position.ts` marks default positions. The public surface is `src/data/index.ts`; `src/main.ts:18-20` also imports the outer-area loaders directly. The NWS and IEM station lists are a committed capture (`src/data/inventory.json`), not a live lookup.
+
+**UI (`src/ui/`).** No framework. `store.ts` is a small observable store and `state.ts` defines `AppState`. Each panel is a `bindX(store)` function that subscribes and rebuilds its DOM with `el()` from `dom.ts`. `src/main.ts` wires the loaders, the store, the scene and the refresh timers (`src/ui/refresh.ts`).
+
+**Scene (`src/scene/`).** `MapScene` (`mapScene.ts`) owns the renderer, the camera and every layer.
+- World units are km: x east, z south, y up. `terrainGroup` is scaled in y by the vertical exaggeration (1 to 10, default 5). Man-made heights use `structureExaggeration` (`src/scene/structures.ts:11`), so buildings do not stretch as far as hills.
+- Rendering is on demand: a change calls `requestRender()`. The ticker (`src/scene/animation.ts:42`) runs only while an animated layer is active.
+- Each instanced layer is one draw call with a custom shader. A layer's shader carries a `*_SHADER_MARKER` string so a compile failure is routed to that layer's status line instead of blanking the map.
+- Tests run in node with no DOM and no WebGL. Rules and maths live in pure sibling files (`poleLayout.ts`, `flagLod.ts`, `hoodEstimate.ts`, `tempField.ts`, ...) and the three.js file only draws. Keep that split when adding a rule.
+
+**Baked assets.** `scripts/capture-*.mjs` fetch a public source once and pin it under `data/raw/` with a sha256 in a `*-inputs.json` manifest. `scripts/build-*.mjs` read only pinned inputs and write `public/terrain/*`. The page loads those files through `src/scene/*Data.ts` (and `terrain.ts`, `trees.ts`, `photo.ts`, `forest.ts`), each with its own Zod parse. `test/*-bake.test.ts` and `test/*-asset.test.ts` check the committed outputs. Shared script code is in `scripts/lib/*.mjs` with `.d.mts` types so tests import it. Area precedence (which area owns a point) is defined once, in `KIND_PRECEDENCE` (`scripts/build-neighborhoods.mjs:83`).
+
+## Rules specific to this repository
+
+Agent choices for this project: `.claude/agents.json` (router-enforced; re-run /project-agents when the stack changes).
+
+- **No hand-edited data.** A file under `data/raw/` or `public/terrain/` changes only by re-running its script. A bake reads no clock and no random source; a capture takes `--date YYYY-MM-DD`. A file under `data/authored/` is never edited: a change is a new version file.
+- **Script headers.** A script that changes data carries the `@manipulation` header (in, out, effect) used by the existing scripts; a throwaway probe carries a `@pocTriage:` line. A write hook on the maintainer's machine blocks a script without one.
+- **Captures stay minimal, because the repository is public.** Request only the fields the bake reads and make the raw-response schema strict, so an unexpected attribute fails the capture. Commit no email address, account name, editor field (`created_user`, `last_edited_user`) or OpenStreetMap `meta` (user, uid, changeset, timestamp); for Overpass use `out geom;` or `out tags geom;`, never `out meta`. Outside requests send the User-Agent in `scripts/lib/capture.mjs:7`.
+- **Docs and comments** say "the maintainer", never the owner's name, and never cite a scratch path. `docs/public/` is written for a lay reader and each file carries a `Last updated` line.
+- **Tests: assert once per loop.** Never call `expect` once per item in a large loop (per vertex, per pixel, per tree). It passes locally and times out in the Pages build. Count the offenders in the loop and assert once after it.
+- **The device position stays in memory.** The "My location" position is never sent, stored, logged or put in a URL (`src/ui/locate.ts`).
+- **Model numbers are labelled.** Anything from Open-Meteo, an area estimate (`~`) or the continuous field is shown as an estimate, never as a measurement.

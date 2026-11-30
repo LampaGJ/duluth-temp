@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "tools": {
+    "THREE.js": {
+      "agents": ["agent-plan-task-implementer"],
+      "note": "The scene is plain three.js with no UI framework, so the general task implementer takes scene work; the global THREE.js agent carries React priors."
+    }
+  },
+  "functions": {
+    "public-data-capture": {
+      "agents": ["agent-municipal-scraper-engineer", "agent-web-data-extraction-engineer"],
+      "when": "write or change a capture script for a public GIS or open-data source (ArcGIS, TIGERweb, Overpass, Overture)"
+    },
+    "phone-safari-check": {
+      "agents": ["agent-ios-safari-webapp-qa-engineer"],
+      "when": "verify or diagnose the page in iPhone Safari or the iOS Simulator"
+    },
+    "duluth-local-knowledge": {
+      "agents": ["agent-duluth-culture-history-expert"],
+      "when": "a question about Duluth place names, districts, neighborhoods or landmarks that the map draws or labels"
+    }
+  },
+  "defaults": ["agent-plan-task-implementer", "agent-test-tdd-author"],
+  "avoid": ["agent-react-typescript-drizzle-d3-three-frontend", "agent-react-dense-ui-designer"]
+}
