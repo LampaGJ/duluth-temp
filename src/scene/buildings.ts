@@ -348,8 +348,55 @@ const glsl = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String
 
 const TONES = CLASS_ORDER.length * BUILDING_PALETTE_TONES;
 
+/** Pitched roofs (drawn approximation, property layer only): footprint under this (m2), height under this (m), drawn over this many px. */
+export const PITCHED_MAX_AREA_M2 = 260;
+export const PITCHED_MAX_HEIGHT_M = 11;
+export const PITCHED_MIN_PX = 14;
+/** Ridge height over the eaves as a share of the short side (about a 30 degree pitch). */
+export const PITCH_RISE = 0.3;
+/** The smallest size on screen (px) of a building the property layer highlights, so a city-wide view still shows it. */
+export const PROPERTY_FLOOR_PX = 3.5;
+
+/** Is this building drawn with a pitched roof (when the property layer is on and it is close)? Mirrors the shader. */
+export function isPitched(areaM2: number, heightM: number, px: number): boolean {
+  return areaM2 < PITCHED_MAX_AREA_M2 && heightM < PITCHED_MAX_HEIGHT_M && px > PITCHED_MIN_PX;
+}
+
+/**
+ * The roof prism: a ridge along x at y = 1 over z = 0, eaves at y = 0 on z = +-0.5, two slopes and two gable ends (14 vertices,
+ * 6 triangles, counter-clockwise from outside). Slope normals are those of a 1:1 prism, good enough for the flat light.
+ */
+export function roofGeometryData(): { position: Float32Array; normal: Float32Array; index: Uint16Array } {
+  const s = Math.SQRT1_2;
+  const faces: { n: [number, number, number]; c: [number, number, number][] }[] = [
+    { n: [0, s, s], c: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]] },
+    { n: [0, s, -s], c: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]] },
+    { n: [1, 0, 0], c: [[0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, 0]] },
+    { n: [-1, 0, 0], c: [[-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0]] },
+  ];
+  const nv = faces.reduce((a, f) => a + f.c.length, 0);
+  const position = new Float32Array(nv * 3);
+  const normal = new Float32Array(nv * 3);
+  const idx: number[] = [];
+  let v = 0;
+  for (const f of faces) {
+    const first = v;
+    for (const p of f.c) {
+      position.set(p, v * 3);
+      normal.set(f.n, v * 3);
+      v++;
+    }
+    idx.push(first, first + 1, first + 2);
+    if (f.c.length === 4) idx.push(first, first + 2, first + 3);
+  }
+  return { position, normal, index: new Uint16Array(idx) };
+}
+
+const vertexShader = (roofPass: boolean): string => `${roofPass ? '#define BUILDING_ROOF_PASS 1\n' : ''}${VERTEX_SHADER}`;
+
 const VERTEX_SHADER = /* glsl */ `
 #define ${BUILDING_SHADER_MARKER} 1
+uniform float uRoofOn;
 ${HOOD_SPRITE_DECL}
 const float PI = 3.14159265;
 const float AMBIENT = ${glsl(AMBIENT)};
@@ -357,6 +404,15 @@ const float ROOF_GAIN = ${glsl(ROOF_GAIN)};
 const float FOOT_DARKEN = ${glsl(FOOT_DARKEN)};
 attribute vec4 aPos;   // x, y: 1/8 grid pixel; z: ground, (m + 100) x 32; w: seed + 256 x relief (quarter metres)
 attribute vec4 aSize;  // widthQ, depthQ, angleQ, heightQ (the file's steps)
+attribute float aProp; // the property layer's code (src/property/rules.ts buildingCodes); read only while uPropMode > 0
+uniform float uPropMode;  // 0 off, 1 value ramp, 2 categories (1 strong, 2 pale, 3 muted), 3 status (1..7, the designation's index plus one)
+uniform vec3 uPropRamp[5];
+uniform vec3 uPropStatus[7];
+uniform vec3 uPropStrong;
+uniform vec3 uPropPale;
+uniform vec3 uPropMuted;
+attribute float aSel;  // 1 on the clicked lot's buildings (src/property/rules.ts selectedFlags)
+uniform vec3 uPropSel;
 uniform vec2 uOrigin;     // world km of packed position 0
 uniform float uUnitKm;    // world km of one packed unit
 uniform vec2 uGridInv;    // 1 / (8 x grid width), 1 / (8 x grid height)
@@ -391,13 +447,26 @@ void main() {
   float fade = smoothstep(${glsl(BUILDING_FADE_TO_PX)}, ${glsl(BUILDING_FADE_FROM_PX)}, px);
   // The most important records (the file's first ones) grow to a floor instead (buildingScreenScale).
   if (gl_InstanceID < ${IMPORTANT_BUILDINGS}) fade = max(1.0, ${glsl(IMPORTANT_FLOOR_PX)} / max(px, 1e-6));
+  // The property layer's highlighted buildings (rental or the selected owner's) never fade: they grow to the floor instead.
+  // In Status mode the designations that matter (demolished, condemned, vacant, county-held: codes 1 to 4) do the same.
+  if ((uPropMode > 1.5 && uPropMode < 2.5 && aProp > 0.5 && aProp < 2.5) || (uPropMode > 2.5 && aProp > 0.5 && aProp < 4.5) || (uPropMode > 0.5 && aSel > 0.5)) fade = max(1.0, ${glsl(PROPERTY_FLOOR_PX)} / max(px, 1e-6));
   vec2 dir = vec2(cos(ang), sin(ang));   // the width axis, x east and z south
   vec2 perp = vec2(-dir.y, dir.x);
   vec2 local = position.xz * vec2(wM, dM) / 1000.0 * fade;
   vec2 off = dir * local.x + perp * local.y;
   float yBot = groundY - reliefM / 1000.0 * uExag * fade;
   float yTop = groundY + hKm * fade;
+#ifdef BUILDING_ROOF_PASS
+  // The pitched roof (a drawn approximation, issue #55): a ridge along the long side on small, low buildings while the property
+  // layer is on and the building is large on screen; every other instance collapses to nothing.
+  bool pitched = uRoofOn > 0.5 && wM * dM < ${glsl(PITCHED_MAX_AREA_M2)} && hM < ${glsl(PITCHED_MAX_HEIGHT_M)} && px > ${glsl(PITCHED_MIN_PX)};
+  float riseKm = dM * ${glsl(PITCH_RISE)} / 1000.0 * uStructExag * fade;
+  float y = yTop + position.y * riseKm;
+  if (!pitched) local = vec2(0.0);
+  off = dir * local.x + perp * local.y;
+#else
   float y = mix(yBot, yTop, position.y);
+#endif
   vec3 base = vec3(c.x, groundY, c.y);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(c.x + off.x, y, c.y + off.y, 1.0);
 
@@ -438,6 +507,25 @@ ${HOOD_SPRITE_BODY}
   vTint = wall;
 ${HOOD_SPRITE_BODY}
   wall = mix(wall, vTint, ${glsl(HOOD_SHARE)});
+  // The property layer: its colour replaces the palette and the neighborhood tint on the buildings (the ground keeps its fill).
+  if (uPropMode > 0.5) {
+    vec3 pc = uPropMuted * 0.94;
+    if (aProp > 0.5) {
+      if (uPropMode < 1.5) {
+        float t = clamp((aProp - 1.0) / 254.0, 0.0, 1.0) * 4.0;
+        int k = int(min(floor(t), 3.0));
+        pc = mix(uPropRamp[k], uPropRamp[k + 1], t - float(k));
+      } else if (uPropMode < 2.5) {
+        pc = aProp < 1.5 ? uPropStrong : aProp < 2.5 ? uPropPale : uPropMuted;
+      } else {
+        pc = uPropStatus[int(clamp(aProp - 1.0, 0.0, 6.0) + 0.5)];
+      }
+    }
+    // The clicked lot: the accent colour, lifted so it reads on every face.
+    if (aSel > 0.5) pc = uPropSel;
+    roof = pc;
+    wall = pc * (aSel > 0.5 ? 1.0 : 0.88);
+  }
   vColour = (isRoof ? roof : wall) * (light * foot);
   vWxRoof = isRoof ? 1.0 : 0.0;
   vWxLight = light * foot;
@@ -476,6 +564,14 @@ export interface BuildingUniforms {
   uWall: { value: Vector3[] };
   uGround: { value: Texture | null };
   uGroundOn: { value: number };
+  uPropMode: { value: number };
+  uPropRamp: { value: Vector3[] };
+  uPropStatus: { value: Vector3[] };
+  uPropStrong: { value: Vector3 };
+  uPropPale: { value: Vector3 };
+  uPropMuted: { value: Vector3 };
+  uPropSel: { value: Vector3 };
+  uRoofOn: { value: number };
 }
 
 /**
@@ -493,6 +589,10 @@ export class BuildingLayer {
   tails: Float32Array;
   private readonly tailCache = new Map<number, Float32Array>();
   private pxPerRad = 1000;
+  /** One property code per building (`aProp`); all zero until the property layer sets them. */
+  private readonly propCodes: Uint8Array;
+  /** One byte per building (`aSel`): 1 on the clicked lot. */
+  private readonly selFlags: Uint8Array;
 
   constructor(
     frame: TerrainFrame,
@@ -516,6 +616,10 @@ export class BuildingLayer {
     geometry.setIndex(new BufferAttribute(box.index, 1));
     geometry.setAttribute('aPos', new InstancedBufferAttribute(this.packed.pos, 4, false));
     geometry.setAttribute('aSize', new InstancedBufferAttribute(this.packed.size, 4, false));
+    this.propCodes = new Uint8Array(records.count);
+    geometry.setAttribute('aProp', new InstancedBufferAttribute(this.propCodes, 1, false));
+    this.selFlags = new Uint8Array(records.count);
+    geometry.setAttribute('aSel', new InstancedBufferAttribute(this.selFlags, 1, false));
     geometry.instanceCount = records.count;
 
     const aff = buildingAffine(frame);
@@ -532,11 +636,19 @@ export class BuildingLayer {
       uWall: { value: paletteUniform('wall') },
       uGround: { value: null },
       uGroundOn: { value: 0 },
+      uPropMode: { value: 0 },
+      uPropRamp: { value: [0, 1, 2, 3, 4].map(() => new Vector3()) },
+      uPropStatus: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new Vector3()) },
+      uPropStrong: { value: new Vector3() },
+      uPropPale: { value: new Vector3() },
+      uPropMuted: { value: new Vector3() },
+      uPropSel: { value: new Vector3(0.13, 0.83, 0.93) },
+      uRoofOn: { value: 0 },
       ...hood,
     };
     this.material = new ShaderMaterial({
       name: 'buildings',
-      vertexShader: VERTEX_SHADER,
+      vertexShader: vertexShader(false),
       fragmentShader: FRAGMENT_SHADER,
       uniforms: this.uniforms,
       transparent: false,
@@ -546,6 +658,30 @@ export class BuildingLayer {
     this.mesh = new Mesh(geometry, this.material);
     this.mesh.frustumCulled = false; // the instances span the whole map
     this.group.add(this.mesh);
+
+    // The pitched roofs: a second instanced pass over the same instance data, drawn only while `setRoofs(true)`.
+    const prism = roofGeometryData();
+    const roofGeometry = new InstancedBufferGeometry();
+    roofGeometry.setAttribute('position', new BufferAttribute(prism.position, 3));
+    roofGeometry.setAttribute('normal', new BufferAttribute(prism.normal, 3));
+    roofGeometry.setIndex(new BufferAttribute(prism.index, 1));
+    for (const name of ['aPos', 'aSize', 'aProp', 'aSel']) roofGeometry.setAttribute(name, geometry.getAttribute(name) as InstancedBufferAttribute);
+    roofGeometry.instanceCount = records.count;
+    this.roofMaterial = new ShaderMaterial({ name: 'building-roofs', vertexShader: vertexShader(true), fragmentShader: FRAGMENT_SHADER, uniforms: this.uniforms });
+    this.roofMesh = new Mesh(roofGeometry, this.roofMaterial);
+    this.roofMesh.frustumCulled = false;
+    this.roofMesh.visible = false;
+    // A child of the box mesh: it follows its visibility, and the group keeps one child.
+    this.mesh.add(this.roofMesh);
+  }
+
+  readonly roofMesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  readonly roofMaterial: ShaderMaterial;
+
+  /** Pitched roofs on small, low buildings close to the camera (a drawn approximation; the property layer turns them on). */
+  setRoofs(on: boolean): void {
+    this.uniforms.uRoofOn.value = on ? 1 : 0;
+    this.roofMesh.visible = on;
   }
 
   /** The inner ground's texture, for the local tone under each building; call again when the ground repaints into another one. */
@@ -571,6 +707,33 @@ export class BuildingLayer {
     return t;
   }
 
+  /**
+   * The property layer's colours (issue #55): `mode` 0 off (the palette as before), 1 value ramp, 2 categories, 3 status (seven colours, one per
+   * designation). `codes` has one byte per building (`buildingCodes`); colours are sRGB 0..1, the ramp low to high (five stops).
+   */
+  /** The clicked lot's buildings (`selectedFlags`), drawn in the accent colour while the property layer is on. */
+  setPropertySelection(flags: Uint8Array): void {
+    if (flags.length !== this.selFlags.length) return;
+    this.selFlags.set(flags);
+    (this.mesh.geometry.getAttribute('aSel') as InstancedBufferAttribute).needsUpdate = true;
+  }
+
+  setProperty(mode: 0 | 1 | 2 | 3, codes: Uint8Array | null, colours?: { ramp: readonly (readonly number[])[]; strong: readonly number[]; pale: readonly number[]; muted: readonly number[]; status?: readonly (readonly number[])[] }): void {
+    this.uniforms.uPropMode.value = mode;
+    if (codes && codes.length === this.propCodes.length) {
+      this.propCodes.set(codes);
+      const attr = this.mesh.geometry.getAttribute('aProp') as InstancedBufferAttribute;
+      attr.needsUpdate = true;
+    }
+    if (colours) {
+      colours.ramp.forEach((c, i) => this.uniforms.uPropRamp.value[i]?.set(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0));
+      colours.status?.forEach((c, i) => this.uniforms.uPropStatus.value[i]?.set(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0));
+      this.uniforms.uPropStrong.value.set(colours.strong[0] ?? 0, colours.strong[1] ?? 0, colours.strong[2] ?? 0);
+      this.uniforms.uPropPale.value.set(colours.pale[0] ?? 0, colours.pale[1] ?? 0, colours.pale[2] ?? 0);
+      this.uniforms.uPropMuted.value.set(colours.muted[0] ?? 0, colours.muted[1] ?? 0, colours.muted[2] ?? 0);
+    }
+  }
+
   setVisible(on: boolean): void {
     this.group.visible = on;
   }
@@ -587,8 +750,10 @@ export class BuildingLayer {
    */
   setView(distanceKm: number, elevationRad: number, fovDeg: number): number {
     const near = nearestViewDistanceKm(distanceKm, elevationRad, fovDeg);
-    const n = Math.min(this.records.count, buildingPrefixCount(near, this.pxPerRad, this.prefixCounts, this.tails));
+    // While the property layer highlights buildings, all are drawn: a highlighted one may lie beyond the prefix.
+    const n = this.uniforms.uPropMode.value > 1.5 ? this.records.count : Math.min(this.records.count, buildingPrefixCount(near, this.pxPerRad, this.prefixCounts, this.tails));
     this.mesh.geometry.instanceCount = n;
+    this.roofMesh.geometry.instanceCount = n;
     return n;
   }
 
@@ -601,5 +766,7 @@ export class BuildingLayer {
   dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.roofMesh.geometry.dispose();
+    this.roofMaterial.dispose();
   }
 }
