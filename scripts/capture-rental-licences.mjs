@@ -24,8 +24,9 @@
 // refresh:property -- --date YYYY-MM-DD` (scripts/refresh-property.mjs) runs it, with `--update`, only when the cache is missing or older than
 // PROPERTY_CACHE_MAX_AGE_DAYS, and then runs the bake. The manifest holds no licence holder, address or parcel number.
 //
-// POLITENESS. One request at a time, at least 1.2 s apart. It stops at once on a 403, a 429, any other failure, or an answer that is not the
-// portal's JSON (a bot check or an error page): nothing is retried and nothing is written. The portal serves no robots.txt rule that covers its API.
+// POLITENESS. One request at a time, at least 1.2 s apart. It stops at once on a 403, a 429, or an answer that is not the portal's JSON (a bot
+// check or an error page), and nothing is written. A passing failure (401, 408, 5xx) is asked once more after a fixed 30 s wait, then it stops
+// too (scripts/lib/portal-retry.mjs). The portal serves no robots.txt rule that covers its API.
 //
 // Progress: `reports/.progress/capture-rental-licences.json` (the shared helper in ~/.claude/lib/progress.mjs, when it exists on this machine).
 
@@ -36,6 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { USER_AGENT, captureArgs, sha256 } from './lib/capture.mjs';
 import { parseInputsManifest, serialiseInputsManifest } from './lib/inputs-manifest.mjs';
+import { RETRY_WAIT_MS, afterAnswer } from './lib/portal-retry.mjs';
 import { ROSTER_BASE_URL, ROSTER_HEADERS, ROSTER_REQUEST_TEXT, RosterPageSchema, isRental, parseRosterFile, searchBody, uniqueCaseIds } from './lib/rental-roster.mjs';
 
 const PAUSE_MS = 1200;
@@ -66,21 +68,29 @@ async function loadProgress() {
 const progress = await loadProgress();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One request, no retry: anything but a 200 with JSON stops the capture. */
+/** One request; a passing failure is asked once more (scripts/lib/portal-retry.mjs); anything else but a 200 with JSON stops the capture. */
 async function call(path, init, what) {
-  let res;
-  try {
-    res = await fetch(`${ROSTER_BASE_URL}${path}`, { ...init, headers: { 'User-Agent': USER_AGENT, ...ROSTER_HEADERS, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(120_000) });
-  } catch (err) {
-    return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
-  }
-  if (res.status !== 200)
-    return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
-  const body = await res.text();
-  try {
-    return JSON.parse(body);
-  } catch {
-    return fail(`STOP: the portal's answer to ${what} is not JSON (a bot check or an error page?): ${body.slice(0, 120)}. Nothing was written.`);
+  for (let attempt = 1; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(`${ROSTER_BASE_URL}${path}`, { ...init, headers: { 'User-Agent': USER_AGENT, ...ROSTER_HEADERS, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(120_000) });
+    } catch (err) {
+      return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
+    }
+    const next = afterAnswer(res.status, attempt);
+    if (next === 'retry') {
+      console.log(`the portal answered ${res.status} to ${what}; waiting ${RETRY_WAIT_MS / 1000} s and asking once more`);
+      await sleep(RETRY_WAIT_MS);
+      continue;
+    }
+    if (next === 'stop')
+      return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
+    const body = await res.text();
+    try {
+      return JSON.parse(body);
+    } catch {
+      return fail(`STOP: the portal's answer to ${what} is not JSON (a bot check or an error page?): ${body.slice(0, 120)}. Nothing was written.`);
+    }
   }
 }
 

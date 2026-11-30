@@ -21,7 +21,7 @@
 // capture writes the parsed record.
 //
 // The date is required and goes into the manifest; this script never reads the clock. If a new capture differs from the committed manifest the script STOPS
-// before writing anything unless `--update` is passed. POLITENESS: one request at a time, 1.2 s apart, no retry, stop at once on a refusal or an odd answer.
+// before writing anything unless `--update` is passed. POLITENESS: one request at a time, 1.2 s apart, one repeat after 30 s for a passing failure, stop at once on a refusal or an odd answer.
 // THE CACHE: `npm run refresh:property -- --date YYYY-MM-DD` (scripts/refresh-property.mjs) runs it, with --update, only when the cache is missing or older than
 // PROPERTY_CACHE_MAX_AGE_DAYS. The manifest holds no address, parcel number or name.
 //

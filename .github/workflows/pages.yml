@@ -41,6 +41,8 @@ jobs:
       # latest copy always comes back and this run saves a new one (a cache with an exact key is never overwritten).
       # The seven manifests must travel with the cache: the refresh decides by each manifest's capturedOn, and a fresh checkout holds the older
       # committed copies, which would make every deploy fetch everything again. The baked files are kept so a failed refresh can still serve the last good data.
+      # WARNING: the cache action keys a cache on this path list as well as on the key. Editing the list (in either step) drops every earlier cache, so the
+      # next deploy fetches all sources again, and if one source fails that deploy publishes no property records. This happened on 2026-11-30.
       - name: Restore the property cache
         uses: actions/cache/restore@v4
         with:

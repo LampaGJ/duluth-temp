@@ -2761,6 +2761,7 @@
       "imports": [
         "scripts/lib/capture.mjs",
         "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/portal-retry.mjs",
         "scripts/lib/rental-roster.mjs"
       ],
       "producesSchemas": [],

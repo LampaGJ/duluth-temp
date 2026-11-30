@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { CITY_SOURCES, CityPageSchema, citySearchBody, cityRequestText, keepRecord, parseCityFile, recordCounts, uniqueCaseIds } from './city-records.mjs';
 import { USER_AGENT, captureArgs, sha256 } from './capture.mjs';
 import { parseInputsManifest, serialiseInputsManifest } from './inputs-manifest.mjs';
+import { RETRY_WAIT_MS, afterAnswer } from './portal-retry.mjs';
 import { ROSTER_BASE_URL, ROSTER_HEADERS } from './rental-roster.mjs';
 
 const PAUSE_MS = 1200;
@@ -26,7 +27,7 @@ async function loadProgress() {
 
 /**
  * `spec`: `{ source, format, cacheRel, manifestRel, sourceText, credit, licence, job, usage }`. Exits the process on any failure and writes nothing then.
- * One request at a time, at least 1.2 s apart; a 403, a 429, any other failure, or an answer that is not the portal's JSON stops it at once, no retry.
+ * One request at a time, at least 1.2 s apart; a 403, a 429, or an answer that is not the portal's JSON stops it at once; a passing failure (401, 408, 5xx) is asked once more after 30 s (./portal-retry.mjs).
  */
 export async function runCityCapture(spec) {
   const { date, update } = captureArgs(process.argv.slice(2), spec.usage);
@@ -41,19 +42,27 @@ export async function runCityCapture(spec) {
   };
 
   async function call(path, init, what) {
-    let res;
-    try {
-      res = await fetch(`${ROSTER_BASE_URL}${path}`, { ...init, headers: { 'User-Agent': USER_AGENT, ...ROSTER_HEADERS }, signal: AbortSignal.timeout(120_000) });
-    } catch (err) {
-      return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
-    }
-    if (res.status !== 200)
-      return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
-    const body = await res.text();
-    try {
-      return JSON.parse(body);
-    } catch {
-      return fail(`STOP: the portal's answer to ${what} is not JSON (a bot check or an error page?): ${body.slice(0, 120)}. Nothing was written.`);
+    for (let attempt = 1; ; attempt++) {
+      let res;
+      try {
+        res = await fetch(`${ROSTER_BASE_URL}${path}`, { ...init, headers: { 'User-Agent': USER_AGENT, ...ROSTER_HEADERS }, signal: AbortSignal.timeout(120_000) });
+      } catch (err) {
+        return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
+      }
+      const next = afterAnswer(res.status, attempt);
+      if (next === 'retry') {
+        console.log(`the portal answered ${res.status} to ${what}; waiting ${RETRY_WAIT_MS / 1000} s and asking once more`);
+        await sleep(RETRY_WAIT_MS);
+        continue;
+      }
+      if (next === 'stop')
+        return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
+      const body = await res.text();
+      try {
+        return JSON.parse(body);
+      } catch {
+        return fail(`STOP: the portal's answer to ${what} is not JSON (a bot check or an error page?): ${body.slice(0, 120)}. Nothing was written.`);
+      }
     }
   }
 
