@@ -1,0 +1,27 @@
+{
+  "format": "duluth-tax-forfeit-inputs",
+  "version": 1,
+  "source": "St. Louis County, MN: Parcels (Open_Data MapServer, layer 7), tax forfeit, delinquent and projected-forfeiture lots in Duluth",
+  "url": "https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Open_Data/MapServer/7",
+  "queries": [
+    "where=Ownership='Tax Forfeit' AND PRCL_NBR like '010-%' & outFields=PRCL_NBR,Ownership & returnGeometry=false & orderByFields=OBJECTID & f=json",
+    "where=PRCL_NBR like '010-%' AND (DELINQUENT='Y' OR PRJ_FORF_YR IS NOT NULL) & outFields=PRCL_NBR,DELINQUENT,PRJ_FORF_YR & returnGeometry=false & orderByFields=OBJECTID & f=json"
+  ],
+  "outFields": [
+    "PRCL_NBR",
+    "Ownership",
+    "DELINQUENT",
+    "PRJ_FORF_YR"
+  ],
+  "pageSize": 2000,
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/tax-forfeit.json",
+  "committed": false,
+  "forfeited": 3738,
+  "taxMarked": 616,
+  "bytes": 250007,
+  "sha256": "42f7b56886e0f05cda8fc89920d0366722dc76a72f2281f0b0edf2e4d8a20cc5",
+  "credit": "St. Louis County, MN - Enterprise GIS (Open Data service, Parcels layer)",
+  "licence": "not stated on the layer; published by the county as Open Data"
+}

@@ -1,0 +1,39 @@
+{
+  "format": "duluth-inspections-inputs",
+  "version": 1,
+  "source": "City of Duluth licence and permit portal (Tyler EnerGov self service): code and life-safety inspections",
+  "baseUrl": "https://eplace.duluthmn.gov/energov_prod/selfservice/api",
+  "provenance": "pinned-existing",
+  "request": "GET /energov/search/criteria for the blank search model, then POST /energov/search/search with SearchModule 1, FilterModule 4 (inspections), the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board one after the other, PageSize 500, SortBy InspectionNumber.keyword ascending, PageNumber 1..TotalPages (also inside InspectionCriteria), every type and status filter set to \"none\"; the server ignores the type filter, so the answers are de-duplicated by CaseId and the records whose CaseType the status rule reads are kept client-side",
+  "keywords": [
+    "condemnation",
+    "vacant",
+    "placard",
+    "secured",
+    "occupancy",
+    "demo",
+    "dilapidated",
+    "board"
+  ],
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/inspections.json",
+  "committed": false,
+  "rows": 2176,
+  "uniqueCaseIds": 2176,
+  "types": {
+    "CS Demo Process Inspection": 113,
+    "LS Board Up Reinspection": 45,
+    "LS Check Occupancy": 193,
+    "LS Condemnation Inspection": 1405,
+    "LS Condemnation Reinspection": 151,
+    "LS Dilapidated Bldg": 84,
+    "LS Dilapidated Bldg Reinspection": 52,
+    "LS Placard": 12,
+    "LS Vacant Building": 121
+  },
+  "bytes": 3791107,
+  "sha256": "59c6188850d77e75f4f6f92a3c81633b0f9a4dd583f7a84a4ea1f22dfe2c7c6f",
+  "credit": "City of Duluth, MN (licence and permit portal, inspections)",
+  "licence": "not stated by the portal; public records of the city"
+}

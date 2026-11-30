@@ -1,0 +1,18 @@
+{
+  "format": "duluth-rental-licences-inputs",
+  "version": 1,
+  "source": "City of Duluth licence portal (Tyler EnerGov self service): rental licences",
+  "baseUrl": "https://eplace.duluthmn.gov/energov_prod/selfservice/api",
+  "provenance": "pinned-existing",
+  "request": "GET /energov/search/criteria for the blank search model, then POST /energov/search/search with Keyword \"\", SearchModule 1, FilterModule 10, PageSize 500, SortBy LicenseNumber.keyword ascending, PageNumber 1..TotalPages (also inside LicenseCriteria), the licence type, class, status, company type and business type filters set to \"none\"; the server ignores the type filter, so the rental licences (CaseType starting with \"Rental License\") are kept client-side",
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/rental-licences.json",
+  "committed": false,
+  "rows": 7630,
+  "uniqueCaseIds": 7630,
+  "bytes": 11967453,
+  "sha256": "97035878324cfe50ba3f1e8933ff046fc8e5fd3bc2efadf941a2fe99641539c4",
+  "credit": "City of Duluth, MN (licence portal, rental licences)",
+  "licence": "not stated by the portal; public records of the city"
+}

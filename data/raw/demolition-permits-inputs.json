@@ -1,0 +1,30 @@
+{
+  "format": "duluth-demolition-permits-inputs",
+  "version": 1,
+  "source": "City of Duluth licence and permit portal (Tyler EnerGov self service): wrecking and demolition permits",
+  "baseUrl": "https://eplace.duluthmn.gov/energov_prod/selfservice/api",
+  "provenance": "pinned-existing",
+  "request": "GET /energov/search/criteria for the blank search model, then POST /energov/search/search with SearchModule 1, FilterModule 2 (permits), the keywords wrecking, demolition one after the other, PageSize 500, SortBy PermitNumber.keyword ascending, PageNumber 1..TotalPages (also inside PermitCriteria), every type and status filter set to \"none\"; the server ignores the type filter, so the answers are de-duplicated by CaseId and the records whose CaseType the status rule reads are kept client-side",
+  "keywords": [
+    "wrecking",
+    "demolition"
+  ],
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/demolition-permits.json",
+  "committed": false,
+  "rows": 4319,
+  "uniqueCaseIds": 4319,
+  "types": {
+    "C Wrecking - C Wrecking": 2450,
+    "Partial Demolition - 1 and 2 Family Dwelling": 113,
+    "Partial Demolition - Commercial & 3+ Multi-Family": 219,
+    "Wrecking/Demolish Building (Accessory Structure) - 1 & 2 Family Dwelling": 796,
+    "Wrecking/Demolish Building (Dwelling) - 1 & 2 Family Dwelling": 512,
+    "Wrecking/Demolish Building - Commercial & 3+ Multi-Family": 229
+  },
+  "bytes": 8281251,
+  "sha256": "298cda24aab0b6fe51ec1c876b6944b2aabcaf61b4e19f44aa0dc4ddf07397a4",
+  "credit": "City of Duluth, MN (licence and permit portal, wrecking and demolition permits)",
+  "licence": "not stated by the portal; public records of the city"
+}
