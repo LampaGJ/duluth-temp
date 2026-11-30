@@ -32,9 +32,29 @@ function readJson(text, what) {
   }
 }
 
+/** The top-level keys of a body, for a message that says what arrived. */
+const observedKeys = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? `[${Object.keys(value).join(', ')}]` : typeof value);
+
+const pathText = (path) => path.map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`)).join('').replace(/^\./, '');
+
+/** The issues of a failed parse, one line per distinct message: a whole layer with the same extra attribute is one line with a count, not hundreds. */
+function summariseIssues(issues) {
+  const groups = new Map();
+  for (const issue of issues) {
+    const group = groups.get(issue.message) ?? { count: 0, first: pathText(issue.path) };
+    group.count++;
+    groups.set(issue.message, group);
+  }
+  return [...groups]
+    .map(([message, { count, first }]) => `✖ ${message}${count > 1 ? ` (${count} times, first at ${first})` : first ? ` (at ${first})` : ''}`)
+    .join('\n');
+}
+
 function check(schema, value, what) {
   const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new Error(`${what} is not what the script expects:\n${z.prettifyError(parsed.error)}`);
+  if (!parsed.success) {
+    throw new Error(`${what} is not what the script expects (observed top-level keys: ${observedKeys(value)}):\n${summariseIssues(parsed.error.issues)}`);
+  }
   return parsed.data;
 }
 
@@ -55,29 +75,64 @@ export function parseNeighborhoodsGeoJson(text) {
 const LineString = z.object({ type: z.literal('LineString'), coordinates: z.array(Position).min(2) });
 const MultiLineString = z.object({ type: z.literal('MultiLineString'), coordinates: z.array(z.array(Position).min(2)).min(1) });
 
-const TigerFeature = z.object({
-  type: z.literal('Feature'),
-  properties: z.object({
-    NAME: z.string().nullable().optional().transform((v) => v ?? null),
-    RTTYP: z.string().nullable().optional().transform((v) => v ?? null),
-    MTFCC: z.string({ error: 'a TIGER line needs an MTFCC code' }),
-  }),
-  geometry: z.discriminatedUnion('type', [LineString, MultiLineString]),
+/**
+ * The TIGERweb Transportation layers the lines capture asks for, and for each the ONLY fields it asks for (`outFields`). One list drives both the
+ * request (`tigerLinesUrl`) and the strict schema below, so the two cannot drift: a field the bake does not read is never requested, and an answer
+ * that carries one anyway fails the capture. The bake reads `NAME` and `RTTYP` (to name a route) and `MTFCC`; the railroad layer has no `RTTYP`.
+ */
+export const TIGER_LINE_LAYERS = Object.freeze({
+  2: Object.freeze({ label: 'primary roads', fields: Object.freeze(['NAME', 'RTTYP', 'MTFCC']) }),
+  6: Object.freeze({ label: 'secondary roads', fields: Object.freeze(['NAME', 'RTTYP', 'MTFCC']) }),
+  9: Object.freeze({ label: 'railroads', fields: Object.freeze(['NAME', 'MTFCC']) }),
 });
 
-const TigerCollection = z.object({
-  type: z.literal('FeatureCollection'),
-  exceededTransferLimit: z.boolean().optional(),
-  features: z.array(TigerFeature).min(1, { error: 'the answer holds no line' }),
-});
+const TIGER_LINES_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
 
-/** US Census TIGERweb roads or railroads: LineString features with `NAME`, `RTTYP` (roads) and `MTFCC`. A truncated answer is refused. */
-export function parseTigerLines(text) {
-  const raw = readJson(text, 'TIGERweb');
+function tigerLayer(layer) {
+  const spec = TIGER_LINE_LAYERS[layer];
+  if (!spec) throw new Error(`TIGERweb layer ${JSON.stringify(layer)} is not one the lines capture knows (${Object.keys(TIGER_LINE_LAYERS).join(', ')})`);
+  return spec;
+}
+
+/** The query URL of one layer for a box `{ west, east, south, north }`: the box, WGS84 GeoJSON, and `outFields` of exactly the fields the bake reads. */
+export function tigerLinesUrl(layer, box) {
+  const { fields } = tigerLayer(layer);
+  return `${TIGER_LINES_BASE}/${layer}/query?geometry=${box.west},${box.south},${box.east},${box.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=${fields.join(',')}&outSR=4326&f=geojson`;
+}
+
+const TIGER_FIELD_SCHEMAS = {
+  // A road or railroad can have no name or no route type: the field is always there (the request names it), its value may be null.
+  NAME: z.string({ error: 'a TIGER line needs a NAME (a string, or null)' }).nullable(),
+  RTTYP: z.string({ error: 'a TIGER road needs an RTTYP (a string, or null)' }).nullable(),
+  MTFCC: z.string({ error: 'a TIGER line needs an MTFCC code' }),
+};
+
+function tigerCollectionSchema(fields) {
+  const feature = z.strictObject({
+    type: z.literal('Feature'),
+    id: z.int().optional(),
+    // Strict on purpose: the capture asks for exactly `fields`, so any other attribute (a name, an account, an edit date) fails it loudly.
+    properties: z.strictObject(Object.fromEntries(fields.map((f) => [f, TIGER_FIELD_SCHEMAS[f]]))),
+    geometry: z.discriminatedUnion('type', [LineString, MultiLineString]),
+  });
+  return z.strictObject({
+    type: z.literal('FeatureCollection'),
+    exceededTransferLimit: z.boolean().optional(),
+    features: z.array(feature).min(1, { error: 'the answer holds no line' }),
+  });
+}
+
+/**
+ * US Census TIGERweb roads (layers 2 and 6) or railroads (layer 9): LineString features with exactly the fields of `TIGER_LINE_LAYERS[layer]`.
+ * A truncated answer, an empty one and any extra or missing attribute are refused; the message names the top-level keys that arrived.
+ */
+export function parseTigerLines(text, layer) {
+  const { label, fields } = tigerLayer(layer);
+  const raw = readJson(text, `TIGERweb layer ${layer} (${label})`);
   if (raw && typeof raw === 'object' && raw.exceededTransferLimit === true) {
-    throw new Error('TIGERweb: the answer hit the server transfer limit, so it is truncated; split the query');
+    throw new Error(`TIGERweb layer ${layer} (${label}): the answer hit the server transfer limit, so it is truncated; split the query`);
   }
-  return check(TigerCollection, raw, 'the TIGERweb answer');
+  return check(tigerCollectionSchema(fields), raw, `the TIGERweb layer ${layer} (${label}) answer`);
 }
 
 const OverpassWay = z.object({

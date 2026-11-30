@@ -3,8 +3,10 @@
 //   in:     two pinned canopy PNGs baked from USGS 3DEP lidar (data/raw/canopy-inner.png, canopy-outer.png, pinned by data/raw/canopy-inputs.json,
 //           made by scripts/build-canopy.mjs) and the baked elevation grids they were cut for (public/terrain/duluth.png + .json,
 //           duluth-outer.png + .json: the grid identity and the water level)
+//           (the canopy manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; each elevation sidecar with the page's TerrainJsonSchema or OuterTerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-canopy.png + .json (inner) and public/terrain/duluth-outer-canopy.png + .json (outer): the canopy maps the
-//           page's ground shader draws forest from (R = cover in 32 levels, G = canopy height in 2 m steps, B = 0)
+//           page's ground shader draws forest from (R = cover in 32 levels, G = canopy height in 2 m steps, B = 0); each sidecar is parsed with the
+//           page's own CanopyMapJsonSchema before either file is written, and nothing is written if the page could not read it
 //   effect: reduces (a 3 x 3 box smoothing of cover and cover-weighted height, then cover 0..255 to 16 levels and quarter metres to 2 m steps;
 //           water and cells with no lidar answer to zero; one pixel per elevation cell, the same grids; no randomness, so the same inputs
 //           give the same bytes) and, for the outer map only, moves cover toward the inner map's near the inner map's edge by the local
@@ -19,7 +21,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { decodeCanopyPixel } from './lib/canopy.mjs';
+import { parseCanopyInputs } from './lib/inputs-manifest.mjs';
+import { CanopyMapJsonSchema, OuterTerrainJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { COVER_LEVELS, HEIGHT_MAX_M, HEIGHT_STEP_M, SEAM, WATER_MARGIN_M, blendSeam, encodeCanopyMapPixel, smoothCanopy } from './lib/canopy-map.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 
@@ -36,11 +41,12 @@ const MAPS = [
 ];
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const rel = (path) => path.slice(root.length + 1);
 
 function readElevation(name) {
-  const meta = readJson(join(terrainDir, `${name}.json`));
+  // The page's own terrain schema (the outer pair has its own); the sidecar's PNG hash is read beside it.
+  const sidecarPath = join(terrainDir, `${name}.json`);
+  const meta = parseTerrainSidecar(name === 'duluth-outer' ? OuterTerrainJsonSchema : TerrainJsonSchema, readFileSync(sidecarPath, 'utf8'), rel(sidecarPath));
   const pngPath = join(terrainDir, `${name}.png`);
   const bytes = readFileSync(pngPath);
   if (sha256(bytes) !== meta.outputSha256) throw new Error(`STOP: ${rel(pngPath)} does not match the outputSha256 in its sidecar`);
@@ -135,7 +141,7 @@ function bake(spec, manifest, codeSha, reference) {
 }
 
 function main() {
-  const manifest = readJson(join(rawDir, 'canopy-inputs.json'));
+  const manifest = parseCanopyInputs(readFileSync(join(rawDir, 'canopy-inputs.json'), 'utf8'), 'data/raw/canopy-inputs.json');
   const codeSha = sha256(
     ['scripts/build-canopy-map.mjs', 'scripts/lib/canopy-map.mjs', 'scripts/lib/canopy.mjs', 'scripts/lib/terrarium.mjs']
       .map((f) => `${f} ${sha256(readFileSync(join(root, f)))}\n`)
@@ -148,6 +154,8 @@ function main() {
   for (const spec of MAPS) {
     const baked = bake(spec, manifest, codeSha, spec.blendToInner ? reference : null);
     if (spec.canopy === 'canopy-inner') reference = baked.reference;
+    // The page's own schema parses what is about to be written; a defect stops the bake here, before either file changes.
+    assertPageCanRead(CanopyMapJsonSchema, baked.json, `public/terrain/${spec.out}.json`);
     results.push({ spec, png: baked.png, json: baked.json });
   }
   for (const { spec, png, json } of results) {

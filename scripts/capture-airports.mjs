@@ -3,7 +3,8 @@
 //   in:     one OpenStreetMap Overpass response: aeroway ways (runway, taxiway, apron, terminal, hangar) inside the map box west -92.45,
 //           east -91.85, south 46.60, north 46.95, and building ways inside a small box round Duluth International (KDLH_BOX below)
 //   out:    data/raw/airports-osm.json (per way: id, the tags in AIRPORT_TAG_KEYS only, and the node positions; sorted by id)
-//           + data/raw/airports-inputs.json (query, server, date, bytes and sha256 of the received answer and of the pinned file, counts, credit, licence)
+//           + data/raw/airports-inputs.json (query, server, date, bytes and sha256 of the received answer and of the pinned file, counts, credit, licence;
+//           checked against the manifest schema in scripts/lib/inputs-manifest.mjs before either file is written)
 //   effect: reduces (every tag outside AIRPORT_TAG_KEYS, the answer header and any meta are dropped before writing; ways left with no kept tag
 //           are dropped; the answer is parsed with a Zod 4 schema first and the pinned file with a strict one, and nothing is written if either fails)
 // @pocTriage: not a throwaway. This is the committed, replayable capture behind `npm run build:airports`.
@@ -22,6 +23,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mjs';
 import { AIRPORT_TAG_KEYS, pinAirportAnswer, serialisePinned } from './lib/airports.mjs';
+import { serialiseInputsManifest } from './lib/inputs-manifest.mjs';
 
 const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 /** Duluth International and its neighbours on the plateau: the buildings the bake may model or exclude. */
@@ -97,8 +99,10 @@ const manifest = {
   credit: 'OpenStreetMap contributors',
   licence: 'ODbL',
 };
+// The manifest is checked against its schema before either file is written.
+const manifestText = serialiseInputsManifest(manifest, 'data/raw/airports-inputs.json');
 mkdirSync(fileURLToPath(root), { recursive: true });
 writeFileSync(rawPath(name), out);
-writeFileSync(rawPath('airports-inputs.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+writeFileSync(rawPath('airports-inputs.json'), manifestText);
 console.log(`wrote data/raw/${name} (${existsSync(rawPath(name)) ? state.state : 'new'}): ${out.length} bytes, ${pinned.elements.length} ways ${JSON.stringify(manifest.counts)}, from ${server}`);
 console.log('wrote data/raw/airports-inputs.json');

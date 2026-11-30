@@ -8,7 +8,8 @@
 //           data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX, tags and geometry only
 //   out:    data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the
 //           response bytes, unchanged), data/raw/areas-airport-osm.json and data/raw/areas-streets-osm.json (the answers' elements only; see below)
-//           + data/raw/areas-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence)
+//           + data/raw/areas-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence; checked against the manifest
+//           schema in scripts/lib/inputs-manifest.mjs before any file is written)
 //   effect: preserves for the TIGERweb and Superior files (written exactly as received, parsed with a Zod 4 schema first); reduces for the airport file (the
 //           Overpass header, which carries the database snapshot time, is dropped, and the time goes in the manifest as `databaseSnapshot`); reduces for the
 //           street file (the header likewise, and every tag but `name` and `highway`, which `out tags` sends along; ways sorted by id)
@@ -31,6 +32,11 @@
 // The street capture (streets-osm) asks ONE query for every street name the district definition uses, so a new name in a new definition
 // version means a re-capture; the capture stops when any of those names is missing from the answer. The street file keeps per way only its
 // id, `name`, `highway` and geometry (the schema of the written file is strict).
+// The list is derived from DISTRICT_FILE every run, never typed here. The PINNED street capture (entry `data/raw/areas-streets-osm.json` of
+// data/raw/areas-inputs.json, taken 2026-11-30) was taken with the longer list of the earlier definition: 67 names, one more than the 66 that
+// areas-v3.json yields now, "North 17th Avenue West". That file is not re-captured for this, so its committed `query` still names the street and
+// it holds that street's ways, which the bake never resolves; a fresh capture would ask for 66 names and drop them. test/areas-capture.test.ts
+// pins the difference, so a new definition version shows up there before it shows up in a capture.
 // The TIGERweb geometry is generalised by the server (`maxAllowableOffset` 0.00005 degrees, about 5 m, five decimals): the bake simplifies
 // to 12 m anyway, and the committed files stay small.
 
@@ -39,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mjs';
 import { parseAirportFile, parseOverpassAirport, parseSuperiorNeighborhoods, parseTigerAreas, reducedAirportText } from './lib/areas.mjs';
 import { definitionStreetNames, missingStreetNames, parseDistrictDefinition, parseOverpassStreets, parseStreetFile, reducedStreetElements, streetQuery } from './lib/districts.mjs';
+import { parseInputsManifest, serialiseInputsManifest } from './lib/inputs-manifest.mjs';
 
 const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 /** The district definition whose street names the street capture asks for. */
@@ -177,8 +184,6 @@ if (differing.length > 0 && !update) {
   process.exit(1);
 }
 
-mkdirSync(fileURLToPath(root), { recursive: true });
-for (const f of files) writeFileSync(rawPath(f.name), f.bytes);
 const entryOf = (f) => ({
   file: `data/raw/${f.name}`,
   description: f.label,
@@ -194,7 +199,7 @@ let manifest;
 const manifestPath = rawPath('areas-inputs.json');
 if (only !== null && existsSync(manifestPath)) {
   // One file captured: every other entry is kept exactly as it was, in its place; a new file goes at the end.
-  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest = parseInputsManifest(readFileSync(manifestPath, 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
   for (const f of files) {
     const at = manifest.files.findIndex((e) => e.file === `data/raw/${f.name}`);
     if (at >= 0) manifest.files[at] = entryOf(f);
@@ -203,6 +208,10 @@ if (only !== null && existsSync(manifestPath)) {
 } else {
   manifest = { format: 'duluth-areas-inputs', version: 1, capturedOn: date, box: BOX, userAgent: 'duluth-temp-map/0.1 (static demo)', files: files.map(entryOf) };
 }
-writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+// The manifest is checked against its schema before any file is written.
+const manifestText = serialiseInputsManifest(manifest, 'data/raw/areas-inputs.json');
+mkdirSync(fileURLToPath(root), { recursive: true });
+for (const f of files) writeFileSync(rawPath(f.name), f.bytes);
+writeFileSync(manifestPath, manifestText);
 for (const s of states) console.log(`wrote data/raw/${s.f.name} (${s.pinned.state})`);
 console.log('wrote data/raw/areas-inputs.json');

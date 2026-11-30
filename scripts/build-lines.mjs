@@ -3,7 +3,10 @@
 //   in:     the four pinned captures data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson (US Census TIGERweb) and
 //           lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against data/raw/lines-inputs.json first; public/terrain/duluth.json and
 //           duluth.png (the inner elevation grid and its Terrarium heights, for the water test)
-//   out:    public/terrain/duluth-lines.json (interstates, US and state highways, Lake Avenue as class "street", railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers)
+//           (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; each TIGER file with the strict schema of its layer, scripts/lib/geojson.mjs;
+//           the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
+//   out:    public/terrain/duluth-lines.json (interstates, US and state highways, Lake Avenue as class "street", railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers;
+//           parsed with the page's own LinesJsonSchema before it is written, and nothing is written if the page could not read it)
 //   effect: reduces (county and municipal roads are dropped; lines are clipped to the grid, joined where two meet end to end, simplified with Douglas-Peucker
 //           at 10 m for roads and bridges and at RAIL_TOLERANCES_M for rail, and rounded to 1/8 pixel; where two kept routes run on identical geometry only
 //           the higher class is kept)
@@ -31,7 +34,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseOverpassBridges, parseTigerLines } from './lib/geojson.mjs';
+import { parseInputsManifest } from './lib/inputs-manifest.mjs';
+import { LinesJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { STREET_REF, chainBridges, finishLine, makeIsWater, parseRoute, parseTigerStreets, pickLandmarks, railOperator } from './lib/lines.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { clipPolyline, gridProjector, mergeTouching, metresPerPixel, polylineLength } from './lib/vector.mjs';
@@ -51,7 +57,7 @@ const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = JSON.parse(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'));
+const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'), 'data/raw/lines-inputs.json', 'duluth-lines-inputs');
 const rawText = {};
 for (const entry of manifest.files) {
   const bytes = readFileSync(here(entry.file));
@@ -62,13 +68,13 @@ for (const entry of manifest.files) {
   rawText[entry.file] = bytes.toString('utf8');
 }
 const entryFor = (file) => manifest.files.find((f) => f.file === `data/raw/${file}`);
-const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson']);
-const secondary = parseTigerLines(rawText['data/raw/lines-roads-secondary.geojson']);
-const rail = parseTigerLines(rawText['data/raw/lines-rail.geojson']);
+const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson'], 2);
+const secondary = parseTigerLines(rawText['data/raw/lines-roads-secondary.geojson'], 6);
+const rail = parseTigerLines(rawText['data/raw/lines-rail.geojson'], 9);
 const osm = parseOverpassBridges(rawText['data/raw/lines-bridges-osm.json']);
 const streets = parseTigerStreets(rawText['data/raw/lines-streets-local.geojson']);
 
-const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));
+const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json'), 'utf8'), 'public/terrain/duluth.json');
 const grid = { zoom: gridJson.zoom, originPx: { x: gridJson.originPx.x, y: gridJson.originPx.y }, width: gridJson.width, height: gridJson.height };
 const pngBytes = readFileSync(here('public/terrain/duluth.png'));
 const png = PNG.sync.read(pngBytes);
@@ -265,6 +271,8 @@ if (used.bytes.length > MAX_BYTES) {
   console.error(`STOP: the file would be ${used.bytes.length} bytes, over the ${MAX_BYTES} byte budget even with rail at ${used.tolM} m. Report before raising a tolerance.`);
   process.exit(1);
 }
+// The page's own schema parses what is about to be written; a defect stops the bake here, before the file changes.
+assertPageCanRead(LinesJsonSchema, used.bytes.toString('utf8'), 'public/terrain/duluth-lines.json');
 writeFileSync(here('public/terrain/duluth-lines.json'), used.bytes);
 
 // ---- report ---------------------------------------------------------------------------------------------------------------------

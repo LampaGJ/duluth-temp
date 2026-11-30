@@ -23,7 +23,7 @@ const gridJson = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth
 const pngBytes = readFileSync(join(root, 'public', 'terrain', 'duluth.png'));
 const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'lines-inputs.json'), 'utf8')) as {
   capturedOn: string;
-  files: { file: string; sha256: string; bytes: number; features: number }[];
+  files: { file: string; sha256: string; bytes: number; features: number; capturedOn?: string }[];
 };
 
 const heights = (() => {
@@ -171,7 +171,12 @@ describe('baked lines', () => {
     }
     expect(byId.get('osm-bridges')?.credit).toBe('OpenStreetMap contributors, ODbL');
     expect(byId.get('osm-bridges')?.query).toMatch(/tertiary/);
-    expect(data.sources.every((s) => s.capturedOn === manifest.capturedOn)).toBe(true);
+    // Each source carries the date of its own capture: a file captured on its own (`--only`) has its own `capturedOn` in the manifest.
+    const wrongDate = data.sources.filter((s) => {
+      const entry = manifest.files.find((f) => f.sha256 === s.rawSha256);
+      return entry === undefined || s.capturedOn !== (entry.capturedOn ?? manifest.capturedOn);
+    });
+    expect(wrongDate.map((s) => s.id)).toEqual([]);
   });
 
   it('was baked from the pinned raw files, the committed terrain and the committed scripts (staleness gate)', () => {

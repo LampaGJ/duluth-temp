@@ -3,8 +3,10 @@
 //   in:     the baked elevation grids public/terrain/duluth.png + .json (inner) and duluth-outer.png + .json (outer), and USGS 3DEP lidar
 //           (public domain) read as Entwine Point Tiles (EPT) from the public usgs-lidar-public bucket through PDAL, plus the public
 //           footprint index of those lidar resources (hobuinc/usgs-lidar resources.geojson)
+//           (each elevation sidecar is parsed with the page's own TerrainJsonSchema or OuterTerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    data/raw/canopy-inner.png + data/raw/canopy-outer.png (8-bit RGB, one pixel per elevation cell: R = canopy cover x 255,
 //           G = mean canopy height x 4 in metres, B = 255 where the cell has a lidar answer else 0) and data/raw/canopy-inputs.json
+//           (checked against CanopyInputsSchema, scripts/lib/inputs-manifest.mjs, before any file is written; its two chunk lists are sorted in code-unit order, scripts/lib/order.mjs)
 //   effect: reduces (millions of lidar points to one cover value and one height per elevation cell; this step is a CAPTURE from an
 //           external service plus a declared reduction: the points are thinned by the EPT octree depth limit, then counted per cell)
 // @pocTriage: not a throwaway. This is the committed, deterministic lidar canopy bake, wired as `npm run build:canopy` in package.json; nothing further to promote.
@@ -58,6 +60,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PNG } from 'pngjs';
+import { parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { serialiseCanopyInputs } from './lib/inputs-manifest.mjs';
+import { byChunk } from './lib/order.mjs';
+import { OuterTerrainJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import {
   CANOPY_MAX_HEIGHT_M,
   CANOPY_MIN_HEIGHT_M,
@@ -135,7 +141,8 @@ function parseArgs(argv) {
 function readElevation(name) {
   const metaPath = join(terrainDir, `${name}.json`);
   const pngPath = join(terrainDir, `${name}.png`);
-  const meta = readJson(metaPath);
+  // The page's own terrain schema (the outer pair has its own); the sidecar's PNG hash is read beside it.
+  const meta = parseTerrainSidecar(name === 'duluth-outer' ? OuterTerrainJsonSchema : TerrainJsonSchema, readFileSync(metaPath, 'utf8'), rel(metaPath));
   const bytes = readFileSync(pngPath);
   if (sha256(bytes) !== meta.outputSha256) throw new Error(`${rel(pngPath)} does not match the outputSha256 in its sidecar`);
   const png = PNG.sync.read(bytes);
@@ -500,7 +507,6 @@ async function main(args) {
       console.log('both canopy PNGs are byte-identical to the committed ones; nothing written');
       return;
     }
-    for (const o of outputs) writeFileSync(o.path, o.bytes);
     const manifest = {
       source: 'USGS 3DEP lidar, read as Entwine Point Tiles (EPT) from the usgs-lidar-public bucket',
       licence: LICENCE,
@@ -544,10 +550,14 @@ async function main(args) {
       })),
       totalPointsRead: pointsRead,
       chunkCount: total,
-      noGroundChunks: noGround.sort((a, b) => `${a.grid}${a.chunk.y0}${a.chunk.x0}${a.resource}`.localeCompare(`${b.grid}${b.chunk.y0}${b.chunk.x0}${b.resource}`)),
-      failedChunks: failures.sort((a, b) => `${a.grid}${a.chunk.y0}${a.chunk.x0}${a.resource}`.localeCompare(`${b.grid}${b.chunk.y0}${b.chunk.x0}${b.resource}`)),
+      // Code-unit order (scripts/lib/order.mjs): the same order on every machine and locale, as the manifest is pinned.
+      noGroundChunks: noGround.sort(byChunk),
+      failedChunks: failures.sort(byChunk),
     };
-    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+    // The manifest is checked against its schema before any file is written.
+    const manifestText = serialiseCanopyInputs(manifest, 'data/raw/canopy-inputs.json');
+    for (const o of outputs) writeFileSync(o.path, o.bytes);
+    writeFileSync(manifestPath, manifestText);
     console.log(`wrote ${outputs.map((o) => rel(o.path)).join(', ')} and ${rel(manifestPath)}`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });

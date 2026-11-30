@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+// @manipulation build-terrain
+//   in:     Terrarium elevation tiles (Mapzen/Tilezen terrain tiles hosted on AWS Open Data, public PNGs at s3.amazonaws.com/elevation-tiles-prod), fetched live:
+//           the tiles that cover the map box (BOUNDS) at zoom 11, and those that cover the square round the disc at zoom 9. Each tile's sha256 is recorded in the sidecar.
+//   out:    public/terrain/duluth.png + duluth.json (the inner crop) and duluth-outer.png + duluth-outer.json (the outer crop, with its `despike` record); each sidecar is
+//           parsed with the page's own schema (TerrainJsonSchema, OuterTerrainJsonSchema in src/scene/terrain.ts) before any file is written
+//   effect: reduces (each crop is a lossless pixel-for-pixel copy of the part of the tiles it covers, so the pixels outside the crop are dropped; on the outer crop only, a
+//           pixel more than DESPIKE_THRESHOLD_M from the median of its 3x3 neighbourhood is replaced by that median, and the count is recorded as `despike.replaced`)
 // @pocTriage: not a throwaway. This is the committed, deterministic terrain bake, already wired as `npm run build:terrain` in package.json; nothing further to promote.
 //
 // Bakes the Duluth terrain: fetches the Terrarium elevation tiles that cover the
@@ -29,7 +36,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+import { assertPageCanRead } from './lib/bake-gate.mjs';
 import { despikeElevation } from './lib/despike.mjs';
+import { OuterTerrainJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 
 // Same numbers as MAP_BOUNDS in src/contract.ts. Keep the two in step.
@@ -275,11 +284,17 @@ const tail = (crop) => ({
 const innerMeta = { ...sharedMeta(inner), ...tail(inner) };
 const outerMeta = { ...sharedMeta(outer), discRadiusInnerWidths: DISC_RADIUS_WIDTHS, despike: outer.despiked, ...tail(outer) };
 
+// The page's own schema parses each sidecar about to be written, before any file changes.
+const innerText = JSON.stringify(innerMeta, null, 2) + '\n';
+const outerText = JSON.stringify(outerMeta, null, 2) + '\n';
+assertPageCanRead(TerrainJsonSchema, innerText, 'public/terrain/duluth.json');
+assertPageCanRead(OuterTerrainJsonSchema, outerText, 'public/terrain/duluth-outer.json');
+
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'duluth.png'), inner.pngBytes);
-writeFileSync(join(outDir, 'duluth.json'), JSON.stringify(innerMeta, null, 2) + '\n');
+writeFileSync(join(outDir, 'duluth.json'), innerText);
 writeFileSync(join(outDir, 'duluth-outer.png'), outer.pngBytes);
-writeFileSync(join(outDir, 'duluth-outer.json'), JSON.stringify(outerMeta, null, 2) + '\n');
+writeFileSync(join(outDir, 'duluth-outer.json'), outerText);
 
 report('duluth', inner);
 report('duluth-outer', outer);

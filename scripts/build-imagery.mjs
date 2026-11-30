@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // @manipulation build-imagery
-//   in:     the baked elevation sidecars public/terrain/duluth.json and duluth-outer.json (zoom, originPx, width, height), and one
-//           USGS NAIPPlus ImageServer exportImage response per crop (public domain)
-//   out:    public/terrain/duluth-photo.jpg + duluth-photo.json (inner) and duluth-outer-photo.jpg + duluth-outer-photo.json (outer)
+//   in:     the baked elevation sidecars public/terrain/duluth.json and duluth-outer.json (zoom, originPx, width, height; parsed with the page's own
+//           TerrainJsonSchema and OuterTerrainJsonSchema, scripts/lib/bake-gate.mjs), and one USGS NAIPPlus ImageServer exportImage response per crop (public domain)
+//   out:    public/terrain/duluth-photo.jpg + duluth-photo.json (inner) and duluth-outer-photo.jpg + duluth-outer-photo.json (outer); each sidecar is parsed
+//           with the page's own PhotoJsonSchema before either photo is written, and nothing is written if the page could not read it
 //   effect: preserves (the JPEG files ARE the bytes the server sent: no decode, no re-encode, no filter; the JSON records their sha256)
 // @pocTriage: not a throwaway. This is the committed, deterministic imagery bake, wired as `npm run build:imagery` in package.json; nothing further to promote.
 //
@@ -32,6 +33,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { OuterTerrainJsonSchema, PhotoJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 
 const SERVICE = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage';
 const SOURCE_NAME = 'USGS NAIPPlus ImageServer';
@@ -130,8 +133,9 @@ async function fetchImage(url, width, height) {
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /** Plan one photo: read its elevation sidecar, fetch the image, check the budget. Writes nothing. */
-async function plan({ name, sidecar, width, height, maxBytes, quality }) {
-  const grid = JSON.parse(readFileSync(join(outDir, sidecar), 'utf8'));
+async function plan({ name, sidecar, schema, width, height, maxBytes, quality }) {
+  // The page's own terrain schema (the outer pair has its own): a renamed or missing field stops the bake before any request is sent.
+  const grid = parseTerrainSidecar(schema, readFileSync(join(outDir, sidecar), 'utf8'), `public/terrain/${sidecar}`);
   const bbox = cropBbox(grid);
   const w = width(grid);
   const h = height(grid);
@@ -166,6 +170,7 @@ const planned = [
   await plan({
     name: 'duluth-photo',
     sidecar: 'duluth.json',
+    schema: TerrainJsonSchema,
     width: (g) => g.width * INNER_SCALE,
     height: (g) => g.height * INNER_SCALE,
     maxBytes: MAX_INNER_BYTES,
@@ -174,6 +179,7 @@ const planned = [
   await plan({
     name: 'duluth-outer-photo',
     sidecar: 'duluth-outer.json',
+    schema: OuterTerrainJsonSchema,
     width: () => OUTER_PHOTO_PX,
     height: () => OUTER_PHOTO_PX,
     maxBytes: MAX_OUTER_BYTES,
@@ -191,14 +197,14 @@ if (changed.length > 0 && !args.update) {
   process.exit(1);
 }
 
-mkdirSync(outDir, { recursive: true });
+// The page's own schema parses each sidecar about to be written, for both photos, before either file changes.
+const toWrite = [];
 for (const p of planned) {
   const same = existsSync(p.jpgPath) && existsSync(p.jsonPath) && sha256(readFileSync(p.jpgPath)) === p.sidecarFields.sha256;
   if (same) {
     console.log(`${p.name}: bytes identical to the committed file (sha256 ${p.sidecarFields.sha256}); files left as they are, capturedOn unchanged`);
     continue;
   }
-  writeFileSync(p.jpgPath, p.bytes);
   const meta = {
     ...p.sidecarFields,
     quality: args.quality,
@@ -206,6 +212,14 @@ for (const p of planned) {
     licence: LICENCE,
     attribution: ATTRIBUTION,
   };
-  writeFileSync(p.jsonPath, JSON.stringify(meta, null, 2) + '\n');
+  const metaText = JSON.stringify(meta, null, 2) + '\n';
+  assertPageCanRead(PhotoJsonSchema, metaText, `public/terrain/${p.name}.json`);
+  toWrite.push({ p, metaText });
+}
+
+mkdirSync(outDir, { recursive: true });
+for (const { p, metaText } of toWrite) {
+  writeFileSync(p.jpgPath, p.bytes);
+  writeFileSync(p.jsonPath, metaText);
   console.log(`wrote public/terrain/${p.name}.jpg  ${p.sidecarFields.width} x ${p.sidecarFields.height} px  ${p.bytes.length} bytes (${(p.bytes.length / 1024).toFixed(0)} kB), quality ${args.quality}, sha256 ${p.sidecarFields.sha256}`);
 }

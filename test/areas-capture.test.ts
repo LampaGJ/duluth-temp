@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAirportFile, parseAuthoredAreas, parseOverpassAirport, parseTigerAreas, reducedAirportText } from '../scripts/lib/areas.mjs';
+import { definitionStreetNames, parseDistrictDefinition, parseStreetFile, streetQuery } from '../scripts/lib/districts.mjs';
+import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
 
 // The boundary of the area captures: each response or authored file is parsed with a strict schema before anything is written.
 
@@ -75,5 +79,29 @@ describe('authored areas file', () => {
     const f = JSON.parse(authored()).features[0];
     expect(() => parseAuthoredAreas(authored({ features: [{ ...f, properties: { key: 'a', name: 'A' } }] }))).toThrow();
     expect(() => parseAuthoredAreas(authored({ features: [f, f] }))).toThrow(/duplicate/);
+  });
+});
+
+// The street capture asks for the names the authored district definition uses (scripts/capture-areas.mjs derives the list from it every run).
+describe('the street list of the areas capture', () => {
+  const root = join(__dirname, '..');
+  const names = definitionStreetNames(parseDistrictDefinition(readFileSync(join(root, 'data', 'authored', 'areas-v3.json'), 'utf8')));
+  const manifest = parseInputsManifest(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
+  const entry = manifest.files.find((f) => f.file === 'data/raw/areas-streets-osm.json');
+  const DROPPED = 'North 17th Avenue West';
+
+  it('is what the pinned capture asked for, less the one street areas-v3.json no longer uses', () => {
+    expect(entry?.query).toBeDefined();
+    expect(entry?.box).toBeDefined();
+    // The pinned query is byte for byte the query of the definition's names plus the dropped street, in the script's own wording.
+    expect(streetQuery([...names, DROPPED], entry!.box!)).toBe(entry!.query);
+    expect(names).not.toContain(DROPPED);
+  });
+
+  it('leaves the pinned street file holding the dropped street, which the bake never resolves', () => {
+    const ways = parseStreetFile(readFileSync(join(root, 'data', 'raw', 'areas-streets-osm.json'), 'utf8')).elements;
+    expect(ways.filter((w: { tags: { name: string } }) => w.tags.name === DROPPED).length).toBeGreaterThan(0);
+    const used = new Set(names);
+    expect(ways.filter((w: { tags: { name: string } }) => used.has(w.tags.name)).length).toBeGreaterThan(0);
   });
 });

@@ -3,7 +3,9 @@
 //   in:     data/cache/buildings-overture.ndjson (the cached Overture Maps capture; not committed; its sha256 is checked against data/raw/buildings-inputs.json first),
 //           public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test),
 //           data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against data/raw/airports-inputs.json)
-//   out:    public/terrain/duluth-buildings.bin (8-byte building records, largest first) + public/terrain/duluth-buildings.json (layout, counts, percentiles, prefix table, source, code hashes)
+//           (both manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
+//   out:    public/terrain/duluth-buildings.bin (8-byte building records, largest first) + public/terrain/duluth-buildings.json (layout, counts, percentiles, prefix table, source, code hashes;
+//           the sidecar is parsed with the page's own BuildingsJsonSchema and the records are read by the page's own decodeBuildings before either is written, and nothing is written if the page could not read them)
 //   effect: reduces (about 98,000 footprints become one record each: the largest part of a MultiPolygon, a rectangle of the same area; footprints under the minimum area,
 //           centres outside the grid and centres on open water are dropped, and so are the boxes whose centre lies under a modelled airport building
 //           (inside its footprint or within MODEL_MARGIN_M of it), so the model and a box never draw in one place; the counts of each are recorded)
@@ -61,7 +63,10 @@ import {
   underModel,
 } from './lib/buildings.mjs';
 import { modelRings, parseAirportsPinned } from './lib/airports.mjs';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { makeIsWater } from './lib/lines.mjs';
+import { BuildingsJsonSchema, TerrainJsonSchema, decodeBuildings as pageDecodeBuildings } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { gridProjector, metresPerPixel } from './lib/vector.mjs';
 
@@ -90,7 +95,7 @@ const { minArea: startMinArea } = parseArgs(process.argv.slice(2));
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = JSON.parse(readFileSync(here('data/raw/buildings-inputs.json'), 'utf8'));
+const manifest = parseInputsManifest(readFileSync(here('data/raw/buildings-inputs.json'), 'utf8'), 'data/raw/buildings-inputs.json', 'duluth-buildings-inputs');
 const cachePath = here(manifest.file);
 if (!existsSync(cachePath)) fail(`${manifest.file} is missing. Run: npm run capture:buildings -- --date YYYY-MM-DD`);
 const cacheBytes = readFileSync(cachePath);
@@ -98,7 +103,7 @@ if (sha256(cacheBytes) !== manifest.sha256 || cacheBytes.length !== manifest.byt
   fail(`STOP: ${manifest.file} does not match data/raw/buildings-inputs.json (sha256 ${sha256(cacheBytes)}, manifest ${manifest.sha256}). Run npm run capture:buildings again, or restore the file.`);
 }
 
-const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));
+const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json'), 'utf8'), 'public/terrain/duluth.json');
 const grid = { zoom: gridJson.zoom, originPx: { x: gridJson.originPx.x, y: gridJson.originPx.y }, width: gridJson.width, height: gridJson.height };
 if (typeof gridJson.waterLevelM !== 'number') fail('the inner elevation sidecar has no waterLevelM');
 const pngBytes = readFileSync(here('public/terrain/duluth.png'));
@@ -113,7 +118,7 @@ const project = gridProjector(grid);
 const mPerPx = metresPerPixel(grid);
 
 // The modelled airport buildings' footprints, in grid pixels: no generic box is kept under one.
-const airportsManifest = JSON.parse(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'));
+const airportsManifest = parseInputsManifest(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'), 'data/raw/airports-inputs.json', 'duluth-airports-inputs');
 const airportsBytes = readFileSync(here(airportsManifest.file));
 if (sha256(airportsBytes) !== airportsManifest.sha256) fail(`STOP: ${airportsManifest.file} does not match data/raw/airports-inputs.json. Re-run capture:airports, or restore the file.`);
 const modelPx = modelRings(parseAirportsPinned(airportsBytes.toString('utf8'))).map((m) => m.ring.map(([lon, lat]) => project(lon, lat)));
@@ -208,8 +213,16 @@ const header = {
   bin: { file: 'duluth-buildings.bin', bytes: bin.length, sha256: sha256(bin) },
 };
 
-writeFileSync(here('public/terrain/duluth-buildings.bin'), bin);
 const jsonBytes = Buffer.from(`${JSON.stringify(header, null, 2)}\n`);
+// The page's own schema parses the sidecar about to be written, and the page's own decoder reads the records about to be written
+// (it refuses a length that is not count x 8 bytes); a defect stops the bake here, before either file changes.
+try {
+  assertPageCanRead(BuildingsJsonSchema, jsonBytes.toString('utf8'), 'public/terrain/duluth-buildings.json');
+  pageDecodeBuildings(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), kept.length);
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err));
+}
+writeFileSync(here('public/terrain/duluth-buildings.bin'), bin);
 writeFileSync(here('public/terrain/duluth-buildings.json'), jsonBytes);
 
 console.log(`wrote public/terrain/duluth-buildings.bin: ${bin.length} bytes, sha256 ${header.bin.sha256}`);

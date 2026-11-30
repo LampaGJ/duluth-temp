@@ -16,9 +16,14 @@
 // The date is required and goes into test/fixtures/manifest.json; this script never reads the clock.
 // The trimming below is the only thing that changes a response. Never edit a fixture by hand:
 // change this script and run it again.
+//
+// Each fixture is parsed with the page's own raw schema for its feed (scripts/lib/fixtures.mjs, which imports src/data/schemas.ts) the moment
+// it is made, and nothing is written until every fixture and the manifest have passed: a response the page could not read stops the run with a
+// message that names the fixture, the path inside it and the keys that arrived, and no fixture is saved.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { InventorySchema } from '../src/data/schemas.ts';
+import { assertFixtureManifest, assertFixtureReadable, parseFixtureManifest } from './lib/fixtures.mjs';
 
 // Keep in step with MAP_BOUNDS in src/contract.ts and the grid in src/data/openMeteo.ts.
 const BOUNDS = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
@@ -36,17 +41,15 @@ if (!capturedOn || !/^\d{4}-\d{2}-\d{2}$/.test(capturedOn)) {
 }
 
 const onlyWind = args.includes('--only-wind');
-const writeManifest = (value) => {
-  writeFileSync(fileURLToPath(new URL('manifest.json', FIXTURES)), `${JSON.stringify(value, null, 2)}\n`);
-  console.log('wrote test/fixtures/manifest.json');
-};
 const written = [];
-/** Write one fixture. With --only-wind, only the files marked `wind` are written. */
+/** The files to write, in order, once every one has passed its schema. */
+const pending = [];
+/** Check one fixture against the page schema for its feed, and queue it. With --only-wind, only the files marked `wind` are queued. */
 const write = (name, value, { wind = false } = {}) => {
   written.push(name);
   if (onlyWind && !wind) return;
-  writeFileSync(fileURLToPath(new URL(name, FIXTURES)), `${JSON.stringify(value, null, 2)}\n`);
-  console.log(`wrote test/fixtures/${name}`);
+  assertFixtureReadable(name, value);
+  pending.push({ name, text: `${JSON.stringify(value, null, 2)}\n` });
 };
 
 async function getJson(url, { allow = [] } = {}) {
@@ -280,14 +283,18 @@ for (const [file, product, wind] of [
 
 // A full run re-captures every file, so every file shares one date. An --only-wind run keeps the date of the
 // temperature fixtures it did not touch and records its own date as `windCapturedOn`.
-const previous = onlyWind ? JSON.parse(readFileSync(new URL('manifest.json', FIXTURES), 'utf8')) : null;
-if (previous && !/^\d{4}-\d{2}-\d{2}$/.test(previous.capturedOn ?? '')) {
-  console.error('test/fixtures/manifest.json has no capturedOn date; run the script without --only-wind first.');
-  process.exit(2);
-}
-writeManifest({
-  capturedOn: previous?.capturedOn ?? capturedOn,
+// The manifest it reads is parsed with its schema: one without a `capturedOn` date stops the run, and a full run (without --only-wind) rewrites it.
+const previous = onlyWind ? parseFixtureManifest(readFileSync(new URL('manifest.json', FIXTURES), 'utf8')) : null;
+const manifest = {
+  capturedOn: previous === null ? capturedOn : previous.capturedOn,
   windCapturedOn: capturedOn,
   note: 'Written by scripts/capture-fixtures.mjs. Never edit by hand; run the script again.',
   files: [...written, 'manifest.json'],
-});
+};
+assertFixtureManifest(manifest);
+for (const { name, text } of pending) {
+  writeFileSync(fileURLToPath(new URL(name, FIXTURES)), text);
+  console.log(`wrote test/fixtures/${name}`);
+}
+writeFileSync(fileURLToPath(new URL('manifest.json', FIXTURES)), `${JSON.stringify(manifest, null, 2)}\n`);
+console.log('wrote test/fixtures/manifest.json');

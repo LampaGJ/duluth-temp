@@ -13,9 +13,10 @@
     {
       "file": "data/raw/lines-roads-primary.geojson",
       "description": "TIGERweb primary roads (layer 2)",
-      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/2/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
-      "bytes": 131244,
-      "sha256": "1d2cb5036dd28568c250db30cb1c7f34c82fe057908d2c1f9c7c061d10abbc03",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/2/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,RTTYP,MTFCC&outSR=4326&f=geojson",
+      "capturedOn": "2026-11-30",
+      "bytes": 127544,
+      "sha256": "dc646a756459423bcec2cff650e86e5ba2e476b6e1f7d5ddd82233baecd6f803",
       "features": 14,
       "credit": "US Census Bureau TIGER/Line",
       "licence": "public domain"
@@ -23,9 +24,10 @@
     {
       "file": "data/raw/lines-roads-secondary.geojson",
       "description": "TIGERweb secondary roads (layer 6)",
-      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/6/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
-      "bytes": 520103,
-      "sha256": "01b0fb27d1485fdd9549762173ed36cb76e5e18d2808e47f3b64349f43077879",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/6/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,RTTYP,MTFCC&outSR=4326&f=geojson",
+      "capturedOn": "2026-11-30",
+      "bytes": 492315,
+      "sha256": "c48e27a105515ab943dc9263155f91dcc738a93c3dedc93c965db725bef4823b",
       "features": 103,
       "credit": "US Census Bureau TIGER/Line",
       "licence": "public domain"
@@ -33,9 +35,10 @@
     {
       "file": "data/raw/lines-rail.geojson",
       "description": "TIGERweb railroads (layer 9)",
-      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/9/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson",
-      "bytes": 449523,
-      "sha256": "ffbfb1fc4d706f6234ab34d885f82286c1d509fb10b50369a2501f3e9f8a7c2d",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer/9/query?geometry=-92.45,46.6,-91.85,46.95&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson",
+      "capturedOn": "2026-11-30",
+      "bytes": 388906,
+      "sha256": "bd8eef736d8670fbd60f32a41ff6765db52048451d8cf4257a54cf8d525b2f88",
       "features": 583,
       "credit": "US Census Bureau TIGER/Line",
       "licence": "public domain"

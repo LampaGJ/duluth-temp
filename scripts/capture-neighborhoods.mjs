@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // @manipulation capture-neighborhoods
 //   in:     one response from the City of Duluth ArcGIS Online service Neighborhoods_Duluth (31 polygons, GeoJSON, WGS84)
-//   out:    data/raw/neighborhoods.geojson (the response bytes, unchanged) + data/raw/neighborhoods-inputs.json (url, date, bytes, sha256, feature count, credit, licence)
+//   out:    data/raw/neighborhoods.geojson (the response bytes, unchanged) + data/raw/neighborhoods-inputs.json (url, date, bytes, sha256, feature count, credit, licence;
+//           checked against the manifest schema in scripts/lib/inputs-manifest.mjs before either file is written)
 //   effect: preserves (the raw bytes are written exactly as received; the response is parsed with a Zod 4 schema first, and nothing is written if it does not fit)
 // @pocTriage: not a throwaway. This is the committed, replayable capture behind `npm run build:neighborhoods`.
 //
@@ -19,6 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
+import { serialiseInputsManifest } from './lib/inputs-manifest.mjs';
 
 const URL_SOURCE =
   'https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson';
@@ -46,8 +48,6 @@ if (pinned.state === 'differs' && !update) {
   process.exit(1);
 }
 
-mkdirSync(fileURLToPath(root), { recursive: true });
-writeFileSync(rawPath, bytes);
 const manifest = {
   format: 'duluth-neighborhoods-inputs',
   version: 1,
@@ -61,5 +61,9 @@ const manifest = {
   licence: LICENCE,
   userAgent: 'duluth-temp-map/0.1 (static demo)',
 };
-writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+// The manifest is checked against its schema before either file is written.
+const manifestText = serialiseInputsManifest(manifest, 'data/raw/neighborhoods-inputs.json');
+mkdirSync(fileURLToPath(root), { recursive: true });
+writeFileSync(rawPath, bytes);
+writeFileSync(manifestPath, manifestText);
 console.log(`wrote data/raw/neighborhoods.geojson (${pinned.state}) and data/raw/neighborhoods-inputs.json`);

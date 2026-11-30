@@ -2,8 +2,9 @@
 // @manipulation build-airports
 //   in:     data/raw/airports-osm.json (OpenStreetMap via Overpass, pinned by scripts/capture-airports.mjs), checked against data/raw/airports-inputs.json
 //           first; public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
+//           (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings, in inner-grid pixel
-//           space, 1/64 pixel integers)
+//           space, 1/64 pixel integers; parsed with the page's own AirportsJsonSchema before it is written, and nothing is written if the page could not read it)
 //   effect: reduces (features farther than AIRPORT_REACH_KM from Duluth International, Sky Harbor and Bong are dropped, and so are unpaved runways
 //           and aprons that are not closed rings; a runway keeps only its two end nodes; taxiways and aprons are simplified with Douglas-Peucker at
 //           1.5 m; every kept coordinate is rounded to 1/64 pixel)
@@ -41,6 +42,9 @@ import {
   quantiseRing,
   runwayNumbers,
 } from './lib/airports.mjs';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
+import { parseInputsManifest } from './lib/inputs-manifest.mjs';
+import { AirportsJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { distanceToSegment, gridProjector, metresPerPixel, simplifyPolyline, simplifyRing } from './lib/vector.mjs';
 
 const SIMPLIFY_M = 1.5;
@@ -56,14 +60,14 @@ const fail = (message) => {
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = JSON.parse(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'));
+const manifest = parseInputsManifest(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'), 'data/raw/airports-inputs.json', 'duluth-airports-inputs');
 const rawBytes = readFileSync(here(manifest.file));
 if (sha256(rawBytes) !== manifest.sha256 || rawBytes.length !== manifest.bytes) {
   fail(`STOP: ${manifest.file} does not match data/raw/airports-inputs.json (sha256 ${sha256(rawBytes)}, manifest ${manifest.sha256}). Re-run capture:airports, or restore the file.`);
 }
 const pinned = parseAirportsPinned(rawBytes.toString('utf8'));
 
-const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));
+const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json'), 'utf8'), 'public/terrain/duluth.json');
 const grid = { zoom: gridJson.zoom, originPx: { x: gridJson.originPx.x, y: gridJson.originPx.y }, width: gridJson.width, height: gridJson.height };
 const project = gridProjector(grid);
 const mPerPx = metresPerPixel(grid);
@@ -181,6 +185,12 @@ const header = {
 const block = (key, list) => `"${key}":[\n${list.map((x) => JSON.stringify(x)).join(',\n')}\n]`;
 const bytes = Buffer.from(`${JSON.stringify(header).slice(0, -1)},${block('runways', runways)},${block('taxiways', taxiways)},${block('aprons', aprons)},${block('models', models)}}\n`);
 if (bytes.length > MAX_BYTES) fail(`STOP: the file would be ${bytes.length} bytes, over the ${MAX_BYTES} byte budget. Report before raising it.`);
+// The page's own schema parses what is about to be written; a defect stops the bake here, before the file changes.
+try {
+  assertPageCanRead(AirportsJsonSchema, bytes.toString('utf8'), 'public/terrain/duluth-airports.json');
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err));
+}
 writeFileSync(here('public/terrain/duluth-airports.json'), bytes);
 
 console.log(`wrote public/terrain/duluth-airports.json: ${bytes.length} bytes, sha256 ${sha256(bytes)}`);

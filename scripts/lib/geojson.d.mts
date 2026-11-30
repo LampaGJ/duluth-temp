@@ -10,10 +10,15 @@ export function parseNeighborhoodsGeoJson(text: string): { type: 'FeatureCollect
 
 export interface TigerFeature {
   type: 'Feature';
-  properties: { NAME: string | null; RTTYP: string | null; MTFCC: string };
+  id?: number;
+  /** `RTTYP` is there for the road layers (2 and 6) and absent for the railroad layer (9). */
+  properties: { NAME: string | null; RTTYP?: string | null; MTFCC: string };
   geometry: { type: 'LineString'; coordinates: Position[] } | { type: 'MultiLineString'; coordinates: Position[][] };
 }
-export function parseTigerLines(text: string): { type: 'FeatureCollection'; features: TigerFeature[] };
+export type TigerLineLayer = 2 | 6 | 9;
+export const TIGER_LINE_LAYERS: Readonly<Record<TigerLineLayer, { readonly label: string; readonly fields: readonly string[] }>>;
+export function tigerLinesUrl(layer: TigerLineLayer, box: { west: number; east: number; south: number; north: number }): string;
+export function parseTigerLines(text: string, layer: TigerLineLayer): { type: 'FeatureCollection'; features: TigerFeature[] };
 
 export interface OverpassWay {
   type: 'way';

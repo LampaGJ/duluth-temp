@@ -3,7 +3,8 @@
 //   in:     the Overture Maps buildings theme, release 2026-11-18.0 (public Parquet on S3, read through DuckDB with no account),
 //           the rows whose bounding box meets the map rectangle (west -92.45, east -91.85, south 46.60, north 46.95)
 //   out:    data/cache/buildings-overture.ndjson (one building per line, ordered by id; large and NOT committed: see .gitignore)
-//           + data/raw/buildings-inputs.json (release, the exact SQL, DuckDB version, capture date, row count, bytes, sha256, credit, licence)
+//           + data/raw/buildings-inputs.json (release, the exact SQL, DuckDB version, capture date, row count, bytes, sha256, credit, licence; checked
+//           against the manifest schema in scripts/lib/inputs-manifest.mjs before the cache is moved into place)
 //   effect: preserves (every selected column of every row is written as the query returns it; each line is parsed with a Zod 4 schema first,
 //           and nothing is kept if a row does not fit, the ids are not in order, or there are fewer than 50,000 rows)
 // @pocTriage: not a throwaway. This is the committed, replayable capture behind `npm run build:buildings`.
@@ -21,13 +22,14 @@
 // Progress: `reports/.progress/capture-buildings.json` (the shared helper in ~/.claude/lib/progress.mjs, when it exists on this machine).
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { captureArgs, sha256 } from './lib/capture.mjs';
 import { BuildingRowSchema } from './lib/buildings.mjs';
+import { parseInputsManifest, serialiseInputsManifest } from './lib/inputs-manifest.mjs';
 
 const RELEASE = '2026-11-18.0';
 const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
@@ -108,7 +110,7 @@ console.log(`${rowCount} rows, ${bytes.length} bytes, sha256 ${sha}`);
 
 // ---- pin ---------------------------------------------------------------------------------------------------------------------
 if (existsSync(manifestPath)) {
-  const committed = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const committed = parseInputsManifest(readFileSync(manifestPath, 'utf8'), 'data/raw/buildings-inputs.json', 'duluth-buildings-inputs');
   if (committed.sha256 !== sha && !update) {
     rmSync(tmpPath);
     console.error(
@@ -118,7 +120,6 @@ if (existsSync(manifestPath)) {
     process.exit(1);
   }
 }
-renameSync(tmpPath, cachePath);
 const manifest = {
   format: 'duluth-buildings-inputs',
   version: 1,
@@ -131,12 +132,15 @@ const manifest = {
   file: CACHE_REL,
   committed: false,
   rows: rowCount,
-  bytes: statSync(cachePath).size,
+  bytes: bytes.length,
   sha256: sha,
   credit: CREDIT,
   licence: LICENCE,
 };
+// The manifest is checked against its schema before the cache is moved into place or the manifest written.
+const manifestText = serialiseInputsManifest(manifest, 'data/raw/buildings-inputs.json');
+renameSync(tmpPath, cachePath);
 mkdirSync(join(root, 'data', 'raw'), { recursive: true });
-writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+writeFileSync(manifestPath, manifestText);
 p.done({ rows: rowCount });
 console.log(`wrote ${CACHE_REL} and data/raw/buildings-inputs.json`);

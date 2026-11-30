@@ -9,7 +9,9 @@
 //           Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in
 //           the repository unedited and are no longer read,
 //           public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water)
-//   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each)
+//           (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
+//   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each; parsed with the page's own
+//           NeighborhoodsJsonSchema before it is written, and nothing is written if the page could not read it)
 //   effect: reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are
 //           dropped, holes are kept; the area of an official or unofficial area is measured on the sphere from the raw outline, before any clipping or simplification, and the
 //           area of a town from its clipped outline in pixels; a town under MIN_TOWN_KM2 inside the grid is left out; a town that another source's areas replace
@@ -54,7 +56,10 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { clipRingToRect, landRemainder, parseAirportFile, parseSuperiorNeighborhoods, parseTigerAreas, poleExcluding, ringWithinRing, superiorNeighborhoodLabel } from './lib/areas.mjs';
 import { overlapAreaKm2, parseDistrictDefinition, parseStreetFile, resolveRing, ringSelfIntersects } from './lib/districts.mjs';
+import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
+import { parseInputsManifest } from './lib/inputs-manifest.mjs';
+import { NeighborhoodsJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import {
   dequantise,
@@ -162,8 +167,11 @@ const geoPolygons = (geometry) => (geometry.type === 'Polygon' ? [geometry.coord
 
 // ---- the sources ---------------------------------------------------------------------------------------------------------
 
+/** The areas manifest, parsed with its schema every time a source reads it. */
+const readAreasManifest = () => parseInputsManifest(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
+
 function officialSource() {
-  const manifest = JSON.parse(readFileSync(here('data/raw/neighborhoods-inputs.json'), 'utf8'));
+  const manifest = parseInputsManifest(readFileSync(here('data/raw/neighborhoods-inputs.json'), 'utf8'), 'data/raw/neighborhoods-inputs.json', 'duluth-neighborhoods-inputs');
   const collection = parseNeighborhoodsGeoJson(pinned('data/raw/neighborhoods.geojson', manifest).toString('utf8'));
   const drafts = [...collection.features]
     .sort((a, b) => a.properties.ID - b.properties.ID)
@@ -180,7 +188,7 @@ function officialSource() {
 }
 
 function airportSource() {
-  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const manifest = readAreasManifest();
   const entry = manifest.files.find((e) => e.file === 'data/raw/areas-airport-osm.json');
   if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the airport file');
   const way = parseAirportFile(pinned(entry.file, entry).toString('utf8')).elements[0];
@@ -198,7 +206,7 @@ function airportSource() {
 function districtSource() {
   const bytes = readFileSync(here(AUTHORED_FILE));
   const data = parseDistrictDefinition(bytes.toString('utf8'));
-  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const manifest = readAreasManifest();
   const entry = manifest.files.find((e) => e.file === STREET_FILE);
   if (!entry) throw new Error(`data/raw/areas-inputs.json has no entry for ${STREET_FILE}`);
   const ways = parseStreetFile(pinned(entry.file, entry).toString('utf8')).elements;
@@ -234,7 +242,7 @@ function townLabel(name) {
 }
 
 function townSource() {
-  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const manifest = readAreasManifest();
   const read = (file) => {
     const entry = manifest.files.find((e) => e.file === file);
     if (!entry) throw new Error(`data/raw/areas-inputs.json has no entry for ${file}`);
@@ -272,7 +280,7 @@ function townSource() {
  * not listed stops the bake). `replaces` names the town area they stand in for. The elevation grid is an input too: the decision to drop that town depends on it.
  */
 function superiorNeighborhoodSource() {
-  const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));
+  const manifest = readAreasManifest();
   const entry = manifest.files.find((e) => e.file === 'data/raw/areas-superior-neighborhoods.geojson');
   if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the Superior neighborhoods file');
   const collection = parseSuperiorNeighborhoods(pinned(entry.file, entry).toString('utf8'));
@@ -308,7 +316,7 @@ const SOURCES = [officialSource, airportSource, districtSource, townSource, supe
 
 // ---- the grid ------------------------------------------------------------------------------------------------------------
 
-const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));
+const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json'), 'utf8'), 'public/terrain/duluth.json');
 const grid = { zoom: gridJson.zoom, originPx: { x: gridJson.originPx.x, y: gridJson.originPx.y }, width: gridJson.width, height: gridJson.height };
 const project = gridProjector(grid);
 const mPerPx = metresPerPixel(grid);
@@ -546,6 +554,8 @@ if (bytes.length > MAX_BYTES) {
   console.error(`STOP: the file would be ${bytes.length} bytes, over the ${MAX_BYTES} byte budget. Raise SIMPLIFY_M only after reporting it.`);
   process.exit(1);
 }
+// The page's own schema parses what is about to be written; a defect stops the bake here, before the file changes.
+assertPageCanRead(NeighborhoodsJsonSchema, text, 'public/terrain/duluth-neighborhoods.json');
 writeFileSync(here('public/terrain/duluth-neighborhoods.json'), bytes);
 console.log(`wrote public/terrain/duluth-neighborhoods.json: ${bytes.length} bytes, sha256 ${sha256(bytes)}`);
 console.log(`${areas.length} areas (${KIND_PRECEDENCE.map((k) => `${byKind[k]} ${k}`).join(', ')}), ${header.counts.polygons} polygons, ${ringCount} rings, ${pointCount} points`);
