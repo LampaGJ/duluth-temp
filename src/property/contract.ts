@@ -15,6 +15,10 @@
  * Positions are integers of 1/8 pixel of the inner elevation grid (the same quantum as the buildings), x east and y south from the
  * grid's north-west corner. A lot outside the inner grid keeps its true position (it can be negative or beyond the grid's size).
  * Money is whole US dollars. A missing number is 0; a missing text is ''.
+ *
+ * Liquor licences (additive, optional, issue #57): the table can also carry three columns (`liquor`, `liquorTypes`, `liquorCategories`), the sidecar a `liquor` block and
+ * a `premises` file reference, and a fifth baked file `premises.json` lists every licence of the city council's yearly renewal list with the lot it was placed on, or -1
+ * (`PremisesJsonSchema` below). They are made by `scripts/build-property.mjs` from the council list and the named places of OpenStreetMap (`scripts/lib/liquor-match.mjs`).
  */
 
 import { z } from 'zod';
@@ -119,8 +123,30 @@ export const ParcelsJsonSchema = z.object({
       sources: z.array(z.object({ name: z.string().min(1), publisher: z.string().min(1), capturedOn: z.iso.date(), expiresOn: z.iso.date() })).min(1),
     })
     .optional(),
+  /**
+   * Additive, optional (issue #57): how the council's liquor licences were placed on lots. `licences` is the number of licences on the council's list; `byMethod` counts those
+   * placed by each method (the licence's own address note, a named OpenStreetMap place, a council matter that names the business and an address); `ambiguous` could not be
+   * chosen between several places or lots and `unmatched` fit none; `lots` is the number of distinct lots that carry at least one licence; `nearestLot` counts place-name
+   * placements whose point was on no lot and took the nearest lot within 25 m; `places` is the number of named OpenStreetMap places read; `councilMatters` the liquor-titled
+   * council matters read. `matter` is the renewal resolution the list came from.
+   */
+  liquor: z
+    .object({
+      licences: count(),
+      byMethod: z.object({ address: count(), 'place-name': count(), 'matter-address': count() }),
+      ambiguous: count(),
+      unmatched: count(),
+      lots: count(),
+      nearestLot: count(),
+      places: count(),
+      councilMatters: count(),
+      matter: z.object({ file: z.string().min(1), date: z.iso.date() }),
+    })
+    .optional(),
   table: fileRef('json'),
   buildings: fileRef('bin'),
+  /** Additive, optional (issue #57): `premises.json`, present when the council's liquor list was available. */
+  premises: fileRef('json').optional(),
   /** One line per source, shown on the page as the credit. */
   credits: z.array(z.string().min(1)).min(1),
 });
@@ -211,6 +237,14 @@ export const ParcelTableSchema = z
      * so a click on any piece opens the same record, and every count and total is taken over the rows with `piece` 0. A table without the column has one row per lot.
      */
     piece: z.array(z.union([z.literal(0), z.literal(1)])).optional(),
+    /**
+     * Additive, optional columns of the liquor licences (all three present together, or none; issue #57). `liquor`: how many licences of the council's list are placed on the
+     * lot (every piece of a lot carries its lot's value). `liquorTypes`: a bit mask over `liquorCategories`, bit i set when the lot has a licence of category i, 0 when it has none.
+     * `liquorCategories`: the category names of the council's list, in its order (at most 30, so the mask fits a 32-bit integer).
+     */
+    liquor: naturals().optional(),
+    liquorTypes: naturals().optional(),
+    liquorCategories: z.array(z.string().min(1)).max(30).optional(),
   })
   .superRefine((t, ctx) => {
     const n = t.pin.length;
@@ -243,6 +277,28 @@ export const ParcelTableSchema = z
     ] as const) {
       if (c !== undefined && c.length !== n) ctx.addIssue({ code: 'custom', message: `column ${name} has ${c.length} entries, pin has ${n}` });
     }
+    const liquorColumns = [t.liquor, t.liquorTypes, t.liquorCategories];
+    if (liquorColumns.some((c) => c !== undefined) && liquorColumns.some((c) => c === undefined)) {
+      ctx.addIssue({ code: 'custom', message: 'the liquor columns (liquor, liquorTypes, liquorCategories) come together or not at all' });
+    }
+    for (const [name, c] of [
+      ['liquor', t.liquor],
+      ['liquorTypes', t.liquorTypes],
+    ] as const) {
+      if (c !== undefined && c.length !== n) ctx.addIssue({ code: 'custom', message: `column ${name} has ${c.length} entries, pin has ${n}` });
+    }
+    let badMask = 0;
+    let badLiquor = 0;
+    if (t.liquor !== undefined && t.liquorTypes !== undefined && t.liquorCategories !== undefined) {
+      const limit = 2 ** t.liquorCategories.length;
+      for (let i = 0; i < n; i++) {
+        const mask = t.liquorTypes[i] ?? 0;
+        if (mask >= limit) badMask++;
+        if ((t.liquor[i] ?? 0) > 0 !== mask > 0) badLiquor++;
+      }
+    }
+    if (badMask > 0) ctx.addIssue({ code: 'custom', message: `${badMask} lots carry a liquor category bit the list does not have` });
+    if (badLiquor > 0) ctx.addIssue({ code: 'custom', message: `${badLiquor} lots have a licence count and no licence category, or the reverse` });
     let badOwner = 0;
     let badClass = 0;
     let badStatus = 0;
@@ -332,10 +388,10 @@ export function parcelAt(table: ParcelTable, index: number): ParcelView | null {
 export const CHANGES_FORMAT = 'duluth-property-changes';
 export const CHANGES_VERSION = 1;
 /** The kinds of detected change, in the order the page lists them. */
-export const CHANGE_KINDS = ['status', 'licence', 'homestead', 'tax', 'owner', 'value', 'lot'] as const;
+export const CHANGE_KINDS = ['status', 'licence', 'homestead', 'tax', 'owner', 'value', 'lot', 'premises'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 /** The kinds of dated source record in the 90-day list. */
-export const RECENT_KINDS = ['placard', 'vacant', 'demolition', 'licence-issued', 'licence-ended'] as const;
+export const RECENT_KINDS = ['placard', 'vacant', 'demolition', 'licence-issued', 'licence-ended', 'council'] as const;
 export type RecentKind = (typeof RECENT_KINDS)[number];
 /** How many history records `changes.json` keeps, and how many dated source records. */
 export const CHANGES_HISTORY_CAP = 2000;
@@ -364,16 +420,18 @@ export type ChangeRecord = z.infer<typeof ChangeRecordSchema>;
 /**
  * @displayName Dated source record
  * @strategicPurpose Shows the dated entries the city and county records already hold for a lot (a placard, an open vacant-building result, a finished demolition, a licence issued or ended), so the page is useful before a second capture exists, and never as a detected change.
- * @tacticalObjective One entry: the kind, the lot, a short description, the date the record carries and the source it came from.
+ * @tacticalObjective One entry: the kind, the lot, a short description, the date the record carries and the source it came from. A council matter (kind `council`, issue #57) names a lot only when its title names a matched licence's trade name; otherwise its lot number and address are empty.
  */
-export const RecentRecordSchema = z.object({
-  kind: z.enum(RECENT_KINDS),
-  pin: z.string().min(1),
-  addr: z.string(),
-  what: z.string().min(1),
-  date: z.iso.date(),
-  source: z.string().min(1),
-});
+export const RecentRecordSchema = z
+  .object({
+    kind: z.enum(RECENT_KINDS),
+    pin: z.string(),
+    addr: z.string(),
+    what: z.string().min(1),
+    date: z.iso.date(),
+    source: z.string().min(1),
+  })
+  .refine((r) => r.kind === 'council' || r.pin !== '', { error: 'a dated source record other than a council matter names a lot' });
 export type RecentRecord = z.infer<typeof RecentRecordSchema>;
 
 /**
@@ -419,5 +477,76 @@ export type HistoryLine = z.infer<typeof HistoryLineSchema>;
 export function parseChangesJson(raw: unknown): ChangesJson {
   const parsed = ChangesJsonSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`property file changes.json is not valid: ${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+}
+
+// ---- the licensed premises (issue #57, additive) ---------------------------------------------------------------------------------------------
+//
+// `premises.json` is the fifth baked file, made by `scripts/build-property.mjs` from the city council's yearly liquor-licence renewal list (a Legistar attachment) and the
+// named places of OpenStreetMap. One record per licence of the list, in the list's order, with the lot it was placed on (the lot's PRIMARY row in the lot table) or -1, and how.
+// The licensees and trade names are businesses, not people; the file is still git-ignored with the rest of the baked property files.
+
+export const PREMISES_FORMAT = 'duluth-premises';
+export const PREMISES_VERSION = 1;
+/** How a licence was placed on a lot, or why not. The first three place it; `ambiguous` could not choose between several places or lots; `unmatched` fit none. */
+export const LIQUOR_METHODS = ['address', 'place-name', 'matter-address', 'ambiguous', 'unmatched'] as const;
+export type LiquorMethod = (typeof LIQUOR_METHODS)[number];
+/** The methods that place a licence on a lot. */
+export const LIQUOR_PLACED_METHODS = ['address', 'place-name', 'matter-address'] as const;
+const placed = (m: LiquorMethod) => m === 'address' || m === 'place-name' || m === 'matter-address';
+
+/**
+ * @displayName Licensed premises record
+ * @strategicPurpose Says, for one liquor licence of the council's list, which business holds it, in what category, on which lot, and by what evidence it was put there, so the page never shows a guessed placement as a fact.
+ * @tacticalObjective One licence: the index of its category, the trade name and licensee as the council writes them, the lot index (-1 when not placed), the method, whether the nearest lot within 25 m was taken, and the point (1/8 pixel of the inner grid) when placed.
+ */
+export const PremisesRecordSchema = z.object({
+  /** Index into the file's `categories`. */
+  category: z.int().min(0),
+  /** The trade name (the council's DBA column); '' when the row has none. */
+  trade: z.string(),
+  licensee: z.string().min(1),
+  /** The lot's primary row in the lot table; -1 when the licence is not placed. */
+  lot: z.int().min(-1),
+  method: z.enum(LIQUOR_METHODS),
+  /** 1 when a named place's point was on no lot and the nearest lot within 25 m was taken. */
+  near: z.union([z.literal(0), z.literal(1)]),
+  /** Where the licence is, in 1/8 pixel of the inner grid: the named place for a place-name match, else the lot's centre; null when not placed. */
+  point: z.tuple([z.int(), z.int()]).nullable(),
+});
+export type PremisesRecord = z.infer<typeof PremisesRecordSchema>;
+
+/**
+ * @displayName Licensed premises file
+ * @strategicPurpose Gives the page every liquor licence of the council's yearly list, placed on a lot or not, so it can colour the map, list the licences and say plainly which ones could not be placed.
+ * @tacticalObjective Format `duluth-premises` version 1: the renewal matter (file number and day), the category names and one record per licence in the council's order.
+ */
+export const PremisesJsonSchema = z
+  .object({
+    format: z.literal(PREMISES_FORMAT, { error: `the premises file format must be ${PREMISES_FORMAT}` }),
+    version: z.literal(PREMISES_VERSION, { error: `the premises file version must be ${PREMISES_VERSION}` }),
+    matter: z.object({ file: z.string().min(1), date: z.iso.date() }),
+    categories: z.array(z.string().min(1)).min(1).max(30),
+    licences: z.array(PremisesRecordSchema),
+  })
+  .superRefine((p, ctx) => {
+    let badCategory = 0;
+    let badPlacing = 0;
+    let badNear = 0;
+    for (const l of p.licences) {
+      if (l.category >= p.categories.length) badCategory++;
+      if (placed(l.method) !== l.lot >= 0 || l.lot >= 0 !== (l.point !== null)) badPlacing++;
+      if (l.near === 1 && l.method !== 'place-name') badNear++;
+    }
+    if (badCategory > 0) ctx.addIssue({ code: 'custom', message: `${badCategory} licences point at a category that is not in the list` });
+    if (badPlacing > 0) ctx.addIssue({ code: 'custom', message: `${badPlacing} licences have a lot or a point that does not fit their method` });
+    if (badNear > 0) ctx.addIssue({ code: 'custom', message: `${badNear} licences are marked near a lot without being matched to a named place` });
+  });
+export type PremisesJson = z.infer<typeof PremisesJsonSchema>;
+
+/** The boundary parse of the premises file. */
+export function parsePremisesJson(raw: unknown): PremisesJson {
+  const parsed = PremisesJsonSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`property file premises.json is not valid: ${z.prettifyError(parsed.error)}`);
   return parsed.data;
 }

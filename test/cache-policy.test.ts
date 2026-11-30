@@ -137,7 +137,7 @@ describe('planRefresh: which steps run', () => {
   });
 });
 
-describe('planRefresh with the five sources of the property status', () => {
+describe('planRefresh with the seven sources of the property layer', () => {
   const five = (capturedOn: Record<string, string | null> = {}, over: Record<string, unknown> = {}) =>
     planRefresh({
       today: '2026-12-03',
@@ -147,19 +147,19 @@ describe('planRefresh with the five sources of the property status', () => {
       sources: REFRESH_SOURCES.map((s) => ({ key: s.key, label: s.label, capturedOn: s.key in capturedOn ? (capturedOn[s.key] ?? null) : '2026-11-30', cacheFilePresent: true })),
       ...over,
     });
-  it('lists the five sources in refresh order, each with a capture script that exists and a manifest name', () => {
-    expect(REFRESH_SOURCES.map((s) => s.key)).toEqual(['parcels', 'roster', 'inspections', 'permits', 'tax']);
+  it('lists the seven sources in refresh order (the council liquor list and the named places last), each with a capture script that exists and a manifest name', () => {
+    expect(REFRESH_SOURCES.map((s) => s.key)).toEqual(['parcels', 'roster', 'inspections', 'permits', 'tax', 'liquor', 'places']);
     const missing = REFRESH_SOURCES.filter((s) => !existsSync(join(root, s.script)) || !/^data\/raw\/[a-z-]+-inputs\.json$/.test(s.manifest));
     expect(missing.map((s) => s.key)).toEqual([]);
   });
-  it('keeps all five on the same seven-day rule, and runs nothing while every one is fresh', () => {
+  it('keeps all seven on the same seven-day rule, and runs nothing while every one is fresh', () => {
     const p = five();
-    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:keep', 'permits:keep', 'tax:keep']);
+    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:keep', 'permits:keep', 'tax:keep', 'liquor:keep', 'places:keep']);
     expect(p.bake).toBe(false);
   });
   it('fetches only the new sources that are past the interval, and bakes', () => {
     const p = five({ inspections: '2026-11-20', tax: '2026-11-22' });
-    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:fetch', 'permits:keep', 'tax:fetch']);
+    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:fetch', 'permits:keep', 'tax:fetch', 'liquor:keep', 'places:keep']);
     expect(p.sources.filter((s) => s.action === 'fetch').map((s) => s.reason)).toEqual(['expired', 'expired']);
     expect(p.bake).toBe(true);
     expect(p.bakeReason).toBe('a source was refreshed');
@@ -170,7 +170,7 @@ describe('planRefresh with the five sources of the property status', () => {
   });
   it('fetches a new source with no manifest yet (a clean checkout before its first capture), and every source when forced', () => {
     const p = five({ tax: null });
-    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:keep', 'permits:keep', 'tax:fetch']);
+    expect(actions(p)).toEqual(['parcels:keep', 'roster:keep', 'inspections:keep', 'permits:keep', 'tax:fetch', 'liquor:keep', 'places:keep']);
     expect(actions(five({}, { force: true })).every((a) => a.endsWith(':fetch'))).toBe(true);
   });
   it('reads a baked file older than the new caches as stale: the bake runs although nothing is fetched', () => {
@@ -186,6 +186,24 @@ describe('planRefresh with the five sources of the property status', () => {
     const p = five({ inspections: '2026-11-20' });
     expect(sourceLine(at(p, 2))).toBe('inspections: captured 2026-11-20, 13 days old, past its refresh date 2026-11-27: fetch from the source');
     expect(sourceLine(at(p, 4))).toBe('tax records: captured 2026-11-30, 3 days old, fresh until 2026-12-07');
+  });
+  it('puts the council liquor list and the named places on the same seven-day rule: each is fetched when missing or expired, and a fresh one is kept', () => {
+    const p = five({ liquor: '2026-11-25', places: null });
+    expect(actions(p).slice(5)).toEqual(['liquor:fetch', 'places:fetch']);
+    expect(p.sources.slice(5).map((s) => s.reason)).toEqual(['expired', 'missing']);
+    expect(p.bake).toBe(true);
+    expect(sourceLine(at(p, 5))).toBe('liquor licences: captured 2026-11-25, 8 days old, past its refresh date 2026-12-02: fetch from the source');
+    expect(actions(five({ liquor: '2026-11-26', places: '2026-11-26' })).slice(5)).toEqual(['liquor:keep', 'places:keep']);
+  });
+  it('names the capture script and the manifest of each of the two new sources', () => {
+    const byKey = Object.fromEntries(REFRESH_SOURCES.map((s) => [s.key, s]));
+    expect(byKey.liquor).toMatchObject({
+      label: 'liquor licences',
+      manifest: 'data/raw/liquor-licences-inputs.json',
+      format: 'duluth-liquor-licences-inputs',
+      script: 'scripts/capture-liquor-licences.mjs',
+    });
+    expect(byKey.places).toMatchObject({ label: 'named places', manifest: 'data/raw/places-inputs.json', format: 'duluth-places-inputs', script: 'scripts/capture-places.mjs' });
   });
 });
 

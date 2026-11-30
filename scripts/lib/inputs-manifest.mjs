@@ -170,6 +170,54 @@ const TaxForfeitManifest = z.strictObject({
   licence: Text,
 });
 
+/**
+ * The council's yearly liquor licence renewal list (issue #57): the Legistar renewal resolution and its attached workbook, parsed and kept as a local cache.
+ * The manifest names the matter by file number and day and holds counts and hashes; no licensee, trade name or address.
+ */
+const LiquorLicencesManifest = z.strictObject({
+  format: z.literal('duluth-liquor-licences-inputs'),
+  version: z.literal(1),
+  source: Text,
+  baseUrl: z.url(),
+  userAgent: Text,
+  capturedOn: Day,
+  file: RawPath,
+  committed: z.boolean(),
+  matter: z.strictObject({ id: Size, file: Text, date: Day }),
+  workbook: z.strictObject({ url: z.url(), bytes: Size, sha256: Sha256 }),
+  /** Licence rows read from the workbook, and liquor-titled council matters since `mattersSince`. */
+  licences: Count,
+  matters: Count,
+  mattersSince: Day,
+  bytes: Size,
+  sha256: Sha256,
+  credit: Text,
+  licence: Text,
+});
+
+/** The OpenStreetMap named places (issue #57): one Overpass request, reduced to the tags the match reads, kept as a local cache. */
+const PlacesManifest = z.strictObject({
+  format: z.literal('duluth-places-inputs'),
+  version: z.literal(1),
+  source: Text,
+  server: z.url(),
+  /** The Overpass query as sent. */
+  query: Text,
+  box: Box,
+  databaseSnapshot: z.iso.datetime({ error: 'a database snapshot is an ISO instant' }).optional(),
+  userAgent: Text,
+  capturedOn: Day,
+  file: RawPath,
+  committed: z.boolean(),
+  /** Named places kept (nodes and ways), and how many of them are ways. */
+  places: Count,
+  ways: Count,
+  bytes: Size,
+  sha256: Sha256,
+  credit: Text,
+  licence: Text,
+});
+
 const AirportsManifest = z.strictObject({
   format: z.literal('duluth-airports-inputs'),
   version: z.literal(1),
@@ -211,6 +259,8 @@ export const InputsManifestSchema = z.discriminatedUnion('format', [
   CityRecordsManifest('duluth-inspections-inputs'),
   CityRecordsManifest('duluth-demolition-permits-inputs'),
   TaxForfeitManifest,
+  LiquorLicencesManifest,
+  PlacesManifest,
 ]);
 
 // ---- the canopy manifest (no `format`) -----------------------------------------------------------------------------------------

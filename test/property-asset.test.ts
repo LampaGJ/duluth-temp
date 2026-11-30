@@ -51,7 +51,7 @@ describe.skipIf(!cachePresent)(title, () => {
 
   it('hold a table whose columns all have one entry per lot', () => {
     const n = table.pin.length;
-    const wrong = Object.entries(table).filter(([k, v]) => Array.isArray(v) && !['useClasses', 'owners', 'licStatuses', 'statuses'].includes(k) && v.length !== n);
+    const wrong = Object.entries(table).filter(([k, v]) => Array.isArray(v) && !['useClasses', 'owners', 'licStatuses', 'statuses', 'liquorCategories'].includes(k) && v.length !== n);
     expect(wrong.map(([k]) => k)).toEqual([]);
     expect(sidecar.counts.parcels).toBe(n);
     expect(sidecar.counts.owners).toBe(table.owners.length);
@@ -167,6 +167,8 @@ describe.skipIf(!cachePresent)(title, () => {
     const inspections = parseInputsManifest(textOf('data/raw/inspections-inputs.json'), 'data/raw/inspections-inputs.json', 'duluth-inspections-inputs');
     const permits = parseInputsManifest(textOf('data/raw/demolition-permits-inputs.json'), 'data/raw/demolition-permits-inputs.json', 'duluth-demolition-permits-inputs');
     const tax = parseInputsManifest(textOf('data/raw/tax-forfeit-inputs.json'), 'data/raw/tax-forfeit-inputs.json', 'duluth-tax-forfeit-inputs');
+    const liquor = parseInputsManifest(textOf('data/raw/liquor-licences-inputs.json'), 'data/raw/liquor-licences-inputs.json', 'duluth-liquor-licences-inputs');
+    const places = parseInputsManifest(textOf('data/raw/places-inputs.json'), 'data/raw/places-inputs.json', 'duluth-places-inputs');
     expect(sidecar.cache?.maxAgeDays).toBe(PROPERTY_CACHE_MAX_AGE_DAYS);
     const entry = (name: string, publisher: string, capturedOn: string) => ({ name, publisher, capturedOn, expiresOn: expiresOn(capturedOn, PROPERTY_CACHE_MAX_AGE_DAYS) });
     const expected = [
@@ -175,6 +177,8 @@ describe.skipIf(!cachePresent)(title, () => {
       ...(sidecar.status !== undefined
         ? [entry('inspections', 'City of Duluth', inspections.capturedOn), entry('demolition permits', 'City of Duluth', permits.capturedOn), entry('tax records', 'St. Louis County', tax.capturedOn)]
         : []),
+      ...(sidecar.liquor !== undefined ? [entry('liquor licences', 'City of Duluth', liquor.capturedOn)] : []),
+      ...(sidecar.credits.some((c) => c.includes('OpenStreetMap contributors')) ? [entry('named places', 'OpenStreetMap contributors', places.capturedOn)] : []),
     ];
     expect(sidecar.cache?.sources).toEqual(expected);
   });

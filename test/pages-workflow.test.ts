@@ -22,8 +22,10 @@ const MANIFESTS = [
   'data/raw/inspections-inputs.json',
   'data/raw/demolition-permits-inputs.json',
   'data/raw/tax-forfeit-inputs.json',
+  'data/raw/liquor-licences-inputs.json',
+  'data/raw/places-inputs.json',
 ];
-const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin', 'public/property/changes.json'];
+const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin', 'public/property/changes.json', 'public/property/premises.json'];
 
 describe('.github/workflows/pages.yml: the refresh step', () => {
   it('runs the property refresh with the date from the workflow shell, so the script reads no clock', () => {
@@ -72,7 +74,7 @@ describe('.github/workflows/pages.yml: the property cache', () => {
     expect(pages).toMatch(/uses: actions\/cache\/save@v\d+/);
   });
 
-  it('keeps data/cache, the five source manifests and the baked files, in both the restore and the save', () => {
+  it('keeps data/cache, the seven source manifests and the baked files (premises.json included), in both the restore and the save', () => {
     for (const block of [restore, save]) {
       expect(block).toContain('data/cache/');
       for (const f of [...MANIFESTS, ...BAKED]) expect(block).toContain(f);

@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Install, tests and build take a few minutes. A cold refresh reads five sources one request at a time, 1.2 to 1.5 seconds apart, and the
+    # Install, tests and build take a few minutes. A cold refresh reads seven sources one request at a time, 1.2 to 1.5 seconds apart, and the
     # refresh step stops itself after 20 minutes, so this limit covers a full cold refresh with room to spare.
     timeout-minutes: 30
     steps:
@@ -39,7 +39,7 @@ jobs:
 
       # The newest property cache. The key changes on every run and the restore takes the newest cache whose key starts with the prefix, so the
       # latest copy always comes back and this run saves a new one (a cache with an exact key is never overwritten).
-      # The five manifests must travel with the cache: the refresh decides by each manifest's capturedOn, and a fresh checkout holds the older
+      # The seven manifests must travel with the cache: the refresh decides by each manifest's capturedOn, and a fresh checkout holds the older
       # committed copies, which would make every deploy fetch everything again. The baked files are kept so a failed refresh can still serve the last good data.
       - name: Restore the property cache
         uses: actions/cache/restore@v4
@@ -51,10 +51,13 @@ jobs:
             data/raw/inspections-inputs.json
             data/raw/demolition-permits-inputs.json
             data/raw/tax-forfeit-inputs.json
+            data/raw/liquor-licences-inputs.json
+            data/raw/places-inputs.json
             public/property/parcels.json
             public/property/parcels-table.json
             public/property/building-parcels.bin
             public/property/changes.json
+            public/property/premises.json
           key: property-records-${{ github.run_id }}
           restore-keys: |
             property-records-
@@ -114,10 +117,13 @@ jobs:
             data/raw/inspections-inputs.json
             data/raw/demolition-permits-inputs.json
             data/raw/tax-forfeit-inputs.json
+            data/raw/liquor-licences-inputs.json
+            data/raw/places-inputs.json
             public/property/parcels.json
             public/property/parcels-table.json
             public/property/building-parcels.bin
             public/property/changes.json
+            public/property/premises.json
           key: property-records-${{ github.run_id }}-${{ github.run_attempt }}
 
       - run: npm run build

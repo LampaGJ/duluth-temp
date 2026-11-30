@@ -23,8 +23,9 @@ import {
   type ParcelTable,
   type ParcelsJson,
 } from './contract';
+import { lotCode } from './premises';
 
-export type PropertyMode = 'value' | 'rental' | 'owner' | 'status';
+export type PropertyMode = 'value' | 'rental' | 'owner' | 'status' | 'licensed';
 
 /** Per-building codes in owner and rental modes (value mode uses 1..255 as the value level). 0 is always "no lot". */
 export const CODE_NONE = 0;
@@ -134,7 +135,8 @@ export const OWNER_LIT_CSS = '#ffb000';
  * One byte per building for the shader. Value mode: 1..255, the lot's value on the log scale (an unknown value is `CODE_MUTED`
  * shifted out of the ramp: it is drawn muted, see the shader). Rental: strong for licensed, pale for stand-in, muted otherwise.
  * Owner: strong for the selected owner's buildings, muted otherwise. Status: 1 + the lot's index in `STATUS_ORDER` (1 demolished
- * ... 7 unknown; a table with no status columns reads as unknown). Always 0 for a building on no lot.
+ * ... 7 unknown; a table with no status columns reads as unknown). Licensed premises (issue #57): 1 to 5 for the group of the lot's liquor licences, 6 for a lot with none
+ * (`lotCode`, `src/property/premises.ts`). Always 0 for a building on no lot.
  */
 export function buildingCodes(
   link: Uint32Array,
@@ -156,6 +158,8 @@ export function buildingCodes(
     } else if (mode === 'rental') {
       const r = table.rental[p];
       out[i] = r === RENTAL_LICENSED ? CODE_STRONG : r === RENTAL_STAND_IN ? CODE_PALE : CODE_MUTED;
+    } else if (mode === 'licensed') {
+      out[i] = lotCode(table, p);
     } else if (mode === 'status') {
       out[i] = 1 + (table.status?.[p] ?? STATUS_ORDER.length - 1);
     } else {
@@ -551,6 +555,7 @@ export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
   owner: 'Owner',
   value: 'Value',
   lot: 'Lot',
+  premises: 'Liquor',
 };
 /** The word each kind of dated source record goes by. */
 export const RECENT_KIND_LABELS: Record<RecentKind, string> = {
@@ -559,6 +564,7 @@ export const RECENT_KIND_LABELS: Record<RecentKind, string> = {
   demolition: 'Demolition finished',
   'licence-issued': 'Licence issued',
   'licence-ended': 'Licence ended',
+  council: 'Council',
 };
 export const RECENT_TITLE = 'Recent records (last 90 days)';
 export const RECENT_NOTE = 'Dated entries in the city and county records. These are not detected changes.';

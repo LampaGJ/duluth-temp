@@ -15,3 +15,5 @@ public/property/parcels-table.json
 public/property/building-parcels.bin
 # The detected changes and the dated source records (issue #56) name lots by street address, so they are a cache of the same kind.
 public/property/changes.json
+# The council's liquor licences placed on lots (issue #57): business names and the lot each was placed on, built by the same refresh.
+public/property/premises.json

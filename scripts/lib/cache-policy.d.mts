@@ -9,7 +9,7 @@ export interface RefreshSource {
   format: string;
   script: string;
 }
-/** The captured sources in refresh order: lot records, rental licences, inspections, demolition permits, tax records. */
+/** The captured sources in refresh order: lot records, rental licences, inspections, demolition permits, tax records, the council's liquor licences, the named places. */
 export const REFRESH_SOURCES: readonly RefreshSource[];
 
 export function cacheAgeDays(capturedOn: string, today: string): number;

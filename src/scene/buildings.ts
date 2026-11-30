@@ -483,7 +483,7 @@ const float FOOT_DARKEN = ${glsl(FOOT_DARKEN)};
 attribute vec4 aPos;   // x, y: 1/8 grid pixel; z: ground, (m + 100) x 32; w: seed + 256 x relief (quarter metres)
 attribute vec4 aSize;  // widthQ, depthQ, angleQ, heightQ (the file's steps)
 attribute float aProp; // the property layer's code (src/property/rules.ts buildingCodes); read only while uPropMode > 0
-uniform float uPropMode;  // 0 off, 1 value ramp, 2 categories (1 strong, 2 pale, 3 muted), 3 status (1..7, the designation's index plus one)
+uniform float uPropMode;  // 0 off, 1 value ramp, 2 categories (1 strong, 2 pale, 3 muted), 3 status (1..7, the designation's index plus one), 4 licensed premises (1..5 the group, 6 none; the status palette)
 uniform vec3 uPropRamp[5];
 uniform vec3 uPropStatus[7];
 uniform vec3 uPropStrong;
@@ -526,8 +526,8 @@ void main() {
   // The most important records (the file's first ones) grow to a floor instead (buildingScreenScale).
   if (gl_InstanceID < ${IMPORTANT_BUILDINGS}) fade = max(1.0, ${glsl(IMPORTANT_FLOOR_PX)} / max(px, 1e-6));
   // The property layer's highlighted buildings (rental or the selected owner's) never fade: they grow to the floor instead.
-  // In Status mode the designations that matter (demolished, condemned, vacant, county-held: codes 1 to 4) do the same.
-  if ((uPropMode > 1.5 && uPropMode < 2.5 && aProp > 0.5 && aProp < 2.5) || (uPropMode > 2.5 && aProp > 0.5 && aProp < 4.5) || (uPropMode > 0.5 && aSel > 0.5)) fade = max(1.0, ${glsl(PROPERTY_FLOOR_PX)} / max(px, 1e-6));
+  // In Status mode the designations that matter (demolished, condemned, vacant, county-held: codes 1 to 4) do the same, and in Licensed premises mode every group (codes 1 to 5).
+  if ((uPropMode > 1.5 && uPropMode < 2.5 && aProp > 0.5 && aProp < 2.5) || (uPropMode > 2.5 && uPropMode < 3.5 && aProp > 0.5 && aProp < 4.5) || (uPropMode > 3.5 && aProp > 0.5 && aProp < 5.5) || (uPropMode > 0.5 && aSel > 0.5)) fade = max(1.0, ${glsl(PROPERTY_FLOOR_PX)} / max(px, 1e-6));
   vec2 dir = vec2(cos(ang), sin(ang));   // the width axis, x east and z south
   vec2 perp = vec2(-dir.y, dir.x);
   vec2 local = position.xz * vec2(wM, dM) / 1000.0 * fade;
@@ -787,7 +787,7 @@ export class BuildingLayer {
 
   /**
    * The property layer's colours (issue #55): `mode` 0 off (the palette as before), 1 value ramp, 2 categories, 3 status (seven colours, one per
-   * designation). `codes` has one byte per building (`buildingCodes`); colours are sRGB 0..1, the ramp low to high (five stops).
+   * designation), 4 licensed premises (the same seven-colour palette: five groups, then muted). `codes` has one byte per building (`buildingCodes`); colours are sRGB 0..1, the ramp low to high (five stops).
    */
   /** The clicked lot's buildings (`selectedFlags`), drawn in the accent colour while the property layer is on. */
   setPropertySelection(flags: Uint8Array): void {
@@ -797,7 +797,7 @@ export class BuildingLayer {
   }
 
   setProperty(
-    mode: 0 | 1 | 2 | 3,
+    mode: 0 | 1 | 2 | 3 | 4,
     codes: Uint8Array | null,
     colours?: { ramp: readonly (readonly number[])[]; strong: readonly number[]; pale: readonly number[]; muted: readonly number[]; status?: readonly (readonly number[])[] },
   ): void {

@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // @manipulation refresh-property
-//   in:     the five source manifests listed in REFRESH_SOURCES (scripts/lib/cache-policy.mjs: lot records, rental licences, inspections, demolition permits, tax
-//           records; their `capturedOn` and sha256, and the cache file each names), the three
-//           baked property files in public/property (the four of BAKED below, present or not) and the `inputs` hashes in the sidecar public/property/parcels.json, and the `--date` argument; the interval is PROPERTY_CACHE_MAX_AGE_DAYS in scripts/lib/cache-policy.mjs
+//   in:     the seven source manifests listed in REFRESH_SOURCES (scripts/lib/cache-policy.mjs: lot records, rental licences, inspections, demolition permits, tax
+//           records, the council's liquor licences, the named OpenStreetMap places; their `capturedOn` and sha256, and the cache file each names), the
+//           baked property files in public/property (the four of BAKED below, and premises.json once the liquor cache is there; present or not) and the `inputs` hashes in the sidecar public/property/parcels.json, and the `--date` argument; the interval is PROPERTY_CACHE_MAX_AGE_DAYS in scripts/lib/cache-policy.mjs
 //   out:    nothing of its own. It starts the existing scripts as child processes, in this order, only for the steps the policy asks for:
 //           scripts/capture-parcels.mjs, scripts/capture-rental-licences.mjs, scripts/capture-inspections.mjs, scripts/capture-demolition-permits.mjs,
-//           scripts/capture-tax-forfeit.mjs (each with --date and --update), then scripts/build-property.mjs
+//           scripts/capture-tax-forfeit.mjs, scripts/capture-liquor-licences.mjs, scripts/capture-places.mjs (each with --date and --update), then scripts/build-property.mjs
 //   effect: preserves (it decides and delegates; every byte written is written, and checked, by the script that owns it)
 // @pocTriage: not a throwaway. This is the committed command behind `npm run refresh:property`.
 //
 //   node scripts/refresh-property.mjs --date YYYY-MM-DD [--force] [--plan]
 //
 // WHY. The county lot records (owner and taxpayer names, mailing addresses, values), the city's rental licence roster, inspections and wrecking permits, and the
-// county's tax records are public records that are not stored in this repository. They are a cached copy: fetched from the source, kept for N days, then fetched again. The cache files under
-// data/cache and the baked files that carry names (public/property/parcels.json, parcels-table.json, building-parcels.bin, changes.json) are git-ignored
+// county's tax records, the city council's liquor licence list and the named places of OpenStreetMap are public records that are not stored in this repository. They are a cached copy: fetched from the source, kept for N days, then fetched again. The cache files under
+// data/cache and the baked files that carry names (public/property/parcels.json, parcels-table.json, building-parcels.bin, changes.json, premises.json) are git-ignored
 // and are built by this command, locally or by the deploy workflow. N is one constant, scripts/lib/cache-policy.mjs, and it is a courtesy interval to the publishers.
 //
 // WHAT IT DOES. For each source it reads the manifest's capture date. A source whose cache file is missing, or whose date is more than N days
@@ -21,7 +21,7 @@
 // bake runs when anything was captured, when a baked file is missing, or when the baked files were made from older captures than the caches now
 // hold (the sidecar records the sha256 of each input; this covers a run that captured and then failed to bake). When every cache is fresh and the
 // baked files are current it prints one line per source and makes NO request and runs no script.
-//   --force  capture all five sources again whatever their age.
+//   --force  capture all seven sources again whatever their age.
 //   --plan   print what would run and run nothing.
 //
 // The date is the argument, as in every other script here: this script never reads the clock. Pass the real date of today.
@@ -40,6 +40,8 @@ const here = (rel) => join(root, rel);
 const SOURCES = REFRESH_SOURCES;
 const BAKE_SCRIPT = 'scripts/build-property.mjs';
 const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin', 'public/property/changes.json'];
+/** Made only when the council's liquor list is in the cache (scripts/build-property.mjs), so it is expected only then. */
+const BAKED_WITH_LIQUOR = 'public/property/premises.json';
 
 function parseArgs(argv) {
   const at = argv.indexOf('--date');
@@ -74,7 +76,9 @@ function bakedInputs() {
     return null;
   }
 }
-const baked = bakedState({ filesPresent: BAKED.every((f) => existsSync(here(f))), bakedInputs: bakedInputs(), pinned });
+const liquorCached = facts.some((f) => f.key === 'liquor' && f.cacheFilePresent);
+const expectedBaked = liquorCached ? [...BAKED, BAKED_WITH_LIQUOR] : BAKED;
+const baked = bakedState({ filesPresent: expectedBaked.every((f) => existsSync(here(f))), bakedInputs: bakedInputs(), pinned });
 
 let plan;
 try {

@@ -41,6 +41,8 @@
     "capture:inspections": "node scripts/capture-inspections.mjs",
     "capture:demolition-permits": "node scripts/capture-demolition-permits.mjs",
     "capture:tax-forfeit": "node scripts/capture-tax-forfeit.mjs",
+    "capture:liquor-licences": "node scripts/capture-liquor-licences.mjs",
+    "capture:places": "node scripts/capture-places.mjs",
     "build:property": "node scripts/build-property.mjs",
     "refresh:property": "node scripts/refresh-property.mjs"
   },

@@ -16,6 +16,20 @@ import { buildIndex, pickAlongRay, pickBuilding, type BuildingIndex } from './pi
 import { CHANGE_KINDS, type ChangeKind } from './contract';
 import { loadProperty, type PropertyData } from './propertyData';
 import {
+  CAPACITY_LINE,
+  LIQUOR_GROUPS,
+  LIQUOR_GROUP_CSS,
+  PLACEMENT_CAVEAT,
+  groupCounts,
+  legendSource,
+  licenceRow,
+  licencesOnLot,
+  licensedLotRows,
+  licensedPalette,
+  listLicences,
+  lotCode,
+} from './premises';
+import {
   CHANGES_MARKER_CSS,
   CHANGE_KIND_LABELS,
   HISTORY_EMPTY,
@@ -81,6 +95,9 @@ interface PropState {
   changesOpen: boolean;
   recentOpen: boolean;
   kinds: ChangeKind[];
+  /** Licensed premises mode (issue #57): the list narrowed to one category (an index into the premises file's categories; null for all) and by a text. */
+  premisesCategory: number | null;
+  premisesText: string;
 }
 
 /** `#rrggbb` as sRGB 0..1, as the building palette is (no colour-space conversion: the shader mixes sRGB tones). */
@@ -111,7 +128,21 @@ export interface PropertyDeps {
 
 export function bindProperty(deps: PropertyDeps): void {
   const { store, scene } = deps;
-  const ps = createStore<PropState>({ on: false, status: 'idle', error: null, mode: 'value', owner: null, lot: null, rankBy: 'lots', filter: '', changesOpen: false, recentOpen: false, kinds: [] });
+  const ps = createStore<PropState>({
+    on: false,
+    status: 'idle',
+    error: null,
+    mode: 'value',
+    owner: null,
+    lot: null,
+    rankBy: 'lots',
+    filter: '',
+    changesOpen: false,
+    recentOpen: false,
+    kinds: [],
+    premisesCategory: null,
+    premisesText: '',
+  });
   let data: PropertyData | null = null;
   /** Lot number to table row, for the rows of the Changes and Recent lists (set when the files load). */
   let pinIndex = new Map<string, number>();
@@ -120,6 +151,8 @@ export function bindProperty(deps: PropertyDeps): void {
   let markers: Group | null = null;
   /** The lots Status mode draws a ground box for (no building stands on them), listed once when the files load. */
   let statusLots: number[] = [];
+  /** The lots Licensed premises mode marks (a licence is placed on them), listed once when the files load. */
+  let licensedLots: number[] = [];
 
   // ---- the switch, with the other layer chips
   const box = el('input', { type: 'checkbox', id: 'layer-property', class: 'chip-input', 'aria-label': 'Property records' });
@@ -142,7 +175,7 @@ export function bindProperty(deps: PropertyDeps): void {
     strong: rgb(ps.get().mode === 'owner' ? OWNER_LIT_CSS : RENTAL_STRONG_CSS),
     pale: rgb(RENTAL_PALE_CSS),
     muted: rgb(MUTED_CSS),
-    status: STATUS_ORDER.map((name) => rgb(STATUS_CSS[name] ?? MUTED_CSS)),
+    status: ps.get().mode === 'licensed' ? licensedPalette(rgb(MUTED_CSS)) : STATUS_ORDER.map((name) => rgb(STATUS_CSS[name] ?? MUTED_CSS)),
   });
 
   const syncBuildings = () => {
@@ -158,7 +191,7 @@ export function bindProperty(deps: PropertyDeps): void {
       return;
     }
     codes = buildingCodes(data.link, data.table, s.mode, s.owner, codes ?? undefined);
-    b.layer.setProperty(s.mode === 'value' ? 1 : s.mode === 'status' ? 3 : 2, codes, colours());
+    b.layer.setProperty(s.mode === 'value' ? 1 : s.mode === 'status' ? 3 : s.mode === 'licensed' ? 4 : 2, codes, colours());
     scene.requestRender();
   };
 
@@ -198,6 +231,10 @@ export function bindProperty(deps: PropertyDeps): void {
         const name = STATUS_ORDER[t.status?.[lot] ?? -1] ?? 'unknown';
         (name === 'county-held' ? near : boxes).push({ lot, colour: STATUS_CSS[name] ?? MUTED_CSS, scale: 0.9 });
       }
+    }
+    // Licensed premises mode: a pillar on every lot a licence is placed on (with or without a building), in its group's colour, so single premises show from across the city.
+    if (s.mode === 'licensed' && data.premises !== null) {
+      for (const lot of licensedLots) boxes.push({ lot, colour: LIQUOR_GROUP_CSS[LIQUOR_GROUPS[lotCode(t, lot) - 1] ?? 'other'], scale: 1.3, min: 0.03, max: 0.07, rise: 0.05 });
     }
     if (s.owner !== null) for (const lot of lotsWithoutBuilding(data.link, ownerLots(t, s.owner), t)) boxes.push({ lot, colour: OWNER_LIT_CSS, scale: 0.8 });
     if (s.lot !== null) boxes.push({ lot: s.lot, colour: SELECTED_CSS, scale: 1 });
@@ -257,6 +294,7 @@ export function bindProperty(deps: PropertyDeps): void {
         data = d;
         pinIndex = lotIndexByPin(d.table);
         statusLots = statusBoxLots(d.table, d.link);
+        licensedLots = d.premises === null ? [] : licensedLotRows(d.premises);
         index = buildIndex(b.records, frame.kmPerPx * 1000);
         ps.set({ status: 'ready' });
       })
@@ -278,8 +316,8 @@ export function bindProperty(deps: PropertyDeps): void {
     let i = pickAlongRay(index, ray, groundKm, topKm);
     if (i < 0) i = pickBuilding(index, gx, gy, 2);
     if (i < 0) {
-      // Status mode: a lot with no building is picked by its ground box.
-      const bare = s.mode === 'status' ? lotAtPoint(data.table, statusLots, gx, gy) : -1;
+      // Status and Licensed premises modes: a lot with no building is picked by its ground box.
+      const bare = s.mode === 'status' ? lotAtPoint(data.table, statusLots, gx, gy) : s.mode === 'licensed' ? lotAtPoint(data.table, licensedLots, gx, gy) : -1;
       if (bare < 0) return false;
       store.set({ selection: null });
       ps.set({ lot: bare });
@@ -307,7 +345,12 @@ export function bindProperty(deps: PropertyDeps): void {
   /** A row of the Changes or Recent list: select that lot (its card opens, the clicked-lot highlight marks it) and bring the camera to it. */
   const selectLot = (pin: string) => {
     const lot = pinIndex.get(pin);
-    if (lot === undefined || !data) return;
+    if (lot === undefined) return;
+    selectLotRow(lot);
+  };
+  /** Select a table row (its card opens, the clicked-lot highlight marks it) and bring the camera to it. */
+  const selectLotRow = (lot: number) => {
+    if (!data) return;
     store.set({ selection: null });
     ps.set({ lot });
     const box = lotsBox(data.table, [lot]);
@@ -342,6 +385,19 @@ export function bindProperty(deps: PropertyDeps): void {
         { class: 'prop-legend' },
         ...statusLegend(d.table, d.sidecar).map((r) => el('div', { class: 'prop-key' }, swatch(r.css), r.label, el('span', { class: 'prop-key-count' }, count(r.count)))),
         el('p', { class: 'small-note prop-warn' }, STATUS_CAVEAT),
+      );
+    }
+    if (s.mode === 'licensed' && d.premises !== null) {
+      return el(
+        'div',
+        { class: 'prop-legend' },
+        ...groupCounts(d.premises)
+          .filter((r) => r.total > 0)
+          .map((r) => el('div', { class: 'prop-key' }, swatch(r.css), r.label, el('span', { class: 'prop-key-count' }, `${count(r.placed)} placed of ${count(r.total)}`))),
+        el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'No licence placed on the lot, or no lot'),
+        el('p', { class: 'small-note', role: 'status' }, legendSource(d.premises)),
+        el('p', { class: 'small-note prop-warn' }, PLACEMENT_CAVEAT),
+        el('p', { class: 'small-note' }, CAPACITY_LINE),
       );
     }
     if (s.mode === 'value') {
@@ -381,7 +437,7 @@ export function bindProperty(deps: PropertyDeps): void {
     const row = el(
       'button',
       { type: 'button', class: 'prop-row', title, disabled: !known },
-      el('span', { class: 'prop-name' }, addr || `Lot ${pin}`),
+      el('span', { class: 'prop-name' }, addr || (pin === '' ? 'City council' : `Lot ${pin}`)),
       el('span', { class: 'prop-date' }, date),
       el('span', { class: 'prop-what' }, what),
     );
@@ -432,10 +488,56 @@ export function bindProperty(deps: PropertyDeps): void {
   };
 
   let filterInput: HTMLInputElement | null = null;
+  let premisesInput: HTMLInputElement | null = null;
+
+  /** The Licensed premises panel (issue #57): the category chips, the text filter and every licence of the council's list, placed ones clickable. */
+  const licensedList = (s: PropState, d: PropertyData, premises: NonNullable<PropertyData['premises']>) => {
+    const all = listLicences(premises, d.table, null, '');
+    const rows = listLicences(premises, d.table, s.premisesCategory, s.premisesText);
+    const perCategory = premises.categories.map((_, i) => all.filter((r) => r.category === i).length);
+    const chips = el('div', { class: 'prop-chips', role: 'group', 'aria-label': 'Show licences of this category' });
+    const chip = (text: string, pressed: boolean, pick: () => void) => {
+      const b = el('button', { type: 'button', class: 'prop-chip', 'aria-pressed': String(pressed) }, text);
+      b.addEventListener('click', pick);
+      return b;
+    };
+    chips.append(chip(`All ${count(all.length)}`, s.premisesCategory === null, () => ps.set({ premisesCategory: null })));
+    premises.categories.forEach((name, i) =>
+      chips.append(chip(`${name} ${count(perCategory[i] ?? 0)}`, s.premisesCategory === i, () => ps.set({ premisesCategory: s.premisesCategory === i ? null : i }))),
+    );
+    premisesInput = el('input', { type: 'search', class: 'prop-filter', placeholder: 'Filter by name, licensee or address', 'aria-label': 'Filter licences by text' });
+    premisesInput.value = s.premisesText;
+    premisesInput.addEventListener('input', () => ps.set({ premisesText: premisesInput?.value ?? '' }));
+    const list = el(
+      'ol',
+      { class: 'prop-rows prop-premises' },
+      ...rows.map((r) => {
+        const b = el(
+          'button',
+          { type: 'button', class: r.placed ? 'prop-row' : 'prop-row prop-unplaced', title: r.detail, disabled: !r.placed },
+          el('span', { class: 'prop-name' }, r.name),
+          el('span', { class: 'prop-date' }, r.where),
+          el('span', { class: 'prop-what' }, `${r.categoryName} · ${r.licensee} · ${r.detail}`),
+        );
+        if (r.placed) b.addEventListener('click', () => selectLotRow(r.lot));
+        return el('li', null, b);
+      }),
+    );
+    if (rows.length === 0) list.append(el('li', { class: 'small-note' }, 'No licence matches.'));
+    return [
+      el('h3', { class: 'cap prop-title' }, 'Liquor licences on the council’s list'),
+      el('p', { class: 'small-note' }, `${count(rows.length)} of ${count(all.length)} shown. A licence that is not placed is listed with the words not placed.`),
+      chips,
+      premisesInput,
+      list,
+    ];
+  };
+
   const renderPanel = () => {
     const s = ps.get();
     panel.hidden = !s.on;
     const hadFocus = document.activeElement === filterInput;
+    const hadPremisesFocus = document.activeElement === premisesInput;
     // Keep the sheet's and the list's scroll positions across the rebuild.
     const sheet = document.getElementById('drawer');
     const sheetTop = sheet?.scrollTop ?? 0;
@@ -463,6 +565,7 @@ export function bindProperty(deps: PropertyDeps): void {
       ['owner', 'Owner'],
     ];
     if (hasStatus(d.table)) modes.push(['status', 'Status']);
+    if (d.premises !== null) modes.push(['licensed', 'Licensed premises']);
     panel.append(
       el(
         'div',
@@ -473,6 +576,16 @@ export function bindProperty(deps: PropertyDeps): void {
       changesSection(s, d),
       recentSection(s, d),
     );
+    if (s.mode === 'licensed' && d.premises !== null) {
+      // The Licensed premises panel: the list of every licence replaces the rental owner list.
+      panel.append(...licensedList(s, d, d.premises), el('p', { class: 'small-note' }, d.sidecar.credits.join(' ')));
+      if (sheet) sheet.scrollTop = sheetTop;
+      if (hadPremisesFocus && premisesInput) {
+        premisesInput.focus();
+        premisesInput.setSelectionRange(premisesInput.value.length, premisesInput.value.length);
+      }
+      return;
+    }
     if (s.mode === 'status' && hasStatus(d.table)) {
       // The Status panel: who holds the condemned or vacant lots, and how many of those also carry a rental licence. The rental owner list is not shown here.
       const ranked = condemnedOrVacantByOwner(d.table, 15);
@@ -594,11 +707,38 @@ export function bindProperty(deps: PropertyDeps): void {
             ),
           ),
     );
+    // The liquor licences placed on this lot (issue #57), read by the lot's primary row (a further piece of a lot has the same licences).
+    const premises = data.premises;
+    const here = premises === null ? [] : licencesOnLot(premises, pinIndex.get(data.table.pin[s.lot] ?? '') ?? s.lot);
+    const liquorBlock =
+      premises === null || here.length === 0
+        ? null
+        : el(
+            'div',
+            { class: 'prop-liquor' },
+            el('h3', { class: 'cap prop-title' }, 'Liquor licences'),
+            el(
+              'ul',
+              { class: 'prop-liquor-list' },
+              ...here.map((l) => {
+                const r = licenceRow(premises, l);
+                return el(
+                  'li',
+                  null,
+                  el('strong', null, `${r.category}: ${r.name}`),
+                  el('span', { class: 'prop-liquor-sub' }, `Licensee: ${r.licensee}`),
+                  el('span', { class: 'prop-liquor-sub' }, `${r.how}${l.near === 1 ? ' (the nearest lot to the place on the map)' : ''}`),
+                );
+              }),
+            ),
+            el('p', { class: 'small-note' }, PLACEMENT_CAVEAT),
+          );
     card.append(
       el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, c.title), close),
       el('p', { class: 'muted' }, 'County property record. Values are the county’s estimated market value.'),
       dl,
       flags,
+      ...(liquorBlock === null ? [] : [liquorBlock]),
       historyBlock,
       holds,
     );
@@ -621,7 +761,18 @@ export function bindProperty(deps: PropertyDeps): void {
       n.kinds !== p.kinds
     )
       syncMarkers();
-    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.rankBy !== p.rankBy || n.filter !== p.filter || n.kinds !== p.kinds) renderPanel();
+    if (
+      n.on !== p.on ||
+      n.status !== p.status ||
+      n.mode !== p.mode ||
+      n.owner !== p.owner ||
+      n.rankBy !== p.rankBy ||
+      n.filter !== p.filter ||
+      n.kinds !== p.kinds ||
+      n.premisesCategory !== p.premisesCategory ||
+      n.premisesText !== p.premisesText
+    )
+      renderPanel();
     if (n.on !== p.on || n.status !== p.status || n.lot !== p.lot) renderCard();
   });
   store.subscribe((n, p) => {

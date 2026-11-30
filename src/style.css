@@ -1711,6 +1711,50 @@ div.prop-owner {
   color: var(--mut);
 }
 
+/* Licensed premises (issue #57): the fifth colour mode's buttons, the list of licences and the liquor block of the lot card. */
+.property-panel .seg-field {
+  width: 100%;
+}
+.property-panel .seg {
+  width: 100%;
+}
+.property-panel .seg button {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 52px;
+  padding: 0 6px;
+  line-height: 1.1;
+}
+.prop-row.prop-unplaced {
+  opacity: 1;
+}
+.prop-row.prop-unplaced .prop-date {
+  font-style: italic;
+}
+.prop-row.prop-unplaced .prop-name {
+  color: var(--sub);
+}
+.prop-liquor {
+  margin: 4px 0 8px;
+}
+.prop-liquor-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.prop-liquor-list li {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0;
+  padding-left: 8px;
+  box-shadow: inset 3px 0 0 #e03131;
+}
+.prop-liquor-sub {
+  font-size: 12px;
+  color: var(--sub);
+}
+
 /* Parks and paper lanes (issue #55): the legend swatches, in the colours the ribbons use (src/scene/openSpace.ts). */
 .swatch-park {
   height: 9px;

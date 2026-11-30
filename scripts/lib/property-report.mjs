@@ -14,7 +14,7 @@ const pct = (a, b) => `${((100 * a) / b).toFixed(1)}%`;
  * `kept`, `skipped`); `files` (`name`, `bytes`, `gzip`, `sha256`); `useClasses` (`[name, lots]` pairs, already ordered); `topHolder(rank)` (the most common licence
  * holder of an owner; called only with `showOwners`). Everything is a count or a name of a category: no party name is printed unless `showOwners` is true.
  */
-export function reportLines(r, { showOwners = false } = {}) {
+export function reportLines(r, { showOwners = false, showPremises = false } = {}) {
   const lines = [];
   lines.push(`rental basis: ${r.basis}`);
   lines.push(
@@ -35,6 +35,22 @@ export function reportLines(r, { showOwners = false } = {}) {
     );
     lines.push(`flags ${JSON.stringify(r.status.flags)}; condemned or vacant lots with an active rental licence ${r.status.condemnedOrVacantAlsoLicensed}`);
     lines.push(`status sources: ${JSON.stringify(r.status.sources)}`);
+  }
+  if (r.liquor === null) lines.push('liquor licences: no council list in the cache (nothing was placed)');
+  else if (r.liquor !== undefined) {
+    const q = r.liquor;
+    const placed = q.byMethod.address + q.byMethod['place-name'] + q.byMethod['matter-address'];
+    lines.push(
+      `liquor licences ${q.licences} (council list ${q.matter.file}, ${q.matter.date}): placed ${placed} (address ${q.byMethod.address}, place-name ${q.byMethod['place-name']}, matter-address ${q.byMethod['matter-address']}; ${q.nearestLot} by the nearest lot), ambiguous ${q.ambiguous}, unmatched ${q.unmatched}`,
+    );
+    lines.push(`lots with a licence ${q.lots}; named places read ${q.places}; council matters read ${q.councilMatters}`);
+    lines.push(`liquor per category (placed of licences): ${q.perCategory.map(([name, total, ok]) => `${name} ${ok} of ${total}`).join('; ')}`);
+    if (showPremises) {
+      lines.push('the licences that were not placed (method, category, trade name, licensee):');
+      for (const n of q.notPlaced) lines.push(`  ${n.method} | ${n.category} | ${n.trade} | ${n.licensee}`);
+      lines.push('the licences that were placed (method, pass, name used, trade name, named place, lot address, nearest-lot flag):');
+      for (const m of q.matched ?? []) lines.push(`  ${m.method} | ${m.pass} | ${m.via} | ${m.trade} | ${m.placeName} | ${m.where}${m.near ? ' | near' : ''}`);
+    }
   }
   lines.push(r.changesNote);
   lines.push(`recent dated records (${r.recent.window.from} to ${r.recent.window.to}): ${JSON.stringify(r.recent.counts)}; kept ${r.recent.kept}; left out ${JSON.stringify(r.recent.skipped)}`);

@@ -27,7 +27,7 @@ describe.skipIf(!present)('simulate-property-change', { timeout: 60_000 }, () =>
     expect(r.stdout).toContain('matches what was planted');
     const changes = ChangesJsonSchema.parse(JSON.parse(readFileSync(join(out, 'changes.json'), 'utf8')));
     expect(changes.latest).toHaveLength(11);
-    expect(changes.counts).toEqual({ status: 3, licence: 2, homestead: 1, tax: 1, owner: 1, value: 1, lot: 2 });
+    expect(changes.counts).toEqual({ status: 3, licence: 2, homestead: 1, tax: 1, owner: 1, value: 1, lot: 2, premises: 0 });
     expect(changes.generatedFrom.previousCapturedOn).not.toBeNull();
     expect(existsSync(join(out, 'parcels-table.json'))).toBe(true);
   });

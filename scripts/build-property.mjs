@@ -6,6 +6,9 @@
 //           (the county's tax forfeit, delinquent and projected-forfeiture lots): all three, each checked against its data/raw/*-inputs.json, or none (then no status is made),
 //           public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema
 //           and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar),
+//           data/cache/liquor-licences.json (the city council's yearly liquor licence list and its liquor-titled matters) and data/cache/places-osm.json (the named
+//           OpenStreetMap places that can hold a licence): both optional, each checked against its data/raw/*-inputs.json; with the liquor list absent no liquor column,
+//           premises file or liquor count is made,
 //           public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema),
 //           the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS),
 //           the baked files of the previous bake (public/property/parcels.json and parcels-table.json, when present; the table's sha256 is checked against the
@@ -19,8 +22,10 @@
 //           public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns
 //           status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns),
 //           public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff);
-//           the sidecar and the table are parsed with the page's own schemas (src/property/contract.ts) before either is written.
-//           ALL FOUR ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names,
+//           public/property/premises.json (git-ignored, only with the liquor list: one record per licence of the council's list with its category, trade name, licensee, the
+//           lot it was placed on or -1, how, and the point; and in the table the optional columns liquor, liquorTypes, liquorCategories);
+//           the sidecar, the table and the premises file are parsed with the page's own schemas (src/property/contract.ts) before any is written.
+//           ALL FIVE ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names,
 //           mailing addresses and values. They are built by `npm run refresh:property`, locally or by the deploy workflow
 //   effect: expands (every county feature becomes one table row; a lot number on several features keeps one primary row and marks the others as pieces, and every
 //           count and total is over lots; about 68,000 lots collapse into fewer owners by taxpayer name and mailing address; every building record gains the index of the
@@ -63,13 +68,20 @@
 // inputs give the same bytes. With no earlier capture it carries empty lists and `previousCapturedOn` null. Its `recent` list is NOT a change list: it holds
 // dated entries the source records already carry (a placard, an open vacant-building result, a finished demolition, a licence issued or ended).
 //
+// LIQUOR LICENCES (issue #57). The council's list has a licensee, a trade name and, on a few rows, an address note: no lot number. Each licence is placed on a lot (the lot's
+// PRIMARY row) by the rules of scripts/lib/liquor-match.mjs, in this order: its own address note (`address`), the name of a named OpenStreetMap place whose point is on a
+// lot (`place-name`; a point on no lot takes the nearest lot within 25 m, flagged), a council matter that names the business and a street address (`matter-address`);
+// otherwise `ambiguous` (several places or lots, none chosen) or `unmatched`. Only City of Duluth lots (lot numbers starting 010-) can hold a licence. Every piece of a lot
+// carries the lot's count and category mask in the table. The method of each licence is kept in premises.json, so the page never shows a guess as a fact. Capacity
+// (occupant load) is published nowhere as data and is not built.
+//
 // BUILDINGS ON LOTS. A building's centre (the bin stores it to 1/8 pixel, about 6.5 m) is tested against the lot outlines with a uniform grid index; the
 // smaller lot wins where outlines overlap. A centre in no lot is NO_PARCEL. The quantisation alone can put a house on a street sliver or its neighbour's lot.
 //
 // DETERMINISM. No clock, no Math.random, no network, code-unit sorts. The same cached captures give the same bytes.
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -79,7 +91,23 @@ import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { PROPERTY_CACHE_MAX_AGE_DAYS, expiresOn } from './lib/cache-policy.mjs';
 import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { parseCityFile } from './lib/city-records.mjs';
-import { buildChangesJson, capturesDiffer, diffLotTables, historyText, newestCapture, parseHistory, planHistoryAppend, runKeyOf, selectRecent } from './lib/property-changes.mjs';
+import {
+  buildChangesJson,
+  capturesDiffer,
+  comparableSources,
+  diffLotTables,
+  diffPremises,
+  historyText,
+  newestCapture,
+  parseHistory,
+  planHistoryAppend,
+  runKeyOf,
+  selectRecent,
+  sortChanges,
+} from './lib/property-changes.mjs';
+import { parseLiquorFile } from './lib/liquor-licences.mjs';
+import { buildAddressIndex, councilMatterLots, lookupAddress, lotsAtAddress, matchPremises, placeToLot } from './lib/liquor-match.mjs';
+import { parsePlacesFile } from './lib/places.mjs';
 import { BuildingsJsonSchema, TerrainJsonSchema, decodeBuildings as pageDecodeBuildings } from './lib/page-schemas.mjs';
 import {
   LICENCE_UNIT_FLOOR,
@@ -102,7 +130,7 @@ import {
 import { STATUSES, assignStatuses, buildForfeitMap, inspectionFields, permitFields } from './lib/property-status.mjs';
 import { reportLines } from './lib/property-report.mjs';
 import { parseTaxForfeitFile, taxRecords } from './lib/tax-forfeit.mjs';
-import { gridProjector } from './lib/vector.mjs';
+import { gridProjector, metresPerPixel } from './lib/vector.mjs';
 
 // The contract is a page file with extension-less imports: page-schemas.mjs has registered the resolve hook, so it loads here the way the page loads it.
 const {
@@ -112,8 +140,11 @@ const {
   PARCELS_FORMAT,
   PARCELS_VERSION,
   PARCEL_POSITION_QUANTUM,
+  PREMISES_FORMAT,
+  PREMISES_VERSION,
   ParcelTableSchema,
   ParcelsJsonSchema,
+  PremisesJsonSchema,
   RENTAL_LICENSED,
   RENTAL_NONE,
   RENTAL_STAND_IN,
@@ -135,6 +166,10 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const NO_CLASS = 'Not classified';
 /** Local use only: print the largest owners and the most merged spellings (names and mailing addresses). The bake's log is public, so the default prints counts. */
 const SHOW_OWNERS = process.argv.includes('--show-owners');
+/** Local use only: list the liquor licences that could not be placed (business names). */
+const SHOW_PREMISES = process.argv.includes('--show-premises');
+/** Only a City of Duluth lot can hold a licence of the City of Duluth's council: Duluth lot numbers start 010-. */
+const DULUTH_LOT_PREFIX = '010-';
 
 /** The shared pollable-progress helper (reports/.progress/build-property.json); a no-op where it is not installed, so the script still runs on another machine. */
 async function loadProgress() {
@@ -310,6 +345,43 @@ if (haveStatus) {
 }
 
 p.tick(2, { step: 'rental mark and status' });
+// ---- the liquor licences -------------------------------------------------------------------------------------------------------
+
+// The lot outlines in a uniform grid: the liquor placing here and the buildings below both read it (the smaller lot wins where outlines overlap).
+const index = buildLotIndex(lots, LOT_INDEX_CELL_PX);
+const liquorPinned = readPinned('data/raw/liquor-licences-inputs.json', 'duluth-liquor-licences-inputs');
+const placesPinned = readPinned('data/raw/places-inputs.json', 'duluth-places-inputs');
+let liquor = null;
+if (liquorPinned === null) {
+  console.warn("the council's liquor licence list is not in the cache: no liquor columns and no premises file are made. Run: npm run refresh:property -- --date YYYY-MM-DD");
+} else {
+  const file = parseLiquorFile(liquorPinned.bytes.toString('utf8'));
+  const placesFile = placesPinned === null ? null : parsePlacesFile(placesPinned.bytes.toString('utf8'));
+  if (placesFile === null) console.warn('the named OpenStreetMap places are not in the cache: licences are placed by address note and council matter only');
+  const isDuluthLot = (row) => lots[row].pin.startsWith(DULUTH_LOT_PREFIX);
+  const addressIndex = buildAddressIndex(Array.from(pieces.primaries, (row) => ({ addr: lots[row].addr, lot: row })).filter((e) => isDuluthLot(e.lot)));
+  const mpp = metresPerPixel(grid);
+  const results = matchPremises({
+    licences: file.licences,
+    places: placesFile?.places ?? [],
+    matters: file.matters,
+    lookupAddress: (text) => lookupAddress(addressIndex, text),
+    lotsAt: (text) => lotsAtAddress(addressIndex, text),
+    placeLot: (place) => placeToLot(place, { index, project, metresPerPixel: mpp, primaryOf: pieces.primaryOf, eligible: isDuluthLot }),
+  });
+  liquor = { file, places: placesFile, results };
+}
+/** Per primary lot row: the licences placed on it and the bit mask of their categories (bit i for category i of the council's list). */
+const liquorByLot = new Map();
+if (liquor !== null) {
+  liquor.results.forEach((r, i) => {
+    if (r.lot < 0) return;
+    const e = liquorByLot.get(r.lot) ?? { count: 0, mask: 0 };
+    e.count++;
+    e.mask |= 1 << liquor.file.categories.indexOf(liquor.file.licences[i].category);
+    liquorByLot.set(r.lot, e);
+  });
+}
 // ---- owners --------------------------------------------------------------------------------------------------------------------
 
 const groups = groupOwners(lots.map((l, i) => ({ taxName: l.taxName, ownerName: l.ownerName, mail: l.mail, piece: pieces.piece[i] })));
@@ -368,13 +440,18 @@ if (statusResult !== null) {
 }
 // 0 for the primary row of a lot number, 1 for a further piece of it; the last column, after all the older ones.
 table.piece = Array.from(pieces.piece);
+// The liquor columns (after `piece`): every row carries its lot's count and category mask, a piece the same as its primary row.
+if (liquor !== null) {
+  table.liquor = lots.map((_, i) => liquorByLot.get(pieces.primaryOf[i])?.count ?? 0);
+  table.liquorTypes = lots.map((_, i) => liquorByLot.get(pieces.primaryOf[i])?.mask ?? 0);
+  table.liquorCategories = liquor.file.categories;
+}
 const tableBytes = Buffer.from(JSON.stringify(table));
 check(ParcelTableSchema, JSON.parse(tableBytes.toString('utf8')), 'public/property/parcels-table.json');
 
 p.tick(4, { step: 'table' });
 // ---- buildings on lots ---------------------------------------------------------------------------------------------------------
 
-const index = buildLotIndex(lots, LOT_INDEX_CELL_PX);
 const view = new DataView(buildingBytes.buffer, buildingBytes.byteOffset, buildingBytes.byteLength);
 const linkBytes = Buffer.alloc(buildingRecords * 4);
 const linkView = new DataView(linkBytes.buffer, linkBytes.byteOffset, linkBytes.byteLength);
@@ -398,6 +475,9 @@ const codeFiles = [
   'scripts/lib/tax-forfeit.mjs',
   'scripts/lib/cache-policy.mjs',
   'scripts/lib/vector.mjs',
+  'scripts/lib/liquor-match.mjs',
+  'scripts/lib/liquor-licences.mjs',
+  'scripts/lib/places.mjs',
   'src/geo.ts',
   'src/property/contract.ts',
 ];
@@ -408,6 +488,8 @@ const inputs = {
 };
 if (rosterManifest !== null) inputs[rosterManifest.file] = rosterManifest.sha256;
 if (haveStatus) for (const m of [inspectionsPinned.manifest, permitsPinned.manifest, taxPinned.manifest]) inputs[m.file] = m.sha256;
+if (liquorPinned !== null) inputs[liquorPinned.manifest.file] = liquorPinned.manifest.sha256;
+if (placesPinned !== null) inputs[placesPinned.manifest.file] = placesPinned.manifest.sha256;
 for (const f of codeFiles) inputs[f] = sha256(readFileSync(here(f)));
 
 // `parcels` stays the number of rows (map features) for older readers; `lots` is the number of distinct lot numbers, and every other count is over lots.
@@ -446,6 +528,14 @@ if (haveStatus) {
   );
 }
 
+if (liquor !== null) {
+  const m = liquorPinned.manifest;
+  credits.push(
+    `${m.credit}, captured ${m.capturedOn}: the yearly liquor licence renewal list (council file ${liquor.file.matter.file}, ${liquor.file.matter.date}). The list has no lot number: a licence is put on a lot by its own address note, by the name of a place on OpenStreetMap or by a council matter, and a placement can be wrong.`,
+  );
+}
+if (placesPinned !== null) credits.push('© OpenStreetMap contributors (ODbL): the named places used to put liquor licences on lots.');
+
 // The sidecar says these files are a cache: one entry per captured source, with the day its copy stops being fresh (the policy's interval after the
 // manifest's capture date). The publisher is the name the page prints ("from St. Louis County").
 const cacheSources = [{ name: 'lot records', publisher: 'St. Louis County', manifest: parcelsManifest }];
@@ -455,6 +545,8 @@ if (haveStatus) {
   cacheSources.push({ name: 'demolition permits', publisher: 'City of Duluth', manifest: permitsPinned.manifest });
   cacheSources.push({ name: 'tax records', publisher: 'St. Louis County', manifest: taxPinned.manifest });
 }
+if (liquorPinned !== null) cacheSources.push({ name: 'liquor licences', publisher: 'City of Duluth', manifest: liquorPinned.manifest });
+if (placesPinned !== null) cacheSources.push({ name: 'named places', publisher: 'OpenStreetMap contributors', manifest: placesPinned.manifest });
 const cache = {
   maxAgeDays: PROPERTY_CACHE_MAX_AGE_DAYS,
   sources: cacheSources.map((s) => ({ name: s.name, publisher: s.publisher, capturedOn: s.manifest.capturedOn, expiresOn: expiresOn(s.manifest.capturedOn, PROPERTY_CACHE_MAX_AGE_DAYS) })),
@@ -472,6 +564,49 @@ const status =
         sources: { ...statusResult.sources, forfeited: forfeitMap.counts.forfeited, taxMarked: forfeitMap.counts.tax },
       };
 
+// The premises file: one record per licence of the council's list, in its order. The point is the named place's position for a place-name match, else the lot's centre.
+let premisesJson = null;
+let premisesBytes = null;
+let liquorCounts = null;
+if (liquor !== null) {
+  const { file, places, results } = liquor;
+  const placeAt = new Map((places?.places ?? []).map((pl) => [`${pl.type}/${pl.id}`, pl]));
+  const q = (v) => Math.round(v * PARCEL_POSITION_QUANTUM) + 0;
+  premisesJson = {
+    format: PREMISES_FORMAT,
+    version: PREMISES_VERSION,
+    matter: { file: file.matter.file, date: file.matter.date },
+    categories: file.categories,
+    licences: file.licences.map((l, i) => {
+      const r = results[i];
+      let point = null;
+      if (r.lot >= 0) {
+        const place = r.place === null ? undefined : placeAt.get(`${r.place.type}/${r.place.id}`);
+        if (place === undefined) point = [lots[r.lot].box.cx, lots[r.lot].box.cy];
+        else {
+          const [x, y] = project(place.lon, place.lat);
+          point = [q(x), q(y)];
+        }
+      }
+      return { category: file.categories.indexOf(l.category), trade: l.tradeName, licensee: l.licensee, lot: r.lot, method: r.method, near: r.near ? 1 : 0, point };
+    }),
+  };
+  check(PremisesJsonSchema, premisesJson, 'public/property/premises.json');
+  premisesBytes = Buffer.from(`${JSON.stringify(premisesJson)}\n`);
+  const by = (m) => results.filter((r) => r.method === m).length;
+  liquorCounts = {
+    licences: file.licences.length,
+    byMethod: { address: by('address'), 'place-name': by('place-name'), 'matter-address': by('matter-address') },
+    ambiguous: by('ambiguous'),
+    unmatched: by('unmatched'),
+    lots: liquorByLot.size,
+    nearestLot: results.filter((r) => r.near).length,
+    places: places?.places.length ?? 0,
+    councilMatters: file.matters.length,
+    matter: { file: file.matter.file, date: file.matter.date },
+  };
+}
+
 const sidecar = {
   format: PARCELS_FORMAT,
   version: PARCELS_VERSION,
@@ -481,8 +616,10 @@ const sidecar = {
   rentalBasis: basis,
   counts,
   ...(status === undefined ? {} : { status }),
+  ...(liquorCounts === null ? {} : { liquor: liquorCounts }),
   table: { file: 'parcels-table.json', bytes: tableBytes.length, sha256: sha256(tableBytes) },
   buildings: { file: 'building-parcels.bin', bytes: linkBytes.length, sha256: sha256(linkBytes) },
+  ...(premisesBytes === null ? {} : { premises: { file: 'premises.json', bytes: premisesBytes.length, sha256: sha256(premisesBytes) } }),
   credits,
   inputs,
   cache,
@@ -512,18 +649,31 @@ function readPrevious() {
   if (sha256(previousTableBytes) !== sidecarParsed.data.table.sha256) return { previous: null, why: 'the earlier table does not match its sidecar' };
   const tableParsed = ParcelTableSchema.safeParse(JSON.parse(previousTableBytes.toString('utf8')));
   if (!tableParsed.success) return { previous: null, why: 'the earlier table does not fit the page schema' };
-  return { previous: { sidecar: sidecarParsed.data, table: tableParsed.data }, why: '' };
+  // The earlier premises file, when that bake had one (its sha256 checked against its sidecar): the liquor licences are compared only when both bakes have one.
+  let premises = null;
+  const ref = sidecarParsed.data.premises;
+  if (ref !== undefined && existsSync(here(`public/property/${ref.file}`))) {
+    const bytes = readFileSync(here(`public/property/${ref.file}`));
+    const parsed = sha256(bytes) === ref.sha256 ? PremisesJsonSchema.safeParse(JSON.parse(bytes.toString('utf8'))) : null;
+    if (parsed?.success) premises = parsed.data;
+  }
+  return { previous: { sidecar: sidecarParsed.data, table: tableParsed.data, premises }, why: '' };
 }
 const { previous, why: noPreviousWhy } = readPrevious();
 const previousSources = previous === null ? [] : (previous.sidecar.cache?.sources ?? [{ name: 'lot records', capturedOn: previous.sidecar.capturedOn }]);
 let appended = [];
 let changesNote = `changes: ${noPreviousWhy || 'the new captures carry the same dates as the baked files they replace'}: no comparison, nothing appended`;
-if (previous !== null && capturesDiffer(previousSources, cache.sources)) {
+// A source added since the earlier bake (the liquor list and the named places came after the first five) is not a changed capture: only the sources both bakes have are compared.
+if (previous !== null && capturesDiffer(previousSources, comparableSources(previousSources, cache.sources))) {
   const previousNewest = newestCapture(previousSources);
   if (capturedNewest < previousNewest) {
     changesNote = `changes: the new captures (${capturedNewest}) are older than the baked files (${previousNewest}): no comparison, nothing appended`;
   } else {
     const records = diffLotTables(previous.table, table, capturedNewest);
+    if (previous.premises !== null && premisesJson !== null) {
+      records.push(...diffPremises({ previous: { table: previous.table, premises: previous.premises }, next: { table, premises: premisesJson }, detectedOn: capturedNewest }));
+      sortChanges(records);
+    }
     appended = planHistoryAppend({ existing: historyExisting, key: runKeyOf(previous.sidecar.inputs, inputs), previousCapturedOn: previousNewest, capturedOn: capturedNewest, records });
     changesNote =
       appended.length === 0
@@ -531,12 +681,23 @@ if (previous !== null && capturesDiffer(previousSources, cache.sources)) {
         : `changes: compared with the capture of ${previousNewest}: ${records.length} records appended (${JSON.stringify(Object.fromEntries([...new Set(records.map((r) => r.kind))].sort().map((k) => [k, records.filter((r) => r.kind === k).length])))})`;
   }
 }
+/** The council's liquor-titled matters for the dated list: a lot only when the title names the trade name of a licence that was placed on one. */
+function councilRecords() {
+  if (liquor === null) return [];
+  const named = liquor.file.licences.map((l, i) => ({ tradeName: l.tradeName, licensee: l.licensee, lot: liquor.results[i].lot }));
+  const lotOf = councilMatterLots(liquor.file.matters, named);
+  return liquor.file.matters.map((m, i) => {
+    const lot = lotOf[i];
+    return { id: m.id, file: m.file, date: m.date, title: m.title, pin: lot >= 0 ? lots[lot].pin : '', addr: lot >= 0 ? lots[lot].addr : '' };
+  });
+}
 const recentSelection = selectRecent({
   capturedOn: capturedNewest,
   lots: primaryLots.map((l) => ({ pin: l.pin, addr: l.addr })),
   inspections: rawInspections,
   permits: rawPermits,
   licences: rosterRaw,
+  council: councilRecords(),
 });
 const changesJson = buildChangesJson({ history: [...historyExisting, ...appended], capturedOn: capturedNewest, selection: recentSelection });
 const changesBytes = Buffer.from(`${JSON.stringify(changesJson, null, 2)}\n`);
@@ -550,6 +711,9 @@ writeFileSync(here('public/property/changes.json'), changesBytes);
 writeFileSync(here('public/property/parcels-table.json'), tableBytes);
 writeFileSync(here('public/property/building-parcels.bin'), linkBytes);
 writeFileSync(here('public/property/parcels.json'), sidecarBytes);
+// The premises file exists only with the council's list; an older one is removed so the page never reads a file the sidecar does not name.
+if (premisesBytes !== null) writeFileSync(here('public/property/premises.json'), premisesBytes);
+else if (existsSync(here('public/property/premises.json'))) rmSync(here('public/property/premises.json'));
 
 p.done({ lots: pieces.lots, owners: owners.length, linked });
 // ---- the run's report (printed, not written) -------------------------------------------------------------------------------------
@@ -598,6 +762,36 @@ const lines = reportLines(
             condemnedOrVacantAlsoLicensed: statusResult.condemnedOrVacantAlsoLicensed,
             sources: status.sources,
           },
+    liquor:
+      liquor === null
+        ? null
+        : {
+            ...liquorCounts,
+            perCategory: liquor.file.categories.map((c) => [
+              c,
+              liquor.file.licences.filter((l) => l.category === c).length,
+              liquor.file.licences.filter((l, i) => l.category === c && liquor.results[i].lot >= 0).length,
+            ]),
+            matched: liquor.file.licences.flatMap((l, i) => {
+              const r = liquor.results[i];
+              if (r.lot < 0) return [];
+              const place = r.place === null ? undefined : liquor.places?.places.find((x) => x.type === r.place.type && x.id === r.place.id);
+              return [
+                {
+                  method: r.method,
+                  pass: r.pass ?? '',
+                  via: r.via ?? '',
+                  trade: l.tradeName,
+                  placeName: place === undefined ? '' : `${place.name} (${place.type}/${place.id})`,
+                  where: lots[r.lot].addr,
+                  near: r.near,
+                },
+              ];
+            }),
+            notPlaced: liquor.file.licences.flatMap((l, i) =>
+              liquor.results[i].lot >= 0 ? [] : [{ method: liquor.results[i].method, category: l.category, trade: l.tradeName, licensee: l.licensee }],
+            ),
+          },
     changesNote,
     recent: { window: recentSelection.window, counts: recentSelection.counts, kept: recentSelection.recent.length, skipped: recentSelection.skipped },
     files: [
@@ -605,10 +799,11 @@ const lines = reportLines(
       ['parcels-table.json', tableBytes],
       ['building-parcels.bin', linkBytes],
       ['changes.json', changesBytes],
+      ...(premisesBytes === null ? [] : [['premises.json', premisesBytes]]),
     ].map(([name, bytes]) => ({ name, bytes: bytes.length, gzip: gz(bytes), sha256: sha256(bytes) })),
     useClasses: [...useClassCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
     topHolder,
   },
-  { showOwners: SHOW_OWNERS },
+  { showOwners: SHOW_OWNERS, showPremises: SHOW_PREMISES },
 );
 for (const line of lines) console.log(line);

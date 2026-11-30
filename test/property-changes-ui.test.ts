@@ -191,7 +191,7 @@ describe('the words of the recent list', () => {
     const j = file([], { previous: null, recent: [recent()] });
     const withCounts: ChangesJson = {
       ...j,
-      recentCounts: { placard: 1, vacant: 2, demolition: 16, 'licence-issued': 505, 'licence-ended': 0 },
+      recentCounts: { placard: 1, vacant: 2, demolition: 16, 'licence-issued': 505, 'licence-ended': 0, council: 0 },
       recentSkipped: { noDate: 30, unplaced: 0, afterCapture: 4 },
     };
     expect(recentSummaryLine(withCounts)).toBe(

@@ -6,7 +6,7 @@
 import { gridMismatch } from '../scene/neighborhoodData';
 import type { GridIdentity } from '../scene/gridSchema';
 import { assetUrl } from '../scene/terrain';
-import { parseChangesJson, parseParcelTable, parseParcelsJson, type ChangesJson, type ParcelTable, type ParcelsJson } from './contract';
+import { parseChangesJson, parseParcelTable, parseParcelsJson, parsePremisesJson, type ChangesJson, type ParcelTable, type ParcelsJson, type PremisesJson } from './contract';
 
 export interface PropertyData {
   sidecar: ParcelsJson;
@@ -16,6 +16,9 @@ export interface PropertyData {
   /** The detected changes (issue #56); null when `changes.json` is absent or does not belong to these files (then `changesNote` says why, or is null for a plain absence). */
   changes: ChangesJson | null;
   changesNote: string | null;
+  /** The council's liquor licences placed on lots (issue #57); null when the sidecar names no premises file or it does not belong to these files (then `premisesNote` says why). */
+  premises: PremisesJson | null;
+  premisesNote: string | null;
 }
 
 /** The newest capture date of the sidecar's sources (its own capture date when it has no cache block). */
@@ -25,6 +28,21 @@ const newestCapture = (sidecar: ParcelsJson): string => (sidecar.cache ? sidecar
 export function changesMismatch(sidecar: ParcelsJson, changes: ChangesJson): string | null {
   const own = newestCapture(sidecar);
   if (changes.generatedFrom.capturedOn !== own) return `the changes file is for the capture of ${changes.generatedFrom.capturedOn}, the property files are from ${own}`;
+  return null;
+}
+
+/**
+ * Null when the premises file belongs to the lot table, else the plain reason: every placed licence names a primary row of the table (not a further piece of a lot), and the
+ * category names are the table's own, in its order. Pure.
+ */
+export function premisesMismatch(premises: PremisesJson, table: ParcelTable): string | null {
+  if (table.liquorCategories === undefined) return 'the lot table has no liquor columns';
+  if (JSON.stringify(premises.categories) !== JSON.stringify(table.liquorCategories)) return 'the premises file and the lot table list different licence categories';
+  for (const l of premises.licences) {
+    if (l.lot < 0) continue;
+    if (l.lot >= table.pin.length) return `a licence is on lot ${l.lot}, the table has ${table.pin.length} rows`;
+    if (table.piece?.[l.lot] === 1) return `a licence is on row ${l.lot}, which is a further piece of a lot and not its primary row`;
+  }
   return null;
 }
 
@@ -59,14 +77,37 @@ export async function loadProperty(grid: GridIdentity, buildingCount: number): P
   // A static host (and the dev server) answers a missing file with the page itself: say so instead of a JSON parse error.
   if (!sres.ok || !(sres.headers.get('content-type') ?? '').includes('json')) throw new Error(missingFilesMessage(sres.status, sres.headers.get('content-type')));
   const sidecar = parseParcelsJson(await sres.json());
-  const [tres, bres, changesResult] = await Promise.all([fetch(url(sidecar.table.file, sidecar.table.sha256)), fetch(url(sidecar.buildings.file, sidecar.buildings.sha256)), loadChanges(sidecar)]);
+  const [tres, bres, changesResult, premisesFetch] = await Promise.all([
+    fetch(url(sidecar.table.file, sidecar.table.sha256)),
+    fetch(url(sidecar.buildings.file, sidecar.buildings.sha256)),
+    loadChanges(sidecar),
+    fetchPremises(sidecar),
+  ]);
   if (!tres.ok) throw new Error(`property table: HTTP ${tres.status}`);
   if (!bres.ok) throw new Error(`property building link: HTTP ${bres.status}`);
   const table = parseParcelTable(await tres.json());
   const buf = await bres.arrayBuffer();
   const bad = propertyMismatch(sidecar, table, buf.byteLength, buildingCount, grid);
   if (bad) throw new Error(bad);
-  return { sidecar, table, link: new Uint32Array(buf), changes: changesResult.changes, changesNote: changesResult.note };
+  const premisesResult = premisesFetch.premises === null ? premisesFetch : { premises: premisesFetch.premises, note: premisesMismatch(premisesFetch.premises, table) };
+  const premises = premisesResult.note === null ? premisesResult.premises : null;
+  if (premisesResult.note !== null) console.warn(`The licensed premises were left out (${premisesResult.note}).`);
+  return { sidecar, table, link: new Uint32Array(buf), changes: changesResult.changes, changesNote: changesResult.note, premises, premisesNote: premisesResult.note };
+}
+
+/**
+ * The licensed premises (issue #57), read beside the property files when the sidecar names them. Like the changes file, a failure here leaves the premises out with its reason and
+ * does not stop the rest of the layer.
+ */
+async function fetchPremises(sidecar: ParcelsJson): Promise<{ premises: PremisesJson | null; note: string | null }> {
+  if (sidecar.premises === undefined) return { premises: null, note: null };
+  try {
+    const res = await fetch(url(sidecar.premises.file, sidecar.premises.sha256));
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return { premises: null, note: `premises.json: HTTP ${res.status}` };
+    return { premises: parsePremisesJson(await res.json()), note: null };
+  } catch (err) {
+    return { premises: null, note: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /**

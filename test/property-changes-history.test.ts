@@ -328,7 +328,7 @@ describe('selectRecent: placing, order, counts and the cap', () => {
   });
   it('counts per kind before the cap', () => {
     const r = pick({ inspections: [insp({})], permits: [permit({})], licences: [lic({}), lic({ CaseId: 'l2' })] });
-    expect(r.counts).toEqual({ placard: 1, vacant: 0, demolition: 1, 'licence-issued': 2, 'licence-ended': 0 });
+    expect(r.counts).toEqual({ placard: 1, vacant: 0, demolition: 1, 'licence-issued': 2, 'licence-ended': 0, council: 0 });
   });
   it('keeps the newest 1,000 and still counts the rest', () => {
     const licences = Array.from({ length: RECENT_CAP + 5 }, (_, i) => lic({ CaseId: `many-${i}`, IssueDate: `2026-10-${String((i % 28) + 1).padStart(2, '0')}T00:00:00` }));

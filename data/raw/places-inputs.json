@@ -1,0 +1,24 @@
+{
+  "format": "duluth-places-inputs",
+  "version": 1,
+  "source": "OpenStreetMap contributors, through the Overpass API: named bars, restaurants, shops, hotels, breweries and similar places in the map box",
+  "server": "https://overpass-api.de/api/interpreter",
+  "query": "[out:json][timeout:180];\n(\n  node[\"amenity\"~\"^(bar|pub|restaurant|cafe|fast_food|nightclub|biergarten|theatre|cinema|casino|social_club)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"amenity\"~\"^(bar|pub|restaurant|cafe|fast_food|nightclub|biergarten|theatre|cinema|casino|social_club)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  node[\"shop\"~\"^(alcohol|convenience|supermarket|wine|beverages)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"shop\"~\"^(alcohol|convenience|supermarket|wine|beverages)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  node[\"craft\"~\"^(brewery|distillery|winery|cidery)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"craft\"~\"^(brewery|distillery|winery|cidery)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  node[\"club\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"club\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  node[\"tourism\"~\"^(hotel|motel)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"tourism\"~\"^(hotel|motel)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  node[\"leisure\"~\"^(bowling_alley|golf_course)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n  way[\"leisure\"~\"^(bowling_alley|golf_course)$\"][\"name\"](46.6,-92.45,46.95,-91.85);\n);\nout tags center;\n",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "databaseSnapshot": "2026-11-30T18:30:51Z",
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/places-osm.json",
+  "committed": false,
+  "places": 434,
+  "ways": 225,
+  "bytes": 89430,
+  "sha256": "752c2a5bb77cfc269abda4568e149fe313062e0e8f70b9f68a0b412aee2c6d68",
+  "credit": "OpenStreetMap contributors",
+  "licence": "ODbL"
+}

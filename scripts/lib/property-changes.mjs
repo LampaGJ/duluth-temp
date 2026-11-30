@@ -14,16 +14,21 @@
 // no piece column (a bake made before it) gets the same flags from the same rule (`lotPieces`, the largest `emvTotal`, a tie to the first row, which is the
 // lowest county feature id because the capture keeps that order). Where neither table has the column the duplicate keys above apply unchanged.
 //
+// PREMISES (issue #57). `diffPremises` compares the liquor licences placed on lots between two bakes (the premises files, with the lot tables that give each lot index its lot
+// number): by (normalised trade name, category), one record per lot. It runs only when BOTH bakes have a premises file, so the first bake that has one reports no flood of
+// licences that "appeared".
+//
 // HISTORY. One line per detected change in `data/cache/property-history.jsonl`, appended each time a bake sees newer captures than the baked files it is
 // replacing, never rewritten. A `run` line records each comparison (also one that found nothing); every line carries the run key (sha256 of the
 // previous and the new data input hashes), so the same comparison run twice appends once.
 import { createHash } from 'node:crypto';
 import { ACTIVE_STATUSES, buildLotLookup, licenceFields, locateLot, lotPieces, normaliseStreetAddress } from './property.mjs';
+import { nameKey } from './liquor-match.mjs';
 import { FLAG_DELINQUENT, FLAG_PROJECTED_FORFEIT, inspectionFields, isDemolitionPermit, permitFields } from './property-status.mjs';
 
 /** The kinds of detected change, and the kinds of dated source record, in the order the contract lists them (src/property/contract.ts). */
-export const CHANGE_KINDS = ['status', 'licence', 'homestead', 'tax', 'owner', 'value', 'lot'];
-export const RECENT_KINDS = ['placard', 'vacant', 'demolition', 'licence-issued', 'licence-ended'];
+export const CHANGE_KINDS = ['status', 'licence', 'homestead', 'tax', 'owner', 'value', 'lot', 'premises'];
+export const RECENT_KINDS = ['placard', 'vacant', 'demolition', 'licence-issued', 'licence-ended', 'council'];
 /** A value move is a change only when it is at least this share of the earlier value AND at least this many dollars; smaller moves are noise. */
 export const VALUE_MIN_SHARE = 0.1;
 export const VALUE_MIN_DOLLARS = 10_000;
@@ -31,6 +36,8 @@ export const VALUE_MIN_DOLLARS = 10_000;
 export const RECENT_WINDOW_DAYS = 90;
 export const RECENT_CAP = 1000;
 export const HISTORY_CAP = 2000;
+/** A council matter's title is cut to this many characters in the dated list. */
+const COUNCIL_TITLE_CHARS = 200;
 
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -207,7 +214,69 @@ export function diffLotTables(previous, next, detectedOn) {
       add('value', next, j, usd(vA), usd(vB), note);
     }
   }
-  return out.sort((a, b) => byCodeUnit(a.pin, b.pin) || byCodeUnit(a.kind, b.kind) || byCodeUnit(a.from, b.from) || byCodeUnit(a.to, b.to) || byCodeUnit(a.note, b.note) || byCodeUnit(a.addr, b.addr));
+  return sortChanges(out);
+}
+
+/** Change records in the one order the history uses: by lot number, kind, from, to, note and address (code units). Sorts and returns the list it is given. */
+export function sortChanges(records) {
+  return records.sort(
+    (a, b) => byCodeUnit(a.pin, b.pin) || byCodeUnit(a.kind, b.kind) || byCodeUnit(a.from, b.from) || byCodeUnit(a.to, b.to) || byCodeUnit(a.note, b.note) || byCodeUnit(a.addr, b.addr),
+  );
+}
+
+// ---- the liquor licences ---------------------------------------------------------------------------------------------------------------
+
+const NO_LIQUOR = 'no liquor licence';
+
+/** Lot number to `{ addr, items }` for the placed licences of one bake: each item is `{ key, text, name }`, a licence once per (normalised name, category). */
+function licencesByLot({ table, premises }) {
+  const out = new Map();
+  for (const l of premises.licences) {
+    if (l.lot < 0) continue;
+    const pin = table.pin[l.lot] ?? '';
+    if (pin === '') continue;
+    const label = l.trade !== '' ? l.trade : l.licensee;
+    const name = nameKey(label);
+    const category = premises.categories[l.category] ?? '';
+    const entry = out.get(pin) ?? { addr: table.addr[l.lot] ?? '', items: new Map() };
+    const key = `${name}|${category}`;
+    if (!entry.items.has(key)) entry.items.set(key, { key, name, text: `${label} (${category})` });
+    out.set(pin, entry);
+  }
+  return out;
+}
+
+/**
+ * The liquor licences that appeared on a lot, left a lot or changed category between two bakes, one record per lot (kind `premises`), sorted by lot number. `previous` and
+ * `next` are `{ table, premises }`: the lot table (`pin`, `addr`) and the premises file (`categories`, `licences` with `lot` an index into that table, -1 when not placed).
+ * A licence is the pair (normalised trade name, category), so a new licensee, a punctuation or legal-suffix spelling or a moved row is no change. `detectedOn` is the date given.
+ */
+export function diffPremises({ previous, next, detectedOn }) {
+  const before = licencesByLot(previous);
+  const after = licencesByLot(next);
+  const out = [];
+  for (const pin of new Set([...before.keys(), ...after.keys()])) {
+    const a = before.get(pin);
+    const b = after.get(pin);
+    const was = a?.items ?? new Map();
+    const now = b?.items ?? new Map();
+    const added = [...now.values()].filter((i) => !was.has(i.key));
+    const removed = [...was.values()].filter((i) => !now.has(i.key));
+    if (added.length === 0 && removed.length === 0) continue;
+    let note = 'The liquor licences on this lot changed';
+    if (removed.length === 0) note = 'A liquor licence appeared on this lot';
+    else if (added.length === 0) note = 'A liquor licence left this lot';
+    else if (added.length === 1 && removed.length === 1 && added[0].name === removed[0].name) note = 'A liquor licence changed category';
+    const text = (m) =>
+      m.size === 0
+        ? NO_LIQUOR
+        : [...m.values()]
+            .map((i) => i.text)
+            .sort(byCodeUnit)
+            .join('; ');
+    out.push({ kind: 'premises', pin, addr: b?.addr ?? a?.addr ?? '', from: text(was), to: text(now), note, detectedOn });
+  }
+  return out.sort((x, y) => byCodeUnit(x.pin, y.pin));
 }
 
 // ---- captures and the run key ----------------------------------------------------------------------------------------------------------
@@ -222,6 +291,15 @@ export function capturesDiffer(a, b) {
   if (a.length !== b.length) return true;
   const dates = new Map(a.map((s) => [s.name, s.capturedOn]));
   return b.some((s) => dates.get(s.name) !== s.capturedOn);
+}
+
+/**
+ * The sources of `next` that the earlier bake (`previous`) also had. A source added since (the liquor licences and the named places arrived after the first five) is not a
+ * changed capture, so the bake compares the capture dates of the sources both bakes know.
+ */
+export function comparableSources(previous, next) {
+  const known = new Set(previous.map((s) => s.name));
+  return next.filter((s) => known.has(s.name));
 }
 
 const DATA_INPUT = (key) => !/^(scripts|src)\//.test(key);
@@ -292,7 +370,7 @@ const TYPE_PHRASE = ['Rental licence', 'Single family rental licence', 'Duplex r
  * A record with no usable date is left out and counted (`skipped.noDate`), one placed on no lot too (`skipped.unplaced`), one dated after the capture too
  * (`skipped.afterCapture`). The counts per kind are taken before the cap.
  */
-export function selectRecent({ capturedOn, lots, inspections, permits, licences, windowDays = RECENT_WINDOW_DAYS, cap = RECENT_CAP }) {
+export function selectRecent({ capturedOn, lots, inspections, permits, licences, council = [], windowDays = RECENT_WINDOW_DAYS, cap = RECENT_CAP }) {
   const from = shiftDay(capturedOn, -windowDays);
   const skipped = { noDate: 0, unplaced: 0, afterCapture: 0 };
   const seen = new Set();
@@ -345,6 +423,18 @@ export function selectRecent({ capturedOn, lots, inspections, permits, licences,
       continue;
     }
     placed.push({ kind: c.kind, pin: row.pin, addr: row.addr ?? '', what: c.what, date: c.date, source: c.source });
+  }
+  // The council's liquor-titled matters (issue #57): dated by the day they were introduced; each names a lot only when its title names a matched trade name.
+  for (const c of council) {
+    if (c.date < from) continue;
+    if (c.date > capturedOn) {
+      skipped.afterCapture++;
+      continue;
+    }
+    if (seen.has(`City council|${c.id}`)) continue;
+    seen.add(`City council|${c.id}`);
+    const title = c.title.length > COUNCIL_TITLE_CHARS ? `${c.title.slice(0, COUNCIL_TITLE_CHARS - 1)}\u2026` : c.title;
+    placed.push({ kind: 'council', pin: c.pin, addr: c.addr, what: c.file === '' ? title : `${c.file}: ${title}`, date: c.date, source: 'City council (Legistar)' });
   }
   placed.sort((a, b) => byCodeUnit(b.date, a.date) || byCodeUnit(a.kind, b.kind) || byCodeUnit(a.pin, b.pin) || byCodeUnit(a.what, b.what));
   const counts = Object.fromEntries(RECENT_KINDS.map((k) => [k, 0]));

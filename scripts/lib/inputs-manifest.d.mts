@@ -166,7 +166,57 @@ export interface TaxForfeitManifest {
   licence: string;
 }
 
-export type InputsManifest = FilesManifest | NeighborhoodsManifest | BuildingsManifest | AirportsManifest | ParcelsManifest | RentalLicencesManifest | CityRecordsManifest | TaxForfeitManifest;
+export interface LiquorLicencesManifest {
+  format: 'duluth-liquor-licences-inputs';
+  version: 1;
+  source: string;
+  baseUrl: string;
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  matter: { id: number; file: string; date: string };
+  workbook: { url: string; bytes: number; sha256: string };
+  licences: number;
+  matters: number;
+  mattersSince: string;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export interface PlacesManifest {
+  format: 'duluth-places-inputs';
+  version: 1;
+  source: string;
+  server: string;
+  query: string;
+  box: Box;
+  databaseSnapshot?: string;
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  places: number;
+  ways: number;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export type InputsManifest =
+  | FilesManifest
+  | NeighborhoodsManifest
+  | BuildingsManifest
+  | AirportsManifest
+  | ParcelsManifest
+  | RentalLicencesManifest
+  | CityRecordsManifest
+  | TaxForfeitManifest
+  | LiquorLicencesManifest
+  | PlacesManifest;
 
 export interface CanopyGridEntry {
   name: 'canopy-inner' | 'canopy-outer';
@@ -207,6 +257,8 @@ export function parseInputsManifest(text: string, what: string, expectedFormat: 
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-tax-forfeit-inputs'): TaxForfeitManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-liquor-licences-inputs'): LiquorLicencesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-places-inputs'): PlacesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: string): InputsManifest;
 export function serialiseInputsManifest(value: unknown, what: string): string;
 export function parseCanopyInputs(text: string, what: string): CanopyInputs;

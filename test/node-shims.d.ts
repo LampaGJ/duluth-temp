@@ -15,6 +15,10 @@ declare module 'node:path' {
 declare module 'node:crypto' {
   export function createHash(algorithm: 'sha256'): { update(data: Uint8Array): { digest(encoding: 'hex'): string } };
 }
+declare module 'node:zlib' {
+  export function deflateRawSync(data: Uint8Array): Uint8Array;
+  export function crc32(data: Uint8Array | string, value?: number): number;
+}
 declare module 'pngjs' {
   export const PNG: { sync: { read(bytes: Uint8Array): { width: number; height: number; data: Uint8Array } } };
 }

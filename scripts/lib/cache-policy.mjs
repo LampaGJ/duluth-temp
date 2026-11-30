@@ -25,6 +25,8 @@ export const REFRESH_SOURCES = [
   { key: 'inspections', label: 'inspections', manifest: 'data/raw/inspections-inputs.json', format: 'duluth-inspections-inputs', script: 'scripts/capture-inspections.mjs' },
   { key: 'permits', label: 'demolition permits', manifest: 'data/raw/demolition-permits-inputs.json', format: 'duluth-demolition-permits-inputs', script: 'scripts/capture-demolition-permits.mjs' },
   { key: 'tax', label: 'tax records', manifest: 'data/raw/tax-forfeit-inputs.json', format: 'duluth-tax-forfeit-inputs', script: 'scripts/capture-tax-forfeit.mjs' },
+  { key: 'liquor', label: 'liquor licences', manifest: 'data/raw/liquor-licences-inputs.json', format: 'duluth-liquor-licences-inputs', script: 'scripts/capture-liquor-licences.mjs' },
+  { key: 'places', label: 'named places', manifest: 'data/raw/places-inputs.json', format: 'duluth-places-inputs', script: 'scripts/capture-places.mjs' },
 ];
 
 const DAY_MS = 86_400_000;
