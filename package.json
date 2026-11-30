@@ -33,6 +33,7 @@
     "capture:areas": "node scripts/capture-areas.mjs",
     "capture:lines": "node scripts/capture-lines.mjs",
     "capture:ways": "node scripts/capture-ways.mjs",
+    "capture:terrain-tiles": "node scripts/capture-terrain-tiles.mjs",
     "capture:buildings": "node scripts/capture-buildings.mjs",
     "capture:airports": "node scripts/capture-airports.mjs",
     "capture:openspace": "node scripts/capture-openspace.mjs",
@@ -45,6 +46,8 @@
     "capture:places": "node scripts/capture-places.mjs",
     "build:property": "node scripts/build-property.mjs",
     "refresh:property": "node scripts/refresh-property.mjs",
+    "build:live-config": "node scripts/build-live-config.mjs",
+    "check:live-config": "node scripts/build-live-config.mjs --check",
     "update": "node scripts/update.mjs"
   },
   "dependencies": {

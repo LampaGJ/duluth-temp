@@ -31,7 +31,7 @@ export function decisionLine(source, decision) {
  * The deterministic report of a run. `sources` are the per-source entries the CLI collected:
  * `{ key, line, state, due, reason, route: 'engine' | 'delegated' | 'none', outcome, requests, reused, bytes, records, changes, guard, stop, delegated }`.
  */
-export function buildReport({ runKey, date, selection, sources, bakes, generators, exitCode }) {
+export function buildReport({ runKey, date, selection, sources, bakes, generators, exitCode, manualSources = [] }) {
   return {
     format: 'duluth-update-report',
     version: 1,
@@ -51,6 +51,8 @@ export function buildReport({ runKey, date, selection, sources, bakes, generator
     sources,
     bakes,
     generators,
+    // The sources a routine refresh never runs, with why, the command and what to check (scripts/update.mjs prints them in --plan too).
+    manualSources,
   };
 }
 
@@ -95,5 +97,9 @@ export function summaryText(report) {
   for (const b of report.bakes)
     lines.push(`- bake ${b.script}: ${b.status}${b.outputs.length > 0 ? ` (${b.outputs.map((o) => `${o.path} ${o.sha256 === null ? 'absent' : o.sha256.slice(0, 12)}`).join(', ')})` : ''}`);
   for (const g of report.generators) lines.push(`- generated ${g.script}: ${g.status}`);
+  if ((report.manualSources ?? []).length > 0) {
+    lines.push('manual sources (never run by a routine refresh):');
+    for (const m of report.manualSources) lines.push(`- ${m.key}: ${m.reason}`, `  run by hand: ${m.command}`, `  check afterwards: ${m.check}`);
+  }
   return `${lines.join('\n')}\n`;
 }

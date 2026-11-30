@@ -5,6 +5,7 @@ import {
   completeness,
   keptRecords,
   loadRegistry,
+  MAP_BOX,
   nextStep,
   overpassRequest,
   planStatic,
@@ -16,6 +17,8 @@ import {
   type PlanResponse,
   type Source,
 } from '../scripts/lib/update/index.mjs';
+import { buildingsSql } from '../scripts/lib/buildings-capture.mjs';
+import { planHash } from '../scripts/lib/update/assemble.mjs';
 import { citySearchBody } from '../scripts/lib/city-records.mjs';
 import { searchBody, ROSTER_BASE_URL } from '../scripts/lib/rental-roster.mjs';
 import { FORFEIT_LAYER_URL, forfeitQuery } from '../scripts/lib/tax-forfeit.mjs';
@@ -326,7 +329,9 @@ describe('browser-live and the rest', () => {
     expect(planStatic(src('property-table-derived'))).toEqual([]);
     expect(planStatic(src('districts-authored-v3'))).toEqual([]);
     expect(planStatic(src('buildings-overture')).map((r) => r.method)).toEqual(['ENGINE']);
-    const manifest = JSON.parse(readFileSync(join(root, 'data/raw/buildings-inputs.json'), 'utf8')) as { sql: string };
-    expect(planStatic(src('buildings-overture'))[0]?.body).toBe(manifest.sql);
+    // The manifest is the updater's now (it holds the hash of the plan, not the SQL): the SQL of the plan is the capture's own, and the pinned file was captured under it.
+    const manifest = JSON.parse(readFileSync(join(root, 'data/raw/buildings-inputs.json'), 'utf8')) as { planSha256: string };
+    expect(planStatic(src('buildings-overture'))[0]?.body).toBe(buildingsSql(MAP_BOX));
+    expect(manifest.planSha256).toBe(planHash(src('buildings-overture')));
   });
 });

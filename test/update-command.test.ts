@@ -67,8 +67,12 @@ describe('update decisions equal refresh:property decisions for the seven proper
 });
 
 describe('migration state', () => {
-  it('fetches no real source through the engine yet: every entry delegates', () => {
-    expect(registry.sources.filter((s) => s.viaUpdater).map((s) => s.key)).toEqual([]);
+  it('fetches a source through the engine only when its entry declares an assembly, a manifest and one output (the migrated ones are listed in their own tests); every other source delegates', () => {
+    const engine = registry.sources.filter((s) => s.viaUpdater);
+    expect(engine.filter((s) => s.assembly === null || s.manifest === null || s.outputs.length !== 1).map((s) => s.key)).toEqual([]);
+    expect(engine.map((s) => s.key)).toContain('station-inventory');
+    const delegated = registry.sources.filter((s) => !s.viaUpdater && s.fetchedWith === null && s.kind !== 'browser-live' && s.capture !== null);
+    expect(delegated.length).toBeGreaterThan(0);
   });
 
   it('derives the run key from the date, the selected sources and their plan hashes', () => {

@@ -117,6 +117,8 @@ const EngineRequest = z.strictObject({
   kind: z.literal('engine-query'),
   engine: z.enum(['duckdb', 'pdal']),
   text: Text,
+  /** The file the engine writes its answer to, relative to the repository root (a scratch name): the runner reads it as the batch body and removes it. null: the answer is the engine's standard output. */
+  output: Path.nullable().default(null),
 });
 
 const BrowserLiveRequest = z.strictObject({
@@ -134,6 +136,8 @@ const BrowserLiveRequest = z.strictObject({
   /** How often an open, visible page asks; null when it asks on demand (a click). */
   everyMs: z.int().positive().nullable(),
   timeoutMs: z.int().positive(),
+  /** Statuses besides 200 the page reads as an answer, not a failure (NWS: 404, no data for the station; CO-OPS: 400, an error envelope). The engine stages them like a 200. */
+  acceptStatuses: z.array(z.int().min(100).max(599)).default([]),
 });
 
 const ChainedRequest = z.strictObject({
@@ -175,14 +179,25 @@ const Freshness = z.discriminatedUnion('unit', [
  *   (the last answer is a JSON array), `tiles` (one record per staged tile: its label, byte count and sha256).
  * - `schema`: the strict Zod schema each raw record (a whole feature, a portal record, an element) must fit, by export name and file; null for tiles.
  * - `fields`: the fields kept, in this order (null: every field as returned). `sortBy`: the code-unit (or numeric) sort keys, in order.
- * - `shape`: `array` (one JSON array), `groups` (an object of arrays, one per paged query name), `ndjson` (one record per line).
+ * - `shape`: `array` (one JSON array), `groups` (an object of arrays, one per paged query name), `ndjson` (one record per line), `store` (a source whose
+ *   pinned form is a folder of files: with `records` `tiles`, each staged tile body becomes `<output folder>/<z>/<x>/<y>.png` after its size is checked, and
+ *   the manifest (format `duluth-tile-store-inputs`) lists every tile's z/x/y, bytes and sha256; the source's one output is the folder).
  */
 const Assembly = z.strictObject({
   records: z.enum(['features', 'portal', 'overpass-elements', 'json-array', 'tiles']),
   schema: z.strictObject({ name: Text, path: Path }).nullable(),
   fields: z.array(Text).nullable(),
   sortBy: z.array(Text),
-  shape: z.enum(['array', 'groups', 'ndjson']),
+  shape: z.enum(['array', 'groups', 'ndjson', 'store']),
+  /**
+   * `finish` (optional): the export `name` of `path`, a pure function `(answers: string[], { source, date }) => { text, records }` that turns the staged
+   * answers' texts (every request of the plan, in order) into the pinned file's text and its record count. It owns the strict parse, the reduction
+   * and the formatting, so a source whose pinned file keeps its capture's own shape (a FeatureCollection in server order, a header line and one
+   * record per line) is written by the capture's own functions, and the bytes are the capture's. The plan, its completeness rule, the manifest and
+   * the atomic pin stay the assembler's; `records`, `fields`, `sortBy` and `shape` are not read for such a source. `schema` then names the file
+   * whose hash the manifest records (the file that holds `finish`).
+   */
+  finish: z.strictObject({ name: Text, path: Path }).nullable().default(null),
 });
 
 /**
@@ -242,6 +257,11 @@ export const SourceSchema = z.strictObject({
   guard: Guard.nullable().default(null),
   /** The change hook by reference: the export `name` of `path`, which `runBy` (a bake) calls today. The updater reports it; it does not call it. */
   changeHook: z.strictObject({ path: Path, name: Text, runBy: Path }).nullable().default(null),
+  /**
+   * A source a routine refresh must never run (scripts/update.mjs refuses it unless `--only <key> --force` names it): why not, the exact command a
+   * maintainer runs by hand, and what they check afterwards. Only a `manual` cadence source carries one; null for every other source.
+   */
+  manual: z.strictObject({ reason: Text, command: Text, check: Text }).nullable().default(null),
 });
 
 /**
@@ -265,6 +285,8 @@ export const RegistrySchema = z
       for (const h of s.hosts) if (!(h in reg.hosts)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'hosts'], message: `${s.key}: no host named ${h}` });
       if (s.viaUpdater && (s.assembly === null || s.manifest === null || s.outputs.length !== 1))
         ctx.addIssue({ code: 'custom', path: ['sources', i, 'viaUpdater'], message: `${s.key}: a source the updater fetches needs an assembly rule, a manifest and exactly one output` });
+      if (s.manual !== null && s.cadence !== 'manual')
+        ctx.addIssue({ code: 'custom', path: ['sources', i, 'manual'], message: `${s.key}: only a source with the manual cadence carries a manual run` });
     }
     for (const [i, s] of reg.sources.entries())
       if (s.fetchedWith !== null && !keys.has(s.fetchedWith)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'fetchedWith'], message: `${s.key}: no source named ${s.fetchedWith}` });

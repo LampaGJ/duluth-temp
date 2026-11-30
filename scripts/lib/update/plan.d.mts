@@ -11,6 +11,8 @@ export interface PlanRequest {
   url: string;
   headers: Record<string, string>;
   body: string | null;
+  /** Statuses besides 200 that count as an answer to this request (a browser-live feed's `acceptStatuses`); absent when there are none. Not part of `id`. */
+  accept?: number[];
 }
 
 /** What the engine hands back for one request: the status and the body as text ('' for a binary body). */

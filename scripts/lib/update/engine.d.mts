@@ -54,7 +54,18 @@ export function fakeClock(options?: { requestCostMs?: number }): FakeClock;
 export function looksLikeBotCheck(text: string): boolean;
 export function retryAfterMs(value: string | undefined): number | null;
 
-export type StopCode = 'refused' | 'bot-check' | 'retries-exhausted' | 'transport-error' | 'status' | 'budget' | 'host-budget' | 'source-budget' | 'plan' | 'unknown-host' | 'not-http';
+export type StopCode =
+  'refused' | 'bot-check' | 'retries-exhausted' | 'transport-error' | 'status' | 'budget' | 'host-budget' | 'source-budget' | 'plan' | 'unknown-host' | 'not-http' | 'engine-failed';
+
+/** What the engine hands a query engine runner: the engine, its text (the SQL), the scratch file the engine writes its answer to (or null: standard output) and the plan request. */
+export interface EngineQuery {
+  engine: 'duckdb' | 'pdal';
+  text: string;
+  output: string | null;
+  request: PlanRequest;
+}
+/** Runs one query engine and returns its answer as bytes; throws what the engine said when it fails (./runners.mjs). */
+export type EngineRunner = (query: EngineQuery) => Promise<{ body: Uint8Array }>;
 
 export interface FetchResult {
   key: string;
@@ -87,6 +98,8 @@ export function createEngine(options: {
   maxRequests: number;
   userAgent?: string;
   onRequestDone?: () => void;
+  /** Runs a query engine for an `ENGINE` request; without it such a request stops the source as `not-http`. */
+  runEngine?: EngineRunner | null;
   onBatch?: (batch: { source: string; index: number; label: string; reused: boolean; planned: number | null }) => void;
 }): Engine;
 

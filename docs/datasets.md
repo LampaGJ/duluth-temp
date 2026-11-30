@@ -14,7 +14,7 @@ Last updated 2026-11-30
 ## How to read this index
 
 - **One block per dataset.** A block starts with `## <name>` and its first line is `- **Key:**`. The key is the stable id to cite. The fifteen labels are always present and always in the same order; a label that does not apply says "not applicable".
-- **Counts and dates** are those of this project's capture on the date given, not the publisher's live numbers. A capture date comes from the manifest (`data/raw/*-inputs.json`, `data/raw/openspace-pins.json`) or from the baked sidecar named in the block.
+- **Counts and dates** are those of this project's capture on the date given, not the publisher's live numbers. A capture date comes from the manifest (`data/raw/*-inputs.json`) or from the baked sidecar named in the block.
 - **Field names** in backticks are the publisher's own, written exactly as the service returns them. The name a field takes in a baked file is given after "baked as".
 - **Facts that come only from the maintainer's source inventory and probes of 2026-11-30** are marked "(from the 2026-11-30 inventory)". Nothing else in the file depends on that inventory. Where a number was counted from a local cache file by hand for this index, the block says "counted from" the file.
 - **Liquor licences (issue #57).** The council's liquor licence list and the named OpenStreetMap places were wired into the property bake on 2026-11-30, after the first five sources. Their numbers come from `data/raw/liquor-licences-inputs.json`, `data/raw/places-inputs.json` and the sidecar `public/property/parcels.json` (`liquor`).
@@ -263,17 +263,17 @@ How the joins work, and where they are weak:
 - **Key:** trails-city
 - **What it is for here:** Draws the City of Duluth's official trails, coloured by their main use (hike, bike, multi-use, ski, other).
 - **Publisher:** City of Duluth, Parks and Recreation.
-- **Source:** `Parks/TrailsDuluthService/MapServer/14` on the city's ArcGIS gateway (`https://utility.arcgis.com/usrsvcs/servers/085f4309eec943a8998e801f7849b1b8/rest/services/Parks/TrailsDuluthService/MapServer/14`; `data/raw/ways-inputs.json`).
+- **Source:** `Parks/TrailsDuluthService/MapServer/14` on the city's ArcGIS gateway (`https://utility.arcgis.com/usrsvcs/servers/085f4309eec943a8998e801f7849b1b8/rest/services/Parks/TrailsDuluthService/MapServer/14`; `trails-city` in `scripts/lib/update/registry.mjs`).
 - **Access:** Captured by `scripts/capture-ways.mjs`; one query with `outFields` limited to four fields, `outSR=4326`, `f=geojson`, ordered by `OBJECTID`, one page (the layer's limit is 1,000). No key or account.
 - **Unit of record:** One trail segment (a line feature).
-- **Count:** 800 features captured 2026-11-30 (`data/raw/ways-inputs.json`). Baked (`public/property/trails.json`): 739 lines (hike 330, multi 249, ski 100, bike 39, other 21).
+- **Count:** 800 features captured 2026-11-30 (`data/raw/trails-city-inputs.json`). Baked (`public/property/trails.json`): 739 lines (hike 330, multi 249, ski 100, bike 39, other 21).
 - **Fields kept:** `Name`, `Hiking`, `MountainBiking`, `XCountrySkiing` (`TRAIL_FIELDS`, `scripts/lib/ways.mjs:20`). Baked: `class`, `name`, `points`.
 - **Field notes:** The three use flags hold `Y` or `N`. Class rule (`trailClass`, `scripts/lib/ways.mjs:414`): hiking and mountain biking both `Y` is `multi`; mountain biking only is `bike`; hiking only is `hike`; cross-country skiing only is `ski`; none is `other`. A segment that allows both skiing and hiking is `hike` or `multi`, so `ski` means skiing only.
 - **Join keys:** none; by position only.
 - **Coverage:** Official city trails inside Duluth. Not covered: trails of other agencies, unofficial trails, and trails outside the city (`ways-osm` draws footways and paths).
 - **Freshness:** Captured 2026-11-30.
-- **Terms:** No licence stated by the service (`data/raw/ways-inputs.json`). Page credit: "Official trails and streams inside the city: City of Duluth."
-- **In this repo:** Capture `scripts/capture-ways.mjs`; pinned raw `data/raw/ways-trails.json` (sha256 `22cd0d4290b5f7b1273f520a9eea9563f6e1870a2a7117149fe1b1744db30401`); manifest `data/raw/ways-inputs.json`; bake `scripts/build-ways.mjs`; baked `public/property/trails.json`; page-side schema `src/scene/extraLineData.ts`.
+- **Terms:** No licence stated by the service (`terms` of `trails-city` in `scripts/lib/update/registry.mjs`). Page credit: "Official trails and streams inside the city: City of Duluth."
+- **In this repo:** Capture `scripts/capture-ways.mjs`; pinned raw `data/raw/ways-trails.json` (sha256 `df5a02fb3ef901c0fb5a7d06c21a01a25ff79775abe760b55e896e92577fc524`); manifest `data/raw/trails-city-inputs.json`; bake `scripts/build-ways.mjs`; baked `public/property/trails.json`; page-side schema `src/scene/extraLineData.ts`.
 - **Limits:** The flags are the city's use flags, not a statement of legal access, surface or difficulty. The layer holds editor fields that the capture never requests.
 
 ## City streams
@@ -281,7 +281,7 @@ How the joins work, and where they are weak:
 - **Key:** streams-city
 - **What it is for here:** Draws the City of Duluth's stream segments, with trout streams marked apart.
 - **Publisher:** City of Duluth (the city's TrakIT service).
-- **Source:** `https://maps.duluthmn.gov/prodags/rest/services/TrakIT/TrakIT/MapServer/1` (`data/raw/ways-inputs.json`).
+- **Source:** `https://maps.duluthmn.gov/prodags/rest/services/TrakIT/TrakIT/MapServer/1` (`streams-city` in `scripts/lib/update/registry.mjs`).
 - **Access:** Captured by `scripts/capture-ways.mjs`; three pages of 1,000, ordered by `OBJECTID`, `outFields` limited to two fields, `outSR=4326`, `f=geojson`, a 3 s pause between pages. No key or account.
 - **Unit of record:** One stream segment (a line feature).
 - **Count:** 2,387 segments captured 2026-11-30. Baked: part of the 1,549 lines of `public/property/streams.json` (1,324 `stream`, 225 `trout`), together with `streams-osm`.
@@ -291,7 +291,7 @@ How the joins work, and where they are weak:
 - **Coverage:** Streams inside the City of Duluth. Outside the city the map draws `streams-osm`.
 - **Freshness:** Captured 2026-11-30.
 - **Terms:** No licence stated by the service. Page credit: "Official trails and streams inside the city: City of Duluth."
-- **In this repo:** Capture `scripts/capture-ways.mjs`; pinned raw `data/raw/ways-streams.json` (sha256 `2cf3b61f588f394daad723b922ffadd9504fdf20ad0f3d29e205b79c216a4c74`); manifest `data/raw/ways-inputs.json`; bake `scripts/build-ways.mjs`; baked `public/property/streams.json`; page-side schema `src/scene/extraLineData.ts`.
+- **In this repo:** Capture `scripts/capture-ways.mjs`; pinned raw `data/raw/ways-streams.json` (sha256 `2cf3b61f588f394daad723b922ffadd9504fdf20ad0f3d29e205b79c216a4c74`); manifest `data/raw/streams-city-inputs.json`; bake `scripts/build-ways.mjs`; baked `public/property/streams.json`; page-side schema `src/scene/extraLineData.ts`.
 - **Limits:** The Kittle number is not captured, so a stream cannot be matched to the state's stream register from this data. The trout flag is the city's, not the Minnesota Department of Natural Resources' designation. Culverted stretches are dropped, so a drawn stream can look broken.
 
 ## OpenStreetMap streams and rivers outside the city
@@ -321,7 +321,7 @@ How the joins work, and where they are weak:
 - **Key:** parks-city
 - **What it is for here:** Draws the City of Duluth's park boundaries on the ground so a person can see where public parkland lies.
 - **Publisher:** City of Duluth, Parks and Recreation (ParkBoundaryService).
-- **Source:** `Parks/ParkBoundaryService/MapServer/0` on the city's ArcGIS gateway (`https://utility.arcgis.com/usrsvcs/servers/b132d6d3b1864dc8a8c8493c46bb71f9/rest/services/Parks/ParkBoundaryService/MapServer/0`; `data/raw/openspace-pins.json`).
+- **Source:** `Parks/ParkBoundaryService/MapServer/0` on the city's ArcGIS gateway (`https://utility.arcgis.com/usrsvcs/servers/b132d6d3b1864dc8a8c8493c46bb71f9/rest/services/Parks/ParkBoundaryService/MapServer/0`; `parks-city` in `scripts/lib/update/registry.mjs`).
 - **Access:** Captured by `scripts/capture-openspace.mjs`; the map box as an envelope, 1,000 features per request, ordered by `OBJECTID`, `geometryPrecision=6`, `f=geojson`; read-only, one request at a time with a pause, stops after two refusals. The capture checks that the pages add up to the layer's own count for the box. No key or account.
 - **Unit of record:** One park (a polygon feature, possibly several polygons).
 - **Count:** 165 parks captured 2026-11-30; baked 165 parks, 219 polygons, 220 rings, 3,483 points (`public/property/parks.json`).
@@ -330,8 +330,8 @@ How the joins work, and where they are weak:
 - **Join keys:** none; by position only.
 - **Coverage:** City-managed parks inside Duluth. Not covered: county, state or school land, and parks of other towns.
 - **Freshness:** Captured 2026-11-30.
-- **Terms:** Public data published by the agency named in the credit; no licence text stated by the service (`data/raw/openspace-pins.json`). Credit: "City of Duluth, Parks and Recreation (ParkBoundaryService)".
-- **In this repo:** Capture `scripts/capture-openspace.mjs` (`npm run capture:openspace`); pinned raw `data/raw/openspace-parks.geojson` (sha256 `133c4cd7fc7763c38ceb5dc0b96440c331b1ad3d8dbb2bf4beb2a6f544004f99`); manifest `data/raw/openspace-pins.json`; bake `scripts/build-openspace.mjs` (`npm run build:openspace`); baked `public/property/parks.json` (1/16 pixel quantum); page-side schema `src/scene/openSpaceData.ts` (`ParksJsonSchema`).
+- **Terms:** Public data published by the agency named in the credit; no licence text stated by the service (`terms` of `parks-city` in `scripts/lib/update/registry.mjs`). Credit: "City of Duluth, Parks and Recreation (ParkBoundaryService)".
+- **In this repo:** Capture `scripts/capture-openspace.mjs` (`npm run capture:openspace`); pinned raw `data/raw/openspace-parks.geojson` (sha256 `133c4cd7fc7763c38ceb5dc0b96440c331b1ad3d8dbb2bf4beb2a6f544004f99`); manifest `data/raw/parks-city-inputs.json`; bake `scripts/build-openspace.mjs` (`npm run build:openspace`); baked `public/property/parks.json` (1/16 pixel quantum); page-side schema `src/scene/openSpaceData.ts` (`ParksJsonSchema`).
 - **Limits:** A park boundary is not a statement of public access or hours. A trail or a street may cross it. The baked outline is simplified at 3 m and rounded.
 
 ## County right-of-way, active
@@ -339,7 +339,7 @@ How the joins work, and where they are weak:
 - **Key:** row-active-county
 - **What it is for here:** The input to the paper-lane rule: public road right-of-way the county lists as active, from which this project derives the stretches with no built road.
 - **Publisher:** St. Louis County, Minnesota (Cadastral service, Road right-of-way).
-- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Cadastral/MapServer/11`, layer "Road", filtered to `ROW_STATUS = 'Active'` (`data/raw/openspace-pins.json`).
+- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Cadastral/MapServer/11`, layer "Road", filtered to `ROW_STATUS = 'Active'` (`row-active-county` in `scripts/lib/update/registry.mjs`).
 - **Access:** Captured by `scripts/capture-openspace.mjs`; envelope, 2,000 per request, ordered by `OBJECTID`, `f=geojson`; read-only. No key or account.
 - **Unit of record:** One right-of-way feature (a polygon, possibly in several parts).
 - **Count:** 5,077 features captured 2026-11-30, which split into 5,092 parts (`public/property/paper-lanes.json`, `counts.activeParts`).
@@ -349,7 +349,7 @@ How the joins work, and where they are weak:
 - **Coverage:** County right-of-way records inside the map box; the Wisconsin side is not covered.
 - **Freshness:** Captured 2026-11-30.
 - **Terms:** Public data published by the agency named in the credit; no licence text stated by the service. Credit: "St. Louis County, Minnesota (Cadastral service, Road right-of-way)".
-- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-row-active.geojson` (sha256 `0413ebd17f894a438197d5b2cf0b305512367570d3acab089dc1dfc33830912d`); manifest `data/raw/openspace-pins.json`; bake `scripts/build-openspace.mjs` into `paper-lanes-derived`; the strict capture schema `scripts/lib/openspace-capture.mjs`. No page file of its own.
+- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-row-active.geojson` (sha256 `0413ebd17f894a438197d5b2cf0b305512367570d3acab089dc1dfc33830912d`); manifest `data/raw/row-active-county-inputs.json`; bake `scripts/build-openspace.mjs` into `paper-lanes-derived`; the strict capture schema `scripts/lib/openspace-capture.mjs`. No page file of its own.
 - **Limits:** Active on record is not built, open to the public or passable. The county records no built or unbuilt flag. A polygon with an empty type says only that a right-of-way exists.
 
 ## County right-of-way, vacated
@@ -357,7 +357,7 @@ How the joins work, and where they are weak:
 - **Key:** row-vacated-county
 - **What it is for here:** The input that removes right-of-way the county has vacated (given up) from the paper-lane rule, because a vacated right-of-way is no longer public.
 - **Publisher:** St. Louis County, Minnesota (Cadastral service, Vacated Road ROW).
-- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Cadastral/MapServer/17`, layer "Vacated Road ROW" (`data/raw/openspace-pins.json`).
+- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Cadastral/MapServer/17`, layer "Vacated Road ROW" (`row-vacated-county` in `scripts/lib/update/registry.mjs`).
 - **Access:** As `row-active-county` (no `where` narrowing: `1=1`).
 - **Unit of record:** One vacated right-of-way feature (a polygon).
 - **Count:** 1,919 features captured 2026-11-30 (counted from the raw file: 56 distinct `ROW_TYPE` values, 135 with none).
@@ -367,7 +367,7 @@ How the joins work, and where they are weak:
 - **Coverage:** As `row-active-county`.
 - **Freshness:** Captured 2026-11-30.
 - **Terms:** Public data published by the agency named in the credit; no licence text stated by the service. Credit: "St. Louis County, Minnesota (Cadastral service, Vacated Road ROW)".
-- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-row-vacated.geojson` (sha256 `6ac633de7457aa15df88a8dbe4c2539f18b73ed89656921b68771986fa09b0a9`); manifest `data/raw/openspace-pins.json`; bake `scripts/build-openspace.mjs`. No page file of its own.
+- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-row-vacated.geojson` (sha256 `6ac633de7457aa15df88a8dbe4c2539f18b73ed89656921b68771986fa09b0a9`); manifest `data/raw/row-vacated-county-inputs.json`; bake `scripts/build-openspace.mjs`. No page file of its own.
 - **Limits:** The vacation date is not in the fields kept. A vacation recorded after the capture is missing. Vacated land may now belong to a neighbouring lot.
 
 ## County road centrelines
@@ -375,7 +375,7 @@ How the joins work, and where they are weak:
 - **Key:** road-centrelines-county
 - **What it is for here:** The county's built roads, used by the paper-lane rule to decide whether a right-of-way polygon has a road in it.
 - **Publisher:** St. Louis County Sheriff Office 9-1-1 Communications (Open Data service).
-- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Open_Data/MapServer/18`, layer "Road Centerlines" (`data/raw/openspace-pins.json`).
+- **Source:** `https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Open_Data/MapServer/18`, layer "Road Centerlines" (`road-centrelines-county` in `scripts/lib/update/registry.mjs`).
 - **Access:** As `row-active-county`, 2,000 per request, line geometry. The raw file is under 5 MB and sits in `data/raw/`.
 - **Unit of record:** One road centreline segment.
 - **Count:** 9,012 features captured 2026-11-30.
@@ -385,7 +385,7 @@ How the joins work, and where they are weak:
 - **Coverage:** The county's addressed road network in the map box; the Wisconsin side is not covered.
 - **Freshness:** Captured 2026-11-30.
 - **Terms:** Public data published by the agency named in the credit; no licence text stated by the service. Credit: "St. Louis County Sheriff Office 9-1-1 Communications (Open_Data service, Road Centerlines)".
-- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-centrelines.geojson` (sha256 `d7d7aa5126eff7c8b70e5f3fbd4ee9885c6d936945691edf8e6f487fdb1b64aa`); manifest `data/raw/openspace-pins.json`; bake `scripts/build-openspace.mjs`. No page file of its own.
+- **In this repo:** Capture `scripts/capture-openspace.mjs`; pinned raw `data/raw/openspace-centrelines.geojson` (sha256 `d7d7aa5126eff7c8b70e5f3fbd4ee9885c6d936945691edf8e6f487fdb1b64aa`); manifest `data/raw/road-centrelines-county-inputs.json`; bake `scripts/build-openspace.mjs`. No page file of its own.
 - **Limits:** A centreline is the county's line for dispatch and addressing; it can lie several metres off the road. The paper-lane rule forgives 6 m.
 
 ## Paper lanes (derived)
@@ -416,14 +416,14 @@ How the joins work, and where they are weak:
 - **What it is for here:** Draws every building as a box with a modelled height, and gives the property layer the buildings it colours by lot.
 - **Publisher:** Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (machine-learned building footprints).
 - **Source:** Overture Maps buildings theme, release `2026-11-18.0`, public Parquet at `s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/*` (`data/raw/buildings-inputs.json`).
-- **Access:** Captured by `scripts/capture-buildings.mjs` through DuckDB (v1.5.5), no account; the rows whose bounding box meets the map box. Selected columns: `id`, `height`, `num_floors`, `subtype`, `class`, the first source's dataset name, the geometry. Never `*`, never `names` or free text.
+- **Access:** Captured through the data updater (`scripts/capture-buildings.mjs` is a thin entry point to `node scripts/update.mjs --only buildings-overture`): the engine runs one DuckDB query (v1.5.5 on 2026-11-30), no account, as one staged batch, and pins the query's own output; the rows whose bounding box meets the map box. Selected columns: `id`, `height`, `num_floors`, `subtype`, `class`, the first source's dataset name, the geometry. Never `*`, never `names` or free text.
 - **Unit of record:** One building footprint (a polygon).
 - **Count:** 98,145 footprints captured 2026-11-28 (`data/raw/buildings-inputs.json`); of them 62,209 from Microsoft ML Buildings and 35,936 from OpenStreetMap (counted from `data/cache/buildings-overture.ndjson`). Baked: 90,142 records after dropping 7,950 under 40 m2, 41 on open water and 12 under an airport model (`public/terrain/duluth-buildings.json`, `counts`). 84,069 captured rows have a `height`; 363 have `num_floors`. Roof shape is filled on 7 of 98,145 buildings (from the 2026-11-30 inventory); the capture does not select a roof column.
 - **Fields kept:** `id`, `height`, `num_floors`, `subtype`, `class`, `primary_source` (the first source's dataset name), geometry. Baked per building (8 bytes): centre x and y, side lengths, angle and height. The baked file carries no id.
 - **Field notes:** The baked box is the minimum-area rectangle of the largest polygon part, scaled to the footprint's area. Height: `height` when at least 2.5 m, else `num_floors` times 3.2 m, else 4, 6 or 9 m by footprint area (under 150 m2, up to 1,000 m2, over); clamped to 2.5 to 120 m. Of the baked buildings 76,180 took the source height, 149 the floor count and 13,813 the area default (`byHeightPath`). Heights are modelled, not surveyed. `subtype` and `class` are mostly empty (86,662 and 86,912 of 98,145).
 - **Join keys:** none; buildings join to lots by position only (`building-parcels.bin`).
 - **Coverage:** The map box, including the Wisconsin side. 62,209 of the 98,145 footprints are machine-detected (Microsoft ML Buildings).
-- **Freshness:** Release 2026-11-18.0, captured 2026-11-28. The release is pinned by name, so the bytes should not change.
+- **Freshness:** Release 2026-11-18.0, first captured 2026-11-28 by the old script and captured again on 2026-11-30 through the updater (`capturedOn` in `data/raw/buildings-inputs.json`): the same 35,075,967 bytes and the same sha256. The release is pinned by name, so the bytes should not change.
 - **Terms:** ODbL 1.0 (Open Database License). Credit: "Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed." (`src/ui/sources.ts`, `BUILDINGS_CREDIT`).
 - **In this repo:** Capture `scripts/capture-buildings.mjs` (`npm run capture:buildings`; needs DuckDB); manifest `data/raw/buildings-inputs.json`; pinned raw `data/cache/buildings-overture.ndjson` (git-ignored cache, 35,075,967 bytes, sha256 `d41692be0661292c7dcc7786203e2463a8d20ed7245012e5dae6452a2bac7621`); rules `scripts/lib/buildings.mjs`; bake `scripts/build-buildings.mjs`; baked `public/terrain/duluth-buildings.bin` and `public/terrain/duluth-buildings.json`; page-side schema `src/scene/buildingData.ts` (`BuildingsJsonSchema`).
 - **Limits:** True roof shapes are not available (see "Not available or not used"). A box is not an outline: an L-shaped building is a rectangle of the same area. Height is modelled, so no storey or floor-area claims. Buildings under 40 m2 are dropped. Use of a building (house, garage, shed) is mostly unknown.
@@ -568,16 +568,16 @@ How the joins work, and where they are weak:
 - **What it is for here:** The ground the whole map stands on: the inner map (zoom 11) and the wider outer disc (zoom 9), plus the water test every other layer uses (a cell at or below 183.5 m plus 1 m is water).
 - **Publisher:** Mapzen/Tilezen terrain tiles hosted on AWS Open Data; the elevation itself is from USGS 3DEP and other public sources.
 - **Source:** `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` (`public/terrain/duluth.json`, `source`).
-- **Access:** Fetched live by `scripts/build-terrain.mjs` (not pinned in a manifest); the tiles that cover the map box at zoom 11 (16 tiles) and the disc's square at zoom 9 (12 tiles). Each tile's sha256 is recorded in the sidecar. No key or account.
+- **Access:** Fetched once through the data updater (`node scripts/update.mjs --only elevation-terrarium --force`, one request per tile) and pinned: the tile files are a git-ignored cache under `data/cache/terrain-tiles` that can be fetched again, and `data/raw/terrain-tiles-inputs.json` lists every tile's z, x, y, byte count and sha256. The tiles are those that cover the map box at zoom 11 (16 tiles) and the disc's square at zoom 9 (12 tiles). `scripts/build-terrain.mjs` reads only the pinned tiles and checks each against the manifest. Each tile's sha256 is also recorded in the sidecar. No key or account.
 - **Unit of record:** One map pixel of elevation (Terrarium encoding).
 - **Count:** Inner crop 875 by 745 pixels; outer crop 657 by 657 pixels (`public/terrain/duluth.json`, `public/terrain/duluth-outer.json`).
 - **Fields kept:** Terrarium RGB pixels, lossless; sidecar fields `zoom`, `originPx`, `width`, `height`, `bounds`, `encoding`, `minElevM`, `maxElevM`, `waterLevelM`, `tiles` (with hashes), `outputSha256`, `source`, `attribution`; the outer sidecar adds `discRadiusInnerWidths` and `despike`.
 - **Field notes:** Elevation in metres is `R * 256 + G + B / 256 - 32768`. Inner range 177.8 to 467.07 m; outer 113 to 594 m. `waterLevelM` is 183.5 (Lake Superior). On the outer crop only, a pixel more than 60 m from the median of its 3 by 3 neighbourhood is replaced by that median (93 pixels), because the zoom 9 tiles hold stray pits and spikes. The inner crop is never filtered.
 - **Join keys:** the grid itself: every baked layer carries a copy of the inner grid's identity (`zoom`, `originPx`, `width`, `height`) and the page refuses a file whose copy differs.
 - **Coverage:** Inner: the map box. Outer: a disc about 69 km in radius round the map centre (west -93.05 to east -91.25, south 46.15 to north 47.39 for the square).
-- **Freshness:** The sidecar records no capture date and no vintage of the underlying elevation data. The files were written on 2026-11-28 (a file time, not a recorded date). The bake reads live data on every run, so a re-run can differ.
+- **Freshness:** The tiles were pinned on 2026-11-30 (`capturedOn` in `data/raw/terrain-tiles-inputs.json`); the registry marks the source manual, so a routine run never fetches it. All 28 tiles had the same sha256 as those the committed terrain was baked from, and the four baked files came out byte-identical. The sidecars record no vintage of the underlying elevation data. The bake reads only pinned tiles, so a re-bake does not change.
 - **Terms:** Credit the page shows: "Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources." (`public/terrain/duluth.json`, `attribution`).
-- **In this repo:** Bake `scripts/build-terrain.mjs` (`npm run build:terrain`); `scripts/lib/terrarium.mjs`, `scripts/lib/despike.mjs`; baked `public/terrain/duluth.png`, `duluth.json`, `duluth-outer.png`, `duluth-outer.json`; page-side schema `src/scene/terrain.ts` (`TerrainJsonSchema`, `OuterTerrainJsonSchema`).
+- **In this repo:** Capture `scripts/capture-terrain-tiles.mjs` (`npm run capture:terrain-tiles`, a thin entry point to the updater); pinned tiles `data/cache/terrain-tiles` (git-ignored cache); manifest `data/raw/terrain-tiles-inputs.json`; bake `scripts/build-terrain.mjs` (`npm run build:terrain`); `scripts/lib/terrain-tiles.mjs`, `scripts/lib/terrarium.mjs`, `scripts/lib/despike.mjs`; baked `public/terrain/duluth.png`, `duluth.json`, `duluth-outer.png`, `duluth-outer.json`; page-side schema `src/scene/terrain.ts` (`TerrainJsonSchema`, `OuterTerrainJsonSchema`).
 - **Limits:** About 52 m ground resolution at the inner grid; sand bars such as Sky Harbor read partly as lake. Not a survey and not lake bathymetry.
 
 ## USGS 3DEP lidar canopy
@@ -586,7 +586,7 @@ How the joins work, and where they are weak:
 - **What it is for here:** Tells the page where forest stands and how tall it is, so simulated trees and the forest-textured ground follow measured canopy.
 - **Publisher:** US Geological Survey, 3D Elevation Program (3DEP), read as Entwine Point Tiles from the `usgs-lidar-public` bucket.
 - **Source:** EPT resources `MN_FullState`, `USGS_LPC_WI_Bayfield_2016`, `WI_12County_10_B22` and `WI_12County_12_B22` under `https://s3-us-west-2.amazonaws.com/usgs-lidar-public/<name>/ept.json`; footprint index `https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson` (`data/raw/canopy-inputs.json`).
-- **Access:** Captured by `scripts/build-canopy.mjs` through PDAL 2.10.2 (and GDAL); a thinned sample of points per chunk (EPT resolution 25 m inner, 80 m outer). No key or account.
+- **Access:** Captured by `scripts/build-canopy.mjs` through PDAL 2.10.2 (and GDAL); a thinned sample of points per chunk (EPT resolution 25 m inner, 80 m outer). No key or account. Manual only: the updater never runs it on a schedule (hundreds of megabytes through an external tool, and the archive can be reprocessed); its registry entry holds the reason, the command and what to check afterwards, and `node scripts/update.mjs --only canopy-lidar --force` is the one way it starts. The footprint index and the point count PDAL reports are parsed with strict schemas (`scripts/lib/canopy-reads.mjs`).
 - **Unit of record:** One elevation cell (the grid's pixel) with a cover share and a mean canopy height.
 - **Count:** 59,740,342 points read in 124 chunks, captured 2026-11-28; inner 875 by 745 cells (516,832 land cells, 99.92% with a lidar answer), outer 657 by 657 cells (195,956 land cells, 99.93%). Mean land cover 0.5496 inner and 0.6127 outer; mean canopy height 12.01 m inner and 15.3 m outer.
 - **Fields kept:** Per cell in `data/raw/canopy-inner.png` and `canopy-outer.png`: R = cover x 255, G = mean canopy height in metres x 4, B = 255 with a lidar answer else 0. Baked maps: R = cover in 16 levels, G = height in 2 m steps, B = 0 (`public/terrain/duluth-canopy.json`, `encoding`).
@@ -604,7 +604,7 @@ How the joins work, and where they are weak:
 - **What it is for here:** The aerial photo draped on the land (not on open water, which is painted from the elevation data).
 - **Publisher:** US Geological Survey, National Agriculture Imagery Program (NAIP), through the USGS NAIPPlus image service.
 - **Source:** `https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage` (`public/terrain/duluth-photo.json`, `requestUrl`).
-- **Access:** Captured by `scripts/build-imagery.mjs --date YYYY-MM-DD`: one `exportImage` request per crop, Web Mercator box computed from the crop's grid, `format=jpg`, `compressionQuality=80`. The JPEG file is the bytes the server sent. No key or account.
+- **Access:** Captured by `scripts/build-imagery.mjs --date YYYY-MM-DD`: one `exportImage` request per crop, Web Mercator box computed from the crop's grid, `format=jpg`, `compressionQuality=80`. The JPEG file is the bytes the server sent. No key or account. Manual only: the updater never runs it on a schedule (the mosaic can be re-flown, so a new download may not be identical); its registry entry holds the reason, the command and what to check afterwards, and its plan lists the two addresses (`scripts/lib/imagery.mjs`).
 - **Unit of record:** One image (inner 1,750 by 1,490 pixels, about 26 m a pixel; outer 1,024 by 1,024).
 - **Count:** 2 images captured 2026-11-28 (inner 501,351 bytes, outer 194,255 bytes).
 - **Fields kept:** The JPEG bytes; the sidecar's `source`, `requestUrl`, `width`, `height`, `bboxSR`, `bbox`, `grid`, `sha256`, `bytes`, `quality`, `capturedOn`, `licence`, `attribution`.
@@ -620,7 +620,7 @@ How the joins work, and where they are weak:
 
 # Group: Weather
 
-All live weather feeds are read by the visitor's browser, with no key and no server of this project in between. They refresh every 5 minutes (`SNAPSHOT_EVERY_MS`, `src/ui/refresh.ts:5`). A reading older than 90 minutes is drawn dimmed and one older than 24 hours is left out and counted (`STALE_AFTER_MIN`, `EXPIRED_AFTER_MIN`, `src/contract.ts:302`, `src/contract.ts:304`). The station keys that join one physical station across feeds are `canonicalStationKey` (`src/data/keys.ts:19`). Terms for these feeds are the publishers' own; this repository records no licence text for them except where a block says so.
+All live weather feeds are read by the visitor's browser, with no key and no server of this project in between. They refresh every 5 minutes (`SNAPSHOT_EVERY_MS`, `src/ui/refresh.ts:10`). A reading older than 90 minutes is drawn dimmed and one older than 24 hours is left out and counted (`STALE_AFTER_MIN`, `EXPIRED_AFTER_MIN`, `src/contract.ts:302`, `src/contract.ts:304`). The station keys that join one physical station across feeds are `canonicalStationKey` (`src/data/keys.ts:19`). Terms for these feeds are the publishers' own; this repository records no licence text for them except where a block says so.
 
 ## National Weather Service stations
 
@@ -718,9 +718,9 @@ All live weather feeds are read by the visitor's browser, with no key and no ser
 - **What it is for here:** The model-estimate layer over the inner map: a 13 by 11 grid of the weather model's 2 m air temperature and 10 m wind. A model estimate, not a measurement.
 - **Publisher:** Open-Meteo (a weather model service).
 - **Source:** `https://api.open-meteo.com/v1/forecast` with 143 latitude and longitude pairs, `current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m`, `wind_speed_unit=ms` (`src/data/openMeteo.ts`).
-- **Access:** Live by the browser, one request, no key. Asked every hour while the Model layer is on (`MODEL_EVERY_MS`, `src/ui/refresh.ts:16`); the page counts the points it has asked for in the last 24 hours and skips the request past 9,000 (the provider's free limit is 10,000 points a day).
+- **Access:** Live by the browser, one request, no key. Asked every hour while the Model layer is on (`MODEL_EVERY_MS`, `src/ui/refresh.ts:25`); the page counts the points it has asked for in the last 24 hours and skips the request past 9,000 (the provider's free limit is 10,000 points a day).
 - **Unit of record:** One grid point (a model cell).
-- **Count:** 143 points (`MODEL_GRID_POINTS`, `src/data/schemas.ts:323`), edges on the map box.
+- **Count:** 143 points (`MODEL_GRID_POINTS`, `src/data/schemas.ts:325`), edges on the map box.
 - **Fields kept:** `latitude`, `longitude`, `elevation`, `current.time`, `current.temperature_2m`, `current.wind_speed_10m`, `current.wind_direction_10m`, `current.wind_gusts_10m` (`OpenMeteoPointSchema`).
 - **Field notes:** `current.time` is GMT with no zone suffix. Wind is in metres per second. A response of other than 143 points is rejected, because the grid is rebuilt from request order. One bad wind cell makes the whole wind grid null.
 - **Join keys:** none; by position.
@@ -754,9 +754,9 @@ All live weather feeds are read by the visitor's browser, with no key and no ser
 - **What it is for here:** The background of the continuous temperature field over the outer disc: a 17 by 17 grid of the model's 2 m air temperature, brought to the ground's height and pulled toward nearby stations. It also gives area estimates (`~`) where no station lies inside an area.
 - **Publisher:** Open-Meteo.
 - **Source:** `https://api.open-meteo.com/v1/forecast` with 289 points, `current=temperature_2m` (`src/data/outerModel.ts`).
-- **Access:** Live by the browser, one request, no key. Asked about every 90 minutes while Areas is on (`OUTER_FIELD_EVERY_MS`, `src/ui/refresh.ts:17`); a failed request is retried after 5 minutes. The request URL stays under 7,500 characters (the provider refused a 9,148-character one with HTTP 414).
+- **Access:** Live by the browser, one request, no key. Asked about every 90 minutes while Areas is on (`OUTER_FIELD_EVERY_MS`, `src/ui/refresh.ts:26`); a failed request is retried after 5 minutes. The request URL stays under 7,500 characters (the provider refused a 9,148-character one with HTTP 414).
 - **Unit of record:** One grid point.
-- **Count:** 289 points (`OUTER_GRID_POINTS`, `src/data/schemas.ts:335`), edges on the outer box, about 8.5 km apart.
+- **Count:** 289 points (`OUTER_GRID_POINTS`, `src/data/schemas.ts:337`), edges on the outer box, about 8.5 km apart.
 - **Fields kept:** The same point fields as `openmeteo-grid`; wind is not asked for.
 - **Field notes:** `current.time` is GMT with no zone suffix; every point must carry the same time or the response is rejected.
 - **Join keys:** none; by position.
@@ -772,10 +772,10 @@ All live weather feeds are read by the visitor's browser, with no key and no ser
 - **What it is for here:** The list of stations the live NWS and IEM requests are driven by (ids, names, positions, elevations, providers), so the page asks only for stations that exist.
 - **Publisher:** National Weather Service (the station list) and Iowa Environmental Mesonet (its networks), assembled by this project.
 - **Source:** `https://api.weather.gov/stations?state=MN,WI&limit=500` and `https://mesonet.agron.iastate.edu/api/1/currents.json?network=<network>` for MN_ASOS, MN_RWIS, MN_DCP, MN_COOP, WI_ASOS, WI_RWIS, WI_DCP and WI_COOP (`scripts/capture-inventory.mjs`).
-- **Access:** Captured by `scripts/capture-inventory.mjs --date YYYY-MM-DD`; refreshed every Monday by `.github/workflows/inventory.yml`, which refuses a change that loses more than 20 percent of a network's stations. No key or account.
+- **Access:** Captured by `scripts/capture-inventory.mjs --date YYYY-MM-DD`, a wrapper over `node scripts/update.mjs --date YYYY-MM-DD --only station-inventory --force --no-bake` (the registry entry `station-inventory`, fetched through the updater's engine with its guard); refreshed every Monday by `.github/workflows/inventory.yml`, which refuses a change that loses more than 20 percent of a network's stations. No key or account.
 - **Unit of record:** One station.
 - **Count:** 28 NWS stations and 33 IEM stations, captured 2026-11-29.
-- **Fields kept:** NWS: `id`, `name`, `lat`, `lon`, `elevM`, `provider`. IEM: `id`, `network`, `name`, `lat`, `lon`. Plus `capturedOn`, `bounds`, `iemBounds` (`InventorySchema`, `src/data/schemas.ts:357`).
+- **Fields kept:** NWS: `id`, `name`, `lat`, `lon`, `elevM`, `provider`. IEM: `id`, `network`, `name`, `lat`, `lon`. Plus `capturedOn`, `bounds`, `iemBounds` (`InventorySchema`, `src/data/schemas.ts:359`).
 - **Field notes:** NWS keeps stations in the inner map. IEM keeps stations in the outer box within the outer disc and, outside the inner map, only those with an air temperature at capture time, so river gauges and dead stations stay out. A nonsense elevation (a buoy reports 1.037e+38) becomes null.
 - **Join keys:** `id` is the key the live feeds use; the cross-source key is `canonicalStationKey`.
 - **Coverage:** The inner box for NWS; the outer box for IEM.
@@ -821,13 +821,12 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `data/raw/lines-roads-primary.geojson`, `lines-roads-secondary.geojson`, `lines-rail.geojson`, `lines-streets-local.geojson`; seam node `x-tiger` | `roads-rail-tiger` |
 | `data/raw/lines-bridges-osm.json`; seam node `x-overpass` | `bridges-osm` |
 | `data/raw/ways-inputs.json` (cache `data/cache/ways-osm.json`) | `ways-osm`, `streams-osm` |
-| `data/raw/ways-trails.json` | `trails-city` |
-| `data/raw/ways-streams.json` | `streams-city` |
-| `data/raw/openspace-parks.geojson` | `parks-city` |
-| `data/raw/openspace-row-active.geojson` | `row-active-county` |
-| `data/raw/openspace-row-vacated.geojson` | `row-vacated-county` |
-| `data/raw/openspace-centrelines.geojson` | `road-centrelines-county` |
-| `data/raw/openspace-pins.json` | the four capture blocks above: `parks-city`, `row-active-county`, `row-vacated-county`, `road-centrelines-county` |
+| `data/raw/ways-trails.json`, `data/raw/trails-city-inputs.json` | `trails-city` |
+| `data/raw/ways-streams.json`, `data/raw/streams-city-inputs.json` | `streams-city` |
+| `data/raw/openspace-parks.geojson`, `data/raw/parks-city-inputs.json` | `parks-city` |
+| `data/raw/openspace-row-active.geojson`, `data/raw/row-active-county-inputs.json` | `row-active-county` |
+| `data/raw/openspace-row-vacated.geojson`, `data/raw/row-vacated-county-inputs.json` | `row-vacated-county` |
+| `data/raw/openspace-centrelines.geojson`, `data/raw/road-centrelines-county-inputs.json` | `road-centrelines-county` |
 | `public/property/paper-lanes.json` | `paper-lanes-derived` |
 | `data/raw/buildings-inputs.json` (cache `data/cache/buildings-overture.ndjson`); seam node `x-overture` | `buildings-overture` |
 | `data/raw/airports-inputs.json`, `airports-osm.json`; seam node `x-overpass` | `airports-osm` |

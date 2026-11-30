@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 122,
-    "annotated": 122,
+    "total": 127,
+    "annotated": 127,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 137,
+    "buildingBlocks": 142,
     "byKind": {
       "external response": {
         "total": 18,
@@ -24,8 +24,8 @@
         "gaps": 0
       },
       "raw capture": {
-        "total": 36,
-        "annotated": 36,
+        "total": 39,
+        "annotated": 39,
         "gaps": 0
       },
       "authored input": {
@@ -59,8 +59,8 @@
         "gaps": 0
       },
       "manipulation node": {
-        "total": 29,
-        "annotated": 29,
+        "total": 31,
+        "annotated": 31,
         "gaps": 0
       }
     }
@@ -308,6 +308,43 @@
       ]
     },
     {
+      "id": "scripts/lib/canopy-reads.mjs#MultiPolygon",
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 10,
+      "name": "MultiPolygon",
+      "partOf": [
+        "FootprintFeatureSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#Polygon",
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 9,
+      "name": "Polygon",
+      "partOf": [
+        "FootprintFeatureSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#Position",
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 7,
+      "name": "Position",
+      "partOf": [
+        "Ring"
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#Ring",
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 8,
+      "name": "Ring",
+      "partOf": [
+        "MultiPolygon",
+        "Polygon"
+      ]
+    },
+    {
       "id": "scripts/lib/city-records.mjs#Address",
       "path": "scripts/lib/city-records.mjs",
       "line": 27,
@@ -532,7 +569,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 296,
+      "line": 319,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -541,7 +578,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 292,
+      "line": 315,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -550,7 +587,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 293,
+      "line": 316,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -574,6 +611,7 @@
         "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest",
+        "TileStoreManifest",
         "UpdaterManifest"
       ]
     },
@@ -595,13 +633,14 @@
         "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest",
+        "TileStoreManifest",
         "UpdaterManifest"
       ]
     },
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 294,
+      "line": 317,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -646,7 +685,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 291,
+      "line": 314,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -655,7 +694,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 290,
+      "line": 313,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -716,6 +755,7 @@
         "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest",
+        "TileStoreManifest",
         "UpdaterManifest"
       ]
     },
@@ -739,6 +779,7 @@
         "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest",
+        "TileStoreManifest",
         "UpdaterManifest"
       ]
     },
@@ -771,7 +812,17 @@
         "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest",
+        "TileStoreManifest",
         "UpdaterManifest"
+      ]
+    },
+    {
+      "id": "scripts/lib/inputs-manifest.mjs#TileStoreManifest",
+      "path": "scripts/lib/inputs-manifest.mjs",
+      "line": 267,
+      "name": "TileStoreManifest",
+      "partOf": [
+        "InputsManifestSchema"
       ]
     },
     {
@@ -991,7 +1042,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Assembly",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 180,
+      "line": 186,
       "name": "Assembly",
       "partOf": [
         "SourceSchema"
@@ -1000,7 +1051,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#AuthoredRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 149,
+      "line": 153,
       "name": "AuthoredRequest",
       "partOf": [
         "Request"
@@ -1009,7 +1060,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#BrowserLiveRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 122,
+      "line": 124,
       "name": "BrowserLiveRequest",
       "partOf": [
         "Request"
@@ -1018,7 +1069,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#ChainedRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 139,
+      "line": 143,
       "name": "ChainedRequest",
       "partOf": [
         "Request"
@@ -1036,7 +1087,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#DerivedRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 148,
+      "line": 152,
       "name": "DerivedRequest",
       "partOf": [
         "Request"
@@ -1063,7 +1114,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Freshness",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 165,
+      "line": 169,
       "name": "Freshness",
       "partOf": [
         "SourceSchema"
@@ -1072,7 +1123,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Guard",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 194,
+      "line": 209,
       "name": "Guard",
       "partOf": [
         "SourceSchema"
@@ -1133,13 +1184,14 @@
       "partOf": [
         "Assembly",
         "AuthoredRequest",
+        "EngineRequest",
         "SourceSchema"
       ]
     },
     {
       "id": "scripts/lib/update/schema.mjs#Request",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 151,
+      "line": 155,
       "name": "Request",
       "partOf": [
         "SourceSchema"
@@ -1193,7 +1245,7 @@
     {
       "id": "scripts/lib/ways.mjs#LineGeometry",
       "path": "scripts/lib/ways.mjs",
-      "line": 147,
+      "line": 175,
       "name": "LineGeometry",
       "partOf": [
         "page"
@@ -1232,7 +1284,7 @@
     {
       "id": "src/data/schemas.ts#CoopsErrorSchema",
       "path": "src/data/schemas.ts",
-      "line": 217,
+      "line": 219,
       "name": "CoopsErrorSchema",
       "partOf": [
         "CoopsResponseSchema",
@@ -1242,7 +1294,7 @@
     {
       "id": "src/data/schemas.ts#CoopsSuccessSchema",
       "path": "src/data/schemas.ts",
-      "line": 202,
+      "line": 204,
       "name": "CoopsSuccessSchema",
       "partOf": [
         "CoopsResponseSchema"
@@ -1251,7 +1303,7 @@
     {
       "id": "src/data/schemas.ts#CoopsWindSuccessSchema",
       "path": "src/data/schemas.ts",
-      "line": 221,
+      "line": 223,
       "name": "CoopsWindSuccessSchema",
       "partOf": [
         "CoopsWindResponseSchema"
@@ -1260,7 +1312,7 @@
     {
       "id": "src/data/schemas.ts#NwsQuantitySchema",
       "path": "src/data/schemas.ts",
-      "line": 72,
+      "line": 74,
       "name": "NwsQuantitySchema",
       "partOf": [
         "NwsWindSchema"
@@ -1269,7 +1321,7 @@
     {
       "id": "src/data/schemas.ts#modelWindNumber",
       "path": "src/data/schemas.ts",
-      "line": 299,
+      "line": 301,
       "name": "modelWindNumber",
       "partOf": [
         "OpenMeteoPointSchema"
@@ -1278,7 +1330,7 @@
     {
       "id": "src/data/schemas.ts#numericText",
       "path": "src/data/schemas.ts",
-      "line": 16,
+      "line": 18,
       "name": "numericText",
       "partOf": [
         "CoopsSuccessSchema"
@@ -1287,7 +1339,7 @@
     {
       "id": "src/data/schemas.ts#offsetInstant",
       "path": "src/data/schemas.ts",
-      "line": 14,
+      "line": 16,
       "name": "offsetInstant",
       "partOf": [
         "NwsObservationSchema",
@@ -1297,7 +1349,7 @@
     {
       "id": "src/data/schemas.ts#utcInstant",
       "path": "src/data/schemas.ts",
-      "line": 12,
+      "line": 14,
       "name": "utcInstant",
       "partOf": [
         "IemRowSchema"
@@ -1934,7 +1986,9 @@
       "schemas": [
         "src/data/schemas.ts#InventorySchema"
       ],
-      "writtenBy": [],
+      "writtenBy": [
+        "manipulation:capture-inventory"
+      ],
       "readBy": [
         "manipulation:capture-fixtures"
       ]
@@ -2020,6 +2074,7 @@
       "imports": [
         "scripts/lib/airports.mjs",
         "scripts/lib/bake-gate.mjs",
+        "scripts/lib/buildings-capture.mjs",
         "scripts/lib/buildings.mjs",
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/lines.mjs",
@@ -2064,6 +2119,7 @@
       ],
       "imports": [
         "scripts/lib/bake-gate.mjs",
+        "scripts/lib/canopy-reads.mjs",
         "scripts/lib/canopy.mjs",
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/order.mjs",
@@ -2074,6 +2130,9 @@
         "scripts/lib/inputs-manifest.mjs#CanopyInputsSchema"
       ],
       "consumesSchemas": [
+        "scripts/lib/canopy-reads.mjs#FootprintFeatureSchema",
+        "scripts/lib/canopy-reads.mjs#FootprintIndexSchema",
+        "scripts/lib/canopy-reads.mjs#PdalStatsSchema",
         "src/scene/terrain.ts#OuterTerrainJsonSchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
@@ -2170,6 +2229,7 @@
       ],
       "imports": [
         "scripts/lib/bake-gate.mjs",
+        "scripts/lib/imagery.mjs",
         "scripts/lib/page-schemas.mjs"
       ],
       "producesSchemas": [
@@ -2222,6 +2282,31 @@
         "scripts/lib/lines.mjs#StreetCollection",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
+    },
+    {
+      "id": "manipulation:build-live-config",
+      "kind": "manipulation node",
+      "name": "build-live-config",
+      "exported": false,
+      "path": "scripts/build-live-config.mjs",
+      "line": 1,
+      "annotated": true,
+      "in": "the browser-live entries and limits of scripts/lib/update/registry-live.mjs",
+      "out": "src/data/liveConfig.generated.ts (committed): the refresh timers, request timeout, grid sizes and Open-Meteo point budget the page reads",
+      "effect": "preserves (a deterministic rendering of the registry values; nothing is fetched, no clock or random source is read)",
+      "effectKind": "preserves",
+      "reads": [
+        "scripts/lib/update/registry-live.mjs"
+      ],
+      "writes": [
+        "src/data/liveConfig.generated.ts"
+      ],
+      "imports": [
+        "scripts/lib/live-config.mjs",
+        "scripts/lib/update/registry-live.mjs"
+      ],
+      "producesSchemas": [],
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:build-neighborhoods",
@@ -2289,14 +2374,17 @@
       "path": "scripts/build-openspace.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; sha256 checked against data/raw/openspace-pins.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against data/raw/lines-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
+      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against data/raw/lines-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
       "out": "public/property/parks.json (the City's park boundaries) and public/property/paper-lanes.json (the paper lanes this script derives), both in inner-grid pixel space as integers of 1/16 pixel (parks) and 1/64 pixel (lanes); each is parsed with the page's own schema (src/scene/openSpaceData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces for the parks (clip to the grid, Douglas-Peucker at 3 m, then rounding; rings under 3 points dropped); reduces for the lanes: about 5,000 active right-of-way parts become the few hundred that have no built road (the rule and its verdicts: scripts/lib/openspace.mjs; the counts of every verdict go into the header)",
       "effectKind": "reduces",
       "reads": [
         "scripts/capture-openspace.mjs",
         "data/raw/openspace-parks.geojson",
-        "data/raw/openspace-pins.json",
+        "data/raw/parks-city-inputs.json",
+        "data/raw/row-active-county-inputs.json",
+        "data/raw/row-vacated-county-inputs.json",
+        "data/raw/road-centrelines-county-inputs.json",
         "data/raw/lines-roads-primary.geojson",
         "data/raw/lines-inputs.json",
         "data/cache/ways-osm.json",
@@ -2318,14 +2406,21 @@
         "scripts/lib/openspace-capture.mjs",
         "scripts/lib/openspace.mjs",
         "scripts/lib/page-schemas.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs",
         "scripts/lib/ways.mjs"
       ],
       "producesSchemas": [],
       "consumesSchemas": [
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/geojson.mjs#tigerCollectionSchema",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
         "scripts/lib/openspace-capture.mjs#collectionSchema",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
     },
@@ -2428,26 +2523,36 @@
       "path": "scripts/build-terrain.mjs",
       "line": 2,
       "annotated": true,
-      "in": "Terrarium elevation tiles (Mapzen/Tilezen terrain tiles hosted on AWS Open Data, public PNGs at s3.amazonaws.com/elevation-tiles-prod), fetched live: the tiles that cover the map box (BOUNDS) at zoom 11, and those that cover the square round the disc at zoom 9. Each tile's sha256 is recorded in the sidecar.",
-      "out": "public/terrain/duluth.png + duluth.json (the inner crop) and duluth-outer.png + duluth-outer.json (the outer crop, with its `despike` record); each sidecar is parsed with the page's own schema (TerrainJsonSchema, OuterTerrainJsonSchema in src/scene/terrain.ts) before any file is written",
+      "in": "the pinned Terrarium elevation tiles (Mapzen/Tilezen terrain tiles hosted on AWS Open Data, public PNGs at s3.amazonaws.com/elevation-tiles-prod): the tile files under data/cache/terrain-tiles (git-ignored; fetched by `node scripts/update.mjs --only elevation-terrarium`) and the committed manifest data/raw/terrain-tiles-inputs.json, which lists every tile's z/x/y, bytes and sha256 and is checked tile by tile before a pixel is read. The tiles that cover the map box (BOUNDS) at zoom 11, and those that cover the square round the disc at zoom 9. Each tile's sha256 is recorded in the sidecar.",
+      "out": "public/terrain/duluth.png + public/terrain/duluth.json (the inner crop) and public/terrain/duluth-outer.png + public/terrain/duluth-outer.json (the outer crop, with its `despike` record); each sidecar is parsed with the page's own schema (TerrainJsonSchema, OuterTerrainJsonSchema in src/scene/terrain.ts) before any file is written",
       "effect": "reduces (each crop is a lossless pixel-for-pixel copy of the part of the tiles it covers, so the pixels outside the crop are dropped; on the outer crop only, a pixel more than DESPIKE_THRESHOLD_M from the median of its 3x3 neighbourhood is replaced by that median, and the count is recorded as `despike.replaced`)",
       "effectKind": "reduces",
-      "reads": [],
+      "reads": [
+        "data/cache/terrain-tiles",
+        "scripts/update.mjs",
+        "data/raw/terrain-tiles-inputs.json"
+      ],
       "writes": [
         "public/terrain/duluth.png",
+        "public/terrain/duluth.json",
+        "public/terrain/duluth-outer.png",
+        "public/terrain/duluth-outer.json",
         "src/scene/terrain.ts"
       ],
       "imports": [
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/despike.mjs",
         "scripts/lib/page-schemas.mjs",
+        "scripts/lib/terrain-tiles.mjs",
         "scripts/lib/terrarium.mjs"
       ],
       "producesSchemas": [
         "src/scene/terrain.ts#OuterTerrainJsonSchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ],
-      "consumesSchemas": []
+      "consumesSchemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ]
     },
     {
       "id": "manipulation:build-ways",
@@ -2457,15 +2562,17 @@
       "path": "scripts/build-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth), each checked against data/raw/ways-inputs.json first; data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against data/raw/neighborhoods-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first); data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against data/raw/neighborhoods-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/property/streets.json (every ordinary street: residential, unclassified, tertiary, secondary, primary and trunk, links folded in), public/property/ways.json (alleys, service roads, pedestrian and living streets, tracks, footways, paths, steps and cycleways), public/property/trails.json (the city's official trails by main use), public/property/streams.json (the city's streams, and OpenStreetMap's outside the city), each in inner-grid pixel space as 1/8 pixel integers, the record format of duluth-lines.json; each parsed with the page's own schema (src/scene/extraLineData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces (streets: a motorway is dropped (the lines layer draws the interstates), a tunnel is dropped, and a trunk, primary or secondary way is dropped when 70% of the points sampled every 30 m along it lie within 20 m of a baked highway route, or has the stretch along a route cut out when 30% to under 70% do (scripts/lib/ways.mjs, `isAlreadyDrawn`, `partsAwayFromRoutes`); links fold into their base class; ways: every road class from motorway to residential is dropped as drawn elsewhere (by the streets layer or the lines layer); sidewalks, crossings, tunnels, parking aisles, drive-throughs and driveways are dropped; streams: culverts and tunnels are dropped, OpenStreetMap streams inside the city are dropped, and every stream is cut where it runs over water; all lines are clipped to the grid, joined where exactly two meet end to end, simplified with Douglas-Peucker at TOLERANCES_M and rounded to 1/8 pixel). The kept and dropped counts are printed and stored in the header.",
       "effectKind": "reduces",
       "reads": [
         "data/cache/ways-osm.json",
+        "data/raw/ways-inputs.json",
         "data/raw/ways-trails.json",
         "data/raw/ways-streams.json",
-        "data/raw/ways-inputs.json",
+        "data/raw/trails-city-inputs.json",
+        "data/raw/streams-city-inputs.json",
         "data/raw/neighborhoods.geojson",
         "data/raw/neighborhoods-inputs.json",
         "public/terrain/duluth.json",
@@ -2488,6 +2595,7 @@
         "scripts/lib/lines.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs",
         "scripts/lib/ways.mjs"
       ],
@@ -2495,8 +2603,14 @@
         "src/scene/lineData.ts#LinesJsonSchema"
       ],
       "consumesSchemas": [
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/geojson.mjs#NeighborhoodCollection",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "scripts/lib/ways.mjs#PinnedStreams",
         "scripts/lib/ways.mjs#PinnedTrails",
         "scripts/lib/ways.mjs#PinnedWays",
@@ -2594,29 +2708,28 @@
       "path": "scripts/capture-buildings.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the Overture Maps buildings theme, release 2026-11-18.0 (public Parquet on S3, read through DuckDB with no account), the rows whose bounding box meets the map rectangle (west -92.45, east -91.85, south 46.60, north 46.95)",
-      "out": "data/cache/buildings-overture.ndjson (one building per line, ordered by id; large and NOT committed: see .gitignore) + data/raw/buildings-inputs.json (release, the exact SQL, DuckDB version, capture date, row count, bytes, sha256, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before the cache is moved into place)",
-      "effect": "preserves (every selected column of every row is written as the query returns it; each line is parsed with a Zod 4 schema first, and nothing is kept if a row does not fit, the ids are not in order, or there are fewer than 50,000 rows)",
+      "in": "the Overture Maps buildings theme, release 2026-11-18.0 (public Parquet on S3, read through DuckDB with no account), the rows whose bounding box meets the map rectangle (west -92.45, east -91.85, south 46.60, north 46.95); the registry source `buildings-overture` (scripts/lib/update/registry.mjs) that the data updater's fetch engine runs as one DuckDB query (SQL in scripts/lib/buildings-capture.mjs)",
+      "out": "data/cache/buildings-overture.ndjson (one building per line, ordered by id; large and NOT committed: see .gitignore) + data/raw/buildings-inputs.json (a `duluth-updater-inputs` manifest: the plan hash, capture date, row count, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before the cache is moved into place); both are written by scripts/update.mjs, not by this script",
+      "effect": "preserves (every selected column of every row is written as the query returns it, byte for byte; each line is parsed with a Zod 4 schema first, and nothing is kept if a row does not fit, the ids are not in order, or there are fewer than 50,000 rows)",
       "effectKind": "preserves",
-      "reads": [],
+      "reads": [
+        "scripts/lib/update/registry.mjs",
+        "scripts/lib/buildings-capture.mjs"
+      ],
       "writes": [
         "data/cache/buildings-overture.ndjson",
         "data/raw/buildings-inputs.json",
-        "scripts/lib/inputs-manifest.mjs"
+        "scripts/lib/inputs-manifest.mjs",
+        "scripts/update.mjs"
       ],
       "imports": [
-        "scripts/lib/buildings.mjs",
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
         "scripts/lib/buildings.mjs#BuildingRowSchema",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
-      "consumesSchemas": [
-        "scripts/lib/buildings.mjs#BuildingRowSchema",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-demolition-permits",
@@ -2658,44 +2771,26 @@
       "path": "scripts/capture-fixtures.mjs",
       "line": 1,
       "annotated": true,
-      "in": "one real response per feed (NWS, IEM, Ambient, CO-OPS air, water and wind, USGS, Open-Meteo) and src/data/inventory.json",
-      "out": "trimmed copies in test/fixtures/, each read by the tests through the same schemas as the live code",
-      "effect": "reduces (keeps a few records and only the fields the schemas read; nothing is edited by hand)",
+      "in": "one real response per feed (NWS, IEM, Ambient, CO-OPS air, water and wind, USGS, Open-Meteo) and src/data/inventory.json, fetched through the data updater's engine (scripts/update.mjs --class now --refresh-fixtures)",
+      "out": "trimmed copies in test/fixtures/, each read by the tests through the same schemas as the live code, and test/fixtures/manifest.json, moved into place together",
+      "effect": "reduces (scripts/lib/fixtures-assemble.mjs keeps a few records and only the fields the schemas read; nothing is edited by hand)",
       "effectKind": "reduces",
       "reads": [
-        "src/data/inventory.json"
+        "src/data/inventory.json",
+        "scripts/update.mjs"
       ],
       "writes": [
-        "test/fixtures/"
+        "test/fixtures/",
+        "test/fixtures/manifest.json"
       ],
       "imports": [
-        "scripts/lib/fixtures.mjs",
-        "src/data/schemas.ts"
+        "scripts/lib/update/due.mjs"
       ],
       "producesSchemas": [
         "scripts/lib/fixtures.mjs#FixtureManifestSchema"
       ],
       "consumesSchemas": [
-        "scripts/lib/fixtures.mjs#FixtureManifestSchema",
-        "scripts/lib/fixtures.mjs#NonEmptyRecord",
-        "scripts/lib/fixtures.mjs#OpenMeteoWindPresentSchema",
-        "src/data/schemas.ts#AmbientDeviceSchema",
-        "src/data/schemas.ts#AmbientResponseSchema",
-        "src/data/schemas.ts#AmbientWindSchema",
-        "src/data/schemas.ts#CoopsResponseSchema",
-        "src/data/schemas.ts#CoopsWindResponseSchema",
-        "src/data/schemas.ts#IemCurrentsSchema",
-        "src/data/schemas.ts#IemRowSchema",
-        "src/data/schemas.ts#IemWindSchema",
-        "src/data/schemas.ts#InventorySchema",
-        "src/data/schemas.ts#NwsObservationSchema",
-        "src/data/schemas.ts#NwsStationFeatureSchema",
-        "src/data/schemas.ts#NwsStationsPageSchema",
-        "src/data/schemas.ts#NwsWindSchema",
-        "src/data/schemas.ts#OpenMeteoGridSchema",
-        "src/data/schemas.ts#OpenMeteoPointSchema",
-        "src/data/schemas.ts#UsgsResponseSchema",
-        "src/data/schemas.ts#UsgsTimeSeriesSchema"
+        "src/data/schemas.ts#InventorySchema"
       ]
     },
     {
@@ -2738,30 +2833,27 @@
       "path": "scripts/capture-inventory.mjs",
       "line": 1,
       "annotated": true,
-      "in": "NwsStationsPageSchema / NwsStationFeatureSchema, IemCurrentsSchema / IemRowSchema (src/data/schemas.ts)",
-      "out": "InventorySchema (src/data/schemas.ts), checked before the file is written",
-      "effect": "reduces (keeps NWS stations inside the map bounds, IEM stations inside the outer box; drops nonsense elevations to null)",
+      "in": "the station-inventory source of the data updater (registry entry `station-inventory`): the NWS station list and the IEM current rows, fetched through the updater's engine (scripts/update.mjs, scripts/lib/update/run.mjs)",
+      "out": "src/data/inventory.json (InventorySchema, src/data/schemas.ts), which holds its own capture date as `capturedOn`",
+      "effect": "reduces (scripts/lib/inventory-capture.mjs keeps NWS stations inside the map bounds and IEM stations inside the outer box; the registry guard refuses a capture that loses more than 20 percent of a network's stations or empties one)",
       "effectKind": "reduces",
       "reads": [
-        "src/data/schemas.ts"
+        "scripts/update.mjs",
+        "scripts/lib/update/run.mjs"
       ],
       "writes": [
+        "src/data/inventory.json",
         "src/data/schemas.ts"
       ],
       "imports": [
+        "scripts/lib/update/due.mjs",
         "src/contract.ts",
         "src/data/schemas.ts"
       ],
       "producesSchemas": [
         "src/data/schemas.ts#InventorySchema"
       ],
-      "consumesSchemas": [
-        "scripts/capture-inventory.mjs#IemInventoryRow",
-        "src/data/schemas.ts#IemCurrentsSchema",
-        "src/data/schemas.ts#IemRowSchema",
-        "src/data/schemas.ts#NwsStationFeatureSchema",
-        "src/data/schemas.ts#NwsStationsPageSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-lines",
@@ -2875,29 +2967,30 @@
       "path": "scripts/capture-openspace.mjs",
       "line": 2,
       "annotated": true,
-      "in": "four ArcGIS REST layers, each queried for the map box west -92.45, east -91.85, south 46.60, north 46.95 in pages (read only, one request at a time with a pause, stop after two refusals): the City of Duluth park boundaries (ParkBoundaryService layer 0), the St. Louis County right-of-way polygons that are Active (Cadastral layer 11) and Vacated (layer 17), and the county road centerlines (Open_Data layer 18); ONLY the fields the bake reads (`outFields`: OPEN_SPACE_LAYERS in scripts/lib/openspace-capture.mjs, which also makes the response schema strict)",
-      "out": "data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson (a file over 5 MB goes to the git-ignored data/cache/ instead) + data/raw/openspace-pins.json (per file: url, date, bytes, sha256, feature count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
+      "in": "four ArcGIS REST layers, each queried for the map box west -92.45, east -91.85, south 46.60, north 46.95 in pages (read only, one request at a time with a pause, through the fetch engine of the data updater, scripts/update.mjs): the City of Duluth park boundaries (ParkBoundaryService layer 0), the St. Louis County right-of-way polygons that are Active (Cadastral layer 11) and Vacated (layer 17), and the county road centerlines (Open_Data layer 18); ONLY the fields the bake reads (`outFields`: OPEN_SPACE_LAYERS in scripts/lib/openspace-capture.mjs, which also makes the response schema strict)",
+      "out": "data/raw/openspace-parks.geojson, data/raw/openspace-row-active.geojson, data/raw/openspace-row-vacated.geojson, data/raw/openspace-centrelines.geojson + one `duluth-updater-inputs` manifest per layer: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json (scripts/lib/inputs-manifest.mjs; each written with its file or not at all)",
       "effect": "preserves (every feature is kept as received, in the server's order, in one FeatureCollection per layer; each page is parsed with a strict Zod 4 schema first, the pages must add up to the layer's own count of the box, and nothing is written if any layer does not fit)",
       "effectKind": "preserves",
       "reads": [
+        "scripts/update.mjs",
         "scripts/lib/openspace-capture.mjs"
       ],
       "writes": [
         "data/raw/openspace-parks.geojson",
-        "data/cache/",
-        "data/raw/openspace-pins.json",
+        "data/raw/openspace-row-active.geojson",
+        "data/raw/openspace-row-vacated.geojson",
+        "data/raw/openspace-centrelines.geojson",
+        "data/raw/parks-city-inputs.json",
+        "data/raw/row-active-county-inputs.json",
+        "data/raw/row-vacated-county-inputs.json",
+        "data/raw/road-centrelines-county-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/openspace-capture.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/openspace-capture.mjs#collectionSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-parcels",
@@ -3031,6 +3124,32 @@
       ]
     },
     {
+      "id": "manipulation:capture-terrain-tiles",
+      "kind": "manipulation node",
+      "name": "capture-terrain-tiles",
+      "exported": false,
+      "path": "scripts/capture-terrain-tiles.mjs",
+      "line": 2,
+      "annotated": true,
+      "in": "the data updater's registry entry `elevation-terrarium` (scripts/lib/update/registry.mjs): the Terrarium elevation tiles on the public AWS Open Data bucket (s3.amazonaws.com/elevation-tiles-prod), the 16 tiles that cover the map box at zoom 11 and the 12 that cover the disc square at zoom 9",
+      "out": "the tile files under data/cache/terrain-tiles (git-ignored) and data/raw/terrain-tiles-inputs.json (every tile's z/x/y, bytes and sha256); both are written by scripts/update.mjs through the fetch engine, never by this script",
+      "effect": "preserves (this script only starts `node scripts/update.mjs --only elevation-terrarium --force --no-bake`; the tiles are kept as the bucket sends them)",
+      "effectKind": "preserves",
+      "reads": [
+        "scripts/lib/update/registry.mjs"
+      ],
+      "writes": [
+        "data/cache/terrain-tiles",
+        "data/raw/terrain-tiles-inputs.json",
+        "scripts/update.mjs"
+      ],
+      "imports": [
+        "scripts/lib/update/wrapper.mjs"
+      ],
+      "producesSchemas": [],
+      "consumesSchemas": []
+    },
+    {
       "id": "manipulation:capture-ways",
       "kind": "manipulation node",
       "name": "capture-ways",
@@ -3038,55 +3157,34 @@
       "path": "scripts/capture-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95: 1. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`); 2. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs); 3. the City of Duluth stream segments (TrakIT layer 1), three pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS)",
-      "out": "data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id), data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals) + data/raw/ways-inputs.json (per file: url or server and query, bytes, sha256, feature count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
+      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95: 1. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs), fetched through the fetch engine of the data updater (scripts/update.mjs, registry source trails-city); 2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS), fetched through the engine (registry source streams-city); 3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`), still fetched by this script (registry source ways-osm, `viaUpdater` false: its one real run through the engine stopped on an Overpass 502)",
+      "out": "data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals), each with its `duluth-updater-inputs` manifest (data/raw/trails-city-inputs.json, data/raw/streams-city-inputs.json), written by the updater; data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id) + data/raw/ways-inputs.json (the pin of that file: server and query, bytes, sha256, way count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
       "effect": "reduces (every OpenStreetMap tag outside WAY_TAG_KEYS, the answer header and any meta are dropped; positions of the city layers are rounded to six decimals; each answer is parsed with a strict Zod 4 schema first, so an attribute nobody reads fails the capture, and nothing is written if any answer does not fit)",
       "effectKind": "reduces",
       "reads": [
-        "scripts/lib/ways.mjs"
+        "scripts/lib/ways.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
-        "data/cache/ways-osm.json",
         "data/raw/ways-trails.json",
         "data/raw/ways-streams.json",
+        "data/raw/trails-city-inputs.json",
+        "data/raw/streams-city-inputs.json",
+        "data/cache/ways-osm.json",
         "data/raw/ways-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
         "scripts/lib/capture.mjs",
         "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/update/wrapper.mjs",
         "scripts/lib/ways.mjs"
       ],
       "producesSchemas": [],
       "consumesSchemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
         "scripts/lib/ways.mjs#OverpassAnswer",
-        "scripts/lib/ways.mjs#PinnedStreams",
-        "scripts/lib/ways.mjs#PinnedTrails",
         "scripts/lib/ways.mjs#PinnedWays"
-      ]
-    },
-    {
-      "id": "scripts/capture-inventory.mjs#IemInventoryRow",
-      "kind": "raw capture",
-      "name": "IemInventoryRow",
-      "exported": false,
-      "path": "scripts/capture-inventory.mjs",
-      "line": 102,
-      "annotated": true,
-      "displayName": "IEM station row for the inventory",
-      "strategicPurpose": "The inventory must hold only the id, name, network, position and air temperature of an IEM station, so the capture parses each row with the page's schema narrowed to those fields and a row that lost one of them is refused, not stored half empty.",
-      "tacticalObjective": "Picks `station`, `name`, `network`, `lat`, `lon` and `tmpf` from `IemRowSchema`; `captureIem` parses every row of an IEM currents answer with it before the row is filtered by position.",
-      "description": "The six IEM row fields the station inventory keeps, taken from the page's own row schema.",
-      "files": [],
-      "producedBy": [],
-      "consumedBy": [
-        {
-          "ref": "manipulation:capture-inventory",
-          "via": [
-            "used in code (by import)"
-          ]
-        }
       ]
     },
     {
@@ -3488,9 +3586,96 @@
           ]
         },
         {
-          "ref": "manipulation:capture-buildings",
+          "ref": "scripts/lib/buildings-capture.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#FootprintFeatureSchema",
+      "kind": "raw capture",
+      "name": "FootprintFeatureSchema",
+      "exported": true,
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 29,
+      "annotated": true,
+      "displayName": "Lidar resource footprint",
+      "strategicPurpose": "The bake asks a lidar resource for a map chunk only when its footprint meets the chunk, so the footprint must be a real polygon of closed rings, not a shape that happens to have a coordinates key.",
+      "tacticalObjective": "Parses one feature of the footprint index: `properties.name` and a `geometry` that is a Polygon or MultiPolygon with rings of at least four positions; any other geometry key fails.",
+      "description": "One resource of the footprint index: its name (the index's other properties are not read) and a Polygon or MultiPolygon footprint, strict in its geometry.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:build-canopy",
           "via": [
             "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/canopy-reads.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#FootprintIndexSchema",
+      "kind": "raw capture",
+      "name": "FootprintIndexSchema",
+      "exported": true,
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 20,
+      "annotated": true,
+      "displayName": "Lidar footprint index envelope",
+      "strategicPurpose": "The canopy bake decides which lidar resources to ask for from a public index it does not own; an index that changed shape must stop the bake with a plain message, not read as an index with no resources.",
+      "tacticalObjective": "Reads the downloaded `resources.geojson` as an object with a `features` list; the features the bake needs are then parsed one by one with `FootprintFeatureSchema`.",
+      "description": "The envelope of the lidar footprint index (hobuinc/usgs-lidar `boundaries/resources.geojson`): a `features` list. Only the features the bake asks for are read further (`parseFootprintIndex`), so an odd shape elsewhere in the index does not stop a run that does not need it.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:build-canopy",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/canopy-reads.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/canopy-reads.mjs#PdalStatsSchema",
+      "kind": "raw capture",
+      "name": "PdalStatsSchema",
+      "exported": true,
+      "path": "scripts/lib/canopy-reads.mjs",
+      "line": 38,
+      "annotated": true,
+      "displayName": "Point-cloud tool statistics",
+      "strategicPurpose": "The bake records how many lidar points each chunk read; an answer without the statistic must stop the chunk with a plain message instead of counting as zero points.",
+      "tacticalObjective": "Reads PDAL's `--metadata` file as `stages['filters.stats'].statistic[0].count`, a whole number of zero or more; the statistic's other fields (average, minimum and so on) are not read.",
+      "description": "The part of PDAL's metadata the bake reads: the first statistic of the `filters.stats` stage, which carries the count of points read.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:build-canopy",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/canopy-reads.mjs",
+          "via": [
+            "uses it in code"
           ]
         }
       ]
@@ -3546,6 +3731,18 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:capture-demolition-permits",
           "via": [
             "used in code (by import)"
@@ -3580,6 +3777,18 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
+        {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
         {
           "ref": "manipulation:capture-demolition-permits",
           "via": [
@@ -3623,6 +3832,18 @@
           "via": [
             "reads data/authored/areas-v2.json",
             "reads data/authored/areas-v3.json",
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
             "used in code (by import)"
           ]
         },
@@ -3755,12 +3976,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -3784,12 +3999,6 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -3812,12 +4021,6 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
@@ -3988,7 +4191,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 325,
+      "line": 348,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -4028,7 +4231,7 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 269,
+      "line": 292,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
@@ -4112,6 +4315,12 @@
           ]
         },
         {
+          "ref": "manipulation:build-terrain",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-ways",
           "via": [
             "reads data/raw/neighborhoods-inputs.json",
@@ -4126,12 +4335,6 @@
         },
         {
           "ref": "manipulation:capture-areas",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-buildings",
           "via": [
             "used in code (by import)"
           ]
@@ -4162,12 +4365,6 @@
         },
         {
           "ref": "manipulation:capture-neighborhoods",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-openspace",
           "via": [
             "used in code (by import)"
           ]
@@ -4204,6 +4401,29 @@
         },
         {
           "ref": "scripts/lib/inputs-manifest.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/inventory-capture.mjs#IemInventoryRow",
+      "kind": "raw capture",
+      "name": "IemInventoryRow",
+      "exported": false,
+      "path": "scripts/lib/inventory-capture.mjs",
+      "line": 80,
+      "annotated": true,
+      "displayName": "IEM station row for the inventory",
+      "strategicPurpose": "The inventory must hold only the id, name, network, position and air temperature of an IEM station, so the capture parses each row with the page's schema narrowed to those fields and a row that lost one of them is refused, not stored half empty.",
+      "tacticalObjective": "Picks `station`, `name`, `network`, `lat`, `lon` and `tmpf` from `IemRowSchema`; `iemStations` parses every row of an IEM currents answer with it before the row is filtered by position.",
+      "description": "The six IEM row fields the station inventory keeps, taken from the page's own row schema.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
           "via": [
             "uses it in code"
           ]
@@ -4300,6 +4520,18 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:capture-liquor-licences",
           "via": [
             "used in code (by import)"
@@ -4335,6 +4567,18 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:capture-liquor-licences",
           "via": [
             "used in code (by import)"
@@ -4365,12 +4609,6 @@
       "consumedBy": [
         {
           "ref": "manipulation:build-openspace",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-openspace",
           "via": [
             "used in code (by import)"
           ]
@@ -4730,7 +4968,7 @@
       "name": "RegistrySchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 254,
+      "line": 274,
       "annotated": true,
       "displayName": "Updater source registry",
       "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
@@ -4739,6 +4977,18 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
+        {
+          "ref": "manipulation:build-openspace",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
         {
           "ref": "scripts/lib/update/schema.mjs",
           "via": [
@@ -4753,7 +5003,7 @@
       "name": "SourceSchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 207,
+      "line": 222,
       "annotated": true,
       "displayName": "Updater source declaration",
       "strategicPurpose": "A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.",
@@ -4805,7 +5055,7 @@
       "name": "PinnedStreams",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 196,
+      "line": 224,
       "annotated": true,
       "displayName": "Pinned city streams",
       "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
@@ -4816,12 +5066,6 @@
       "consumedBy": [
         {
           "ref": "manipulation:build-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-ways",
           "via": [
             "used in code (by import)"
           ]
@@ -4840,7 +5084,7 @@
       "name": "PinnedTrails",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 184,
+      "line": 212,
       "annotated": true,
       "displayName": "Pinned city trails",
       "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
@@ -4851,12 +5095,6 @@
       "consumedBy": [
         {
           "ref": "manipulation:build-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-ways",
           "via": [
             "used in code (by import)"
           ]
@@ -4910,7 +5148,7 @@
       "name": "AmbientDeviceSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 152,
+      "line": 154,
       "annotated": true,
       "displayName": "Ambient Weather public device",
       "strategicPurpose": "The map must show citizen stations by name and place only; the schema reads a short allow-list of fields so the MAC address and the street address never reach the page.",
@@ -4933,12 +5171,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -4958,7 +5190,7 @@
       "name": "AmbientResponseSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 194,
+      "line": 196,
       "annotated": true,
       "displayName": "Ambient Weather devices response",
       "strategicPurpose": "Fails the whole Ambient source when the response is not a `data` list.",
@@ -4981,12 +5213,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5006,7 +5232,7 @@
       "name": "AmbientWindSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 177,
+      "line": 179,
       "annotated": true,
       "displayName": "Ambient Weather device wind",
       "strategicPurpose": "Citizen stations report wind in miles per hour; the schema reads only the three wind numbers so nothing else from `lastData` reaches a reading.",
@@ -5029,12 +5255,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5054,7 +5274,7 @@
       "name": "CoopsResponseSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 249,
+      "line": 251,
       "annotated": true,
       "displayName": "NOAA CO-OPS response",
       "strategicPurpose": "CO-OPS answers a missing product with an error envelope (HTTP 200 or 400); the schema keeps that case apart from data so it becomes a reported error, not an empty gauge.",
@@ -5077,12 +5297,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5102,7 +5316,7 @@
       "name": "CoopsWindResponseSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 240,
+      "line": 242,
       "annotated": true,
       "displayName": "NOAA CO-OPS wind response",
       "strategicPurpose": "A harbor gauge's wind comes from its own product; a missing or empty product must read as \"no wind\", never as a calm.",
@@ -5125,12 +5339,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5150,7 +5358,7 @@
       "name": "IemCurrentsSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 137,
+      "line": 139,
       "annotated": true,
       "displayName": "IEM current-conditions response",
       "strategicPurpose": "Fails the whole IEM source when the response is not a `data` list, so a changed API cannot pass as an empty network.",
@@ -5167,19 +5375,13 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-inventory",
-          "via": [
-            "named in header in"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
           "via": [
             "uses it in code"
           ]
@@ -5198,7 +5400,7 @@
       "name": "IemRowSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 103,
+      "line": 105,
       "annotated": true,
       "displayName": "IEM current-conditions row",
       "strategicPurpose": "A row that lost its temperature key must fail loudly instead of looking like a station with no reading, so `tmpf` is required (its value may be null).",
@@ -5215,27 +5417,21 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-inventory",
-          "via": [
-            "named in header in"
-          ]
-        },
-        {
-          "ref": "scripts/capture-inventory.mjs#IemInventoryRow",
-          "via": [
-            "extended or contained by it"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs#IemInventoryRow",
+          "via": [
+            "extended or contained by it"
           ]
         },
         {
@@ -5252,7 +5448,7 @@
       "name": "IemWindSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 124,
+      "line": 126,
       "annotated": true,
       "displayName": "IEM current-conditions wind",
       "strategicPurpose": "The wind sock needs a speed, a direction and a gust in known units; IEM sends knots and degrees, and a row that lost them must read as \"no wind\", not as zero wind.",
@@ -5268,12 +5464,6 @@
         }
       ],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
@@ -5294,7 +5484,7 @@
       "name": "InventorySchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 357,
+      "line": 359,
       "annotated": true,
       "displayName": "Station inventory capture",
       "strategicPurpose": "The live NWS and IEM requests are driven by this file; it is an authored capture (dated, never hand edited), and the app must parse it like any other foreign input.",
@@ -5307,7 +5497,8 @@
         {
           "ref": "manipulation:capture-inventory",
           "via": [
-            "named in header out"
+            "named in header out",
+            "writes src/data/inventory.json"
           ]
         }
       ],
@@ -5315,12 +5506,17 @@
         {
           "ref": "manipulation:capture-fixtures",
           "via": [
-            "reads src/data/inventory.json",
-            "used in code (by import)"
+            "reads src/data/inventory.json"
           ]
         },
         {
           "ref": "scripts/check-inventory-change.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
           "via": [
             "uses it in code"
           ]
@@ -5339,7 +5535,7 @@
       "name": "NwsObservationSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 61,
+      "line": 63,
       "annotated": true,
       "displayName": "NWS latest observation",
       "strategicPurpose": "The live NWS reading must carry a real timestamp and a temperature in Celsius, because a wrong unit would shift every pin by tens of degrees without any error.",
@@ -5362,12 +5558,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5387,7 +5577,7 @@
       "name": "NwsStationFeatureSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 32,
+      "line": 34,
       "annotated": true,
       "displayName": "NWS station list entry",
       "strategicPurpose": "The build-time inventory needs a trustworthy station id, name, position and elevation, and a malformed entry must be loud, not silently dropped.",
@@ -5397,19 +5587,13 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-inventory",
-          "via": [
-            "named in header in"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
           "via": [
             "uses it in code"
           ]
@@ -5422,7 +5606,7 @@
       "name": "NwsStationsPageSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 49,
+      "line": 51,
       "annotated": true,
       "displayName": "NWS station list page",
       "strategicPurpose": "The inventory capture walks every page; a page with no features list must stop the walk, not look like the last page.",
@@ -5432,19 +5616,13 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-inventory",
-          "via": [
-            "named in header in"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/inventory-capture.mjs",
           "via": [
             "uses it in code"
           ]
@@ -5457,7 +5635,7 @@
       "name": "NwsWindSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 81,
+      "line": 83,
       "annotated": true,
       "displayName": "NWS observation wind",
       "strategicPurpose": "A wind in the wrong unit would draw a wind sock too long or too short without any error, so the unit code travels with each number and the converter reads it.",
@@ -5480,12 +5658,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5505,7 +5677,7 @@
       "name": "OpenMeteoGridSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 332,
+      "line": 334,
       "annotated": true,
       "displayName": "Open-Meteo grid response",
       "strategicPurpose": "The grid is rebuilt from request order, so a response of the wrong length would shift every cell; it is rejected instead.",
@@ -5528,12 +5700,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5553,7 +5719,7 @@
       "name": "OpenMeteoOuterGridSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 344,
+      "line": 346,
       "annotated": true,
       "displayName": "Open-Meteo outer grid response",
       "strategicPurpose": "The continuous temperature field over the outer disc is built from request order, so a response of the wrong length would shift every cell; it is rejected instead.",
@@ -5589,7 +5755,7 @@
       "name": "OpenMeteoPointSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 308,
+      "line": 310,
       "annotated": true,
       "displayName": "Open-Meteo point forecast",
       "strategicPurpose": "The model layer is an estimate, not a measurement; a point with no temperature must reject the whole field instead of drawing a hole in it.",
@@ -5611,12 +5777,6 @@
         }
       ],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
@@ -5649,7 +5809,7 @@
       "name": "UsgsResponseSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 290,
+      "line": 292,
       "annotated": true,
       "displayName": "USGS instantaneous-values response",
       "strategicPurpose": "Fails the whole USGS source when the response is not WaterML-JSON, so a changed API cannot pass as \"no active water gauges\".",
@@ -5672,12 +5832,6 @@
       ],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [
             "uses it in code"
@@ -5697,7 +5851,7 @@
       "name": "UsgsTimeSeriesSchema",
       "exported": true,
       "path": "src/data/schemas.ts",
-      "line": 262,
+      "line": 264,
       "annotated": true,
       "displayName": "USGS time series",
       "strategicPurpose": "The reading's place, parameter and no-data marker must all be present, because a missing `noDataValue` would let -999999 °C onto the map.",
@@ -5719,12 +5873,6 @@
         }
       ],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-fixtures",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/fixtures.mjs",
           "via": [

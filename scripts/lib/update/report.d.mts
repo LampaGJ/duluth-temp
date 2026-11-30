@@ -35,6 +35,16 @@ export interface Report {
   sources: ReportSource[];
   bakes: { script: string; status: string; outputs: { path: string; sha256: string | null }[] }[];
   generators: { script: string; status: string }[];
+  /** The sources a routine refresh never runs: the registry's `manual` block, and whether the command line named the source. */
+  manualSources: ManualSourceEntry[];
+}
+
+export interface ManualSourceEntry {
+  key: string;
+  reason: string;
+  command: string;
+  check: string;
+  named: boolean;
 }
 
 export function buildReport(input: {
@@ -45,6 +55,7 @@ export function buildReport(input: {
   bakes: Report['bakes'];
   generators: Report['generators'];
   exitCode: number;
+  manualSources?: ManualSourceEntry[];
 }): Report;
 export function summaryText(report: Report): string;
 export function exitCodeFor(sources: readonly { outcome: string | null }[], bakes?: readonly { status: string }[]): number;

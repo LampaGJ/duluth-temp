@@ -9,14 +9,21 @@
 // @pocTriage: not a throwaway. The single entry point of the data updater (issue #58, item update-command): `npm run update -- --date YYYY-MM-DD`.
 //
 //   node scripts/update.mjs --date YYYY-MM-DD [--class <cadence>] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake]
-//                           [--instant <ISO time>]
+//                           [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]
+//
+// `--class now` is the live browser feeds (scripts/lib/live-command.mjs): with `--instant <ISO time>` it runs a HEALTH PASS, one request per feed through the
+// engine, each answer read with the page's own parser, and pins nothing; with `--refresh-fixtures` it writes the test fixtures (`--only-wind`: the wind ones).
+//
+// `--hold-changes` is the capture scripts' rule without `--update`: for a source fetched through the engine, bytes that differ from an existing pinned
+// file are refused (exit 1) and nothing is written. The thin capture scripts (scripts/lib/update/wrapper.mjs) pass it unless they got `--update`.
 //
 // ORDER per source: decide due, plan, fetch, assemble and pin, hooks; then the bakes for the union of changed sources in graph order; then the generated
 // documents. EXIT: 0 done or nothing due; 1 a guard refused a change; 2 usage; 3 stopped by a publisher or a budget with work remaining; 4 a schema or
 // completeness failure (also a failed delegated capture or bake).
 //
-// MIGRATION. No real source is fetched through the engine yet: every registry entry has `viaUpdater` false, so every due source is DELEGATED to its
-// capture script exactly as refresh-property.mjs does, and the report says "delegated". The live site keeps running the existing scripts.
+// MIGRATION. A source whose registry entry has `viaUpdater` true is fetched through the engine; every other due source is DELEGATED to its capture
+// script exactly as refresh-property.mjs does, and the report says "delegated". A source fetched with another (`fetchedWith`) makes no request of its
+// own and is neither. The live site keeps running the existing capture scripts, which for a migrated source are thin wrappers over this command.
 //
 // CLOCK. This script reads no date: the date is an argument. The two things that need time are created HERE and injected: the sleeper (a timer) that
 // waits between requests, and a monotonic clock (`performance.now()`) the engine uses only to keep a host's minimum interval and this file uses only for
@@ -32,10 +39,11 @@ import { codeHashes, runKeyFor } from './lib/update/assemble.mjs';
 import { createEngine, nodeStagingIo } from './lib/update/engine.mjs';
 import { CADENCE_CLASSES, bakesFor, buildGraph, dayMs, decideFreshness, diskFacts, isStaticKind, loadRegistry, nextStep, planStatic, readBakeSources } from './lib/update/index.mjs';
 import { buildReport, decisionLine, exitCodeFor, summaryText } from './lib/update/report.mjs';
+import { nodeEngineRunner } from './lib/update/runners.mjs';
 import { updateViaEngine } from './lib/update/run.mjs';
 
 const USAGE =
-  'usage: node scripts/update.mjs --date YYYY-MM-DD [--class now|hourly|daily|weekly|quarterly|manual] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake] [--instant <ISO time>]';
+  'usage: node scripts/update.mjs --date YYYY-MM-DD [--class now|hourly|daily|weekly|quarterly|manual] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake] [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const here = (rel) => join(root, rel);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -47,9 +55,22 @@ const usage = (why) => {
 };
 
 function parseArgs(argv) {
-  const out = { date: null, cadence: null, only: null, plan: false, force: false, resume: null, maxRequests: null, noBake: false, instant: null };
+  const out = {
+    date: null,
+    cadence: null,
+    only: null,
+    plan: false,
+    force: false,
+    resume: null,
+    maxRequests: null,
+    noBake: false,
+    instant: null,
+    holdChanges: false,
+    refreshFixtures: false,
+    onlyWind: false,
+  };
   const valueFlags = { '--date': 'date', '--class': 'cadence', '--only': 'only', '--resume': 'resume', '--max-requests': 'maxRequests', '--instant': 'instant' };
-  const boolFlags = { '--plan': 'plan', '--force': 'force', '--no-bake': 'noBake' };
+  const boolFlags = { '--plan': 'plan', '--force': 'force', '--no-bake': 'noBake', '--hold-changes': 'holdChanges', '--refresh-fixtures': 'refreshFixtures', '--only-wind': 'onlyWind' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a in boolFlags) out[boolFlags[a]] = true;
@@ -72,6 +93,8 @@ function parseArgs(argv) {
     out.maxRequests = Number(out.maxRequests);
   }
   if (out.resume !== null && !/^[A-Za-z0-9._-]+$/.test(out.resume)) usage('--resume takes a run key (letters, digits, dot, dash, underscore)');
+  if (out.refreshFixtures && out.cadence !== 'now') usage('--refresh-fixtures is part of the live feeds: it needs --class now');
+  if (out.onlyWind && !out.refreshFixtures) usage('--only-wind goes with --refresh-fixtures');
   return out;
 }
 
@@ -80,20 +103,50 @@ const registry = loadRegistry();
 const known = new Set(registry.sources.map((s) => s.key));
 const unknown = (args.only ?? []).filter((k) => !known.has(k));
 if (unknown.length > 0) usage(`--only names no source ${unknown.join(', ')}`);
+
+// The live browser feeds (`--class now`): a health pass, or the refresh of the test fixtures. They have no pinned file, no freshness interval and no bake, so
+// this runs before the decisions below. The clock, the sleeper and the transport are created here (the lib reads none); the sleeper and the monotonic clock
+// only space the requests and time the report.
+if (args.cadence === 'now') {
+  const { LiveUsageError, runLiveCommand } = await import('./lib/live-command.mjs');
+  const { loadPageCode } = await import('./lib/page-code.mjs');
+  const liveTransport = async ({ method, url, headers, body, request }) => {
+    const timeoutMs = registry.sources.find((s) => s.key === request.source)?.request.timeoutMs ?? 20_000;
+    const res = await fetch(url, { method, headers, body: body ?? undefined, signal: AbortSignal.timeout(timeoutMs) });
+    return { status: res.status, headers: Object.fromEntries(res.headers.entries()), body: new Uint8Array(await res.arrayBuffer()) };
+  };
+  const deps = {
+    transport: liveTransport,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => performance.now(),
+    elapsedMs: () => performance.now() - t0,
+    loadPage: () => loadPageCode(root),
+  };
+  try {
+    const out = await runLiveCommand({ args, root, registry, deps });
+    for (const line of out.lines) console.log(line);
+    process.exit(out.exitCode);
+  } catch (err) {
+    if (err instanceof LiveUsageError) usage(err.message);
+    throw err;
+  }
+}
 const selected = registry.sources.filter((s) => (args.cadence === null || s.cadence === args.cadence) && (args.only === null || args.only.includes(s.key)));
 
 const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
 let decisions;
 try {
   const disk = diskFacts(registry, { readText, exists: (rel) => existsSync(here(rel)) });
-  decisions = decideFreshness(registry, disk, args.date, { instant: args.instant, force: args.force ? selected.map((s) => s.key) : false });
+  // `--force` reaches a manual source (the imagery, the lidar canopy) only when `--only` names it: forcing "everything" never runs one.
+  const forceKeys = selected.filter((s) => s.manual === null || (args.only ?? []).includes(s.key)).map((s) => s.key);
+  decisions = decideFreshness(registry, disk, args.date, { instant: args.instant, force: args.force ? forceKeys : false });
 } catch (err) {
   usage(err instanceof Error ? err.message : String(err));
 }
 const decisionOf = new Map(decisions.map((d) => [d.key, d]));
 
 /** How a due source is fetched: through the engine, by its own capture script, or not at all (live feeds, derived and authored data). */
-const routeOf = (s) => (s.viaUpdater ? 'engine' : s.capture !== null && s.kind !== 'browser-live' ? 'delegated' : 'none');
+const routeOf = (s) => (s.viaUpdater ? 'engine' : s.fetchedWith !== null ? 'none' : s.capture !== null && s.kind !== 'browser-live' ? 'delegated' : 'none');
 const due = selected.filter((s) => decisionOf.get(s.key).due);
 const runKey = args.resume ?? runKeyFor(args.date, due);
 
@@ -123,6 +176,24 @@ const entries = selected.map((s) => {
 const entryOf = new Map(entries.map((e) => [e.key, e]));
 for (const e of entries) console.log(e.line);
 
+// The manual sources among the selection (the imagery and the lidar canopy): never run by a routine refresh. Their reason, the command a maintainer runs and what to
+// check afterwards are printed and go into the report; `--force` alone refuses them, and `--only <key> --force` runs one as its capture script, without `--update`.
+const named = (s) => (args.only ?? []).includes(s.key);
+const manualSources = selected.filter((s) => s.manual !== null).map((s) => ({ key: s.key, ...s.manual, named: named(s) }));
+const reportOf = (fields) => buildReport({ ...fields, manualSources });
+if (manualSources.length > 0) {
+  console.log('\nmanual sources (never run by a routine refresh):');
+  for (const m of manualSources) {
+    const s = registry.sources.find((x) => x.key === m.key);
+    console.log(`- ${m.key}: ${m.reason}`);
+    console.log(`  run by hand: ${m.command}`);
+    console.log(`  check afterwards: ${m.check}`);
+    for (const r of isStaticKind(s.kind) ? planStatic(s, { date: args.date }) : []) if (r.method === 'GET') console.log(`  a manual run would fetch: GET ${r.url}`);
+    if (args.force && !m.named) console.log(`  refused: ${m.key} is a manual source, so --force alone does not run it. To run it: node scripts/update.mjs --date YYYY-MM-DD --only ${m.key} --force`);
+  }
+  console.log('');
+}
+
 /** One delegated step per capture script (two sources fetched together share a script). */
 const delegatedSteps = [];
 for (const s of due) {
@@ -132,9 +203,13 @@ for (const s of due) {
     continue;
   }
   // `--update` only for a capture that takes it (capture-inventory.mjs takes the date alone).
-  const takesUpdate = (readText(s.capture) ?? '').includes('--update');
+  // A manual source never gets it: its script must still STOP when the answer differs from the pinned one.
+  const takesUpdate = s.manual === null && (readText(s.capture) ?? '').includes('--update');
   delegatedSteps.push({ script: s.capture, args: ['--date', args.date, ...(takesUpdate ? ['--update'] : [])], keys: [s.key], label: s.title });
 }
+// A capture that also serves sources through the engine says in its usage line that `--only` takes `<source keys>` and fetches just the delegated ones
+// (scripts/capture-ways.mjs); other captures use `--only` for their own purposes and are never handed one.
+for (const st of delegatedSteps) if ((readText(st.script) ?? '').includes('--only <source keys>')) st.args.push('--only', st.keys.join(','));
 const engineSources = due.filter((s) => routeOf(s) === 'engine');
 
 const writeReport = (report, timing) => {
@@ -148,7 +223,7 @@ const selection = { class: args.cadence, only: args.only, force: args.force, pla
 
 if (due.length === 0) {
   console.log('nothing is due: every selected source is within its interval. No request was made.');
-  writeReport(buildReport({ runKey, date: args.date, selection, sources: entries, bakes: [], generators: [], exitCode: 0 }), { durationMs: Math.round(performance.now() - t0) });
+  writeReport(reportOf({ runKey, date: args.date, selection, sources: entries, bakes: [], generators: [], exitCode: 0 }), { durationMs: Math.round(performance.now() - t0) });
   process.exit(0);
 }
 
@@ -170,7 +245,7 @@ if (args.plan) {
     for (const b of bakes) console.log(`  bake (if a source changes): node ${b}`);
     for (const g of generators) console.log(`  generate (if a bake runs): node ${g}`);
   }
-  const report = buildReport({ runKey, date: args.date, selection, sources: entries, bakes: [], generators: [], exitCode: 0 });
+  const report = reportOf({ runKey, date: args.date, selection, sources: entries, bakes: [], generators: [], exitCode: 0 });
   writeReport(report, { durationMs: Math.round(performance.now() - t0) });
   process.exit(0);
 }
@@ -207,6 +282,7 @@ const engine = createEngine({
   runKey,
   maxRequests: args.maxRequests ?? Math.max(defaultBudget, 1),
   onBatch: () => progress.tick(++batchesDone),
+  runEngine: nodeEngineRunner(root),
 });
 
 const changedKeys = [];
@@ -214,8 +290,10 @@ for (const s of engineSources) {
   const started = performance.now();
   const e = entryOf.get(s.key);
   const schemaRef = s.assembly.schema;
-  const recordSchema = schemaRef === null ? null : (await import(pathToFileURL(here(schemaRef.path)).href))[schemaRef.name];
-  const out = await updateViaEngine({ engine, source: s, io, runKey, date: args.date, recordSchema, code: codeHashes(s, readText), root });
+  const finishRef = s.assembly.finish;
+  const finish = finishRef ? (await import(pathToFileURL(here(finishRef.path)).href))[finishRef.name] : null;
+  const recordSchema = schemaRef === null || finishRef ? null : (await import(pathToFileURL(here(schemaRef.path)).href))[schemaRef.name];
+  const out = await updateViaEngine({ engine, source: s, io, runKey, date: args.date, recordSchema, finish, holdChanged: args.holdChanges, code: codeHashes(s, readText), root });
   Object.assign(e, {
     outcome: out.outcome,
     requests: out.fetch.requests,
@@ -281,6 +359,6 @@ if (!args.noBake && changedKeys.length > 0) {
 
 const exitCode = exitCodeFor(entries, [...bakes, ...generators]);
 progress.done({ exitCode });
-const text = writeReport(buildReport({ runKey, date: args.date, selection, sources: entries, bakes, generators, exitCode }), { ...timing, durationMs: Math.round(performance.now() - t0) });
+const text = writeReport(reportOf({ runKey, date: args.date, selection, sources: entries, bakes, generators, exitCode }), { ...timing, durationMs: Math.round(performance.now() - t0) });
 console.log(`\n${text}report: reports/update/${runKey}.json`);
 process.exit(exitCode);

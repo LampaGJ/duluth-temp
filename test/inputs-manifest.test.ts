@@ -23,7 +23,7 @@ const edited = (name: string, change: (v: any) => void) => {
 const parseAny = (name: string, body: string) => (name === 'canopy-inputs.json' ? parseCanopyInputs(body, name) : parseInputsManifest(body, name, JSON.parse(body).format));
 
 describe('the committed data/raw/*-inputs.json manifests', () => {
-  it('are the fourteen this repository declares a form for (a new one needs a schema)', () => {
+  it('are the twenty-one this repository declares a form for (a new one needs a schema)', () => {
     expect(manifestFiles).toEqual([
       'airports-inputs.json',
       'areas-inputs.json',
@@ -35,9 +35,16 @@ describe('the committed data/raw/*-inputs.json manifests', () => {
       'liquor-licences-inputs.json',
       'neighborhoods-inputs.json',
       'parcels-inputs.json',
+      'parks-city-inputs.json',
       'places-inputs.json',
       'rental-licences-inputs.json',
+      'road-centrelines-county-inputs.json',
+      'row-active-county-inputs.json',
+      'row-vacated-county-inputs.json',
+      'streams-city-inputs.json',
       'tax-forfeit-inputs.json',
+      'terrain-tiles-inputs.json',
+      'trails-city-inputs.json',
       'ways-inputs.json',
     ]);
   });

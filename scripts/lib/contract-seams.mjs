@@ -113,7 +113,6 @@ const CONTROL_FIXTURE = [
 const HAZARD_NOTES = {
   'date-now|scripts/build-canopy.mjs': 'Heartbeat and console lines only (elapsed seconds and the progress file under reports/.progress); the value is not written into any baked file.',
   'new-date-argless|scripts/build-canopy.mjs': 'The `ts` field of the progress heartbeat line (reports/.progress), not a baked file.',
-  'mid-transform-network-fetch|scripts/build-terrain.mjs': 'The bake fetches the tiles and transforms them in one step; there is no pinned input to replay from.',
   'mid-transform-network-fetch|scripts/build-imagery.mjs': 'The bake fetches the photo in the same step that writes it; the sidecar records the sha256 but nothing is pinned beforehand.',
   'mid-transform-network-fetch|scripts/build-canopy.mjs': 'The bake reads the lidar and the footprint index live; the output is pinned afterwards, not the input.',
 };
@@ -533,8 +532,8 @@ function buildFamilies(root, resolver) {
   families.push(manifests);
 
   const fixDir = join(root, 'test', 'fixtures');
-  const captureText = readFileSync(join(root, 'scripts', 'capture-fixtures.mjs'), 'utf8');
-  resolver.used.add('scripts/capture-fixtures.mjs');
+  const captureText = readFileSync(join(root, 'scripts', 'lib', 'fixtures-assemble.mjs'), 'utf8');
+  resolver.used.add('scripts/lib/fixtures-assemble.mjs');
   const predicted = [...captureText.matchAll(/write\(\s*'([A-Za-z0-9-]+\.json)'/g)].map((m) => m[1]);
   const onDisk = readdirSync(fixDir)
     .filter((f) => f.endsWith('.json'))
@@ -543,7 +542,7 @@ function buildFamilies(root, resolver) {
   for (const f of onDisk) fixtures.instances.push({ present: true, path: `test/fixtures/${f}` });
   for (const f of [...new Set(predicted)].sort())
     if (!onDisk.includes(f))
-      fixtures.instances.push({ present: false, pattern: "write('<name>.json') in scripts/capture-fixtures.mjs", reason: `${f} is named by a literal write() call and is not on disk` });
+      fixtures.instances.push({ present: false, pattern: "write('<name>.json') in scripts/lib/fixtures-assemble.mjs", reason: `${f} is named by a literal write() call and is not on disk` });
   families.push(fixtures);
 
   const authored = { family: 'authored district definitions', pattern: 'data/authored/areas-v${n}.{json,geojson}', instances: [] };
@@ -564,18 +563,20 @@ function buildFamilies(root, resolver) {
   resolver.used.add('scripts/capture-areas.mjs');
 
   const cache = { family: 'capture cache of the buildings capture', pattern: 'data/cache/buildings-overture.ndjson[.tmp]', instances: [] };
-  const capBuild = readFileSync(join(root, 'scripts', 'capture-buildings.mjs'), 'utf8');
-  resolver.used.add('scripts/capture-buildings.mjs');
-  const cacheRel = /const CACHE_REL = '([^']+)'/.exec(capBuild)?.[1];
-  if (!cacheRel) throw new Error('capture-buildings.mjs no longer names CACHE_REL');
-  for (const rel of [cacheRel, `${cacheRel}.tmp`]) {
+  // The query and its scratch file are the capture's own, in scripts/lib/buildings-capture.mjs (scripts/capture-buildings.mjs is a thin entry point to the updater).
+  const capBuild = readFileSync(join(root, 'scripts', 'lib', 'buildings-capture.mjs'), 'utf8');
+  resolver.used.add('scripts/lib/buildings-capture.mjs');
+  const tmpRel = /export const BUILDINGS_TMP = '([^']+)'/.exec(capBuild)?.[1];
+  if (!tmpRel?.endsWith('.tmp')) throw new Error('scripts/lib/buildings-capture.mjs no longer names BUILDINGS_TMP');
+  const cacheRel = tmpRel.slice(0, -'.tmp'.length);
+  for (const rel of [cacheRel, tmpRel]) {
     // data/cache/ is git-ignored: the file exists on a machine that ran the buildings capture and never in CI. The disk is
     // therefore NOT consulted here, or the manifest would differ between checkouts and the staleness gate would fail in CI.
     cache.instances.push({
       present: false,
-      pattern: rel.endsWith('.tmp') ? 'TMP_REL = `${CACHE_REL}.tmp` in scripts/capture-buildings.mjs' : 'CACHE_REL in scripts/capture-buildings.mjs',
+      pattern: rel.endsWith('.tmp') ? 'BUILDINGS_TMP in scripts/lib/buildings-capture.mjs' : 'BUILDINGS_TMP without its .tmp in scripts/lib/buildings-capture.mjs',
       reason: rel.endsWith('.tmp')
-        ? 'a temporary file renamed into place when the capture finishes, so it is absent after a clean run'
+        ? 'the scratch file DuckDB writes: the engine runner reads and removes it, and the updater pins its bytes as the cache file when the capture finishes, so it is absent after a clean run'
         : 'never committed (data/cache/ is git-ignored); whether it is on disk depends on the machine, so the manifest does not record it. Run the buildings capture to make it',
     });
   }

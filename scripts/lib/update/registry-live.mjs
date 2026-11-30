@@ -1,12 +1,41 @@
 // @pocTriage: not a throwaway. The live browser feeds of the data updater's source registry (issue #58): the eight `browser-live` entries.
-// This file imports nothing, on purpose: a later item (now-data-through-registry) generates the browser's own module from these values, and the page
-// must not pull in any script-only code. test/update-registry.test.ts checks every address and cadence here against the page's own code.
+// This file imports nothing, on purpose: scripts/build-live-config.mjs generates the browser's own module (src/data/liveConfig.generated.ts) from these
+// values, and the page must not pull in any script-only code. test/update-registry.test.ts checks every address and cadence here against the page's own
+// code, and test/live-config.test.ts checks that the generated module is current and that every constant the page reads equals the value here.
 
 const MIN = 60_000;
 /** src/data/http.ts REQUEST_TIMEOUT_MS. */
 const TIMEOUT_MS = 20_000;
 /** src/ui/refresh.ts SNAPSHOT_EVERY_MS: the station feeds. */
 const SNAPSHOT_EVERY_MS = 5 * MIN;
+
+/** The two Open-Meteo grids the page asks for, in columns and rows (src/data/openMeteo.ts GRID_COLS and GRID_ROWS; src/data/outerModel.ts OUTER_GRID_COLS and OUTER_GRID_ROWS). */
+const MODEL_GRID = Object.freeze({ cols: 13, rows: 11 });
+const OUTER_GRID = Object.freeze({ cols: 17, rows: 17 });
+
+/**
+ * The numbers of the live feeds that are not one feed's own: the model provider's limits, the page's point budget and the slower timers. The generated
+ * browser module (scripts/build-live-config.mjs) carries them, and src/ui/refresh.ts, src/data/outerModel.ts and src/data/snapshot.ts read them from it.
+ * - `dailyPointLimit` and `hourlyPointLimit`: what Open-Meteo's free tier allows; a grid request counts one point per grid point.
+ * - `windowMs`, `modelPointCap`, `priorityPointCap`: the rolling window the page counts points over and the two caps it keeps under the limit (the model layer
+ *   stops at the first, the outer grid and a clicked point at the second).
+ * - `outerRetryMs`: after a failed outer grid request the next try comes this much later. `outerUrlLimit`: the longest request address sent.
+ * - `ambientOuterEveryMs`: how often the outer Ambient box (about 1 MB) is asked for.
+ */
+export const LIVE_LIMITS = Object.freeze({
+  openMeteo: Object.freeze({
+    dailyPointLimit: 10_000,
+    hourlyPointLimit: 5_000,
+    windowMs: 24 * 60 * MIN,
+    modelPointCap: 9_000,
+    priorityPointCap: 9_500,
+    outerRetryMs: 5 * MIN,
+    outerUrlLimit: 7_500,
+    modelGrid: MODEL_GRID,
+    outerGrid: OUTER_GRID,
+  }),
+  ambientOuterEveryMs: 15 * MIN,
+});
 
 const weather = (over) => ({
   publisher: '',
@@ -39,6 +68,7 @@ export const LIVE_SOURCES = Object.freeze([
       urlPattern: 'https://api.weather.gov/stations/{id}/observations/latest',
       params: [],
       perStation: 'nws',
+      acceptStatuses: [404],
       points: null,
       everyMs: SNAPSHOT_EVERY_MS,
       timeoutMs: TIMEOUT_MS,
@@ -72,7 +102,7 @@ export const LIVE_SOURCES = Object.freeze([
       { name: 'IemRowSchema', path: 'src/data/schemas.ts' },
       { name: 'IemWindSchema', path: 'src/data/schemas.ts' },
     ],
-    fieldsKept: ['station', 'network', 'name', 'lat', 'lon', 'tmpf', 'sknt', 'drct', 'gust', 'utc_valid'],
+    fieldsKept: ['station', 'network', 'name', 'lat', 'lon', 'utc_valid', 'tmpf', 'tsf0', 'tsf1', 'tsf2', 'tsf3', 'sknt', 'drct', 'gust'],
     readBy: ['src/data/sources/iem.ts'],
     credit: 'Iowa Environmental Mesonet',
   }),
@@ -99,6 +129,19 @@ export const LIVE_SOURCES = Object.freeze([
       { name: 'AmbientDeviceSchema', path: 'src/data/schemas.ts' },
       { name: 'AmbientWindSchema', path: 'src/data/schemas.ts' },
     ],
+    fieldsKept: [
+      '_id',
+      'info.name',
+      'info.slug',
+      'info.coords.coords.lat',
+      'info.coords.coords.lon',
+      'info.coords.elevation',
+      'lastData.tempf',
+      'lastData.dateutc',
+      'lastData.windspeedmph',
+      'lastData.winddir',
+      'lastData.windgustmph',
+    ],
     readBy: ['src/data/sources/ambient.ts'],
     credit: 'Ambient Weather Network',
     note: 'the outer-area read (fetchAmbientOuter) asks the same host with the outer box',
@@ -117,6 +160,7 @@ export const LIVE_SOURCES = Object.freeze([
         'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9099064&product=wind&units=metric&time_zone=gmt&format=json&application=duluth-temp-map',
       ],
       urlPattern: 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station={id}&product={product}&units=metric&time_zone=gmt&format=json&application=duluth-temp-map',
+      acceptStatuses: [400],
       params: [],
       perStation: null,
       points: null,
@@ -127,6 +171,7 @@ export const LIVE_SOURCES = Object.freeze([
       { name: 'CoopsResponseSchema', path: 'src/data/schemas.ts' },
       { name: 'CoopsWindResponseSchema', path: 'src/data/schemas.ts' },
     ],
+    fieldsKept: ['metadata.id', 'metadata.name', 'metadata.lat', 'metadata.lon', 'data.t', 'data.v', 'data.s', 'data.d', 'data.g'],
     readBy: ['src/data/sources/coops.ts'],
     credit: 'NOAA CO-OPS',
   }),
@@ -150,6 +195,16 @@ export const LIVE_SOURCES = Object.freeze([
       { name: 'UsgsResponseSchema', path: 'src/data/schemas.ts' },
       { name: 'UsgsTimeSeriesSchema', path: 'src/data/schemas.ts' },
     ],
+    fieldsKept: [
+      'sourceInfo.siteName',
+      'sourceInfo.siteCode',
+      'sourceInfo.geoLocation.geogLocation.latitude',
+      'sourceInfo.geoLocation.geogLocation.longitude',
+      'variable.variableCode',
+      'variable.noDataValue',
+      'values.value.value',
+      'values.value.dateTime',
+    ],
     readBy: ['src/data/sources/usgs.ts'],
     credit: 'USGS Water Services',
   }),
@@ -160,7 +215,7 @@ export const LIVE_SOURCES = Object.freeze([
     cadence: 'hourly',
     freshness: { unit: 'minutes', value: 60 },
     hosts: ['open-meteo'],
-    budget: 143,
+    budget: MODEL_GRID.cols * MODEL_GRID.rows,
     request: {
       kind: 'browser-live',
       urls: [],
@@ -170,7 +225,7 @@ export const LIVE_SOURCES = Object.freeze([
         ['wind_speed_unit', 'ms'],
       ],
       perStation: null,
-      points: 143,
+      points: MODEL_GRID.cols * MODEL_GRID.rows,
       everyMs: 60 * MIN,
       timeoutMs: TIMEOUT_MS,
     },
@@ -211,14 +266,14 @@ export const LIVE_SOURCES = Object.freeze([
     cadence: 'hourly',
     freshness: { unit: 'minutes', value: 90 },
     hosts: ['open-meteo'],
-    budget: 289,
+    budget: OUTER_GRID.cols * OUTER_GRID.rows,
     request: {
       kind: 'browser-live',
       urls: [],
       urlPattern: 'https://api.open-meteo.com/v1/forecast?latitude=<289 values>&longitude=<289 values>&current=temperature_2m',
       params: [['current', 'temperature_2m']],
       perStation: null,
-      points: 289,
+      points: OUTER_GRID.cols * OUTER_GRID.rows,
       everyMs: 90 * MIN,
       timeoutMs: TIMEOUT_MS,
     },

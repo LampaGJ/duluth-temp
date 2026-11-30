@@ -6,7 +6,8 @@
 // script's source (or the manifest the script wrote) still holds the same value. Nothing in the existing scripts reads this file yet.
 //
 // The live browser feeds are in ./registry-live.mjs, which imports nothing, so the browser's module can be generated from it later. This file is
-// Node-side: it reads one authored file (data/authored/areas-v3.json) to build the district street query exactly as scripts/capture-areas.mjs does.
+// Node-side: it reads one authored file (data/authored/areas-v3.json) to build the district street query exactly as scripts/capture-areas.mjs does, and the two
+// committed elevation sidecars (public/terrain/duluth.json, duluth-outer.json) to list the two imagery addresses a manual run would fetch.
 // Pure otherwise: no clock, no network, no write.
 import { readFileSync } from 'node:fs';
 import { PROPERTY_CACHE_MAX_AGE_DAYS } from '../cache-policy.mjs';
@@ -14,13 +15,15 @@ import { CITY_PAGE_SIZE, CITY_SOURCES } from '../city-records.mjs';
 import { definitionStreetNames, parseDistrictDefinition, streetQuery } from '../districts.mjs';
 import { TIGER_LINE_LAYERS, tigerLinesUrl } from '../geojson.mjs';
 import { AIRPORT_TAG_KEYS } from '../airports.mjs';
+import { BUILDINGS_TMP, OVERTURE_RELEASE, buildingsSql } from '../buildings-capture.mjs';
+import { imageryRequests } from '../imagery.mjs';
 import { ATTACHMENT_FIELDS, MATTERS_LIMIT, MATTER_FIELDS, mattersSinceUrl, renewalSearchUrl } from '../liquor-licences.mjs';
 import { OPEN_SPACE_LAYERS, openSpaceBaseUrl, openSpaceCountUrl } from '../openspace-capture.mjs';
 import { PLACE_TAG_KEYS, placesQuery } from '../places.mjs';
 import { PARCELS_LAYER_URL, PARCEL_OUT_FIELDS } from '../property.mjs';
 import { ROSTER_BASE_URL, ROSTER_PAGE_SIZE } from '../rental-roster.mjs';
 import { FORFEIT_FIELDS, FORFEIT_LAYER_URL, FORFEIT_PAGE_SIZE, TAX_FIELDS, forfeitQuery, taxQuery } from '../tax-forfeit.mjs';
-import { PAGE_SIZE as STREAM_PAGE_SIZE, STREAM_FIELDS, TRAIL_FIELDS, WAY_TAG_KEYS, streamsUrl, trailsUrl } from '../ways.mjs';
+import { PAGE_SIZE as STREAM_PAGE_SIZE, STREAM_FIELDS, TRAIL_FIELDS, WAY_TAG_KEYS, streamsUrl, trailsUrl, waysQuery } from '../ways.mjs';
 import { HOSTS } from './hosts.mjs';
 import { LIVE_SOURCES } from './registry-live.mjs';
 import { parseRegistry } from './schema.mjs';
@@ -90,14 +93,8 @@ const BRIDGES_QUERY = `[out:json][timeout:90];
 );
 out geom tags;
 `;
-/** scripts/capture-ways.mjs OVERPASS_QUERY: the highway ways and the stream and river ways in one answer. */
-const WAYS_QUERY = `[out:json][timeout:180];
-(
-  way["highway"](${bboxText(MAP_BOX)});
-  way["waterway"~"^(stream|river)$"](${bboxText(MAP_BOX)});
-);
-out tags geom;
-`;
+/** scripts/lib/ways.mjs `waysQuery()`: the highway ways and the stream and river ways in one answer (the query lives in the lib since the capture became a wrapper). */
+const WAYS_QUERY = waysQuery();
 /** scripts/capture-airports.mjs: the airport ways in the map box and the buildings inside the small box round Duluth International. */
 const KDLH_BOX = { west: -92.225, east: -92.165, south: 46.828, north: 46.858 };
 const AIRPORTS_QUERY = `[out:json][timeout:120];
@@ -115,6 +112,11 @@ out tags geom;
 /** scripts/capture-areas.mjs: the district file and the street box; the query is built from the file's street names with the lib's builder. */
 const DISTRICT_FILE = 'data/authored/areas-v3.json';
 const STREET_BOX = { west: -92.215, east: -92.08, south: 46.7, north: 46.845 };
+/** The two exportImage requests of scripts/build-imagery.mjs from the committed elevation sidecars: what a manual run would fetch (scripts/lib/imagery.mjs). */
+const imageryRequestList = () => {
+  const grid = (name) => JSON.parse(readFileSync(new URL(`../../../public/terrain/${name}.json`, import.meta.url), 'utf8'));
+  return imageryRequests({ inner: grid('duluth'), outer: grid('duluth-outer') }).map((r) => ({ method: 'GET', url: r.url, body: null }));
+};
 const districtStreetsQuery = () => {
   const definition = parseDistrictDefinition(readFileSync(new URL(`../../../${DISTRICT_FILE}`, import.meta.url), 'utf8'));
   return streetQuery(definitionStreetNames(definition), STREET_BOX);
@@ -128,18 +130,8 @@ const tigerAreaUrl = (layer) =>
 const TIGER_LINES_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
 const LAKE_AVE_URL = `${TIGER_LINES_BASE}/8/query?where=${encodeURIComponent("NAME IN ('Lake Ave S','S Lake Ave')")}&geometry=-92.105,46.767,-92.081,46.791&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson`;
 
-/** scripts/capture-buildings.mjs SQL, with its release, box and temporary output name. */
-const OVERTURE_RELEASE = '2026-11-18.0';
-const BUILDINGS_SQL = `LOAD httpfs;
-LOAD spatial;
-SET s3_region='us-west-2';
-COPY (
-  SELECT id, height, num_floors, subtype, class, sources[1].dataset AS primary_source, ST_AsGeoJSON(geometry) AS geometry
-  FROM read_parquet('s3://overturemaps-us-west-2/release/${OVERTURE_RELEASE}/theme=buildings/type=building/*', hive_partitioning=1)
-  WHERE bbox.xmin <= ${MAP_BOX.east} AND bbox.xmax >= ${MAP_BOX.west} AND bbox.ymin <= ${MAP_BOX.north} AND bbox.ymax >= ${MAP_BOX.south}
-  ORDER BY id
-) TO 'data/cache/buildings-overture.ndjson.tmp' (FORMAT JSON);
-`;
+/** The Overture buildings query: the SQL, release and scratch output name are those of scripts/lib/buildings-capture.mjs (the capture script's own). */
+const BUILDINGS_SQL = buildingsSql(MAP_BOX);
 
 /** The defaults of a captured source; each entry overrides what differs. */
 const source = (over) => ({
@@ -185,13 +177,24 @@ const openSpace = (key, layer, publisher, bakes, readBy) => {
     schemas: [{ name: 'parseOpenSpacePage', path: 'scripts/lib/openspace-capture.mjs' }],
     fieldsKept: [...spec.fields],
     outputs: [{ path: `data/raw/${spec.file}`, store: 'committed' }],
-    manifest: { path: 'data/raw/openspace-pins.json', form: 'duluth-openspace-inputs' },
+    manifest: { path: `data/raw/${key}-inputs.json`, form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-openspace.mjs',
     bakes,
     readBy,
     terms: 'public data published by the agency named in the credit; no licence text is stated by the service',
     credit: spec.credit,
-    note: 'capture-openspace.mjs moves a file over 5,000,000 bytes to data/cache instead (COMMIT_LIMIT_BYTES); none is that large today',
+    note: 'fetched through the engine; a file over 5,000,000 bytes (COMMIT_LIMIT_BYTES) is refused by finishOpenSpace, where the old capture moved it to data/cache; none is that large today',
+    viaUpdater: true,
+    // The pinned file keeps the capture's own bytes (one FeatureCollection in server order, each feature as the strict schema returns it), so
+    // `finishOpenSpace` of the capture's lib writes it; `schema` names the file whose hash the manifest records.
+    assembly: {
+      records: 'features',
+      schema: { name: 'parseOpenSpacePage', path: 'scripts/lib/openspace-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishOpenSpace', path: 'scripts/lib/openspace-capture.mjs' },
+    },
   });
 };
 
@@ -485,7 +488,7 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.ways),
     hosts: ['overpass-main'],
     budget: 2,
-    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'script', timeoutMs: 240_000 },
+    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000 },
     schemas: [
       { name: 'OverpassAnswer', path: 'scripts/lib/ways.mjs' },
       { name: 'PinnedWays', path: 'scripts/lib/ways.mjs' },
@@ -499,6 +502,22 @@ const CAPTURED_SOURCES = () => [
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
     note: 'one answer carries the streams-osm ways as well',
+    // NOT MIGRATED YET. The one real run through the engine on 2026-11-30 stopped: Overpass (overpass-api.de) answered 502 twice, the host's declared
+    // single retry after 60 s included, so nothing was written and the pinned file and manifest are the ones captured earlier that day. The rule is no
+    // second try, so this stays `false`, with the manifest of the old capture (scripts/capture-ways.mjs still fetches this one answer itself). The
+    // assembly below, its `finishWaysOsm` and the recording test (test/update-light-sources.test.ts) are ready: to migrate, make one real run
+    // (`node scripts/update.mjs --date <day> --only ways-osm --force --no-bake`), compare its sha256 with the pinned file, set this to `true`, and give
+    // the entry and streams-osm the manifest `data/raw/ways-osm-inputs.json` (form `duluth-updater-inputs`), then move build-ways and build-openspace to it.
+    viaUpdater: false,
+    // `finishWaysOsm` of the capture's lib writes the file: only the kept tags, positions as [lon, lat], ways sorted by id, a header line, one way per line.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'PinnedWays', path: 'scripts/lib/ways.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishWaysOsm', path: 'scripts/lib/ways.mjs' },
+    },
   }),
   source({
     key: 'trails-city',
@@ -516,12 +535,22 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: [...TRAIL_FIELDS],
     outputs: [{ path: 'data/raw/ways-trails.json', store: 'committed' }],
-    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    manifest: { path: 'data/raw/trails-city-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-ways.mjs',
     bakes: ['scripts/build-ways.mjs'],
     readBy: ['src/scene/extraLineData.ts'],
     terms: 'no licence stated by the service',
     credit: 'City of Duluth',
+    viaUpdater: true,
+    // `finishTrails` of the capture's lib writes the file: the use fields, the line parts to six decimals, a header line, one feature per line.
+    assembly: {
+      records: 'features',
+      schema: { name: 'PinnedTrails', path: 'scripts/lib/ways.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishTrails', path: 'scripts/lib/ways.mjs' },
+    },
   }),
   source({
     key: 'streams-city',
@@ -545,12 +574,22 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: [...STREAM_FIELDS],
     outputs: [{ path: 'data/raw/ways-streams.json', store: 'committed' }],
-    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    manifest: { path: 'data/raw/streams-city-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-ways.mjs',
     bakes: ['scripts/build-ways.mjs'],
     readBy: ['src/scene/extraLineData.ts'],
     terms: 'no licence stated by the service',
     credit: 'City of Duluth',
+    viaUpdater: true,
+    // `finishStreams` of the capture's lib writes the file: the name and the trout flag, the line parts to six decimals, a header line, one feature per line.
+    assembly: {
+      records: 'features',
+      schema: { name: 'PinnedStreams', path: 'scripts/lib/ways.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishStreams', path: 'scripts/lib/ways.mjs' },
+    },
   }),
   source({
     key: 'streams-osm',
@@ -561,7 +600,7 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.ways),
     hosts: ['overpass-main'],
     budget: 0,
-    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'script', timeoutMs: 240_000 },
+    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000 },
     schemas: [{ name: 'PinnedWays', path: 'scripts/lib/ways.mjs' }],
     fieldsKept: [...WAY_TAG_KEYS],
     manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
@@ -601,17 +640,27 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.rare),
     hosts: ['overture-s3'],
     budget: 1,
-    request: { kind: 'engine-query', engine: 'duckdb', text: BUILDINGS_SQL },
+    request: { kind: 'engine-query', engine: 'duckdb', text: BUILDINGS_SQL, output: BUILDINGS_TMP },
     schemas: [{ name: 'BuildingRowSchema', path: 'scripts/lib/buildings.mjs' }],
     fieldsKept: ['id', 'height', 'num_floors', 'subtype', 'class', 'primary_source', 'geometry'],
     outputs: [{ path: 'data/cache/buildings-overture.ndjson', store: 'cache' }],
-    manifest: { path: 'data/raw/buildings-inputs.json', form: 'duluth-buildings-inputs' },
+    manifest: { path: 'data/raw/buildings-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-buildings.mjs',
     bakes: ['scripts/build-buildings.mjs'],
     readBy: ['src/scene/buildingData.ts'],
     terms: 'ODbL 1.0 (Open Database License)',
     credit: 'Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)',
-    note: `release ${OVERTURE_RELEASE}; a new release is a change to this entry, not a refresh`,
+    note: `release ${OVERTURE_RELEASE}; a new release is a change to buildings-capture.mjs, not a refresh; one DuckDB query run by the engine as one batch (about two minutes); the pinned bytes are the query's own output`,
+    viaUpdater: true,
+    // The capture's own parse (every line a strict building row, ids in order, 50,000 rows or more) is the assembly; the manifest records the file that holds it.
+    assembly: {
+      records: 'json-array',
+      schema: { name: 'finishBuildings', path: 'scripts/lib/buildings-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'ndjson',
+      finish: { name: 'finishBuildings', path: 'scripts/lib/buildings-capture.mjs' },
+    },
   }),
   source({
     key: 'airports-osm',
@@ -795,16 +844,23 @@ const CAPTURED_SOURCES = () => [
       ],
     },
     schemas: [
+      { name: 'InputsManifestSchema', path: 'scripts/lib/inputs-manifest.mjs' },
       { name: 'TerrainJsonSchema', path: 'src/scene/terrain.ts' },
       { name: 'OuterTerrainJsonSchema', path: 'src/scene/terrain.ts' },
     ],
     fieldsKept: ['terrarium-encoded elevation pixels'],
-    outputs: ['duluth.png', 'duluth.json', 'duluth-outer.png', 'duluth-outer.json'].map((f) => ({ path: `public/terrain/${f}`, store: 'committed' })),
-    capture: 'scripts/build-terrain.mjs',
+    // The pinned form is a folder of tile files (a git-ignored cache that can be fetched again) and a committed manifest of every tile's z/x/y, bytes and
+    // sha256. scripts/build-terrain.mjs reads only these, and writes public/terrain/duluth.{png,json} and duluth-outer.{png,json} from them.
+    outputs: [{ path: 'data/cache/terrain-tiles', store: 'cache' }],
+    manifest: { path: 'data/raw/terrain-tiles-inputs.json', form: 'duluth-tile-store-inputs' },
+    capture: 'scripts/capture-terrain-tiles.mjs',
+    bakes: ['scripts/build-terrain.mjs'],
     readBy: ['src/scene/terrain.ts'],
+    viaUpdater: true,
+    assembly: { records: 'tiles', schema: null, fields: null, sortBy: [], shape: 'store' },
     terms: 'Mapzen/Tilezen terrain tiles on AWS Open Data',
     credit: 'Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.',
-    note: 'downloaded inside the bake scripts/build-terrain.mjs (not split in this half; the split is work for the migrate-heavy-sources item); the crops are those of the committed sidecars',
+    note: 'fetched by the engine, one tile per batch (28 tiles); scripts/build-terrain.mjs reads only the pinned tiles and checks each against the manifest; the crops are those of the committed sidecars',
   }),
   source({
     key: 'canopy-lidar',
@@ -820,7 +876,12 @@ const CAPTURED_SOURCES = () => [
       engine: 'pdal',
       text: 'footprint index https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson, then PDAL reads of https://s3-us-west-2.amazonaws.com/usgs-lidar-public/<resource>/ept.json for the resources that meet the map (scripts/build-canopy.mjs)',
     },
-    schemas: [{ name: 'CanopyInputsSchema', path: 'scripts/lib/inputs-manifest.mjs' }],
+    schemas: [
+      { name: 'CanopyInputsSchema', path: 'scripts/lib/inputs-manifest.mjs' },
+      { name: 'FootprintIndexSchema', path: 'scripts/lib/canopy-reads.mjs' },
+      { name: 'FootprintFeatureSchema', path: 'scripts/lib/canopy-reads.mjs' },
+      { name: 'PdalStatsSchema', path: 'scripts/lib/canopy-reads.mjs' },
+    ],
     fieldsKept: ['canopy cover and height, reduced to two grids'],
     outputs: ['canopy-inner.png', 'canopy-outer.png'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
     manifest: { path: 'data/raw/canopy-inputs.json', form: null },
@@ -829,7 +890,14 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/scene/forest.ts'],
     terms: 'USGS 3DEP lidar, public domain',
     credit: 'Tree cover is simulated from USGS 3DEP lidar canopy cover and height.',
-    note: 'downloaded and reduced inside scripts/build-canopy.mjs (not split in this half; the split is work for the migrate-heavy-sources item)',
+    note: 'MANUAL ONLY, not split into a pinned source: the lidar is read and reduced inside scripts/build-canopy.mjs by an external tool (PDAL); the two rasters it writes are the pinned inputs of the offline build-canopy-map; its two foreign reads are parsed with strict schemas (scripts/lib/canopy-reads.mjs)',
+    manual: {
+      reason:
+        'The lidar archive is reprocessed without notice, and the read is a thinned sample of hundreds of megabytes taken through PDAL, an external point-cloud tool, in many chunks over many minutes, so a re-run may not give the same pixels and costs the publisher real bandwidth. data/raw/canopy-inner.png and canopy-outer.png are already pinned rasters that the offline build-canopy-map reads; a routine refresh gains nothing and could change the forest on the map.',
+      command: 'npm run build:canopy -- --date YYYY-MM-DD   (needs the pdal command-line tool on PATH; add --update only after the STOP message has been reviewed)',
+      check:
+        'If the new rasters differ from the pinned ones the script STOPS and writes nothing: read the new hashes and the counts it prints (points read, failed chunks, chunks without ground points), then decide. If you accept the change with --update, the two PNGs and data/raw/canopy-inputs.json are one pinned set: run npm run build:canopy-map, node scripts/build-contract-seams.mjs, node scripts/build-schema-registry.mjs and npm test, and look at the forest on the page.',
+    },
   }),
   source({
     key: 'imagery-naip',
@@ -840,7 +908,8 @@ const CAPTURED_SOURCES = () => [
     freshness: MANUAL,
     hosts: ['naip'],
     budget: 2,
-    request: { kind: 'document', requests: [] },
+    // The two addresses a manual run would fetch, from the committed elevation sidecars (scripts/lib/imagery.mjs, the function scripts/build-imagery.mjs uses): the plan lists them, nothing asks.
+    request: { kind: 'document', requests: imageryRequestList() },
     schemas: [{ name: 'PhotoJsonSchema', path: 'src/scene/photo.ts' }],
     fieldsKept: ['JPEG pixels'],
     outputs: ['duluth-photo.jpg', 'duluth-photo.json', 'duluth-outer-photo.jpg', 'duluth-outer-photo.json'].map((f) => ({ path: `public/terrain/${f}`, store: 'committed' })),
@@ -848,7 +917,14 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/scene/photo.ts'],
     terms: 'public domain (USGS NAIP)',
     credit: 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.',
-    note: 'the two exportImage addresses are computed inside scripts/build-imagery.mjs from the elevation sidecars (not split in this half; the split is work for the migrate-heavy-sources item); each sidecar records its requestUrl',
+    note: 'MANUAL ONLY, not split into a pinned source: the photo is downloaded inside scripts/build-imagery.mjs and the JPEG bytes are what the server sent; the two exportImage addresses are computed from the elevation sidecars (scripts/lib/imagery.mjs) and each photo sidecar records its requestUrl',
+    manual: {
+      reason:
+        'The image service answers with its current mosaic, which can be re-flown or recoloured without notice, so a new download may not be identical to the photo pinned in public/terrain, and each run is a large image (up to 900 kB) that a routine refresh would ask for again for no reason. The photo is a picture the map drapes over the land, not a measurement.',
+      command: 'npm run build:imagery -- --date YYYY-MM-DD   (add --update only after the STOP message has been reviewed)',
+      check:
+        'If the bytes differ from the committed JPEG the script STOPS and writes nothing: compare the new sha256 and size with public/terrain/duluth-photo.json and duluth-outer-photo.json and look at both photos, then decide. If you accept the change with --update, each photo and its sidecar change together: run npm test and npm run build, and look at the map with the photo on.',
+    },
   }),
   ...LIVE_SOURCES,
   source({
@@ -899,7 +975,17 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/data/stationInventory.ts', 'scripts/check-inventory-change.mjs', 'scripts/capture-fixtures.mjs'],
     terms: 'not recorded in this repository',
     credit: 'National Weather Service; Iowa Environmental Mesonet',
-    note: 'the capture date is the inventory file own capturedOn; the guard is scripts/lib/inventory-diff.mjs (.github/workflows/inventory.yml)',
+    note: 'fetched through the engine; the capture date is the inventory file own capturedOn (the file is its own manifest); the guard is the registry guard below, the rule of scripts/lib/inventory-diff.mjs that .github/workflows/inventory.yml also runs',
+    viaUpdater: true,
+    // The file keeps its capture's own shape (an object with the two boxes and the two station lists), so scripts/lib/inventory-capture.mjs `finishInventory` writes it.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishInventory', path: 'scripts/lib/inventory-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishInventory', path: 'scripts/lib/inventory-capture.mjs' },
+    },
     // The rule of scripts/lib/inventory-diff.mjs (MAX_LOSS_FRACTION, per network, an emptied IEM network), as the generic guard of ./hooks.mjs reads it.
     guard: {
       maxLossShare: 0.2,

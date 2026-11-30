@@ -25,7 +25,7 @@ export interface FileEntry {
 }
 
 export interface FilesManifest {
-  format: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-openspace-inputs' | 'duluth-ways-inputs';
+  format: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs';
   version: 1;
   capturedOn: string;
   box: Box;
@@ -217,7 +217,26 @@ export type InputsManifest =
   | TaxForfeitManifest
   | LiquorLicencesManifest
   | PlacesManifest
-  | UpdaterManifest;
+  | UpdaterManifest
+  | TileStoreManifest;
+
+/** The pin of a source that is a store of many files, the terrain tiles (scripts/lib/terrain-tiles.mjs). */
+export interface TileStoreManifest {
+  format: 'duluth-tile-store-inputs';
+  version: 1;
+  source: string;
+  planSha256: string;
+  requestsSha256: string;
+  capturedOn: string;
+  store: string;
+  urlTemplate: string;
+  tileSize: number;
+  tiles: { z: number; x: number; y: number; bytes: number; sha256: string }[];
+  bytes: number;
+  sha256: string;
+  code: { planner: string; schema: string | null; assembler: string };
+  credit: string;
+}
 
 /** The pin of a source the data updater's fetch engine fetched (scripts/lib/update/assemble.mjs). */
 export interface UpdaterManifest {
@@ -267,7 +286,7 @@ export interface CanopyInputs {
 export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs' | 'duluth-openspace-inputs'): FilesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs'): FilesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-neighborhoods-inputs'): NeighborhoodsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-buildings-inputs'): BuildingsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-airports-inputs'): AirportsManifest;
@@ -278,6 +297,7 @@ export function parseInputsManifest(text: string, what: string, expectedFormat: 
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-liquor-licences-inputs'): LiquorLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-places-inputs'): PlacesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-updater-inputs'): UpdaterManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-tile-store-inputs'): TileStoreManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: string): InputsManifest;
 export function serialiseInputsManifest(value: unknown, what: string): string;
 export function parseCanopyInputs(text: string, what: string): CanopyInputs;

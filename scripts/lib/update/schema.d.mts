@@ -67,8 +67,19 @@ export type SourceRequest =
     }
   | { kind: 'overpass'; servers: string[]; query: string; queryFrom: 'script' | 'lib' | 'authored'; timeoutMs: number }
   | { kind: 'tiles'; urlTemplate: string; tileSize: number; crops: TileCrop[] }
-  | { kind: 'engine-query'; engine: 'duckdb' | 'pdal'; text: string }
-  | { kind: 'browser-live'; urls: string[]; urlPattern: string; params: Pair[]; perStation: 'nws' | 'iem' | null; points: number | null; everyMs: number | null; timeoutMs: number }
+  | { kind: 'engine-query'; engine: 'duckdb' | 'pdal'; text: string; output?: string | null }
+  | {
+      kind: 'browser-live';
+      urls: string[];
+      urlPattern: string;
+      params: Pair[];
+      perStation: 'nws' | 'iem' | null;
+      points: number | null;
+      everyMs: number | null;
+      timeoutMs: number;
+      /** Statuses besides 200 the page reads as an answer (NWS 404, CO-OPS 400); the engine stages them like a 200. */
+      acceptStatuses: number[];
+    }
   | { kind: 'chained'; chain: 'legistar-liquor'; firstUrl: string; lastUrl: string; maxTried: number; listLimit: number }
   | { kind: 'derived'; from: string[] }
   | { kind: 'authored'; file: string };
@@ -102,6 +113,14 @@ export interface Source {
   assembly: Assembly | null;
   guard: Guard | null;
   changeHook: { path: string; name: string; runBy: string } | null;
+  /** A source a routine refresh must never run: why, the command a maintainer runs and what they check afterwards. */
+  manual?: ManualRun | null;
+}
+
+export interface ManualRun {
+  reason: string;
+  command: string;
+  check: string;
 }
 
 export interface Assembly {
@@ -109,7 +128,9 @@ export interface Assembly {
   schema: { name: string; path: string } | null;
   fields: string[] | null;
   sortBy: string[];
-  shape: 'array' | 'groups' | 'ndjson';
+  shape: 'array' | 'groups' | 'ndjson' | 'store';
+  /** The pure function that writes the pinned text from the staged answers (see `Assembly` in schema.mjs); null or absent: the declarative rules. */
+  finish?: { name: string; path: string } | null;
 }
 
 export interface GuardCollection {

@@ -10,6 +10,7 @@ import { ROSTER_BASE_URL, ROSTER_HEADERS, ROSTER_PAGE_SIZE } from '../scripts/li
 import { CITY_SOURCES, CITY_PAGE_SIZE } from '../scripts/lib/city-records.mjs';
 import { OPEN_SPACE_LAYERS } from '../scripts/lib/openspace-capture.mjs';
 import { placesQuery } from '../scripts/lib/places.mjs';
+import { trailsUrl, waysQuery } from '../scripts/lib/ways.mjs';
 import { TRANSIENT_STATUSES } from '../scripts/lib/portal-retry.mjs';
 import { ambientUrl } from '../src/data/sources/ambient';
 import { coopsUrl } from '../src/data/sources/coops';
@@ -103,7 +104,7 @@ describe('files on disk and registry entries map one to one', () => {
     const owners = (path: string) => registry.sources.filter((s) => s.outputs.some((o) => o.path === path) || s.manifest?.path === path);
     const bad = capturedFiles().filter((p) => {
       const o = owners(p);
-      if (/-inputs\.json$|openspace-pins\.json$/.test(p)) return o.length === 0;
+      if (/-inputs\.json$/.test(p)) return o.length === 0;
       return o.length !== 1;
     });
     expect(bad).toEqual([]);
@@ -198,6 +199,8 @@ describe('the request parameters are those the scripts send today', () => {
       if (/out meta/.test(s.request.query)) offenders.push(`${s.key}: meta`);
       if (s.key === 'places-osm') {
         if (s.request.query !== placesQuery()) offenders.push(s.key);
+      } else if (s.key === 'ways-osm' || s.key === 'streams-osm') {
+        if (s.request.query !== waysQuery()) offenders.push(s.key);
       } else if (s.request.queryFrom === 'script') {
         const script = read(s.capture ?? '');
         const template = s.request.query.split('\n').filter((l) => !/\(\d/.test(l));
@@ -207,16 +210,18 @@ describe('the request parameters are those the scripts send today', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('every document and paged address is one the committed manifest records as sent', () => {
+  it('every document and paged address is one the committed manifest records as sent, or, for a source the updater pins, the one its lib builds', () => {
     const recorded = new Set<string>();
-    for (const f of readdirSync(join(root, 'data/raw')).filter((n) => /-inputs\.json$|openspace-pins\.json$/.test(n))) {
+    for (const f of readdirSync(join(root, 'data/raw')).filter((n) => /-inputs\.json$/.test(n))) {
       const m = JSON.parse(read(`data/raw/${f}`)) as { url?: string; files?: { url?: string }[] };
       if (m.url) recorded.add(m.url);
       for (const e of m.files ?? []) if (e.url) recorded.add(e.url);
     }
-    const urls = registry.sources.flatMap((s) => (s.request.kind === 'document' && s.manifest ? s.request.requests.map((r) => `${s.key}: ${r.url}`) : []));
-    expect(urls.length).toBe(10);
-    expect(urls.filter((u) => !recorded.has(u.slice(u.indexOf(': ') + 2)))).toEqual([]);
+    // An updater manifest (scripts/lib/update/assemble.mjs) holds the plan's hash and not the address, so the address is checked against the lib that builds it.
+    const fromLib: Record<string, string> = { 'trails-city': trailsUrl() };
+    const asked = registry.sources.flatMap((s) => (s.request.kind === 'document' && s.manifest ? s.request.requests.map((r) => ({ key: s.key, url: r.url })) : []));
+    expect(asked.length).toBe(10);
+    expect(asked.filter((a) => !recorded.has(a.url) && fromLib[a.key] !== a.url).map((a) => a.key)).toEqual([]);
   });
 
   it('the district street query is what capture-areas.mjs builds from areas-v3 today; the pinned capture asked for one more street', () => {

@@ -30,24 +30,41 @@ function parsePinned(source, bytes, what) {
   }
 }
 
+/** The `sha256` a store source's manifest on disk records, or null when there is none or it does not say. */
+function previousStoreSha256(root, source) {
+  const at = join(root, source.manifest.path);
+  if (!existsSync(at)) return null;
+  try {
+    const value = JSON.parse(readFileSync(at, 'utf8'));
+    return typeof value?.sha256 === 'string' ? value.sha256 : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Fetch, assemble, guard and pin one source. Returns
  * `{ key, outcome: 'pinned' | 'unchanged' | 'stopped' | 'invalid' | 'refused', changed, error, fetch, records, bytes, sha256, previousSha256, guard }`.
  * `unchanged`: the new bytes equal the pinned ones; the manifest is still rewritten (its capture date moves on) and no bake follows.
+ * `finish`: the function the source's `assembly.finish` names (the caller imports it). `holdChanged`: refuse, writing nothing, bytes that differ from an
+ * existing pinned file (the old capture scripts' behaviour without `--update`).
  */
-export async function updateViaEngine({ engine, source, io, runKey, date, recordSchema, code, root, context = {} }) {
+export async function updateViaEngine({ engine, source, io, runKey, date, recordSchema, code, root, context = {}, finish = null, holdChanged = false }) {
   const fetch = await engine.fetchSource(source, { context });
   const base = { key: source.key, changed: false, error: null, fetch, records: null, bytes: null, sha256: null, previousSha256: null, guard: null };
   if (fetch.status === 'stopped') return { ...base, outcome: 'stopped', error: fetch.stop.message };
   let assembled;
   try {
-    assembled = assemble(source, readStaged(io, runKey, source.key), { date, recordSchema, code, context });
+    assembled = assemble(source, readStaged(io, runKey, source.key), { date, recordSchema, code, context, finish });
   } catch (err) {
     return { ...base, outcome: 'invalid', error: err instanceof Error ? err.message : String(err) };
   }
   const out = source.outputs[0].path;
-  const previous = existsSync(join(root, out)) ? new Uint8Array(readFileSync(join(root, out))) : null;
-  const facts = { records: assembled.records, bytes: assembled.manifest.bytes, sha256: assembled.manifest.sha256, previousSha256: previous === null ? null : sha256(previous) };
+  // A store (a folder of files, assembled with `files`) has no single pinned file: what it was before is what its manifest recorded.
+  const files = assembled.files ?? null;
+  const previous = files === null && existsSync(join(root, out)) ? new Uint8Array(readFileSync(join(root, out))) : null;
+  const previousSha256 = files === null ? (previous === null ? null : sha256(previous)) : previousStoreSha256(root, source);
+  const facts = { records: assembled.records, bytes: assembled.manifest.bytes, sha256: assembled.manifest.sha256, previousSha256 };
   let guard = null;
   if (source.guard !== null) {
     try {
@@ -57,10 +74,16 @@ export async function updateViaEngine({ engine, source, io, runKey, date, record
     }
     if (!guard.accept) return { ...base, ...facts, guard, outcome: 'refused', error: `${source.key}: the guard refused the new capture: ${guard.reasons.join('; ')}` };
   }
-  pinAtomically(root, [
-    { path: out, bytes: assembled.pinned },
-    { path: source.manifest.path, bytes: assembled.manifestText },
-  ]);
+  // The capture scripts' `--update` rule: bytes that differ from the pinned file are written only when asked for (`holdChanged` false).
+  if (holdChanged && facts.previousSha256 !== null && facts.previousSha256 !== facts.sha256)
+    return {
+      ...base,
+      ...facts,
+      guard,
+      outcome: 'refused',
+      error: `${source.key}: the new capture differs from the pinned file (pinned sha256 ${facts.previousSha256}, fetched ${facts.sha256}); nothing was written. Look at the difference, then pass --update to re-pin.`,
+    };
+  pinAtomically(root, [...(files ?? [{ path: out, bytes: assembled.pinned }]), ...(assembled.manifestText === null ? [] : [{ path: source.manifest.path, bytes: assembled.manifestText }])]);
   io.remove(`${runKey}/${source.key}`);
   const changed = facts.previousSha256 !== facts.sha256;
   return { ...base, ...facts, guard, changed, outcome: changed ? 'pinned' : 'unchanged' };

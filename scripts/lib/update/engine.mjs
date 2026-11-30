@@ -149,9 +149,15 @@ const journalText = (lines) => lines.map((l) => `${JSON.stringify(l)}\n`).join('
  * The engine for one run. `fetchSource(source, { context })` runs one source's plan and returns
  * `{ key, status: 'complete' | 'stopped', stop: { code, message } | null, requests, reused, bytes, batches, responses, remaining }`.
  * Stop codes: `refused` (403, 429, a stop status), `bot-check`, `retries-exhausted`, `transport-error`, `status` (an answer the host does not retry),
- * `budget` (the run's), `host-budget`, `source-budget`, `plan` (the planner stopped or could not read an answer), `unknown-host`, `not-http`.
+ * `budget` (the run's), `host-budget`, `source-budget`, `plan` (the planner stopped or could not read an answer), `unknown-host`, `not-http`,
+ * `engine-failed` (a query engine run threw or answered nothing).
+ *
+ * `runEngine({ engine, text, output, request }) -> Promise<{ body: Uint8Array }>` (injected, like the transport; ./runners.mjs has the real one) runs a query engine
+ * (DuckDB) for a request whose method is `ENGINE`. It is staged as ONE batch like any answer: the body is written once the engine finished, and its sha256 is
+ * journalled, so a failed run leaves nothing staged and a resumed run takes the staged output instead of running the query again. It counts as one request against
+ * the run, the source and the source's first host. Without `runEngine` an engine request stops the source as `not-http`.
  */
-export function createEngine({ registry, transport, sleep, now, io, runKey, maxRequests, userAgent = USER_AGENT, onRequestDone = () => {}, onBatch = () => {} }) {
+export function createEngine({ registry, transport, sleep, now, io, runKey, maxRequests, userAgent = USER_AGENT, onRequestDone = () => {}, onBatch = () => {}, runEngine = null }) {
   if (typeof runKey !== 'string' || !/^[A-Za-z0-9._-]+$/.test(runKey)) throw new Error(`a run key is letters, digits, dot, dash and underscore, got ${JSON.stringify(runKey)}`);
   let made = 0;
   const lastStart = new Map();
@@ -164,15 +170,43 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
     if (wait > 0) await sleep(wait, `interval ${hostName}`);
   }
 
+  /** The stop that a spent budget gives (`{ code, detail }`), or null while the run, the host and the source may still ask. */
+  function budgetStop(hostName, host, counters) {
+    if (made >= maxRequests) return { code: 'budget', detail: `the run budget of ${maxRequests} requests is spent` };
+    if (host.budgetUnit === 'requests' && (perHost.get(hostName) ?? 0) >= host.budgetPerRun)
+      return { code: 'host-budget', detail: `the host ${hostName} budget of ${host.budgetPerRun} requests for a run is spent` };
+    if (host.budgetUnit === 'requests' && counters.sourceRequests >= counters.sourceBudget) return { code: 'source-budget', detail: `the source budget of ${counters.sourceBudget} requests is spent` };
+    return null;
+  }
+
+  /** Run one query engine request (see `runEngine` above). Returns `{ response }` or `{ stop: { code, detail } }`. */
+  async function askEngine(req, source, hostName, counters) {
+    const spent = budgetStop(hostName, registry.hosts[hostName], counters);
+    if (spent) return { stop: spent };
+    made++;
+    counters.requests++;
+    counters.sourceRequests++;
+    perHost.set(hostName, (perHost.get(hostName) ?? 0) + 1);
+    const engine = source.request.engine;
+    let out;
+    try {
+      out = await runEngine({ engine, text: req.body, output: source.request.output ?? null, request: req });
+    } catch (err) {
+      onRequestDone();
+      return { stop: { code: 'engine-failed', detail: `the ${engine} query failed: ${err instanceof Error ? err.message : String(err)}` } };
+    }
+    onRequestDone();
+    const body = out?.body instanceof Uint8Array ? out.body : new Uint8Array(out?.body ?? []);
+    if (body.length === 0) return { stop: { code: 'engine-failed', detail: `the ${engine} query answered nothing` } };
+    return { response: { status: 200, body, binary: false, text: decoder.decode(body) } };
+  }
+
   /** Ask one request with the host's retry rules. Returns `{ response }` or `{ stop: { code, detail } }`. */
   async function ask(req, hostName, host, counters) {
     let retryAfterUsed = false;
     for (let attempt = 1; ; attempt++) {
-      if (made >= maxRequests) return { stop: { code: 'budget', detail: `the run budget of ${maxRequests} requests is spent` } };
-      if (host.budgetUnit === 'requests' && (perHost.get(hostName) ?? 0) >= host.budgetPerRun)
-        return { stop: { code: 'host-budget', detail: `the host ${hostName} budget of ${host.budgetPerRun} requests for a run is spent` } };
-      if (host.budgetUnit === 'requests' && counters.sourceRequests >= counters.sourceBudget)
-        return { stop: { code: 'source-budget', detail: `the source budget of ${counters.sourceBudget} requests is spent` } };
+      const spent = budgetStop(hostName, host, counters);
+      if (spent) return { stop: spent };
       await pace(hostName, host);
       lastStart.set(hostName, now());
       made++;
@@ -198,7 +232,8 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
       const headers = lower(res.headers);
       const body = res.body instanceof Uint8Array ? res.body : new Uint8Array(res.body ?? []);
       const status = res.status;
-      if (status === 200) {
+      // `req.accept`: statuses the request's plan counts as an answer (a browser-live feed's `acceptStatuses`: NWS 404, CO-OPS 400); staged like a 200.
+      if (status === 200 || (req.accept ?? []).includes(status)) {
         const binary = BINARY_TYPE.test(headers['content-type'] ?? '');
         const text = binary ? '' : decoder.decode(body);
         if (!binary && looksLikeBotCheck(text)) return { stop: { code: 'bot-check', detail: `the answer looks like a bot check, not data (${text.slice(0, 80).replace(/\s+/g, ' ')})` } };
@@ -278,11 +313,13 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
         io.write(`${dir}/${JOURNAL}`, new TextEncoder().encode(journalText(journal.slice(0, index))));
         journalCut = true;
       }
-      if (req.method === 'ENGINE')
+      const isEngine = req.method === 'ENGINE';
+      if (isEngine && typeof runEngine !== 'function')
         return result('stopped', { code: 'not-http', message: `${where(index, req.label)}: a query engine run is not an HTTP request; its own runner stages it` }, req.label);
-      const hostName = hostOf(registry, req.url);
+      // An engine query counts against the first host its source names (the bucket DuckDB reads from); an HTTP request, against the host that serves its address.
+      const hostName = isEngine ? (source.hosts[0] ?? null) : hostOf(registry, req.url);
       if (hostName === null) return result('stopped', { code: 'unknown-host', message: `${where(index, req.label)}: no registry host serves ${req.url}` }, req.label);
-      const asked = await ask(req, hostName, registry.hosts[hostName], counters);
+      const asked = isEngine ? await askEngine(req, source, hostName, counters) : await ask(req, hostName, registry.hosts[hostName], counters);
       if (asked.stop) return result('stopped', { code: asked.stop.code, message: `${where(index, req.label)}: ${asked.stop.detail}` }, req.label);
       const { body, binary, text, status } = asked.response;
       const entry = { index, id: req.id, label: req.label, status, bytes: body.length, sha256: sha256(body), binary };

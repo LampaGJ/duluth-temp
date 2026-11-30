@@ -97,7 +97,8 @@ Requires Node 22.18 or later.
 Committed scripts produce the checked-in data files. Each is deterministic and takes its date as an argument instead of reading the clock.
 
 ```sh
-npm run build:terrain                          # public/terrain/duluth*.png + duluth*.json (inner and outer)
+npm run capture:terrain-tiles -- --date YYYY-MM-DD # data/cache/terrain-tiles + data/raw/terrain-tiles-inputs.json (the 28 elevation tiles, through the updater; only when the elevation should be re-read)
+npm run build:terrain                          # public/terrain/duluth*.png + duluth*.json (inner and outer; reads only the pinned tiles, makes no request)
 npm run build:imagery   -- --date YYYY-MM-DD # public/terrain/duluth*-photo.jpg + .json (aerial photo)
 npm run build:canopy    -- --date YYYY-MM-DD # data/raw/canopy-*.png (lidar canopy cover and height; needs PDAL and GDAL)
 npm run build:canopy-map                       # public/terrain/duluth-canopy.png + .json, duluth-outer-canopy.png + .json (forest texture; the page also generates its tree sprites from it; the outer map's cover is blended toward the inner map's near the inner map's edge, where the two lidar reads differ by a fifth)

@@ -1,5 +1,5 @@
 /** Types for scripts/lib/update/run.mjs: one source through the updater. */
-import type { CodeHashes, RecordSchema } from './assemble.mjs';
+import type { CodeHashes, FinishFunction, RecordSchema } from './assemble.mjs';
 import type { Engine, FetchResult, StagingIo } from './engine.mjs';
 import type { GuardVerdict } from './hooks.mjs';
 import type { PlanContext } from './plan.mjs';
@@ -28,4 +28,8 @@ export function updateViaEngine(options: {
   code: CodeHashes;
   root: string;
   context?: PlanContext;
+  /** The function the source's `assembly.finish` names, imported by the caller. */
+  finish?: FinishFunction | null;
+  /** Refuse, writing nothing, bytes that differ from an existing pinned file. */
+  holdChanged?: boolean;
 }): Promise<SourceOutcome>;

@@ -79,7 +79,13 @@ export function buildGraph(registry, bakeSources) {
   }
   // A file travels with its siblings: a bake that names one output of a source (or one file of a schema-registry artifact group, such as a baked
   // image and its sidecar) reads the whole group. The groups come from the registry outputs and from ARTIFACTS in schema-registry-config.mjs.
-  const groups = [...registry.sources.map((s) => s.outputs.map((o) => o.path)), ...Object.values(artifactGroups).map((g) => g.filter((p) => !p.includes('*')))].filter((g) => g.length > 1);
+  // The outputs of one bake are a group too: a bake that reads the baked image reads its sidecar, and the other way round (the terrain bake, whose outputs are no
+  // longer the outputs of a registry source, because its input is now the pinned tile store).
+  const groups = [
+    ...registry.sources.map((s) => s.outputs.map((o) => o.path)),
+    ...Object.values(artifactGroups).map((g) => g.filter((p) => !p.includes('*'))),
+    ...Object.values(bakes).map((n) => [...n.outputs]),
+  ].filter((g) => g.length > 1);
   for (const n of Object.values(bakes)) for (const g of groups) if (g.some((p) => n.inputs.has(p) && !n.outputs.has(p))) for (const p of g) if (!n.outputs.has(p)) n.inputs.add(p);
   // A path a bake both reads and writes (the property history) is its own state, not an edge to itself.
   const edges = {};

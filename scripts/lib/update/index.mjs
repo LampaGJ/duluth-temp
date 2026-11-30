@@ -46,17 +46,24 @@
 //   guardCapture(guard, previous, next), resolveChangeHook(source, load)                                                          ./hooks.mjs
 //   decisionLine(source, decision), buildReport(...), summaryText(report), exitCodeFor(sources, bakes)                            ./report.mjs
 //   A source opts in with `viaUpdater: true` and an `assembly` rule (./schema.mjs); scripts/update.mjs delegates every other due source to its capture.
+//   HEAVY SOURCES (issue #58, item migrate-heavy-sources): `createEngine` also takes `runEngine({ engine, text, output, request }) -> { body }` for an `engine-query`
+//   request (./engine.mjs; the real DuckDB runner is `nodeEngineRunner(root)` of ./runners.mjs): one staged batch, its output hash journalled, `engine-failed` on a
+//   failed run. An assembly `shape: 'store'` pins a folder of files (the terrain tiles) and a committed manifest. A source with a `manual` block (./schema.mjs) is
+//   never run by a routine refresh: scripts/update.mjs runs it only for `--only <key> --force`.
+//   LIVE_SOURCES, LIVE_LIMITS (./registry-live.mjs): the browser feeds and the numbers around them. scripts/build-live-config.mjs compiles them into the page's own
+//   module (src/data/liveConfig.generated.ts); `--class now --instant T` of scripts/update.mjs is the health pass over them (scripts/lib/live-command.mjs).
 import { HOSTS } from './hosts.mjs';
 
 export { HOSTS };
 export { CADENCE_CLASSES, HostSchema, KIND_NOTES, RegistrySchema, SOURCE_KINDS, SourceSchema, parseRegistry } from './schema.mjs';
 export { INTERVAL_DAYS, MAP_BOX, PARCEL_ID_QUERY_KEYS, loadRegistry, rawQuery, registryValue, sourceByKey } from './registry.mjs';
-export { LIVE_SOURCES } from './registry-live.mjs';
+export { LIVE_LIMITS, LIVE_SOURCES } from './registry-live.mjs';
 export { completeness, hostOf, isStaticKind, keptRecords, nextStep, overpassRequest, planStatic, queryUrl, requestId, tilesFor } from './plan.mjs';
 export { cacheAgeDays, checkAge, dayMs, dayText, decideAge, decideFreshness, diskFacts, expiresOn, isCacheExpired } from './due.mjs';
 export { GENERATORS, bakesFor, buildGraph, pathsReadByBake, readBakeSources, topologicalOrder } from './graph.mjs';
 export { JOURNAL, JournalLineSchema, RETRY_AFTER_CAP_MS, createEngine, fakeClock, looksLikeBotCheck, nodeStagingIo, readStaged, retryAfterMs, stagedName } from './engine.mjs';
 export { AssemblyError, assemble, codeHashes, pinAtomically, planHash, runKeyFor } from './assemble.mjs';
+export { createEngineRunner, nodeEngineRunner } from './runners.mjs';
 export { updateViaEngine } from './run.mjs';
 export { guardCapture, resolveChangeHook } from './hooks.mjs';
 export { buildReport, decisionLine, exitCodeFor, summaryText } from './report.mjs';

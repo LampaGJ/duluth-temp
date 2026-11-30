@@ -3,6 +3,7 @@
 // difference is written in `note`.
 import { RETRY_WAIT_MS as PORTAL_RETRY_WAIT_MS, MAX_ATTEMPTS as PORTAL_ATTEMPTS, TRANSIENT_STATUSES } from '../portal-retry.mjs';
 import { ROSTER_HEADERS } from '../rental-roster.mjs';
+import { LIVE_LIMITS } from './registry-live.mjs';
 
 /** Every host stops at once on a refusal: 403 Forbidden and 429 Too Many Requests are never asked again. */
 const REFUSALS = Object.freeze([403, 429]);
@@ -18,7 +19,7 @@ export const HOSTS = Object.freeze({
     budgetPerRun: 80,
     transientStatuses: 'any-failure',
     retry: { attempts: 2, waitMs: 10_000 },
-    note: 'capture-openspace.mjs counts a second failure across the whole capture as a stop (MAX_REFUSALS 2); the parcel and tax captures allow one repeat per request',
+    note: 'the open-space layers now go through the engine, which asks a failed request once more and then stops that source (the old capture-openspace.mjs counted a second failure across all four layers, MAX_REFUSALS 2); the parcel and tax captures allow one repeat per request',
   }),
   // scripts/lib/city-capture.mjs and scripts/capture-rental-licences.mjs: 1.2 s apart, the tenant headers, scripts/lib/portal-retry.mjs.
   'duluth-portal': host({
@@ -37,9 +38,9 @@ export const HOSTS = Object.freeze({
     budgetPerRun: 20,
     transientStatuses: 'any-failure',
     retry: { attempts: 2, waitMs: 10_000 },
-    note: 'the trails request of capture-ways.mjs waits 5 s before its one repeat; the parks pages of capture-openspace.mjs wait 10 s',
+    note: 'the parks pages and the trails request go through the engine and wait 10 s before their one repeat (the old capture-ways.mjs waited 5 s for the trails)',
   }),
-  // capture-ways.mjs: the stream pages 3 s apart, one repeat after 5 s.
+  // The city stream pages (streams-city, through the engine): 3 s apart, one repeat after 5 s, as capture-ways.mjs did.
   'duluth-maps': host({ baseUrl: 'https://maps.duluthmn.gov', minIntervalMs: 3000, budgetPerRun: 10, transientStatuses: 'any-failure', retry: { attempts: 2, waitMs: 5000 } }),
   // capture-lines.mjs and capture-areas.mjs: back to back, no repeat (fetchBytes throws and the capture stops).
   tigerweb: host({
@@ -100,7 +101,7 @@ export const HOSTS = Object.freeze({
   'open-meteo': host({
     baseUrl: 'https://api.open-meteo.com',
     minIntervalMs: 0,
-    budgetPerRun: 9000,
+    budgetPerRun: LIVE_LIMITS.openMeteo.modelPointCap,
     budgetUnit: 'points',
     transientStatuses: [],
     retry: { attempts: 1, waitMs: 0 },

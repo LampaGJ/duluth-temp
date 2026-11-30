@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { serialiseInputsManifest } from '../inputs-manifest.mjs';
+import { pngSize, storeListing, tileLabel, tilePath, tilesFor } from '../terrain-tiles.mjs';
 import { completeness, keptRecords, nextStep } from './plan.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -143,7 +144,7 @@ function rawRecords(source, batches) {
  * `{ pinned: Uint8Array, manifest, manifestText, records }`, or throws an AssemblyError naming the source, the batch and the field.
  * `recordSchema` is the strict Zod schema of one raw record, or an object of schemas by paged query name; null only for tiles.
  */
-export function assemble(source, batches, { date, recordSchema, code, context = {} }) {
+export function assemble(source, batches, { date, recordSchema, code, context = {}, finish = null }) {
   const a = source.assembly;
   if (a === null) throw new AssemblyError(source.key, null, 'assembly', 'the registry declares no assembly rule');
   if (source.manifest === null || source.outputs.length !== 1) throw new AssemblyError(source.key, null, 'outputs', 'a pinned source has one output and a manifest');
@@ -165,6 +166,8 @@ export function assemble(source, batches, { date, recordSchema, code, context = 
   const last = batches[batches.length - 1];
   const done = completeness(source, responses, { context });
   if (!done.complete) throw new AssemblyError(source.key, last, completenessField(source), done.reason);
+  if (a.shape === 'store') return assembleStore(source, batches, { date, code });
+  if (a.finish) return finished(source, batches, responses, { date, code, finish });
 
   // 2. Every raw record fits the strict schema.
   const raw = rawRecords(source, batches);
@@ -212,6 +215,11 @@ export function assemble(source, batches, { date, recordSchema, code, context = 
     count = records.length;
     text = a.shape === 'ndjson' ? records.map((r) => `${JSON.stringify(r)}\n`).join('') : `${JSON.stringify(records, null, 2)}\n`;
   }
+  return pinText(source, batches, text, count, { date, code });
+}
+
+/** The pinned bytes and the manifest of a source, from the text its rules produced. */
+function pinText(source, batches, text, count, { date, code }) {
   const pinned = encoder.encode(text);
   const manifest = {
     format: 'duluth-updater-inputs',
@@ -228,8 +236,75 @@ export function assemble(source, batches, { date, recordSchema, code, context = 
     code,
     credit: source.credit,
   };
-  const manifestText = serialiseInputsManifest(manifest, `${source.key} manifest`);
+  // A pinned file that holds its own capture date (the station inventory: `capturedOn` inside the file, in the file's own formatting) is its own manifest:
+  // the manifest path is the output path, and no separate manifest is written (`manifestText` is null).
+  const manifestText = source.manifest.path === source.outputs[0].path ? null : serialiseInputsManifest(manifest, `${source.key} manifest`);
   return { pinned, manifest, manifestText, records: count };
+}
+
+/**
+ * A source with a `finish` function (see `Assembly` in ./schema.mjs): the function gets the answers' texts in plan order and returns the pinned text and
+ * its record count. A function that is missing, throws or returns no text is a failure naming the source and the last batch; nothing is written.
+ */
+function finished(source, batches, responses, { date, code, finish }) {
+  const last = batches[batches.length - 1];
+  const ref = source.assembly.finish;
+  if (typeof finish !== 'function') throw new AssemblyError(source.key, last, '(answers)', `the declared finish function ${ref.name} of ${ref.path} was not supplied`);
+  let out;
+  try {
+    out = finish(
+      responses.map((r) => r.text),
+      { source, date },
+    );
+  } catch (err) {
+    throw new AssemblyError(source.key, last, '(answers)', err instanceof Error ? err.message : String(err));
+  }
+  if (out === null || typeof out !== 'object' || typeof out.text !== 'string' || out.text === '' || !Number.isInteger(out.records) || out.records < 0)
+    throw new AssemblyError(source.key, last, '(answers)', `${ref.name} did not return { text, records }: a non-empty text and a record count`);
+  return pinText(source, batches, out.text, out.records, { date, code });
+}
+
+/**
+ * A `store` source (see `Assembly` in ./schema.mjs): every staged tile body is checked for what it claims to be (a PNG of the tile size), then becomes
+ * one file of the store and one line of the manifest. Returns `files` (the tile files to pin with the manifest) besides the usual fields; `pinned` is
+ * the canonical listing of the store, whose sha256 the manifest records.
+ */
+function assembleStore(source, batches, { date, code }) {
+  const r = source.request;
+  if (r.kind !== 'tiles' || source.assembly.records !== 'tiles') throw new AssemblyError(source.key, null, 'assembly', 'a store is assembled from the answers of a tiles source');
+  const planned = r.crops.flatMap((crop) => tilesFor(crop, r.tileSize));
+  const store = source.outputs[0].path;
+  const seen = new Set();
+  const tiles = batches.map((b, i) => {
+    const t = planned[i];
+    if (t === undefined) throw new AssemblyError(source.key, b, 'tile', 'the plan has no tile for this answer');
+    if (seen.has(tileLabel(t))) throw new AssemblyError(source.key, b, 'tile', `the plan asks for tile ${tileLabel(t)} twice`);
+    seen.add(tileLabel(t));
+    const size = pngSize(b.body);
+    if (size === null) throw new AssemblyError(source.key, b, 'png', `the answer is not a PNG (${b.body.length} bytes)`);
+    if (size.width !== r.tileSize || size.height !== r.tileSize) throw new AssemblyError(source.key, b, 'png', `the PNG is ${size.width} by ${size.height}, a tile is ${r.tileSize} by ${r.tileSize}`);
+    return { z: t.z, x: t.x, y: t.y, bytes: b.body.length, sha256: sha256(b.body), body: b.body };
+  });
+  tiles.sort((a, b) => a.z - b.z || a.x - b.x || a.y - b.y);
+  const listing = encoder.encode(storeListing(tiles));
+  const manifest = {
+    format: 'duluth-tile-store-inputs',
+    version: 1,
+    source: source.key,
+    planSha256: planHash(source),
+    requestsSha256: sha256(batches.map((b) => b.id).join('\n')),
+    capturedOn: date,
+    store,
+    urlTemplate: r.urlTemplate,
+    tileSize: r.tileSize,
+    tiles: tiles.map(({ z, x, y, bytes, sha256: hash }) => ({ z, x, y, bytes, sha256: hash })),
+    bytes: tiles.reduce((n, t) => n + t.bytes, 0),
+    sha256: sha256(listing),
+    code,
+    credit: source.credit,
+  };
+  const manifestText = serialiseInputsManifest(manifest, `${source.key} manifest`);
+  return { pinned: listing, files: tiles.map((t) => ({ path: tilePath(t, store), bytes: t.body })), manifest, manifestText, records: tiles.length };
 }
 
 /**

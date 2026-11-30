@@ -260,6 +260,29 @@ const UpdaterManifest = z.strictObject({
 });
 
 /**
+ * The pin the data updater writes for a source that is a store of many files, not one file (the terrain tiles, scripts/lib/update/assemble.mjs, shape
+ * `store`): every tile's z/x/y, byte count and sha256, committed, while the tile files themselves are a git-ignored cache that can be fetched again.
+ * `sha256` is the hash of the listing (`storeSha256` in scripts/lib/terrain-tiles.mjs) and `bytes` the sum of the tile sizes.
+ */
+const TileStoreManifest = z.strictObject({
+  format: z.literal('duluth-tile-store-inputs'),
+  version: z.literal(1),
+  source: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  planSha256: Sha256,
+  requestsSha256: Sha256,
+  capturedOn: Day,
+  /** The folder of the tile files, `<store>/<z>/<x>/<y>.png`. */
+  store: z.string().regex(/^data\/cache\/[^/]+$/, { error: 'a tile store is a folder directly under data/cache' }),
+  urlTemplate: Text,
+  tileSize: Size,
+  tiles: z.array(z.strictObject({ z: z.int().min(0).max(24), x: Count, y: Count, bytes: Size, sha256: Sha256 })).min(1, { error: 'a tile store pins at least one tile' }),
+  bytes: Size,
+  sha256: Sha256,
+  code: z.strictObject({ planner: Sha256, schema: Sha256.nullable(), assembler: Sha256 }),
+  credit: Text,
+});
+
+/**
  * Every data/raw manifest that carries a `format`: the pins of the captures.
  *
  * @displayName Raw capture hash manifest
@@ -272,7 +295,6 @@ export const InputsManifestSchema = z.discriminatedUnion('format', [
   AirportsManifest,
   FilesManifest('duluth-lines-inputs'),
   FilesManifest('duluth-areas-inputs'),
-  FilesManifest('duluth-openspace-inputs'),
   FilesManifest('duluth-ways-inputs'),
   ParcelsManifest,
   RentalLicencesManifest,
@@ -282,6 +304,7 @@ export const InputsManifestSchema = z.discriminatedUnion('format', [
   LiquorLicencesManifest,
   PlacesManifest,
   UpdaterManifest,
+  TileStoreManifest,
 ]);
 
 // ---- the canopy manifest (no `format`) -----------------------------------------------------------------------------------------

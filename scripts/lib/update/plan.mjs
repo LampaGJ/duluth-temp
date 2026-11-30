@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { CITY_SOURCES, citySearchBody, keepRecord } from '../city-records.mjs';
 import { attachmentsUrl, parseAttachments, parseMatters, pickRenewalMatter, pickWorkbook } from '../liquor-licences.mjs';
 import { isRental, searchBody } from '../rental-roster.mjs';
+import { tilesFor } from '../terrain-tiles.mjs';
 
 /** Kinds whose whole plan is known before the first answer. */
 const STATIC_KINDS = new Set(['document', 'tiles', 'engine-query', 'browser-live', 'overpass', 'derived', 'authored']);
@@ -26,10 +27,14 @@ export function requestId({ method, url, headers = {}, body = null }) {
     .digest('hex');
 }
 
-const make = (source, label, { method = 'GET', url, headers = {}, body = null }) => {
+/** `accept`: statuses besides 200 the answer to this request may carry and still be an answer (a browser-live feed's `acceptStatuses`); not part of its identity. */
+const make = (source, label, { method = 'GET', url, headers = {}, body = null, accept = [] }) => {
   const r = { source: source.key, label, method, url, headers, body };
-  return { id: requestId(r), ...r };
+  return { id: requestId(r), ...r, ...(accept.length > 0 ? { accept } : {}) };
 };
+
+/** True for a status the request's plan counts as an answer: 200, or one the request lists in `accept`. */
+const answered = (x) => x.status === 200 || (x.request?.accept ?? []).includes(x.status);
 
 /** The registry host name whose baseUrl is the origin of `url`, or null. */
 export function hostOf(registry, url) {
@@ -57,17 +62,8 @@ const withPaging = (pairs, at, offset, count) => {
   return [...pairs.slice(0, i), ...paging, ...pairs.slice(i)];
 };
 
-/** The tiles that cover a pixel crop at its zoom, ordered by x then y (scripts/build-terrain.mjs `bakeCrop`). */
-export function tilesFor(crop, tileSize) {
-  const { zoom, originPx, width, height } = crop;
-  const tx0 = Math.floor(originPx.x / tileSize);
-  const ty0 = Math.floor(originPx.y / tileSize);
-  const tx1 = Math.floor((originPx.x + width - 1) / tileSize);
-  const ty1 = Math.floor((originPx.y + height - 1) / tileSize);
-  const out = [];
-  for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) out.push({ z: zoom, x, y });
-  return out;
-}
+/** The tiles that cover a pixel crop at its zoom, ordered by x then y: the one function the plan and scripts/build-terrain.mjs both use (scripts/lib/terrain-tiles.mjs). */
+export { tilesFor };
 
 /** The request for attempt `attempt` (0 first) of an Overpass source: the servers in turn, as the line, area and airport captures rotate them. */
 export function overpassRequest(source, attempt = 0) {
@@ -98,13 +94,14 @@ export function planStatic(source, { date = null, context = {} } = {}) {
     case 'engine-query':
       return [make(source, `${r.engine} query`, { method: 'ENGINE', url: `engine:${r.engine}`, body: r.text })];
     case 'browser-live': {
-      if (r.perStation === null) return r.urls.map((url, i) => make(source, `feed ${i + 1}`, { url }));
+      const accept = r.acceptStatuses ?? [];
+      if (r.perStation === null) return r.urls.map((url, i) => make(source, `feed ${i + 1}`, { url, accept }));
       const inventory = context.inventory;
       if (!inventory) throw new Error(`${source.key}: the plan needs the station inventory (context.inventory)`);
-      if (r.perStation === 'nws') return inventory.nws.map((s) => make(source, `station ${s.id}`, { url: `https://api.weather.gov/stations/${encodeURIComponent(s.id)}/observations/latest` }));
+      if (r.perStation === 'nws') return inventory.nws.map((s) => make(source, `station ${s.id}`, { url: `https://api.weather.gov/stations/${encodeURIComponent(s.id)}/observations/latest`, accept }));
       const url = new URL('https://mesonet.agron.iastate.edu/api/1/currents.json');
       for (const id of new Set(inventory.iem.map((s) => s.id))) url.searchParams.append('station', id);
-      return [make(source, 'every inventory station', { url: url.href })];
+      return [make(source, 'every inventory station', { url: url.href, accept })];
     }
     case 'derived':
     case 'authored':
@@ -121,7 +118,7 @@ const parse = (response, what) => {
     throw new Error(`${what}: the answer is not JSON (${response.text.slice(0, 80)})`);
   }
 };
-const statusOk = (responses) => responses.every((x) => x.status === 200);
+const statusOk = (responses) => responses.every(answered);
 const request = (r) => ({ type: 'request', request: r });
 const DONE = Object.freeze({ type: 'done' });
 const stop = (reason) => ({ type: 'stop', reason });
@@ -348,7 +345,7 @@ const STATE = { paged: pagedState, 'counted-paged': countedState, 'keyword-fanou
 export function nextStep(source, responses, { context = {} } = {}) {
   if (isStaticKind(source.kind) || source.fetchedWith !== null) {
     const list = planStatic(source, { context });
-    const bad = responses.find((x) => x.status !== 200);
+    const bad = responses.find((x) => !answered(x));
     if (bad) return stop(`${bad.request?.label ?? 'a request'} answered ${bad.status}`);
     const next = list[responses.length];
     return next === undefined ? DONE : request(next);

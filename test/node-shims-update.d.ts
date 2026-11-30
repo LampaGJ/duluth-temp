@@ -3,3 +3,6 @@ declare module 'node:fs' {
   export function mkdirSync(path: string, options: { recursive: true }): void;
   export function writeFileSync(path: string, data: string | Uint8Array): void;
 }
+declare module 'node:url' {
+  export function pathToFileURL(path: string): { href: string };
+}
