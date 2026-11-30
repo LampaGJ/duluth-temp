@@ -103,7 +103,7 @@ const forced = (force, key) => force === true || (Array.isArray(force) && force.
  * `{ key, state, due, reason, capturedOn, ageDays, freshUntil, note }`.
  * - `state` `fresh` or `due` for a source with a day or minute interval; `manual` (terrain, imagery, canopy: never due unless forced); `live` (a browser
  *   feed: the page fetches it, a health pass runs only when forced); `derived` and `authored` (no request: rebuilt by a bake, or never edited);
- *   `shared` (fetched with another source: it follows that source's decision).
+ *   `shared` (fetched with another source: it follows that source's decision); `held` (the registry entry carries a `hold`: never due, however it is forced).
  * - `reason` when due: `missing`, `expired`, `forced` or `upstream-of-forced-bake` (a bake in `forceBakes` reads it: forcing a bake re-reads its
  *   non-manual inputs, as `refresh:property --force` does).
  * `disk` comes from `diskFacts`. `date` is `YYYY-MM-DD`; `instant` (ISO UTC) is required only for a minute interval on a non-live source.
@@ -116,6 +116,8 @@ export function decideFreshness(registry, disk, date, { instant = null, force = 
     const base = { key: s.key, capturedOn: disk.capturedOn[s.key] ?? null, ageDays: null, freshUntil: null, note: null };
     const isForced = forced(force, s.key);
     const upstream = forceBakes.some((b) => s.bakes.includes(b));
+    // A held source (its registry `hold`) is never due: not by age, not forced, not upstream of a forced bake.
+    if (s.hold) return { ...base, state: 'held', due: false, reason: null, note: s.hold.reason };
     if (s.kind === 'derived') return { ...base, state: 'derived', due: false, reason: null, note: 'rebuilt by its bake when an input changes' };
     if (s.kind === 'authored') return { ...base, state: 'authored', due: false, reason: null, note: 'never edited: a change is a new version file' };
     if (s.kind === 'browser-live') return { ...base, state: 'live', due: isForced, reason: isForced ? 'forced' : null, note: 'the page reads it; a forced run is a health pass' };

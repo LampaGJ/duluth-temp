@@ -26,7 +26,6 @@ export interface OpenSpaceFeature {
 export const BOX: Readonly<{ west: number; east: number; south: number; north: number }>;
 export const OPEN_SPACE_LAYERS: Readonly<Record<OpenSpaceKey, OpenSpaceLayerSpec>>;
 export function openSpaceBaseUrl(key: OpenSpaceKey): string;
-export function openSpacePageUrl(key: OpenSpaceKey, offset: number): string;
 export function openSpaceCountUrl(key: OpenSpaceKey): string;
 export function parseOpenSpacePage(text: string, key: OpenSpaceKey): { features: OpenSpaceFeature[]; more: boolean };
 export function serialiseOpenSpace(features: readonly OpenSpaceFeature[]): Buffer;

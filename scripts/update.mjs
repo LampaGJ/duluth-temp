@@ -10,6 +10,13 @@
 //
 //   node scripts/update.mjs --date YYYY-MM-DD [--class <cadence>] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake]
 //                           [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]
+//   node scripts/update.mjs --status --date YYYY-MM-DD [--class <cadence>] [--only key,key]      one line per source: fresh until, due since, manual, live, held, not migrated
+//   node scripts/update.mjs --explain <key> [--date YYYY-MM-DD]      one source's declaration in plain words, its last capture and its freshness
+//
+// `--status` and `--explain` only read (the registry, the manifests, the disk): no request, no file written, exit 0 (2 for a usage error or an unknown key,
+// which gets the nearest keys). `--plan` prints, per due source, the request count (exact for a source whose requests are all known from its declaration, an
+// estimate from the last run's batches for a paged one), the pinned size of the last capture and the least time at the host's minimum interval, then totals per
+// host and for the run (scripts/lib/update/operator.mjs).
 //
 // `--class now` is the live browser feeds (scripts/lib/live-command.mjs): with `--instant <ISO time>` it runs a HEALTH PASS, one request per feed through the
 // engine, each answer read with the page's own parser, and pins nothing; with `--refresh-fixtures` it writes the test fixtures (`--only-wind`: the wind ones).
@@ -37,14 +44,33 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { codeHashes, runKeyFor } from './lib/update/assemble.mjs';
 import { createEngine, nodeStagingIo } from './lib/update/engine.mjs';
-import { CADENCE_CLASSES, bakesFor, buildGraph, dayMs, decideFreshness, diskFacts, isStaticKind, loadRegistry, nextStep, planStatic, readBakeSources } from './lib/update/index.mjs';
+import {
+  CADENCE_CLASSES,
+  bakesFor,
+  buildGraph,
+  dayMs,
+  decideFreshness,
+  diskFacts,
+  estimateRun,
+  explainLines,
+  isStaticKind,
+  lastCapture,
+  loadRegistry,
+  nearestKeys,
+  nextStep,
+  planStatic,
+  readBakeSources,
+  statusLines,
+} from './lib/update/index.mjs';
 import { buildReport, decisionLine, exitCodeFor, summaryText } from './lib/update/report.mjs';
 import { nodeEngineRunner } from './lib/update/runners.mjs';
 import { updateViaEngine } from './lib/update/run.mjs';
 import { heldBackBy, inRunOrder } from './lib/update/property-refresh.mjs';
 
 const USAGE =
-  'usage: node scripts/update.mjs --date YYYY-MM-DD [--class now|hourly|daily|weekly|quarterly|manual] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake] [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]';
+  'usage: node scripts/update.mjs --date YYYY-MM-DD [--class now|hourly|daily|weekly|quarterly|manual] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake] [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]\n' +
+  '       node scripts/update.mjs --status --date YYYY-MM-DD [--class <cadence>] [--only key,key]\n' +
+  '       node scripts/update.mjs --explain <key> [--date YYYY-MM-DD]';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const here = (rel) => join(root, rel);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -69,9 +95,19 @@ function parseArgs(argv) {
     holdChanges: false,
     refreshFixtures: false,
     onlyWind: false,
+    status: false,
+    explain: null,
   };
-  const valueFlags = { '--date': 'date', '--class': 'cadence', '--only': 'only', '--resume': 'resume', '--max-requests': 'maxRequests', '--instant': 'instant' };
-  const boolFlags = { '--plan': 'plan', '--force': 'force', '--no-bake': 'noBake', '--hold-changes': 'holdChanges', '--refresh-fixtures': 'refreshFixtures', '--only-wind': 'onlyWind' };
+  const valueFlags = { '--date': 'date', '--class': 'cadence', '--only': 'only', '--resume': 'resume', '--max-requests': 'maxRequests', '--instant': 'instant', '--explain': 'explain' };
+  const boolFlags = {
+    '--plan': 'plan',
+    '--force': 'force',
+    '--no-bake': 'noBake',
+    '--hold-changes': 'holdChanges',
+    '--refresh-fixtures': 'refreshFixtures',
+    '--only-wind': 'onlyWind',
+    '--status': 'status',
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a in boolFlags) out[boolFlags[a]] = true;
@@ -81,11 +117,32 @@ function parseArgs(argv) {
       out[valueFlags[a]] = v;
     } else usage(`unknown argument ${JSON.stringify(a)}`);
   }
-  if (out.date === null) usage('--date is required');
-  try {
-    dayMs(out.date);
-  } catch (err) {
-    usage(err instanceof Error ? err.message : String(err));
+  // `--status` and `--explain` only read. They take no run flag; `--status` may narrow by `--class` and `--only`, `--explain` takes one key and a date for freshness.
+  const reads = out.status ? '--status' : out.explain !== null ? '--explain' : null;
+  if (out.status && out.explain !== null) usage('--status and --explain are separate commands');
+  if (reads !== null) {
+    const run = {
+      '--plan': out.plan,
+      '--force': out.force,
+      '--resume': out.resume !== null,
+      '--max-requests': out.maxRequests !== null,
+      '--no-bake': out.noBake,
+      '--instant': out.instant !== null,
+      '--hold-changes': out.holdChanges,
+      '--refresh-fixtures': out.refreshFixtures,
+      '--only-wind': out.onlyWind,
+    };
+    const mixed = Object.keys(run).filter((f) => run[f]);
+    if (mixed.length > 0) usage(`${reads} only reads: it does not go with ${mixed.join(', ')}`);
+    if (out.explain !== null && (out.cadence !== null || out.only !== null)) usage('--explain takes one source key and no --class or --only');
+  }
+  if (out.date === null && out.explain === null) usage('--date is required');
+  if (out.date !== null) {
+    try {
+      dayMs(out.date);
+    } catch (err) {
+      usage(err instanceof Error ? err.message : String(err));
+    }
   }
   if (out.cadence !== null && !CADENCE_CLASSES.includes(out.cadence)) usage(`--class is one of ${CADENCE_CLASSES.join(', ')}`);
   if (out.only !== null) out.only = out.only.split(',').filter((k) => k !== '');
@@ -104,6 +161,57 @@ const registry = loadRegistry();
 const known = new Set(registry.sources.map((s) => s.key));
 const unknown = (args.only ?? []).filter((k) => !known.has(k));
 if (unknown.length > 0) usage(`--only names no source ${unknown.join(', ')}`);
+
+const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
+
+// `--status` and `--explain`: read-only. They print what the registry, the manifests and the disk say (counts, sizes, dates and hashes, never a record) and
+// make no request and write no file, so they run before everything below, the live feeds included.
+if (args.status || args.explain !== null) {
+  let decisions = null;
+  try {
+    if (args.date !== null) decisions = decideFreshness(registry, diskFacts(registry, { readText, exists: (rel) => existsSync(here(rel)) }), args.date, { instant: null });
+  } catch (err) {
+    usage(err instanceof Error ? err.message : String(err));
+  }
+  if (args.status) {
+    const shown = new Set(registry.sources.filter((s) => (args.cadence === null || s.cadence === args.cadence) && (args.only === null || args.only.includes(s.key))).map((s) => s.key));
+    const lines = statusLines(
+      { ...registry, sources: registry.sources.filter((s) => shown.has(s.key)) },
+      decisions.filter((d) => shown.has(d.key)),
+    );
+    for (const line of lines) console.log(line);
+    process.exit(0);
+  }
+  const source = registry.sources.find((s) => s.key === args.explain);
+  if (source === undefined) {
+    const near = nearestKeys(
+      registry.sources.map((s) => s.key),
+      args.explain,
+    );
+    usage(
+      `--explain names no source ${JSON.stringify(args.explain)}${near.length > 0 ? `; the nearest keys: ${near.join(', ')}` : '; node scripts/update.mjs --status --date YYYY-MM-DD lists every key'}`,
+    );
+  }
+  const lines = explainLines({
+    registry,
+    graph: buildGraph(registry, readBakeSources(root)),
+    source,
+    decision: decisions === null ? null : decisions.find((d) => d.key === source.key),
+    last: lastCapture(source, readText, registry),
+    date: args.date,
+  });
+  for (const line of lines) console.log(line);
+  process.exit(0);
+}
+
+// A source on hold (its registry `hold`) is never fetched: not by a class run (it is never due), and not by `--only` naming it, with or without `--force`.
+const heldNamed = registry.sources.filter((s) => s.hold && (args.only ?? []).includes(s.key));
+if (heldNamed.length > 0)
+  usage(
+    heldNamed
+      .map((s) => `${s.key} is held: ${s.hold.reason}. --force does not override a hold; lifting it is an edit of its entry in scripts/lib/update/registry.mjs (remove its \`hold\`).`)
+      .join('\n'),
+  );
 
 // The live browser feeds (`--class now`): a health pass, or the refresh of the test fixtures. They have no pinned file, no freshness interval and no bake, so
 // this runs before the decisions below. The clock, the sleeper and the transport are created here (the lib reads none); the sleeper and the monotonic clock
@@ -134,7 +242,6 @@ if (args.cadence === 'now') {
 }
 const selected = registry.sources.filter((s) => (args.cadence === null || s.cadence === args.cadence) && (args.only === null || args.only.includes(s.key)));
 
-const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
 let decisions;
 try {
   const disk = diskFacts(registry, { readText, exists: (rel) => existsSync(here(rel)) });
@@ -147,7 +254,7 @@ try {
 const decisionOf = new Map(decisions.map((d) => [d.key, d]));
 
 /** How a due source is fetched: through the engine, by its own capture script, or not at all (live feeds, derived and authored data). */
-const routeOf = (s) => (s.viaUpdater ? 'engine' : s.fetchedWith !== null ? 'none' : s.capture !== null && s.kind !== 'browser-live' ? 'delegated' : 'none');
+const routeOf = (s) => (s.hold ? 'none' : s.viaUpdater ? 'engine' : s.fetchedWith !== null ? 'none' : s.capture !== null && s.kind !== 'browser-live' ? 'delegated' : 'none');
 const due = selected.filter((s) => decisionOf.get(s.key).due);
 const runKey = args.resume ?? runKeyFor(args.date, due);
 
@@ -161,8 +268,9 @@ const entries = selected.map((s) => {
     due: d.due,
     reason: d.reason,
     route: routeOf(s),
-    outcome: d.due ? null : 'not due',
+    outcome: d.due ? null : d.state === 'held' ? 'held' : 'not due',
     requests: null,
+    hosts: null,
     reused: null,
     bytes: null,
     records: null,
@@ -236,14 +344,19 @@ if (args.plan) {
     due.map((s) => s.key),
   );
   console.log(`--plan (run key ${runKey}): nothing was run. It would run:`);
-  for (const s of engineSources) {
+  // The size of each fetch: exact where the declaration lists every request, an estimate from the last run's batches where the answers say how many pages.
+  const estimate = estimateRun(registry, engineSources, args.date, (s) => lastCapture(s, readText, registry));
+  engineSources.forEach((s, i) => {
     const reqs = isStaticKind(s.kind) ? planStatic(s, { date: args.date }) : [];
     const first = isStaticKind(s.kind) ? null : nextStep(s, []);
-    console.log(`  fetch ${s.key} through the engine: ${isStaticKind(s.kind) ? `${reqs.length} requests` : 'pages as the answers say'}`);
+    console.log(`  fetch ${s.key} through the engine: ${estimate.sources[i].text}`);
     for (const r of reqs) console.log(`    ${r.method} ${r.url}`);
     if (first?.type === 'request') console.log(`    first: ${first.request.method} ${first.request.url}`);
-  }
+  });
+  if (engineSources.length > 0) for (const line of estimate.lines) console.log(`  ${line}`);
+  if (engineSources.length > 0 && delegatedSteps.length > 0) console.log('  (the delegated captures below pace themselves and are not in these totals)');
   for (const st of delegatedSteps) console.log(`  delegated ${st.keys.join(', ')}: node ${[st.script, ...st.args].join(' ')}`);
+  for (const s of selected.filter((x) => x.hold)) console.log(`  held ${s.key}: ${s.hold.reason} (no fetch, no delegated command)`);
   if (!args.noBake) {
     for (const b of bakes) console.log(`  bake (if a source changes): node ${b}`);
     for (const g of generators) console.log(`  generate (if a bake runs): node ${g}`);
@@ -295,7 +408,7 @@ for (const s of engineSources) {
   const e = entryOf.get(s.key);
   const by = heldBackBy(s, stoppedSources);
   if (by !== null) {
-    Object.assign(e, { outcome: 'stopped', requests: 0, reused: 0, error: `${s.key}: not asked: the city portal stopped ${by} earlier in this run` });
+    Object.assign(e, { outcome: 'stopped', requests: 0, hosts: {}, reused: 0, error: `${s.key}: not asked: the city portal stopped ${by} earlier in this run` });
     stoppedSources.push({ hosts: s.hosts, label: s.key });
     continue;
   }
@@ -307,6 +420,7 @@ for (const s of engineSources) {
   Object.assign(e, {
     outcome: out.outcome,
     requests: out.fetch.requests,
+    hosts: out.fetch.hosts,
     reused: out.fetch.reused,
     bytes: out.bytes ?? out.fetch.bytes,
     records: out.records,

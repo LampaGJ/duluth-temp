@@ -147,7 +147,7 @@ const journalText = (lines) => lines.map((l) => `${JSON.stringify(l)}\n`).join('
 
 /**
  * The engine for one run. `fetchSource(source, { context })` runs one source's plan and returns
- * `{ key, status: 'complete' | 'stopped', stop: { code, message } | null, requests, reused, bytes, batches, responses, remaining }`.
+ * `{ key, status: 'complete' | 'stopped', stop: { code, message } | null, requests, hosts (requests per host name), reused, bytes, batches, responses, remaining }`.
  * Stop codes: `refused` (403, 429, a stop status), `bot-check`, `retries-exhausted`, `transport-error`, `status` (an answer the host does not retry),
  * `budget` (the run's), `host-budget`, `source-budget`, `plan` (the planner stopped or could not read an answer), `unknown-host`, `not-http`,
  * `engine-failed` (a query engine run threw or answered nothing).
@@ -187,6 +187,7 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
     counters.requests++;
     counters.sourceRequests++;
     perHost.set(hostName, (perHost.get(hostName) ?? 0) + 1);
+    counters.hosts[hostName] = (counters.hosts[hostName] ?? 0) + 1;
     const engine = source.request.engine;
     let out;
     try {
@@ -213,6 +214,7 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
       counters.requests++;
       counters.sourceRequests++;
       perHost.set(hostName, (perHost.get(hostName) ?? 0) + 1);
+      counters.hosts[hostName] = (counters.hosts[hostName] ?? 0) + 1;
       let res = null;
       let error = null;
       try {
@@ -263,7 +265,7 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
     let journalCut = false;
     const responses = [];
     const batches = [];
-    const counters = { requests: 0, sourceRequests: 0, sourceBudget: source.budget };
+    const counters = { requests: 0, sourceRequests: 0, sourceBudget: source.budget, hosts: {} };
     let reused = 0;
     const planned = isStaticKind(source.kind) || source.fetchedWith !== null ? planStatic(source, { context }).length : null;
     const result = (status, stop, next) => ({
@@ -271,6 +273,7 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
       status,
       stop,
       requests: counters.requests,
+      hosts: counters.hosts,
       reused,
       bytes: batches.reduce((n, b) => n + b.bytes, 0),
       batches,

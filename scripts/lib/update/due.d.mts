@@ -25,7 +25,7 @@ export function diskFacts(registry: Registry, io: { readText: (path: string) => 
 
 export interface FreshnessDecision {
   key: string;
-  state: 'fresh' | 'due' | 'manual' | 'live' | 'derived' | 'authored' | 'shared';
+  state: 'fresh' | 'due' | 'manual' | 'live' | 'derived' | 'authored' | 'shared' | 'held';
   due: boolean;
   reason: 'missing' | 'expired' | 'forced' | 'upstream-of-forced-bake' | null;
   capturedOn: string | null;

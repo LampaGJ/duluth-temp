@@ -33,24 +33,6 @@ export interface FilesManifest {
   files: FileEntry[];
 }
 
-export interface BuildingsManifest {
-  format: 'duluth-buildings-inputs';
-  version: 1;
-  source: string;
-  release: string;
-  box: Box;
-  sql: string;
-  duckdbVersion: string;
-  capturedOn: string;
-  file: string;
-  committed: boolean;
-  rows: number;
-  bytes: number;
-  sha256: string;
-  credit: string;
-  licence: string;
-}
-
 export interface ParcelsManifest {
   format: 'duluth-parcels-inputs';
   version: 1;
@@ -173,16 +155,7 @@ export interface PlacesManifest {
 }
 
 export type InputsManifest =
-  | FilesManifest
-  | BuildingsManifest
-  | ParcelsManifest
-  | RentalLicencesManifest
-  | CityRecordsManifest
-  | TaxForfeitManifest
-  | LiquorLicencesManifest
-  | PlacesManifest
-  | UpdaterManifest
-  | TileStoreManifest;
+  FilesManifest | ParcelsManifest | RentalLicencesManifest | CityRecordsManifest | TaxForfeitManifest | LiquorLicencesManifest | PlacesManifest | UpdaterManifest | TileStoreManifest;
 
 /** The pin of a source that is a store of many files, the terrain tiles (scripts/lib/terrain-tiles.mjs). */
 export interface TileStoreManifest {
@@ -253,7 +226,6 @@ export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-areas-inputs' | 'duluth-ways-inputs'): FilesManifest;
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-buildings-inputs'): BuildingsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-parcels-inputs'): ParcelsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;

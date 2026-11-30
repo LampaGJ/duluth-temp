@@ -2,9 +2,11 @@
 // what a bake reads back before it trusts the pinned file. The writer validates before it writes (`serialiseInputsManifest`), the reader parses
 // what it reads (`parseInputsManifest`), and a test parses every committed manifest, so a renamed or extra field fails at the script that made it.
 //
-// Five manifests carry a `format` and share nothing else but the pin fields, so they are one discriminated union; the canopy manifest has no
-// `format` (build-canopy writes a lidar processing record, not a capture) and has its own schema. Every object is strict: a field nobody reads is
-// never pinned. Nothing here reads the clock or the network.
+// Every manifest that carries a `format` is one discriminated union: the updater's two forms (`duluth-updater-inputs`, `duluth-tile-store-inputs`, which every
+// source the engine fetches writes), the two files forms the two sources not yet migrated still write (`duluth-areas-inputs`, `duluth-ways-inputs`), and the
+// seven old property forms that only scripts/lib/property-manifests.mjs reads, because a deploy cache may still hold them (`PROPERTY_OLD_FORMS` there). The
+// canopy manifest has no `format` (build-canopy writes a lidar processing record, not a capture) and has its own schema. Every object is strict: a field
+// nobody reads is never pinned. Nothing here reads the clock or the network.
 import { z } from 'zod';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, { error: 'a sha256 is 64 lowercase hex digits' });
@@ -45,25 +47,6 @@ const FilesManifest = (format) =>
     userAgent: Text,
     files: z.array(FileEntry).min(1, { error: 'a manifest pins at least one file' }),
   });
-
-const BuildingsManifest = z.strictObject({
-  format: z.literal('duluth-buildings-inputs'),
-  version: z.literal(1),
-  source: Text,
-  release: Text,
-  box: Box,
-  sql: Text,
-  duckdbVersion: Text,
-  capturedOn: Day,
-  file: RawPath,
-  /** False: the pinned file is a local cache, not a committed one. */
-  committed: z.boolean(),
-  rows: Count,
-  bytes: Size,
-  sha256: Sha256,
-  credit: Text,
-  licence: Text,
-});
 
 /** The county parcel capture (property proof of concept, issue #55): one paged ArcGIS query, kept as a local cache. */
 const ParcelsManifest = z.strictObject({
@@ -257,10 +240,9 @@ const TileStoreManifest = z.strictObject({
  *
  * @displayName Raw capture hash manifest
  * @strategicPurpose A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.
- * @tacticalObjective Declares, per `format`, the strict shape of data/raw/{areas,buildings,ways}-inputs.json and of every updater manifest (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.
+ * @tacticalObjective Declares, per `format`, the strict shape of data/raw/{areas,ways}-inputs.json (the two sources still captured by their own scripts), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.
  */
 export const InputsManifestSchema = z.discriminatedUnion('format', [
-  BuildingsManifest,
   FilesManifest('duluth-areas-inputs'),
   FilesManifest('duluth-ways-inputs'),
   ParcelsManifest,

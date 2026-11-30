@@ -73,6 +73,8 @@ export interface FetchResult {
   stop: { code: StopCode; message: string } | null;
   /** HTTP requests made in this invocation (retries included). */
   requests: number;
+  /** The same requests by host name (counts only). */
+  hosts: Record<string, number>;
   /** Batches taken from staging instead of asked again. */
   reused: number;
   bytes: number;

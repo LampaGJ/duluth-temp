@@ -25,7 +25,7 @@ import { citySearchBody } from '../scripts/lib/city-records.mjs';
 import { searchBody, ROSTER_BASE_URL } from '../scripts/lib/rental-roster.mjs';
 import { FORFEIT_LAYER_URL, forfeitQuery } from '../scripts/lib/tax-forfeit.mjs';
 import { streamsUrl } from '../scripts/lib/ways.mjs';
-import { openSpaceCountUrl, openSpacePageUrl } from '../scripts/lib/openspace-capture.mjs';
+import { OPEN_SPACE_LAYERS, openSpaceBaseUrl, openSpaceCountUrl } from '../scripts/lib/openspace-capture.mjs';
 import { renewalSearchUrl, attachmentsUrl } from '../scripts/lib/liquor-licences.mjs';
 
 // The request planners of the data updater (issue #58, item request-plan). Pure: every answer is a synthetic fixture (test/fixtures/update/), no party
@@ -238,7 +238,7 @@ describe('counted-paged', () => {
   it('counts the open-space layers first and pages them as capture-openspace.mjs does', () => {
     const parks = src('parks-city');
     const done = run(parks, (req) => (req.url.includes('returnCountOnly=true') ? { json: { count: 3 } } : { json: { type: 'FeatureCollection', features: [{}, {}, {}] } }));
-    expect(done.asked.map((r) => r.url)).toEqual([openSpaceCountUrl('parks'), openSpacePageUrl('parks', 0)]);
+    expect(done.asked.map((r) => r.url)).toEqual([openSpaceCountUrl('parks'), `${openSpaceBaseUrl('parks')}&resultOffset=0&resultRecordCount=${OPEN_SPACE_LAYERS.parks.page}`]);
     expect(completeness(parks, done.responses).complete).toBe(true);
   });
   it('reads the rental roster with the body rental-roster.mjs builds, keeps only rentals after reading (the server ignores the type filter), and checks the unique CaseIds', () => {

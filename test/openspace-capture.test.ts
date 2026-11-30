@@ -3,7 +3,6 @@ import {
   OPEN_SPACE_LAYERS,
   openSpaceBaseUrl,
   openSpaceCountUrl,
-  openSpacePageUrl,
   parseOpenSpaceCount,
   parseOpenSpaceFile,
   parseOpenSpacePage,
@@ -45,10 +44,10 @@ describe('the open-space requests', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('never ask a layer for an editor field, and name the paging in the page request only', () => {
+  it('never ask a layer for an editor field, and keep the paging out of the base query (the engine adds it to each page request)', () => {
     expect(OPEN_SPACE_LAYERS.parks.fields).toEqual(['PARK_NAME', 'PARK_TYPE', 'DISTRICT', 'ACRES']);
     expect(openSpaceBaseUrl('rowActive')).not.toContain('resultOffset');
-    expect(openSpacePageUrl('rowActive', 2000)).toContain('resultOffset=2000&resultRecordCount=2000');
+    expect(OPEN_SPACE_LAYERS.rowActive.page).toBe(2000);
     expect(openSpaceCountUrl('centrelines')).toContain('returnCountOnly=true');
   });
 

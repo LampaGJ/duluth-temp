@@ -45,6 +45,9 @@
 //   updateViaEngine({ engine, source, io, runKey, date, recordSchema, code, root }) -> outcome  fetch, assemble, guard, pin        ./run.mjs
 //   guardCapture(guard, previous, next), resolveChangeHook(source, load)                                                          ./hooks.mjs
 //   decisionLine(source, decision), buildReport(...), summaryText(report), exitCodeFor(sources, bakes)                            ./report.mjs
+//   OPERATOR COMMANDS (./operator.mjs; pure, `readText` injected): statusLines(registry, decisions) for `--status`; explainLines({ registry, graph, source, decision, last, date })
+//   for `--explain <key>`; lastCapture(source, readText, registry) reads the manifest through the existing readers; estimateSource / estimateRun for the request count
+//   (exact for a static kind, an estimate from the last run's batches for a paged one), the pinned bytes and the least time at each host's interval that `--plan` prints.
 //   A source opts in with `viaUpdater: true` and an `assembly` rule (./schema.mjs); scripts/update.mjs delegates every other due source to its capture.
 //   HEAVY SOURCES (issue #58, item migrate-heavy-sources): `createEngine` also takes `runEngine({ engine, text, output, request }) -> { body }` for an `engine-query`
 //   request (./engine.mjs; the real DuckDB runner is `nodeEngineRunner(root)` of ./runners.mjs): one staged batch, its output hash journalled, `engine-failed` on a
@@ -67,3 +70,4 @@ export { createEngineRunner, nodeEngineRunner } from './runners.mjs';
 export { updateViaEngine } from './run.mjs';
 export { guardCapture, resolveChangeHook } from './hooks.mjs';
 export { buildReport, decisionLine, exitCodeFor, summaryText } from './report.mjs';
+export { estimateRun, estimateSource, explainLines, formatDuration, freshnessText, isDelegated, lastCapture, nearestKeys, shorten, sourceStatus, statusLines } from './operator.mjs';

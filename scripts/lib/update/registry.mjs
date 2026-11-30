@@ -562,7 +562,7 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/scene/extraLineData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
-    note: 'one answer carries the streams-osm ways as well',
+    note: 'the public map server answered HTTP 502 on both attempts on 2026-11-30, so scripts/capture-ways.mjs still fetches it (one answer carries the streams-osm ways as well)',
     // NOT MIGRATED YET. Two real runs through the engine on 2026-11-30 (the first wave's, then a second one at the end of the vector-sources wave) stopped:
     // Overpass (overpass-api.de) answered 502 twice each time, the host's declared single retry after 60 s included, so nothing was written and the pinned file
     // and manifest are the ones captured earlier that day. The rule is no third try, so this stays `false`, with the manifest of the old capture
@@ -952,6 +952,8 @@ const CAPTURED_SOURCES = () => [
     // `node scripts/update.mjs --date <day> --only aerodrome-osm --force --no-bake`, set `viaUpdater` to `true`, give the entry the manifest
     // `data/raw/aerodrome-osm-inputs.json` (form `duluth-updater-inputs`), add the key to KEYS of scripts/capture-areas.mjs, move airportSource of
     // scripts/build-neighborhoods.mjs to `readSourcePin`, delete data/raw/areas-inputs.json and re-bake.
+    // `hold` is what keeps every run off it: it is never due, `--only` naming it is refused, and no capture script is delegated to for it. Remove it with the migration.
+    hold: { reason: "a fresh capture moves 3 of the 102 boundary points and would shift the baked Airport area; held for the maintainer's decision" },
     viaUpdater: false,
     // `finishAerodrome` of the capture's lib writes the file: the elements written by `reducedAirportText`, read back with the strict file schema.
     assembly: {

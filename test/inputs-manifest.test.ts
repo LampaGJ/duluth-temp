@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCanopyInputs, parseInputsManifest, serialiseCanopyInputs, serialiseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { PROPERTY_OLD_FORMS } from '../scripts/lib/property-manifests.mjs';
 
 // The data/raw/*-inputs.json hash manifests are written by the capture scripts and read by the bakes and the asset tests. They cross a
 // schema on both sides: the writer validates before it writes, the reader parses what it reads (scripts/lib/inputs-manifest.mjs).
@@ -11,7 +12,12 @@ const manifestFiles = readdirSync(raw)
   .filter((f) => f.endsWith('-inputs.json'))
   .sort();
 const text = (name: string) => readFileSync(join(raw, name), 'utf8');
-const FORMATTED = ['areas', 'buildings', 'ways'] as const;
+/** A manifest file stem and the form its committed file is in now (the buildings one moved to the updater form when the updater took the source over). */
+const FORMATTED = [
+  ['areas', 'duluth-areas-inputs'],
+  ['buildings', 'duluth-updater-inputs'],
+  ['ways', 'duluth-ways-inputs'],
+] as const;
 
 /** The committed manifest with one edit, as text. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the change edits a parsed manifest of any shape
@@ -75,7 +81,7 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   it('refuses a renamed field, naming the field that arrived', () => {
     const notRefused: string[] = [];
     const wrongMessage: string[] = [];
-    for (const f of FORMATTED) {
+    for (const [f, format] of FORMATTED) {
       const name = `${f}-inputs.json`;
       // `sha256` is a top-level field of three forms and an entry field of the other two.
       const body = edited(name, (v) => {
@@ -84,7 +90,7 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
         delete target.sha256;
       });
       try {
-        parseInputsManifest(body, name, `duluth-${f}-inputs`);
+        parseInputsManifest(body, name, format);
         notRefused.push(name);
       } catch (err) {
         if (!/sha256_renamed/.test(String(err))) wrongMessage.push(name);
@@ -116,6 +122,40 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
         'duluth-updater-inputs',
       ),
     ).toThrow(/editor/);
+  });
+
+  it('knows no manifest form that nothing writes or reads: the old buildings form is gone, and the old property forms stay readable for the deploy cache', () => {
+    const oldBuildings = JSON.stringify({
+      format: 'duluth-buildings-inputs',
+      version: 1,
+      source: 'x',
+      release: 'r',
+      box: { west: 0, east: 1, south: 0, north: 1 },
+      sql: 's',
+      duckdbVersion: 'v',
+      capturedOn: '2026-11-30',
+      file: 'data/cache/buildings-overture.ndjson',
+      committed: false,
+      rows: 1,
+      bytes: 1,
+      sha256: 'a'.repeat(64),
+      credit: 'c',
+      licence: 'l',
+    });
+    const failure = (format: string) => {
+      try {
+        parseInputsManifest(JSON.stringify({ format }), 'x', format);
+      } catch (err) {
+        return String(err);
+      }
+      return '';
+    };
+    // A known form fails on its missing fields (`version` among them); an unknown form fails on the format itself.
+    expect(failure('duluth-buildings-inputs')).not.toContain('version');
+    expect(() => parseInputsManifest(oldBuildings, 'old', 'duluth-buildings-inputs')).toThrow();
+    const forms = Object.values(PROPERTY_OLD_FORMS);
+    expect(forms.length).toBe(7);
+    expect(forms.filter((f) => !failure(f).includes('version'))).toEqual([]);
   });
 
   it('refuses a manifest of another form than the one the reader asked for', () => {

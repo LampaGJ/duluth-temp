@@ -265,6 +265,11 @@ export const SourceSchema = z.strictObject({
    * maintainer runs by hand, and what they check afterwards. Only a `manual` cadence source carries one; null for every other source.
    */
   manual: z.strictObject({ reason: Text, command: Text, check: Text }).nullable().default(null),
+  /**
+   * A source on hold for a decision of the maintainer: no run fetches it, however it is selected or forced (`--only` naming it is refused, exit 2), and it never
+   * makes a run fail. `reason` says why. Lifting the hold is an edit of this entry (remove the field).
+   */
+  hold: z.strictObject({ reason: Text }).nullable().default(null),
 });
 
 /**

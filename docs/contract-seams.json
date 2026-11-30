@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "cab1ece2c25baf21b1868b845ef61341a6a21ec74643cc2023db9f15f0a584e8",
+    "hash": "583db57fa29790c0a2802ea100c655f1a6a265f68bb77ce9c077b5467dbe6f9c",
     "fileCount": 86,
     "files": [
       "scripts/build-airports.mjs",
@@ -378,7 +378,7 @@
       "effect": "reduces",
       "replay": {
         "status": "unverified",
-        "reason": "No replay was run: this survey executes no capture or bake (they write into data/raw and public/terrain in a working tree other agents edit, and captures need the network). Where the record is kept: Not kept. The file carries `capturedOn` and its bounds, but no input hash, code hash or output hash; the input is a live service. The weekly workflow (.github/workflows/inventory.yml) re-captures and diffs."
+        "reason": "No replay was run: this survey executes no capture or bake (they write into data/raw and public/terrain in a working tree other agents edit, and captures need the network). Where the record is kept: Not kept. The file carries `capturedOn` and its bounds, but no input hash, code hash or output hash; the input is a live service. The weekly workflow (.github/workflows/update.yml) re-captures and diffs."
       },
       "hazards": []
     },
@@ -1028,7 +1028,7 @@
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
       },
-      "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (inventory.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
+      "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (update.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
       "instance": "art-inventory",
       "side": "emitter",
       "owner": "m-capture-inventory"
@@ -1744,8 +1744,8 @@
       "citation": "scripts/build-canopy.mjs:580",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy.mjs:578",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:358",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:315",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:297",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1765,8 +1765,8 @@
       "citation": "scripts/build-canopy-map.mjs:66",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy-map.mjs:144",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:358",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:315",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:297",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1786,9 +1786,9 @@
       "citation": "scripts/lib/update/run.mjs:104",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/lib/update/assemble.mjs:247",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:358",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:262",
-      "ciBackstop": "test/inputs-manifest.test.ts:56",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
+      "ciBackstop": "test/inputs-manifest.test.ts:62",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1808,8 +1808,8 @@
       "citation": "scripts/lib/update/pinned.mjs:21",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/build-lines.mjs:63",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:358",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:262",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1931,16 +1931,16 @@
       "seam": "7-inter-tool-file-handoff",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/check-inventory-change.mjs:44",
+      "citation": "scripts/check-inventory-change.mjs:45",
       "schemaName": "InventorySchema",
-      "parseSite": "scripts/check-inventory-change.mjs:36",
-      "failureBranch": "scripts/check-inventory-change.mjs:38",
+      "parseSite": "scripts/check-inventory-change.mjs:37",
+      "failureBranch": "scripts/check-inventory-change.mjs:39",
       "schemaDeclaration": "src/data/schemas.ts:359",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
       },
-      "note": "Both files are parsed before they are compared; a failure exits 2, and the workflow step passes the status through (`exit \"$status\"` in .github/workflows/inventory.yml), so nothing is committed.",
+      "note": "Both files are parsed before they are compared; a failure exits 2. The scheduled workflow (.github/workflows/update.yml) does not run this script: the updater guard of `station-inventory` applies the same rule (scripts/lib/inventory-diff.mjs) before it pins.",
       "instance": "hand-inventory-diff",
       "side": "consumer",
       "owner": "n-check-inventory"
@@ -2060,7 +2060,7 @@
       "citation": "scripts/lib/airports.mjs:74",
       "schemaName": "OverpassAnswer",
       "parseSite": "scripts/lib/airports.mjs:74",
-      "failureBranch": "scripts/lib/update/engine.mjs:256",
+      "failureBranch": "scripts/lib/update/engine.mjs:258",
       "schemaDeclaration": "scripts/lib/airports.mjs:30",
       "volume": {
         "observed": false,
@@ -2103,7 +2103,7 @@
       "schemaName": "TileStoreManifest (duluth-tile-store-inputs: every tile z/x/y, bytes and sha256, strict)",
       "parseSite": "scripts/build-terrain.mjs:93",
       "failureBranch": "scripts/lib/terrain-tiles.mjs:124",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:238",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:221",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2489,7 +2489,7 @@
       "seam": "5-ui-type-mirror",
       "status": "gap",
       "direction": "output",
-      "citation": "scripts/lib/inputs-manifest.mjs:284",
+      "citation": "scripts/lib/inputs-manifest.mjs:266",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -3681,7 +3681,7 @@
       "emitter_gate": {
         "state": "covered",
         "status": "gated",
-        "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (inventory.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
+        "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (update.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
         "citation": "scripts/lib/update/run.mjs:104",
         "parseSite": "scripts/lib/inventory-capture.mjs:110",
         "failureBranch": "scripts/lib/inventory-capture.mjs:110"
@@ -4203,7 +4203,7 @@
         "note": "The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.",
         "citation": "scripts/build-canopy.mjs:580",
         "parseSite": "scripts/build-canopy.mjs:578",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:358"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4211,7 +4211,7 @@
         "note": "The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.",
         "citation": "scripts/build-canopy-map.mjs:66",
         "parseSite": "scripts/build-canopy-map.mjs:144",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:358"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-canopy.png and the outer canopy PNG",
@@ -4233,8 +4233,8 @@
         "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports and the rest; scripts/capture-ways.mjs still writes the ways manifest itself, and the aerodrome is pinned by the old areas manifest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
         "citation": "scripts/lib/update/run.mjs:104",
         "parseSite": "scripts/lib/update/assemble.mjs:247",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:358",
-        "ciBackstop": "test/inputs-manifest.test.ts:56"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+        "ciBackstop": "test/inputs-manifest.test.ts:62"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4242,7 +4242,7 @@
         "note": "Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest (the updater manifests through readSourcePin), which also stops a reader handed another source's manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.",
         "citation": "scripts/lib/update/pinned.mjs:21",
         "parseSite": "scripts/build-lines.mjs:63",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:358"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
       },
       "failure": "The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.",
       "lands": "the source credits in the baked artifact header (DOM text in the sources panel)",
@@ -4314,7 +4314,7 @@
     {
       "id": "hand-inventory-diff",
       "seam": "7-inter-tool-file-handoff",
-      "title": "old and new inventory.json to check-inventory-change (scheduled workflow)",
+      "title": "old and new inventory.json to check-inventory-change (a check run by hand)",
       "emitter": "m-capture-inventory",
       "consumer": "n-check-inventory",
       "carrier": "f-inventory",
@@ -4329,12 +4329,12 @@
       "consumer_gate": {
         "state": "covered",
         "status": "gated",
-        "note": "Both files are parsed before they are compared; a failure exits 2, and the workflow step passes the status through (`exit \"$status\"` in .github/workflows/inventory.yml), so nothing is committed.",
-        "citation": "scripts/check-inventory-change.mjs:44",
-        "parseSite": "scripts/check-inventory-change.mjs:36",
-        "failureBranch": "scripts/check-inventory-change.mjs:38"
+        "note": "Both files are parsed before they are compared; a failure exits 2. The scheduled workflow (.github/workflows/update.yml) does not run this script: the updater guard of `station-inventory` applies the same rule (scripts/lib/inventory-diff.mjs) before it pins.",
+        "citation": "scripts/check-inventory-change.mjs:45",
+        "parseSite": "scripts/check-inventory-change.mjs:37",
+        "failureBranch": "scripts/check-inventory-change.mjs:39"
       },
-      "failure": "The scheduled job fails and the committed inventory stays.",
+      "failure": "The check exits 2 and says which file does not parse; nothing is written.",
       "lands": "the committed inventory (then the live request list)",
       "links": [
         "hand-inventory-diff.out",
@@ -4489,7 +4489,7 @@
         "note": "A partial answer is refused and a wrong shape throws; when the host refuses twice (the request and its one repeat after the host wait) the engine stops the source as retries-exhausted and nothing is written (engine.mjs).",
         "citation": "scripts/lib/airports.mjs:74",
         "parseSite": "scripts/lib/airports.mjs:74",
-        "failureBranch": "scripts/lib/update/engine.mjs:256"
+        "failureBranch": "scripts/lib/update/engine.mjs:258"
       },
       "failure": "The script stops with a plain message and writes nothing.",
       "lands": "a committed file in a public repository",
@@ -4835,7 +4835,7 @@
       "emitter_gate": {
         "state": "not applicable",
         "status": "not-applicable",
-        "note": "The emitter is the operator, or the workflow shell (inventory.yml passes `$(date -u +%F)`)."
+        "note": "The emitter is the operator, or the workflow shell (update.yml passes `$(date -u +%F)`)."
       },
       "consumer_gate": {
         "state": "not covered",
@@ -5063,7 +5063,7 @@
         "state": "not covered",
         "status": "gap",
         "note": "A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.",
-        "citation": "scripts/lib/inputs-manifest.mjs:284"
+        "citation": "scripts/lib/inputs-manifest.mjs:266"
       },
       "consumer_gate": {
         "state": "not applicable",
@@ -5082,7 +5082,7 @@
         },
         "right": {
           "title": "ElevationGrid (manifest)",
-          "citation": "scripts/lib/inputs-manifest.mjs:284"
+          "citation": "scripts/lib/inputs-manifest.mjs:266"
         },
         "rows": [
           {
@@ -5888,7 +5888,7 @@
     {
       "rank": 10,
       "text": "scripts/update.mjs (which the capture-lines.mjs wrapper runs) loads an optional progress helper from outside the repository, found through the operator's home folder, and runs without it when it is absent. It is executable code that no commit pins; it writes only a progress file and changes no captured byte. Nominated for the principal to rule on whether a public repository should carry that import.",
-      "citation": "scripts/update.mjs:257",
+      "citation": "scripts/update.mjs:370",
       "changedAnyStatus": false
     }
   ],

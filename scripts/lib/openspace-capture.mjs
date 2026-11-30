@@ -71,11 +71,6 @@ export function openSpaceBaseUrl(key) {
   return `${base}/query?where=${encodeURIComponent(where)}&${SPATIAL}&outFields=${fields.join(',')}&outSR=4326&geometryPrecision=6&orderByFields=OBJECTID&f=geojson`;
 }
 
-/** One page of the query: the base query plus the offset and the page size. */
-export function openSpacePageUrl(key, offset) {
-  return `${openSpaceBaseUrl(key)}&resultOffset=${offset}&resultRecordCount=${layer(key).page}`;
-}
-
 /** The count-only query used to check that the pages add up to everything the layer holds in the box. */
 export function openSpaceCountUrl(key) {
   const { base, where } = layer(key);

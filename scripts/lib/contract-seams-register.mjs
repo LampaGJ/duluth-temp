@@ -102,7 +102,7 @@ export const NODES = [
     effect: 'reduces',
     captureFetch: true,
     replayKept:
-      'Not kept. The file carries `capturedOn` and its bounds, but no input hash, code hash or output hash; the input is a live service. The weekly workflow (.github/workflows/inventory.yml) re-captures and diffs.',
+      'Not kept. The file carries `capturedOn` and its bounds, but no input hash, code hash or output hash; the input is a live service. The weekly workflow (.github/workflows/update.yml) re-captures and diffs.',
   }),
   man('m-capture-fixtures', 'scripts/capture-fixtures.mjs', '// @manipulation capture-fixtures', 'scripts/capture-*', {
     inSchema: 'the page raw schemas of the seven feeds (src/data/schemas.ts, through scripts/lib/fixtures.mjs): every record of a trimmed response must parse; InventorySchema for the inventory',
@@ -545,7 +545,7 @@ export const INSTANCES = [
       parse: c(`${SL}/inventory-capture.mjs`, 'return InventorySchema.parse({ capturedOn'),
       fail: c(`${SL}/inventory-capture.mjs`, 'return InventorySchema.parse({ capturedOn'),
       cite: c(`${SL}/update/run.mjs`, 'pinAtomically(root, ['),
-      note: 'The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (inventory.yml comment "A network or schema failure fails the job"). The empty-inventory refusal is a second throw.',
+      note: 'The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (update.yml comment "A network or schema failure fails the job"). The empty-inventory refusal is a second throw.',
     }),
     co: gate('covered', 'gated', {
       schema: 'InventorySchema',
@@ -1073,7 +1073,7 @@ export const INSTANCES = [
   {
     id: 'hand-inventory-diff',
     kind: '7-inter-tool-file-handoff',
-    title: 'old and new inventory.json to check-inventory-change (scheduled workflow)',
+    title: 'old and new inventory.json to check-inventory-change (a check run by hand)',
     emitter: 'm-capture-inventory',
     carrier: 'f-inventory',
     consumer: 'n-check-inventory',
@@ -1091,9 +1091,9 @@ export const INSTANCES = [
       parse: c(`${SC}/check-inventory-change.mjs`, 'const parsed = InventorySchema.safeParse(json);'),
       fail: c(`${SC}/check-inventory-change.mjs`, 'console.error(`${path} does not match InventorySchema'),
       cite: c(`${SC}/check-inventory-change.mjs`, 'const diff = diffInventory(load(oldPath), load(newPath));'),
-      note: 'Both files are parsed before they are compared; a failure exits 2, and the workflow step passes the status through (`exit "$status"` in .github/workflows/inventory.yml), so nothing is committed.',
+      note: 'Both files are parsed before they are compared; a failure exits 2. The scheduled workflow (.github/workflows/update.yml) does not run this script: the updater guard of `station-inventory` applies the same rule (scripts/lib/inventory-diff.mjs) before it pins.',
     }),
-    failure: 'The scheduled job fails and the committed inventory stays.',
+    failure: 'The check exits 2 and says which file does not parse; nothing is written.',
     lands: 'the committed inventory (then the live request list)',
   },
 
@@ -1399,7 +1399,7 @@ export const INSTANCES = [
     title: 'command-line arguments of the capture and build scripts (--date, --update, --only, --zoom, --quality, --min-area)',
     emitter: 'x-operator',
     consumer: 'm-capture-lines',
-    em: { state: 'not applicable', status: 'not-applicable', note: 'The emitter is the operator, or the workflow shell (inventory.yml passes `$(date -u +%F)`).' },
+    em: { state: 'not applicable', status: 'not-applicable', note: 'The emitter is the operator, or the workflow shell (update.yml passes `$(date -u +%F)`).' },
     co: gate('not covered', 'no-schema', {
       cite: c(`${SL}/capture.mjs`, 'if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {'),
       note: 'Hand-written regex and range checks that print a usage line and exit 2 (capture.mjs captureArgs; the same date regex is repeated in capture-inventory.mjs, capture-fixtures.mjs, build-canopy.mjs and build-imagery.mjs; build-terrain.mjs checks its zoom flags by range). They fail closed, but there is no schema and the date check is repeated in five scripts (capture.mjs, capture-inventory.mjs, capture-fixtures.mjs, build-canopy.mjs, build-imagery.mjs). No `process.env` read exists in scripts/ or src/ (see nullSearches).',

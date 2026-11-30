@@ -1,4 +1,4 @@
-// Shared by scripts/capture-neighborhoods.mjs and scripts/capture-lines.mjs: the argument, the request, the pin check.
+// Shared by scripts/capture-ways.mjs (the request and the pin check, until `ways-osm` moves to the engine) and scripts/lib/city-capture.mjs (the arguments).
 // Nothing here reads the clock; the capture date is the `--date` argument.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

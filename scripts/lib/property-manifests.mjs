@@ -7,8 +7,9 @@ import { parseInputsManifest } from './inputs-manifest.mjs';
 import { loadRegistry } from './update/registry.mjs';
 
 /**
- * The old manifest form of each property source, by registry key, in refresh order. Fixed: these are the forms the existing capture scripts write, and
- * they stay readable after a source moves to the updater (its registry `manifest.form` then names `duluth-updater-inputs`).
+ * The old manifest form of each property source, by registry key, in refresh order. Fixed: these are the forms the capture scripts wrote before the updater
+ * took the sources over (its registry `manifest.form` now names `duluth-updater-inputs`). Nothing writes them any more; they stay readable only because a
+ * deploy cache saved before that may still hold one.
  */
 export const PROPERTY_OLD_FORMS = Object.freeze({
   'county-lots': 'duluth-parcels-inputs',

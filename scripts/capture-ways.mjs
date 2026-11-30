@@ -61,7 +61,8 @@ if (city.length > 0) {
 }
 if (!only.includes('ways-osm')) process.exit(0);
 
-// 3. OpenStreetMap (one request).
+// 3. OpenStreetMap (one request). KEPT for the one source still off the engine: `sleep` and `fetchTwice` below are the last retry loop in a capture script. They go
+// when `ways-osm` is flipped to `viaUpdater` in its registry entry (scripts/lib/update/registry.mjs) and this script becomes a thin wrapper like its siblings.
 const dataRoot = new URL('../data/', import.meta.url);
 const pathOf = (rel) => fileURLToPath(new URL(rel, dataRoot));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

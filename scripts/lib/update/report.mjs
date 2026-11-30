@@ -27,9 +27,16 @@ export function decisionLine(source, decision) {
   }
 }
 
+/** The requests made per host over the entries' `hosts` (`{ host: count }` each, or null), as one object with the host names in code-unit order. */
+function requestsPerHost(sources) {
+  const sum = {};
+  for (const s of sources) for (const [host, n] of Object.entries(s.hosts ?? {})) sum[host] = (sum[host] ?? 0) + n;
+  return Object.fromEntries(Object.entries(sum).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
 /**
  * The deterministic report of a run. `sources` are the per-source entries the CLI collected:
- * `{ key, line, state, due, reason, route: 'engine' | 'delegated' | 'none', outcome, requests, reused, bytes, records, changes, guard, stop, delegated }`.
+ * `{ key, line, state, due, reason, route: 'engine' | 'delegated' | 'none', outcome, requests, hosts, reused, bytes, records, changes, guard, stop, delegated }`.
  */
 export function buildReport({ runKey, date, selection, sources, bakes, generators, exitCode, manualSources = [] }) {
   return {
@@ -45,8 +52,12 @@ export function buildReport({ runKey, date, selection, sources, bakes, generator
       viaEngine: sources.filter((s) => s.route === 'engine' && s.due).length,
       delegated: sources.filter((s) => s.route === 'delegated' && s.due).length,
       requests: sources.reduce((n, s) => n + (s.requests ?? 0), 0),
+      // The requests made per host (counts only, host names in code-unit order): a delegated source's capture script reports none.
+      hosts: requestsPerHost(sources),
       bytes: sources.reduce((n, s) => n + (s.bytes ?? 0), 0),
       changed: sources.filter((s) => s.changed).map((s) => s.key),
+      // The sources on hold (a registry `hold`): no request, no delegated script, no effect on the exit code.
+      held: sources.filter((s) => s.state === 'held').map((s) => s.key),
     },
     sources,
     bakes,
@@ -75,6 +86,8 @@ export function summaryText(report) {
   lines.push(
     `${t.sources} sources, ${t.due} due (${t.viaEngine} through the engine, ${t.delegated} delegated), ${t.requests} requests, ${t.bytes} bytes; changed: ${t.changed.length === 0 ? 'none' : t.changed.join(', ')}`,
   );
+  const perHost = Object.entries(t.hosts ?? {});
+  if (perHost.length > 0) lines.push(`requests per host: ${perHost.map(([host, n]) => `${host} ${n}`).join(', ')}`);
   for (const s of report.sources) {
     if (!s.due) continue;
     const facts = [s.route === 'delegated' ? `delegated to ${s.delegated?.script}` : s.route === 'engine' ? 'via the engine' : 'no fetch'];
@@ -94,6 +107,7 @@ export function summaryText(report) {
       lines.push(`  stopped (${s.stop.code}): ${s.stop.message}${s.stop.remaining ? `; remaining: ${s.stop.remaining.batches ?? 'unknown number of'} batches, next ${s.stop.remaining.next}` : ''}`);
     if (s.error && !s.stop) lines.push(`  ${s.error}`);
   }
+  for (const s of report.sources) if (s.state === 'held') lines.push(`held (never run by a class run): ${s.line.startsWith(`${s.key}:`) ? s.line : `${s.key}: ${s.line}`}`);
   for (const b of report.bakes)
     lines.push(`- bake ${b.script}: ${b.status}${b.outputs.length > 0 ? ` (${b.outputs.map((o) => `${o.path} ${o.sha256 === null ? 'absent' : o.sha256.slice(0, 12)}`).join(', ')})` : ''}`);
   for (const g of report.generators) lines.push(`- generated ${g.script}: ${g.status}`);

@@ -13,6 +13,8 @@ export interface ReportSource {
   route: 'engine' | 'delegated' | 'none';
   outcome: string | null;
   requests: number | null;
+  /** Requests made per host by this source's fetch (counts only), or null for a source another script fetched. */
+  hosts?: Record<string, number> | null;
   reused: number | null;
   bytes: number | null;
   records: number | null;
@@ -31,7 +33,7 @@ export interface Report {
   date: string;
   selection: Record<string, unknown>;
   exitCode: number;
-  totals: { sources: number; due: number; viaEngine: number; delegated: number; requests: number; bytes: number; changed: string[] };
+  totals: { sources: number; due: number; viaEngine: number; delegated: number; requests: number; hosts: Record<string, number>; bytes: number; changed: string[]; held: string[] };
   sources: ReportSource[];
   bakes: { script: string; status: string; outputs: { path: string; sha256: string | null }[] }[];
   generators: { script: string; status: string }[];

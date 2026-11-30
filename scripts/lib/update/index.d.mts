@@ -11,4 +11,5 @@ export * from './runners.mjs';
 export * from './run.mjs';
 export * from './hooks.mjs';
 export * from './report.mjs';
+export * from './operator.mjs';
 export { HOSTS } from './hosts.mjs';

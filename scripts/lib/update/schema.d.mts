@@ -115,6 +115,8 @@ export interface Source {
   changeHook: { path: string; name: string; runBy: string } | null;
   /** A source a routine refresh must never run: why, the command a maintainer runs and what they check afterwards. */
   manual?: ManualRun | null;
+  /** A source on hold for the maintainer's decision: never fetched by any run; null for every other source. */
+  hold?: { reason: string } | null;
 }
 
 export interface ManualRun {

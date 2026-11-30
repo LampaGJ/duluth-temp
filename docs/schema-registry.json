@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 126,
-    "annotated": 126,
+    "total": 129,
+    "annotated": 129,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 140,
+    "buildingBlocks": 141,
     "byKind": {
       "external response": {
         "total": 18,
@@ -44,8 +44,8 @@
         "gaps": 0
       },
       "module contract": {
-        "total": 14,
-        "annotated": 14,
+        "total": 16,
+        "annotated": 16,
         "gaps": 0
       },
       "storage value": {
@@ -59,8 +59,8 @@
         "gaps": 0
       },
       "manipulation node": {
-        "total": 31,
-        "annotated": 31,
+        "total": 32,
+        "annotated": 32,
         "gaps": 0
       }
     }
@@ -537,10 +537,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Box",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 15,
+      "line": 17,
       "name": "Box",
       "partOf": [
-        "BuildingsManifest",
         "FileEntry",
         "FilesManifest",
         "ParcelsManifest",
@@ -548,18 +547,9 @@
       ]
     },
     {
-      "id": "scripts/lib/inputs-manifest.mjs#BuildingsManifest",
-      "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 49,
-      "name": "BuildingsManifest",
-      "partOf": [
-        "InputsManifestSchema"
-      ]
-    },
-    {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 286,
+      "line": 268,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -568,7 +558,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 282,
+      "line": 264,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -577,7 +567,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 283,
+      "line": 265,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -586,10 +576,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Count",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 12,
+      "line": 14,
       "name": "Count",
       "partOf": [
-        "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
@@ -606,10 +595,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Day",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 14,
+      "line": 16,
       "name": "Day",
       "partOf": [
-        "BuildingsManifest",
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
@@ -626,7 +614,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 284,
+      "line": 266,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -635,7 +623,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#FileEntry",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 19,
+      "line": 21,
       "name": "FileEntry",
       "partOf": [
         "FilesManifest"
@@ -644,7 +632,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#LiquorLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 163,
+      "line": 146,
       "name": "LiquorLicencesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -653,7 +641,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ParcelsManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 69,
+      "line": 52,
       "name": "ParcelsManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -662,7 +650,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 281,
+      "line": 263,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -671,7 +659,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 280,
+      "line": 262,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -680,7 +668,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PlacesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 185,
+      "line": 168,
       "name": "PlacesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -689,10 +677,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#RawPath",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 16,
+      "line": 18,
       "name": "RawPath",
       "partOf": [
-        "BuildingsManifest",
         "CityRecordsManifest",
         "FileEntry",
         "LiquorLicencesManifest",
@@ -706,7 +693,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#RentalLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 91,
+      "line": 74,
       "name": "RentalLicencesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -715,10 +702,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Sha256",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 10,
+      "line": 12,
       "name": "Sha256",
       "partOf": [
-        "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
@@ -735,10 +721,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Size",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 13,
+      "line": 15,
       "name": "Size",
       "partOf": [
-        "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "ChunkBox",
@@ -757,7 +742,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TaxForfeitManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 137,
+      "line": 120,
       "name": "TaxForfeitManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -766,10 +751,9 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#Text",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 11,
+      "line": 13,
       "name": "Text",
       "partOf": [
-        "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "ChunkRecord",
@@ -788,7 +772,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TileStoreManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 237,
+      "line": 220,
       "name": "TileStoreManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -797,7 +781,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#UpdaterManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 208,
+      "line": 191,
       "name": "UpdaterManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -843,7 +827,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#LineString",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 91,
+      "line": 86,
       "name": "LineString",
       "partOf": [
         "collectionSchema"
@@ -852,7 +836,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#LinearRing",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 88,
+      "line": 83,
       "name": "LinearRing",
       "partOf": [
         "MultiPolygon",
@@ -862,7 +846,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#MultiLineString",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 92,
+      "line": 87,
       "name": "MultiLineString",
       "partOf": [
         "collectionSchema"
@@ -871,7 +855,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#MultiPolygon",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 90,
+      "line": 85,
       "name": "MultiPolygon",
       "partOf": [
         "collectionSchema"
@@ -880,7 +864,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#Polygon",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 89,
+      "line": 84,
       "name": "Polygon",
       "partOf": [
         "collectionSchema"
@@ -889,7 +873,7 @@
     {
       "id": "scripts/lib/openspace-capture.mjs#Position",
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 85,
+      "line": 80,
       "name": "Position",
       "partOf": [
         "LineString",
@@ -997,6 +981,25 @@
       "partOf": [
         "ForfeitFeatureSchema",
         "TaxFeatureSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/registry-notes.mjs#Additions",
+      "path": "scripts/lib/update/registry-notes.mjs",
+      "line": 22,
+      "name": "Additions",
+      "partOf": [
+        "RegistryNoteSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/registry-notes.mjs#Prose",
+      "path": "scripts/lib/update/registry-notes.mjs",
+      "line": 16,
+      "name": "Prose",
+      "partOf": [
+        "Additions",
+        "RegistryNoteSchema"
       ]
     },
     {
@@ -2003,6 +2006,7 @@
         "manipulation:capture-inventory"
       ],
       "readBy": [
+        "manipulation:build-datasets-index",
         "manipulation:capture-fixtures"
       ]
     },
@@ -2233,6 +2237,42 @@
       ],
       "producesSchemas": [],
       "consumesSchemas": []
+    },
+    {
+      "id": "manipulation:build-datasets-index",
+      "kind": "manipulation node",
+      "name": "build-datasets-index",
+      "exported": false,
+      "path": "scripts/build-datasets-index.mjs",
+      "line": 2,
+      "annotated": true,
+      "in": "the source registry and hosts table (scripts/lib/update/registry.mjs, registry-live.mjs, hosts.mjs), the hand-written notes beside it (scripts/lib/update/registry-notes.mjs), the hand-written frame (scripts/lib/datasets-index.template.md), the committed capture manifests named by the registry (data/raw/*-inputs.json, src/data/inventory.json), the bake headers (scripts/build-*.mjs, for the dependency graph), package.json (script names) and .gitignore",
+      "out": "docs/datasets.md (the dataset index the Duluth civic data agent reads first)",
+      "effect": "preserves (every fact is copied or computed from the inputs by calendar arithmetic and counting; the hand-written prose is moved verbatim; nothing is dropped, and a registry source with no note, or a note with no source, stops the script)",
+      "effectKind": "preserves",
+      "reads": [
+        "scripts/lib/update/registry.mjs",
+        "scripts/lib/update/registry-notes.mjs",
+        "scripts/lib/datasets-index.template.md",
+        "data/raw/*-inputs.json",
+        "src/data/inventory.json",
+        "scripts/build-*.mjs"
+      ],
+      "writes": [
+        "docs/datasets.md"
+      ],
+      "imports": [
+        "scripts/lib/datasets-index-run.mjs"
+      ],
+      "producesSchemas": [],
+      "consumesSchemas": [
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
+        "scripts/lib/update/registry-notes.mjs#RegistryNotesSchema",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
+        "src/data/schemas.ts#InventorySchema"
+      ]
     },
     {
       "id": "manipulation:build-imagery",
@@ -3635,6 +3675,12 @@
           ]
         },
         {
+          "ref": "manipulation:build-datasets-index",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-lines",
           "via": [
             "used in code (by import)"
@@ -3707,6 +3753,12 @@
         },
         {
           "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-datasets-index",
           "via": [
             "used in code (by import)"
           ]
@@ -3787,6 +3839,12 @@
         },
         {
           "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-datasets-index",
           "via": [
             "used in code (by import)"
           ]
@@ -4148,7 +4206,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 315,
+      "line": 297,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -4188,11 +4246,11 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 262,
+      "line": 245,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
-      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/{areas,buildings,ways}-inputs.json and of every updater manifest (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.",
+      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/{areas,ways}-inputs.json (the two sources still captured by their own scripts), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.",
       "description": "Every data/raw manifest that carries a `format`: the pins of the captures.",
       "files": [
         "data/raw/areas-inputs.json",
@@ -4542,7 +4600,7 @@
       "name": "collectionSchema",
       "exported": false,
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 114,
+      "line": 109,
       "annotated": true,
       "displayName": "County open-space layer answer",
       "strategicPurpose": "The request names exactly the fields the bake reads, so an attribute nobody asked for (an editor account, an edit date) must fail the capture instead of reaching a committed file.",
@@ -4901,6 +4959,58 @@
       ]
     },
     {
+      "id": "scripts/lib/update/registry-notes.mjs#RegistryNoteSchema",
+      "kind": "module contract",
+      "name": "RegistryNoteSchema",
+      "exported": true,
+      "path": "scripts/lib/update/registry-notes.mjs",
+      "line": 45,
+      "annotated": true,
+      "displayName": "Dataset index note",
+      "strategicPurpose": "The Duluth data agent reads docs/datasets.md first on every question; the prose that no registry field can state must survive the move from a hand-kept file to a generated one, and be refused when a note is missing.",
+      "tacticalObjective": "Requires the six notes as single lines of text, allows a heading override and a set of additions keyed by generated label, and refuses any other key.",
+      "description": "The hand-written notes of one dataset block: what it is for, its unit of record, field notes, join keys, coverage and limits, plus an optional heading and the verbatim hand-written remainder of each generated label.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/update/registry-notes.mjs#RegistryNotesSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/update/registry-notes.mjs#RegistryNotesSchema",
+      "kind": "module contract",
+      "name": "RegistryNotesSchema",
+      "exported": true,
+      "path": "scripts/lib/update/registry-notes.mjs",
+      "line": 63,
+      "annotated": true,
+      "displayName": "Dataset index notes",
+      "strategicPurpose": "A source with no note would render a block with a hole in it, and a note for a key the registry no longer has would rot unseen; both are refused when the file loads.",
+      "tacticalObjective": "Maps each source key to its note, and (through parseRegistryNotes) requires exactly the registry's keys.",
+      "description": "Every source's notes, by source key.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:build-datasets-index",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/update/registry-notes.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
       "id": "scripts/lib/update/schema.mjs#HostSchema",
       "kind": "module contract",
       "name": "HostSchema",
@@ -4929,7 +5039,7 @@
       "name": "RegistrySchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 277,
+      "line": 282,
       "annotated": true,
       "displayName": "Updater source registry",
       "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
@@ -4946,6 +5056,12 @@
         },
         {
           "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-datasets-index",
           "via": [
             "used in code (by import)"
           ]
@@ -5506,6 +5622,12 @@
         }
       ],
       "consumedBy": [
+        {
+          "ref": "manipulation:build-datasets-index",
+          "via": [
+            "reads src/data/inventory.json"
+          ]
+        },
         {
           "ref": "manipulation:capture-fixtures",
           "via": [
