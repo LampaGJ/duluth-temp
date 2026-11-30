@@ -1,0 +1,9 @@
+{
+  "note": "Shaped like elevation-terrarium: one 512 by 512 crop at zoom 12, four tiles. Each body is a few synthetic bytes, not a real PNG.",
+  "answers": {
+    "test tile 12/4/8": { "status": 200, "base64": "iVBORw0KGgoAAQ==", "contentType": "image/png" },
+    "test tile 12/4/9": { "status": 200, "base64": "iVBORw0KGgoAAg==", "contentType": "image/png" },
+    "test tile 12/5/8": { "status": 200, "base64": "iVBORw0KGgoAAw==", "contentType": "image/png" },
+    "test tile 12/5/9": { "status": 200, "base64": "iVBORw0KGgoABA==", "contentType": "image/png" }
+  }
+}

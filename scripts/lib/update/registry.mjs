@@ -430,6 +430,8 @@ const CAPTURED_SOURCES = () => [
     terms: 'inherits the terms of its sources',
     credit: 'see public/property/parcels.json, credits',
     note: 'rebuilt by its bake whenever an input changes; the files carry names and are git-ignored',
+    // The lot-table change hook of issue #56, by reference: scripts/build-property.mjs calls it as today; the updater names it and reports it.
+    changeHook: { path: 'scripts/lib/property-changes.mjs', name: 'diffLotTables', runBy: 'scripts/build-property.mjs' },
   }),
   source({
     key: 'roads-rail-tiger',
@@ -898,6 +900,15 @@ const CAPTURED_SOURCES = () => [
     terms: 'not recorded in this repository',
     credit: 'National Weather Service; Iowa Environmental Mesonet',
     note: 'the capture date is the inventory file own capturedOn; the guard is scripts/lib/inventory-diff.mjs (.github/workflows/inventory.yml)',
+    // The rule of scripts/lib/inventory-diff.mjs (MAX_LOSS_FRACTION, per network, an emptied IEM network), as the generic guard of ./hooks.mjs reads it.
+    guard: {
+      maxLossShare: 0.2,
+      noun: 'stations',
+      collections: [
+        { name: 'NWS', path: 'nws', key: ['id'], groupBy: null, groupLabel: null },
+        { name: 'IEM', path: 'iem', key: ['id', 'network'], groupBy: 'network', groupLabel: 'IEM network' },
+      ],
+    },
   }),
 ];
 

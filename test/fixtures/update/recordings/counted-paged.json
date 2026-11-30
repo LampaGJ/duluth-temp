@@ -1,0 +1,26 @@
+{
+  "note": "Shaped like county-lots (an ids-only list, then offset pages checked id by id), with a page size of 3. Synthetic lots, no names.",
+  "answers": {
+    "id list": { "status": 200, "json": { "objectIdFieldName": "OBJECTID", "objectIds": [5, 1, 3, 2, 4] } },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "exceededTransferLimit": true,
+        "features": [
+          { "attributes": { "OBJECTID": 1, "PRCL_NBR": "010-0000-00010", "EMV_TOTAL": 100000 } },
+          { "attributes": { "OBJECTID": 2, "PRCL_NBR": "010-0000-00020", "EMV_TOTAL": 120000 } },
+          { "attributes": { "OBJECTID": 3, "PRCL_NBR": "010-0000-00030", "EMV_TOTAL": 90000 } }
+        ]
+      }
+    },
+    "page 2": {
+      "status": 200,
+      "json": {
+        "features": [
+          { "attributes": { "OBJECTID": 4, "PRCL_NBR": "010-0000-00040", "EMV_TOTAL": 80000 } },
+          { "attributes": { "OBJECTID": 5, "PRCL_NBR": "010-0000-00050", "EMV_TOTAL": 70000 } }
+        ]
+      }
+    }
+  }
+}

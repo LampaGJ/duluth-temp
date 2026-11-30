@@ -239,6 +239,26 @@ const AirportsManifest = z.strictObject({
   licence: Text,
 });
 
+/** The pin the data updater writes for a source its fetch engine fetched (scripts/lib/update/assemble.mjs). No source writes it yet: a migration does. */
+const UpdaterManifest = z.strictObject({
+  format: z.literal('duluth-updater-inputs'),
+  version: z.literal(1),
+  /** The registry key of the source. */
+  source: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  /** sha256 of the source's request declaration, and of the request identities the run asked, in order. */
+  planSha256: Sha256,
+  requestsSha256: Sha256,
+  capturedOn: Day,
+  file: RawPath,
+  batches: Size,
+  records: Count,
+  bytes: Size,
+  sha256: Sha256,
+  /** sha256 of the planner, of the file that declares the record schema (null for a source without one) and of the assembler. */
+  code: z.strictObject({ planner: Sha256, schema: Sha256.nullable(), assembler: Sha256 }),
+  credit: Text,
+});
+
 /**
  * Every data/raw manifest that carries a `format`: the pins of the captures.
  *
@@ -261,6 +281,7 @@ export const InputsManifestSchema = z.discriminatedUnion('format', [
   TaxForfeitManifest,
   LiquorLicencesManifest,
   PlacesManifest,
+  UpdaterManifest,
 ]);
 
 // ---- the canopy manifest (no `format`) -----------------------------------------------------------------------------------------

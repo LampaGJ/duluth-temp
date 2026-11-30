@@ -97,6 +97,32 @@ export interface Source {
   terms: string;
   credit: string;
   note: string | null;
+  /** True once the fetch engine fetches it; false: scripts/update.mjs delegates to `capture`. */
+  viaUpdater: boolean;
+  assembly: Assembly | null;
+  guard: Guard | null;
+  changeHook: { path: string; name: string; runBy: string } | null;
+}
+
+export interface Assembly {
+  records: 'features' | 'portal' | 'overpass-elements' | 'json-array' | 'tiles';
+  schema: { name: string; path: string } | null;
+  fields: string[] | null;
+  sortBy: string[];
+  shape: 'array' | 'groups' | 'ndjson';
+}
+
+export interface GuardCollection {
+  name: string;
+  path: string;
+  key: string[];
+  groupBy: string | null;
+  groupLabel: string | null;
+}
+export interface Guard {
+  maxLossShare: number;
+  noun: string;
+  collections: GuardCollection[];
 }
 
 export interface Registry {

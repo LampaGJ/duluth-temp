@@ -169,6 +169,35 @@ const Freshness = z.discriminatedUnion('unit', [
 ]);
 
 /**
+ * How the assembler (./assemble.mjs) turns a source's staged answers into the pinned file. Declared only for a source the updater fetches itself.
+ * - `records`: where the records are: `features` (each page's `features`, a feature's `attributes` or `properties`; an id-list or count answer is
+ *   skipped), `portal` (the portal's `Result.EntityResults`, de-duplicated and kept by the plan's `keptRecords`), `overpass-elements`, `json-array`
+ *   (the last answer is a JSON array), `tiles` (one record per staged tile: its label, byte count and sha256).
+ * - `schema`: the strict Zod schema each raw record (a whole feature, a portal record, an element) must fit, by export name and file; null for tiles.
+ * - `fields`: the fields kept, in this order (null: every field as returned). `sortBy`: the code-unit (or numeric) sort keys, in order.
+ * - `shape`: `array` (one JSON array), `groups` (an object of arrays, one per paged query name), `ndjson` (one record per line).
+ */
+const Assembly = z.strictObject({
+  records: z.enum(['features', 'portal', 'overpass-elements', 'json-array', 'tiles']),
+  schema: z.strictObject({ name: Text, path: Path }).nullable(),
+  fields: z.array(Text).nullable(),
+  sortBy: z.array(Text),
+  shape: z.enum(['array', 'groups', 'ndjson']),
+});
+
+/**
+ * The degraded-feed guard of a source (./hooks.mjs): a new capture that loses more than `maxLossShare` of a collection's keyed records, empties a
+ * collection, or empties a group that had records, is refused. `collections` name where the records are in the pinned JSON (`path`, a top-level key,
+ * or `$` for a pinned array or ndjson file)
+ * and how each is keyed (`key`: fields joined) and grouped (`groupBy`, printed with `groupLabel`).
+ */
+const Guard = z.strictObject({
+  maxLossShare: z.number().min(0).max(1),
+  noun: Text,
+  collections: z.array(z.strictObject({ name: Text, path: Text, key: z.array(Text).min(1), groupBy: Text.nullable(), groupLabel: Text.nullable() })).min(1),
+});
+
+/**
  * One data source: everything the updater, the tests and the index need to know about it, declared once.
  *
  * @displayName Updater source declaration
@@ -205,6 +234,14 @@ export const SourceSchema = z.strictObject({
   terms: Text,
   credit: Text,
   note: z.string().nullable(),
+  /** True once the source is fetched through the fetch engine (scripts/update.mjs); false: the updater delegates to `capture` as a child process. */
+  viaUpdater: z.boolean().default(false),
+  /** The assembly rule; required for a source with `viaUpdater` true. */
+  assembly: Assembly.nullable().default(null),
+  /** The degraded-feed guard, or null. */
+  guard: Guard.nullable().default(null),
+  /** The change hook by reference: the export `name` of `path`, which `runBy` (a bake) calls today. The updater reports it; it does not call it. */
+  changeHook: z.strictObject({ path: Path, name: Text, runBy: Path }).nullable().default(null),
 });
 
 /**
@@ -226,6 +263,8 @@ export const RegistrySchema = z
       keys.add(s.key);
       if (s.request.kind !== s.kind) ctx.addIssue({ code: 'custom', path: ['sources', i, 'request', 'kind'], message: `${s.key}: the request is ${s.request.kind}, the source is ${s.kind}` });
       for (const h of s.hosts) if (!(h in reg.hosts)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'hosts'], message: `${s.key}: no host named ${h}` });
+      if (s.viaUpdater && (s.assembly === null || s.manifest === null || s.outputs.length !== 1))
+        ctx.addIssue({ code: 'custom', path: ['sources', i, 'viaUpdater'], message: `${s.key}: a source the updater fetches needs an assembly rule, a manifest and exactly one output` });
     }
     for (const [i, s] of reg.sources.entries())
       if (s.fetchedWith !== null && !keys.has(s.fetchedWith)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'fetchedWith'], message: `${s.key}: no source named ${s.fetchedWith}` });

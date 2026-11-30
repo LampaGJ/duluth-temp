@@ -1,0 +1,31 @@
+/** Types for scripts/lib/update/run.mjs: one source through the updater. */
+import type { CodeHashes, RecordSchema } from './assemble.mjs';
+import type { Engine, FetchResult, StagingIo } from './engine.mjs';
+import type { GuardVerdict } from './hooks.mjs';
+import type { PlanContext } from './plan.mjs';
+import type { Source } from './schema.mjs';
+
+export interface SourceOutcome {
+  key: string;
+  outcome: 'pinned' | 'unchanged' | 'stopped' | 'invalid' | 'refused';
+  changed: boolean;
+  error: string | null;
+  fetch: FetchResult;
+  records: number | null;
+  bytes: number | null;
+  sha256: string | null;
+  previousSha256: string | null;
+  guard: GuardVerdict | null;
+}
+
+export function updateViaEngine(options: {
+  engine: Engine;
+  source: Source;
+  io: StagingIo;
+  runKey: string;
+  date: string;
+  recordSchema: RecordSchema;
+  code: CodeHashes;
+  root: string;
+  context?: PlanContext;
+}): Promise<SourceOutcome>;

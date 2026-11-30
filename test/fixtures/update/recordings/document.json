@@ -1,0 +1,22 @@
+{
+  "note": "Shaped like roads-rail-tiger (TIGERweb GeoJSON documents). Synthetic values.",
+  "answers": {
+    "document 1 of 2": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "properties": { "NAME": "Synthetic Ave", "MTFCC": "S1400" }, "geometry": { "type": "LineString", "coordinates": [[-92.1, 46.78], [-92.09, 46.79]] } },
+          { "type": "Feature", "properties": { "NAME": "Example St", "MTFCC": "S1200" }, "geometry": { "type": "LineString", "coordinates": [[-92.12, 46.77], [-92.11, 46.78]] } }
+        ]
+      }
+    },
+    "document 2 of 2": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "properties": { "NAME": "Test Rail", "MTFCC": "R1011" }, "geometry": { "type": "LineString", "coordinates": [[-92.13, 46.76], [-92.1, 46.77]] } }]
+      }
+    }
+  }
+}

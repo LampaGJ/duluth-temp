@@ -35,6 +35,17 @@
 //   readBakeSources(rootDir) -> bakeSources           the one helper that reads files (every scripts/build-*.mjs)
 //   bakesFor(graph, changedKeys) -> { bakes: string[] (topological), documents: string[] }
 //   pathsReadByBake(sourceText) -> string[]            the data/ and public/ paths a bake's code names
+//
+// SECOND HALF (fetch-engine, assemble-and-pin, update-command, run-report, change-and-guard-hooks). These do I/O through injected functions or
+// under a given root; none reads a clock.
+//   createEngine({ registry, transport, sleep, now, io, runKey, maxRequests }) -> { fetchSource(source, { context }), requestsMade() }   ./engine.mjs
+//   nodeStagingIo(root), readStaged(io, runKey, key), fakeClock(), JournalLineSchema                                                   ./engine.mjs
+//   assemble(source, stagedBatches, { date, recordSchema, code }) -> { pinned, manifest, manifestText, records }  (pure)               ./assemble.mjs
+//   pinAtomically(root, files), planHash(source), runKeyFor(date, sources), codeHashes(source, readText), AssemblyError             ./assemble.mjs
+//   updateViaEngine({ engine, source, io, runKey, date, recordSchema, code, root }) -> outcome  fetch, assemble, guard, pin        ./run.mjs
+//   guardCapture(guard, previous, next), resolveChangeHook(source, load)                                                          ./hooks.mjs
+//   decisionLine(source, decision), buildReport(...), summaryText(report), exitCodeFor(sources, bakes)                            ./report.mjs
+//   A source opts in with `viaUpdater: true` and an `assembly` rule (./schema.mjs); scripts/update.mjs delegates every other due source to its capture.
 import { HOSTS } from './hosts.mjs';
 
 export { HOSTS };
@@ -44,3 +55,8 @@ export { LIVE_SOURCES } from './registry-live.mjs';
 export { completeness, hostOf, isStaticKind, keptRecords, nextStep, overpassRequest, planStatic, queryUrl, requestId, tilesFor } from './plan.mjs';
 export { cacheAgeDays, checkAge, dayMs, dayText, decideAge, decideFreshness, diskFacts, expiresOn, isCacheExpired } from './due.mjs';
 export { GENERATORS, bakesFor, buildGraph, pathsReadByBake, readBakeSources, topologicalOrder } from './graph.mjs';
+export { JOURNAL, JournalLineSchema, RETRY_AFTER_CAP_MS, createEngine, fakeClock, looksLikeBotCheck, nodeStagingIo, readStaged, retryAfterMs, stagedName } from './engine.mjs';
+export { AssemblyError, assemble, codeHashes, pinAtomically, planHash, runKeyFor } from './assemble.mjs';
+export { updateViaEngine } from './run.mjs';
+export { guardCapture, resolveChangeHook } from './hooks.mjs';
+export { buildReport, decisionLine, exitCodeFor, summaryText } from './report.mjs';

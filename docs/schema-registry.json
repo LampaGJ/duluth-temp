@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 121,
-    "annotated": 121,
+    "total": 122,
+    "annotated": 122,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 134,
+    "buildingBlocks": 137,
     "byKind": {
       "external response": {
         "total": 18,
@@ -44,8 +44,8 @@
         "gaps": 0
       },
       "module contract": {
-        "total": 15,
-        "annotated": 15,
+        "total": 16,
+        "annotated": 16,
         "gaps": 0
       },
       "storage value": {
@@ -532,7 +532,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 275,
+      "line": 296,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -541,7 +541,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 271,
+      "line": 292,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -550,7 +550,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 272,
+      "line": 293,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -573,7 +573,8 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
       ]
     },
     {
@@ -593,13 +594,14 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
       ]
     },
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 273,
+      "line": 294,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -644,7 +646,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 270,
+      "line": 291,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -653,7 +655,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 269,
+      "line": 290,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -683,7 +685,8 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
       ]
     },
     {
@@ -712,7 +715,8 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
       ]
     },
     {
@@ -734,7 +738,8 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
       ]
     },
     {
@@ -765,7 +770,17 @@
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
-        "TaxForfeitManifest"
+        "TaxForfeitManifest",
+        "UpdaterManifest"
+      ]
+    },
+    {
+      "id": "scripts/lib/inputs-manifest.mjs#UpdaterManifest",
+      "path": "scripts/lib/inputs-manifest.mjs",
+      "line": 243,
+      "name": "UpdaterManifest",
+      "partOf": [
+        "InputsManifestSchema"
       ]
     },
     {
@@ -974,6 +989,15 @@
       ]
     },
     {
+      "id": "scripts/lib/update/schema.mjs#Assembly",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 180,
+      "name": "Assembly",
+      "partOf": [
+        "SourceSchema"
+      ]
+    },
+    {
       "id": "scripts/lib/update/schema.mjs#AuthoredRequest",
       "path": "scripts/lib/update/schema.mjs",
       "line": 149,
@@ -1046,6 +1070,15 @@
       ]
     },
     {
+      "id": "scripts/lib/update/schema.mjs#Guard",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 194,
+      "name": "Guard",
+      "partOf": [
+        "SourceSchema"
+      ]
+    },
+    {
       "id": "scripts/lib/update/schema.mjs#KeywordFanoutRequest",
       "path": "scripts/lib/update/schema.mjs",
       "line": 87,
@@ -1098,6 +1131,7 @@
       "line": 20,
       "name": "Path",
       "partOf": [
+        "Assembly",
         "AuthoredRequest",
         "SourceSchema"
       ]
@@ -1118,10 +1152,12 @@
       "name": "Text",
       "partOf": [
         "ArcgisQuery",
+        "Assembly",
         "BrowserLiveRequest",
         "CountedPagedRequest",
         "DerivedRequest",
         "EngineRequest",
+        "Guard",
         "KeywordFanoutRequest",
         "OverpassRequest",
         "Pairs",
@@ -3952,7 +3988,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 304,
+      "line": 325,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -3992,7 +4028,7 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 249,
+      "line": 269,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
@@ -4643,6 +4679,29 @@
       ]
     },
     {
+      "id": "scripts/lib/update/engine.mjs#JournalLineSchema",
+      "kind": "module contract",
+      "name": "JournalLineSchema",
+      "exported": true,
+      "path": "scripts/lib/update/engine.mjs",
+      "line": 57,
+      "annotated": true,
+      "displayName": "Updater staging journal line",
+      "strategicPurpose": "An interrupted run resumes without asking a publisher again for what it already answered, and a staged file that changed on disk is never trusted.",
+      "tacticalObjective": "Records, per completed batch, its index, the request identity, the label, the status, the byte count, the sha256 of the staged body and whether the body is binary; no timestamp.",
+      "description": "One line of a staging journal.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/update/engine.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
       "id": "scripts/lib/update/schema.mjs#HostSchema",
       "kind": "module contract",
       "name": "HostSchema",
@@ -4671,7 +4730,7 @@
       "name": "RegistrySchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 217,
+      "line": 254,
       "annotated": true,
       "displayName": "Updater source registry",
       "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
@@ -4694,7 +4753,7 @@
       "name": "SourceSchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 178,
+      "line": 207,
       "annotated": true,
       "displayName": "Updater source declaration",
       "strategicPurpose": "A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.",

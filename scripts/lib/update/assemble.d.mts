@@ -1,0 +1,31 @@
+/** Types for scripts/lib/update/assemble.mjs: the pure assembly of a source and the all-or-nothing pin. */
+import type { z } from 'zod';
+import type { UpdaterManifest } from '../inputs-manifest.mjs';
+import type { JournalLine } from './engine.mjs';
+import type { PlanContext } from './plan.mjs';
+import type { Source } from './schema.mjs';
+
+export class AssemblyError extends Error {
+  source: string;
+  batch: number | null;
+  field: string;
+}
+
+export interface CodeHashes {
+  planner: string;
+  schema: string | null;
+  assembler: string;
+}
+export function planHash(source: Source): string;
+export function runKeyFor(date: string, sources: readonly Source[]): string;
+export function codeHashes(source: Source, readText: (path: string) => string | null): CodeHashes;
+
+export type RecordSchema = z.ZodType | Record<string, z.ZodType> | null;
+
+export function assemble(
+  source: Source,
+  batches: readonly (JournalLine & { body: Uint8Array })[],
+  options: { date: string; recordSchema: RecordSchema; code: CodeHashes; context?: PlanContext },
+): { pinned: Uint8Array; manifest: UpdaterManifest; manifestText: string; records: number };
+
+export function pinAtomically(root: string, files: { path: string; bytes: Uint8Array | string }[]): void;

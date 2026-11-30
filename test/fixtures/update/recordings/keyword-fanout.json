@@ -1,0 +1,32 @@
+{
+  "note": "Shaped like inspections-city with two keywords; case-2 comes back under both keywords and is kept once; the pool inspection is dropped by the keep rule. Synthetic cases.",
+  "answers": {
+    "criteria": { "status": 200, "fixture": "portal-criteria.json" },
+    "\"condemnation\" page 1": {
+      "status": 200,
+      "json": {
+        "Result": {
+          "EntityResults": [
+            { "CaseId": "case-2", "CaseType": "LS Condemnation Inspection", "MainParcel": "010-0000-00020", "AddressDisplay": "2 Synthetic St" },
+            { "CaseId": "case-1", "CaseType": "LS Condemnation Inspection", "MainParcel": "010-0000-00010", "AddressDisplay": "1 Synthetic St" }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2
+        }
+      }
+    },
+    "\"vacant\" page 1": {
+      "status": 200,
+      "json": {
+        "Result": {
+          "EntityResults": [
+            { "CaseId": "case-2", "CaseType": "LS Condemnation Inspection", "MainParcel": "010-0000-00020", "AddressDisplay": "2 Synthetic St" },
+            { "CaseId": "case-3", "CaseType": "Pool Inspection", "MainParcel": null, "AddressDisplay": null }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2
+        }
+      }
+    }
+  }
+}

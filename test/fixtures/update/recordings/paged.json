@@ -1,0 +1,24 @@
+{
+  "note": "Shaped like tax-forfeit-county (two ArcGIS offset-paged queries). Synthetic lot numbers.",
+  "answers": {
+    "forfeited page 1": {
+      "status": 200,
+      "json": {
+        "features": [
+          { "attributes": { "PRCL_NBR": "010-0000-00030", "Ownership": "Tax Forfeit" } },
+          { "attributes": { "PRCL_NBR": "010-0000-00010", "Ownership": "Tax Forfeit" } },
+          { "attributes": { "PRCL_NBR": "010-0000-00020", "Ownership": "Tax Forfeit" } }
+        ]
+      }
+    },
+    "tax page 1": {
+      "status": 200,
+      "json": {
+        "features": [
+          { "attributes": { "PRCL_NBR": "010-0000-00050", "DELINQUENT": "Y", "PRJ_FORF_YR": null } },
+          { "attributes": { "PRCL_NBR": "010-0000-00040", "DELINQUENT": null, "PRJ_FORF_YR": 2028 } }
+        ]
+      }
+    }
+  }
+}

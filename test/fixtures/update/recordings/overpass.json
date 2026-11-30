@@ -1,0 +1,16 @@
+{
+  "note": "Shaped like places-osm (one Overpass answer, out tags geom). Synthetic places.",
+  "answers": {
+    "overpass attempt 1": {
+      "status": 200,
+      "json": {
+        "version": 0.6,
+        "elements": [
+          { "type": "node", "id": 30, "lat": 46.78, "lon": -92.1, "tags": { "name": "Example Cafe", "amenity": "cafe" } },
+          { "type": "node", "id": 10, "lat": 46.79, "lon": -92.11, "tags": { "name": "Synthetic Bar", "amenity": "bar" } },
+          { "type": "way", "id": 20, "geometry": [{ "lat": 46.77, "lon": -92.12 }], "tags": { "name": "Test Hall", "amenity": "pub" } }
+        ]
+      }
+    }
+  }
+}

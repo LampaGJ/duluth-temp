@@ -1,0 +1,9 @@
+{
+  "note": "Shaped like liquor-council-list: the renewal search, the attachments of the newest renewal resolution, its workbook (binary), then the liquor matters. Synthetic matters.",
+  "answers": {
+    "the renewal search": { "status": 200, "fixture": "legistar-matters.json" },
+    "the attachments of matter 901": { "status": 200, "fixture": "legistar-attachments-workbook.json" },
+    "the workbook": { "status": 200, "base64": "UEsDBBQAAAAIAHN5bnRoZXRpYw==", "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+    "the liquor matters": { "status": 200, "fixture": "legistar-matters.json" }
+  }
+}

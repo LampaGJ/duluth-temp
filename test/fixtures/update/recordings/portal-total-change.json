@@ -1,0 +1,14 @@
+{
+  "note": "Shaped like rental-licences-city (the portal roster): the total changes between page 1 and page 2. Synthetic cases.",
+  "answers": {
+    "criteria": { "status": 200, "fixture": "portal-criteria.json" },
+    "page 1": {
+      "status": 200,
+      "json": { "Result": { "EntityResults": [{ "CaseId": "case-1", "CaseType": "Rental License - Long Term", "MainParcel": null, "AddressDisplay": null }], "TotalPages": 2, "TotalFound": 2 } }
+    },
+    "page 2": {
+      "status": 200,
+      "json": { "Result": { "EntityResults": [{ "CaseId": "case-2", "CaseType": "Rental License - Long Term", "MainParcel": null, "AddressDisplay": null }], "TotalPages": 2, "TotalFound": 3 } }
+    }
+  }
+}

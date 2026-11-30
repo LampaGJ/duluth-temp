@@ -216,7 +216,25 @@ export type InputsManifest =
   | CityRecordsManifest
   | TaxForfeitManifest
   | LiquorLicencesManifest
-  | PlacesManifest;
+  | PlacesManifest
+  | UpdaterManifest;
+
+/** The pin of a source the data updater's fetch engine fetched (scripts/lib/update/assemble.mjs). */
+export interface UpdaterManifest {
+  format: 'duluth-updater-inputs';
+  version: 1;
+  source: string;
+  planSha256: string;
+  requestsSha256: string;
+  capturedOn: string;
+  file: string;
+  batches: number;
+  records: number;
+  bytes: number;
+  sha256: string;
+  code: { planner: string; schema: string | null; assembler: string };
+  credit: string;
+}
 
 export interface CanopyGridEntry {
   name: 'canopy-inner' | 'canopy-outer';
@@ -259,6 +277,7 @@ export function parseInputsManifest(text: string, what: string, expectedFormat: 
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-tax-forfeit-inputs'): TaxForfeitManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-liquor-licences-inputs'): LiquorLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-places-inputs'): PlacesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-updater-inputs'): UpdaterManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: string): InputsManifest;
 export function serialiseInputsManifest(value: unknown, what: string): string;
 export function parseCanopyInputs(text: string, what: string): CanopyInputs;
