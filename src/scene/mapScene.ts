@@ -129,6 +129,8 @@ export class MapScene {
   private readonly terrainGroup = new Group();
   private readonly terrainMesh: Mesh;
   private readonly skirtMesh: Mesh;
+  /** The skirt's textured material once the outer disc exists; it takes the inner ground's stages so a sliver of wall matches the ground beside it. */
+  private skirtGround: MeshBasicMaterial | null = null;
   private outer: {
     mesh: Mesh;
     data: OuterTerrainData;
@@ -475,7 +477,7 @@ export class MapScene {
     // the terrain at the edge (land or water) instead of the dark block colour, so it reads as ground, not an outline.
     const darkSkirt = this.skirtMesh.material;
     const skirtMaterial = new MeshBasicMaterial({ map: this.activeTarget().texture, side: DoubleSide });
-    applyWeatherFog(skirtMaterial, this.wx, 'skirt');
+    this.skirtGround = skirtMaterial; // its weather, forest and neighborhood stages come with the inner ground's (`applyInnerStages`)
     this.skirtMesh.material = skirtMaterial;
     this.innerTextured.push(skirtMaterial);
     if (!Array.isArray(darkSkirt)) darkSkirt.dispose();
@@ -582,15 +584,15 @@ export class MapScene {
 
   /** The inner ground's stages: the forest when it is on, then the neighborhood overlay when it is loaded and compiles. */
   private applyInnerStages(): void {
-    applyGroundStages(
-      this.terrainMaterial,
-      {
-        forest: this.forest?.innerUniforms ?? null,
-        hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null,
-        weather: this.wxGroundStage(),
-      },
-      'inner',
-    );
+    const stages = {
+      forest: this.forest?.innerUniforms ?? null,
+      hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null,
+      weather: this.wxGroundStage(),
+    };
+    applyGroundStages(this.terrainMaterial, stages, 'inner');
+    // The skirt wall shows as a thin sliver where the outer surface dips below the inner edge: with the same stages as the ground it
+    // reads as ground (without them it was a pale line along the seam).
+    if (this.skirtGround) applyGroundStages(this.skirtGround, stages, 'skirt');
   }
 
   /** The ground's weather stage uniforms, or null once that stage failed to compile. */
