@@ -59,7 +59,11 @@ describe('sampleHeights', () => {
 
   it('agrees with the terrain frame', () => {
     const frame = createTerrainFrame(meta, heights);
-    for (const [x, z] of [[0.012, 0.02], [-0.07, 0.05], [0.1, -0.08]] as const) {
+    for (const [x, z] of [
+      [0.012, 0.02],
+      [-0.07, 0.05],
+      [0.1, -0.08],
+    ] as const) {
       const ll = frame.worldToLonLat(x, z);
       const want = frame.elevationAt(ll.lon, ll.lat) as number;
       expect(sampleHeights(heights, 6, 5, x / frame.kmPerPx + 3, z / frame.kmPerPx + 2.5)).toBeCloseTo(want, 4);
@@ -114,7 +118,13 @@ describe('treeAffine', () => {
 
   it('equals treeWorldXZ at any fraction', () => {
     const { origin, span } = treeAffine(frame, box);
-    for (const [fx, fy] of [[0, 0], [1, 1], [0.25, 0.8], [0.5, 0.5], [0.913, 0.07]] as const) {
+    for (const [fx, fy] of [
+      [0, 0],
+      [1, 1],
+      [0.25, 0.8],
+      [0.5, 0.5],
+      [0.913, 0.07],
+    ] as const) {
       const w = treeWorldXZ(frame, box, fx, fy);
       expect(origin[0] + span[0] * fx).toBeCloseTo(w.x, 9);
       expect(origin[1] + span[1] * fy).toBeCloseTo(w.z, 9);
@@ -257,7 +267,12 @@ describe('TreeLayer', () => {
     expect(layer.info.length).toBe(TREE_BUDGET * 4);
     layer.setPixelsPerRadian(1236);
     let over = 0;
-    for (const [x, y, z] of [[0, 1.3, 0.3], [0.5, 2, 1], [-0.4, 4, -0.2], [0, 1.26, 0.05]] as const) {
+    for (const [x, y, z] of [
+      [0, 1.3, 0.3],
+      [0.5, 2, 1],
+      [-0.4, 4, -0.2],
+      [0, 1.26, 0.05],
+    ] as const) {
       settle(layer, camera(x, y, z, 0, 1.25, 0), 1.25);
       if (layer.mesh.geometry.instanceCount > TREE_BUDGET) over++;
     }

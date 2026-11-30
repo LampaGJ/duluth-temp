@@ -102,12 +102,12 @@
     "marginM": 4
   },
   "code": {
-    "scripts/build-buildings.mjs": "aaaf8ea8f161c6edd724536b7483389c359deb0296126c425187be63d9ce16e0",
-    "scripts/lib/buildings.mjs": "6c308e63aaec0522109bea0bb8bdfce8b4d6862df7934ec5ead370ff65cf6298",
+    "scripts/build-buildings.mjs": "d814b0f5987bfc88f3f6c32827660b297be8f5b41c629fe74989fcd8600464b1",
+    "scripts/lib/buildings.mjs": "2a8d244ef2ef8ec24a5a4368a0dba24d5e3e76d083ae146eea1a0b1bc68a477b",
     "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
-    "scripts/lib/lines.mjs": "b0184e7c312da8dae94d4ae44dc91702ad24d6573ff45b3dcd881c1a34e28ccb",
+    "scripts/lib/lines.mjs": "58816d429aa225413a7aed144b36230a2e9de16a46a50bf9ec50ee6af4d4b5f8",
     "scripts/lib/terrarium.mjs": "40e765efb8f1ef93eebfa2962ad9c40171ab2a43e16b72c847ffdce551bf5994",
-    "scripts/lib/airports.mjs": "72c5a1a66ddb4abbcbc361d04d82c3a5349ebe3f1f232435ca69049c58cc7c9d",
+    "scripts/lib/airports.mjs": "23c4158b6f79f9dfdb87f20a76a34d80db3ea05f1e40fd93bab12c35c7c42e2b",
     "src/geo.ts": "003c5043f11570999a618fef830dcd5b2f3f836361ff023c183917caeb4c8b96"
   },
   "bin": {

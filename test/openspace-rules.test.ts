@@ -97,8 +97,28 @@ describe('the paper-lane rule', () => {
   it('measures the share of a centre line that lies within reach of a road', () => {
     const index = makeSegmentIndex([line([0, -10], [50, -10])], PAPER_LANE_DEFAULTS.cellM);
     // a 100 m axis along y = 0: the road, 10 m beside it, runs along its first half, and 16 m of reach carries on to x = 62.5
-    expect(roadAlongShare([[0, 0], [100, 0]], index, 16, 2)).toBeCloseTo(0.62, 1);
-    expect(roadAlongShare([[0, 40], [100, 40]], index, 16, 2)).toBe(0);
+    expect(
+      roadAlongShare(
+        [
+          [0, 0],
+          [100, 0],
+        ],
+        index,
+        16,
+        2,
+      ),
+    ).toBeCloseTo(0.62, 1);
+    expect(
+      roadAlongShare(
+        [
+          [0, 40],
+          [100, 40],
+        ],
+        index,
+        16,
+        2,
+      ),
+    ).toBe(0);
   });
 
   it('leaves out a class that is not a street right-of-way', () => {
@@ -165,7 +185,13 @@ describe('polygon metrics', () => {
   });
 
   it('keeps the centre line inside a sheared polygon, where the middle of an end would lie outside it', () => {
-    const parallelogram: [number, number][] = [[0, 0], [100, 0], [130, 12], [30, 12], [0, 0]];
+    const parallelogram: [number, number][] = [
+      [0, 0],
+      [100, 0],
+      [130, 12],
+      [30, 12],
+      [0, 0],
+    ];
     const m = polygonMetrics([parallelogram]);
     // the ends lie on the outline (the line along the axis meets it there), so inside or on it within a hair
     const open = [parallelogram.slice(0, -1)];

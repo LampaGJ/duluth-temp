@@ -87,12 +87,30 @@ describe('no change', () => {
     expect(diff([A, B, C], [C, A, B])).toEqual([]);
   });
   it('does not read a shifted owner index as a change: the owner is compared by name and mailing address', () => {
-    const prev = table([{ ...A, owner: 0 }, { ...B, owner: 1 }]);
-    const next = table([{ ...A, owner: 1 }, { ...B, owner: 0 }], { owners: [OWNERS[1] as Owner, OWNERS[0] as Owner] });
+    const prev = table([
+      { ...A, owner: 0 },
+      { ...B, owner: 1 },
+    ]);
+    const next = table(
+      [
+        { ...A, owner: 1 },
+        { ...B, owner: 0 },
+      ],
+      { owners: [OWNERS[1] as Owner, OWNERS[0] as Owner] },
+    );
     expect(diffLotTables(prev, next, ON)).toEqual([]);
   });
   it('ignores a value move under 10 percent, and one under 10,000 dollars', () => {
-    const out = diff([{ ...A, emv: 500_000 }, { ...B, emv: 40_000 }], [{ ...A, emv: 540_000 }, { ...B, emv: 49_000 }]);
+    const out = diff(
+      [
+        { ...A, emv: 500_000 },
+        { ...B, emv: 40_000 },
+      ],
+      [
+        { ...A, emv: 540_000 },
+        { ...B, emv: 49_000 },
+      ],
+    );
     expect(out).toEqual([]);
   });
 });
@@ -130,7 +148,9 @@ describe('status', () => {
 describe('licence', () => {
   it('records a licence that appeared', () => {
     const out = diff([A], [{ ...A, licType: 2, licStatus: 'Issued' }]);
-    expect(out).toEqual([{ kind: 'licence', pin: A.pin, addr: `${A.pin} Example St`, from: 'no licence', to: 'duplex licence, Issued', note: 'A rental licence appeared on this lot', detectedOn: ON }]);
+    expect(out).toEqual([
+      { kind: 'licence', pin: A.pin, addr: `${A.pin} Example St`, from: 'no licence', to: 'duplex licence, Issued', note: 'A rental licence appeared on this lot', detectedOn: ON },
+    ]);
   });
   it('records a licence that went away', () => {
     const out = diff([{ ...A, licType: 1, licStatus: 'Issued' }], [A]);
@@ -192,7 +212,9 @@ describe('tax', () => {
 describe('owner', () => {
   it('records a changed taxpayer name', () => {
     const out = diff([{ ...A, owner: 0 }], [{ ...A, owner: 1 }]);
-    expect(out).toEqual([{ kind: 'owner', pin: A.pin, addr: `${A.pin} Example St`, from: 'ALPHA LLC (PO BOX 1 DULUTH MN)', to: 'BETA INC (2 MAIN ST DULUTH MN)', note: 'The taxpayer of record changed', detectedOn: ON }]);
+    expect(out).toEqual([
+      { kind: 'owner', pin: A.pin, addr: `${A.pin} Example St`, from: 'ALPHA LLC (PO BOX 1 DULUTH MN)', to: 'BETA INC (2 MAIN ST DULUTH MN)', note: 'The taxpayer of record changed', detectedOn: ON },
+    ]);
   });
   it('records the same name at a new mailing address', () => {
     const next = table([{ ...A, owner: 0 }], { owners: [owner('ALPHA LLC', '9 OTHER RD DULUTH MN')] });
@@ -227,10 +249,7 @@ describe('value', () => {
 describe('lot', () => {
   it('records a lot that appeared and a lot that went away, and nothing else for them', () => {
     const out = diff([A, B], [B, C]);
-    expect(out.map((r) => `${r.kind}:${r.pin}:${r.from}>${r.to}`)).toEqual([
-      `lot:${A.pin}:on record>not on record`,
-      `lot:${C.pin}:not on record>on record`,
-    ]);
+    expect(out.map((r) => `${r.kind}:${r.pin}:${r.from}>${r.to}`)).toEqual([`lot:${A.pin}:on record>not on record`, `lot:${C.pin}:not on record>on record`]);
     expect(out[0]?.note).toBe('The lot is no longer in the county records');
     expect(out[1]?.note).toBe('The lot appeared in the county records');
   });
@@ -242,8 +261,14 @@ describe('duplicate lot numbers', () => {
     expect([...keys.keys()]).toEqual([A.pin, `${A.pin}#1`, B.pin, `${A.pin}#2`]);
   });
   it('compares the first duplicate with the first and the second with the second', () => {
-    const prev = [{ ...A, addr: 'one', emv: 100_000 }, { ...A, addr: 'two', emv: 100_000 }];
-    const next = [{ ...A, addr: 'one', emv: 100_000 }, { ...A, addr: 'two', emv: 200_000 }];
+    const prev = [
+      { ...A, addr: 'one', emv: 100_000 },
+      { ...A, addr: 'two', emv: 100_000 },
+    ];
+    const next = [
+      { ...A, addr: 'one', emv: 100_000 },
+      { ...A, addr: 'two', emv: 200_000 },
+    ];
     const out = diff(prev, next);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ kind: 'value', addr: 'two', pin: A.pin });
@@ -258,7 +283,11 @@ describe('duplicate lot numbers', () => {
 });
 
 describe('lot pieces (one lot number on several map features)', () => {
-  const lot = (over: Row = A): Row[] => [{ ...over, piece: 0, addr: 'one' }, { ...over, piece: 1, addr: 'two' }, { ...over, piece: 1, addr: 'three' }];
+  const lot = (over: Row = A): Row[] => [
+    { ...over, piece: 0, addr: 'one' },
+    { ...over, piece: 1, addr: 'two' },
+    { ...over, piece: 1, addr: 'three' },
+  ];
   it('reports a change found on every piece of a lot once, on the primary row', () => {
     const out = diff(lot({ ...A, emv: 100_000 }), lot({ ...A, emv: 300_000 }));
     expect(out).toHaveLength(1);
@@ -269,7 +298,10 @@ describe('lot pieces (one lot number on several map features)', () => {
     expect(out.map((r) => r.kind)).toEqual(['status']);
   });
   it('finds the primary row when it is not the first row of the number', () => {
-    const rows = (emv: number): Row[] => [{ ...A, piece: 1, addr: 'two', emv }, { ...A, piece: 0, addr: 'one', emv }];
+    const rows = (emv: number): Row[] => [
+      { ...A, piece: 1, addr: 'two', emv },
+      { ...A, piece: 0, addr: 'one', emv },
+    ];
     const out = diff(rows(100_000), rows(300_000));
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ kind: 'value', addr: 'one' });
@@ -283,25 +315,37 @@ describe('lot pieces (one lot number on several map features)', () => {
     expect(out.map((r) => `${r.kind}:${r.pin}`)).toEqual([`lot:${A.pin}`]);
   });
   it('compares a table with a piece column to an older table with none, by lot', () => {
-    const older = diffLotTables(table([{ ...A, addr: 'one' }, { ...A, addr: 'two' }]), table(lot()), ON);
+    const older = diffLotTables(
+      table([
+        { ...A, addr: 'one' },
+        { ...A, addr: 'two' },
+      ]),
+      table(lot()),
+      ON,
+    );
     expect(older).toEqual([]);
-    const changed = diffLotTables(table([{ ...A, addr: 'one', emv: 100_000 }, { ...A, addr: 'two', emv: 100_000 }]), table(lot({ ...A, emv: 300_000 })), ON);
+    const changed = diffLotTables(
+      table([
+        { ...A, addr: 'one', emv: 100_000 },
+        { ...A, addr: 'two', emv: 100_000 },
+      ]),
+      table(lot({ ...A, emv: 300_000 })),
+      ON,
+    );
     expect(changed.map((r) => r.kind)).toEqual(['value']);
   });
 });
 
 describe('output', () => {
-  const prev = [{ ...A, status: 'unknown' }, { ...B, homestead: 1 as const }, { ...C, emv: 100_000 }];
+  const prev = [
+    { ...A, status: 'unknown' },
+    { ...B, homestead: 1 as const },
+    { ...C, emv: 100_000 },
+  ];
   const next = [{ ...A, status: 'condemned', flags: 1 }, { ...B, homestead: 0 as const }, { ...C, emv: 300_000 }, { pin: '010-0009-00090' }];
   it('is sorted by lot number, then kind, in code-unit order', () => {
     const out = diff(prev, next);
-    expect(out.map((r) => `${r.pin}|${r.kind}`)).toEqual([
-      `${A.pin}|status`,
-      `${A.pin}|tax`,
-      `${B.pin}|homestead`,
-      `${C.pin}|value`,
-      '010-0009-00090|lot',
-    ]);
+    expect(out.map((r) => `${r.pin}|${r.kind}`)).toEqual([`${A.pin}|status`, `${A.pin}|tax`, `${B.pin}|homestead`, `${C.pin}|value`, '010-0009-00090|lot']);
   });
   it('is the same whatever order the rows of either table come in', () => {
     const a = diff(prev, next);

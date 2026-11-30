@@ -41,12 +41,7 @@ export interface RingVertex {
  * `segments` vertices around a circle of `radiusKm` at `centre` (world km), starting at the east and turning once,
  * each at the ground height `heightKmAt(x, z)` plus `RING_LIFT_KM`.
  */
-export function drapedRing(
-  centre: { x: number; z: number },
-  radiusKm: number,
-  segments: number,
-  heightKmAt: (x: number, z: number) => number,
-): RingVertex[] {
+export function drapedRing(centre: { x: number; z: number }, radiusKm: number, segments: number, heightKmAt: (x: number, z: number) => number): RingVertex[] {
   const out: RingVertex[] = [];
   for (let i = 0; i < segments; i++) {
     const a = (i / segments) * Math.PI * 2;

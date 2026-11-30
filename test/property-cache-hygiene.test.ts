@@ -37,7 +37,10 @@ describe('the derived property files that carry names are git-ignored', () => {
   it('says in a comment that these files are a cache rebuilt by npm run refresh:property', () => {
     const lines = textOf('.gitignore').split('\n');
     const at = lines.findIndex((l) => l.trim() === 'public/property/parcels.json');
-    const comment = lines.slice(Math.max(0, at - 4), at).filter((l) => l.startsWith('#')).join(' ');
+    const comment = lines
+      .slice(Math.max(0, at - 4), at)
+      .filter((l) => l.startsWith('#'))
+      .join(' ');
     expect(comment).toContain('npm run refresh:property');
   });
 });
@@ -57,7 +60,7 @@ function freeTextFields(schema: AnySchema, prefix = ''): string[] {
 }
 
 const optionFor = (format: string) => {
-  const option = ((InputsManifestSchema as unknown as { options: (AnySchema & { shape: { format: { value: string } } })[] }).options).find((o) => o.shape.format.value === format);
+  const option = (InputsManifestSchema as unknown as { options: (AnySchema & { shape: { format: { value: string } } })[] }).options.find((o) => o.shape.format.value === format);
   if (!option) throw new Error(`no manifest schema for ${format}`);
   return option;
 };

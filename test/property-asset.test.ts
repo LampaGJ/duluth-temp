@@ -100,8 +100,10 @@ describe.skipIf(!cachePresent)(title, () => {
         return;
       }
       if ((table.emvTotal[i] as number) > (table.emvTotal[p] as number)) largerThanPrimary++;
-      for (const col of ['owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'saleYear', 'saleValue', 'finSqFt', 'rental', 'addr'] as const) if (table[col][i] !== table[col][p]) differing++;
-      for (const col of ['licType', 'licStatus', 'licHolder', 'status', 'statusDate', 'statusNote', 'flags', 'forfeitYear'] as const) if (table[col] !== undefined && table[col][i] !== table[col][p]) differing++;
+      for (const col of ['owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'saleYear', 'saleValue', 'finSqFt', 'rental', 'addr'] as const)
+        if (table[col][i] !== table[col][p]) differing++;
+      for (const col of ['licType', 'licStatus', 'licHolder', 'status', 'statusDate', 'statusNote', 'flags', 'forfeitYear'] as const)
+        if (table[col] !== undefined && table[col][i] !== table[col][p]) differing++;
     });
     expect([twoPrimaries, noPrimary, differing, largerThanPrimary]).toEqual([0, 0, 0, 0]);
     expect(new Set(table.pin.filter((p) => p !== '')).size + table.pin.filter((p) => p === '').length).toBe(lotRows().length);

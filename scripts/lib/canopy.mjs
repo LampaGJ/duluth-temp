@@ -132,7 +132,12 @@ function segmentsMeet(a, b, c, d) {
  * ignored (a hole can only make this answer "yes" where the truth is "no", which costs one empty request, never a miss).
  */
 export function rectIntersectsRing(rect, ring) {
-  const corners = [[rect.xmin, rect.ymin], [rect.xmax, rect.ymin], [rect.xmax, rect.ymax], [rect.xmin, rect.ymax]];
+  const corners = [
+    [rect.xmin, rect.ymin],
+    [rect.xmax, rect.ymin],
+    [rect.xmax, rect.ymax],
+    [rect.xmin, rect.ymax],
+  ];
   if (ring.some(([x, y]) => x >= rect.xmin && x <= rect.xmax && y >= rect.ymin && y <= rect.ymax)) return true;
   if (corners.some(([x, y]) => pointInRing(x, y, ring))) return true;
   for (let i = 0; i + 1 < ring.length; i++) {

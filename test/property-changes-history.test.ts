@@ -25,15 +25,28 @@ const parseLine = (raw: unknown) => HistoryLineSchema.parse(raw);
 const [K1, K2, K3, K4] = ['1', '2', '3', '4'].map((c) => c.repeat(64)) as [string, string, string, string];
 
 describe('capture dates', () => {
-  const a = [{ name: 'lot records', capturedOn: '2026-11-30' }, { name: 'inspections', capturedOn: '2026-11-30' }];
+  const a = [
+    { name: 'lot records', capturedOn: '2026-11-30' },
+    { name: 'inspections', capturedOn: '2026-11-30' },
+  ];
   it('finds the newest capture date among the sources', () => {
-    expect(newestCapture([{ name: 'a', capturedOn: '2026-11-23' }, { name: 'b', capturedOn: '2026-11-30' }])).toBe('2026-11-30');
+    expect(
+      newestCapture([
+        { name: 'a', capturedOn: '2026-11-23' },
+        { name: 'b', capturedOn: '2026-11-30' },
+      ]),
+    ).toBe('2026-11-30');
   });
   it('says the dates do not differ for the same sources in another order', () => {
     expect(capturesDiffer(a, [...a].reverse())).toBe(false);
   });
   it('says they differ when one source has a new date, or a source is new or gone', () => {
-    expect(capturesDiffer(a, [{ name: 'lot records', capturedOn: '2026-12-07' }, { name: 'inspections', capturedOn: '2026-11-30' }])).toBe(true);
+    expect(
+      capturesDiffer(a, [
+        { name: 'lot records', capturedOn: '2026-12-07' },
+        { name: 'inspections', capturedOn: '2026-11-30' },
+      ]),
+    ).toBe(true);
     expect(capturesDiffer(a, [a[0] as (typeof a)[number]])).toBe(true);
   });
 });
@@ -117,7 +130,10 @@ describe('buildChangesJson', () => {
   });
   const run = (key: string, prev: string, on: string, recs: ChangeRecord[]) => planHistoryAppend({ existing: [], key, previousCapturedOn: prev, capturedOn: on, records: recs });
   const old = run(K1, '2026-11-23', '2026-11-30', [{ ...REC, pin: 'old-1', detectedOn: '2026-11-30' }]);
-  const recent = run(K2, '2026-11-30', '2026-12-07', [{ ...REC, pin: 'new-1' }, { ...REC, kind: 'tax', pin: 'new-2', to: 'delinquent' }]);
+  const recent = run(K2, '2026-11-30', '2026-12-07', [
+    { ...REC, pin: 'new-1' },
+    { ...REC, kind: 'tax', pin: 'new-2', to: 'delinquent' },
+  ]);
   it('puts the newest run in latest, and every run in history, newest first', () => {
     const j = buildChangesJson({ history: [...old, ...recent], capturedOn: '2026-12-07', selection: empty });
     expect(j.generatedFrom).toEqual({ previousCapturedOn: '2026-11-30', capturedOn: '2026-12-07' });
@@ -143,7 +159,12 @@ describe('buildChangesJson', () => {
     expect(j.latest).toEqual([]);
   });
   it('keeps the last 2,000 records of the history', () => {
-    const many = run(K4, '2026-11-30', '2026-12-07', Array.from({ length: HISTORY_CAP + 25 }, (_, i) => ({ ...REC, pin: `p${String(i).padStart(5, '0')}` })));
+    const many = run(
+      K4,
+      '2026-11-30',
+      '2026-12-07',
+      Array.from({ length: HISTORY_CAP + 25 }, (_, i) => ({ ...REC, pin: `p${String(i).padStart(5, '0')}` })),
+    );
     const j = buildChangesJson({ history: many, capturedOn: '2026-12-07', selection: empty });
     expect(j.history).toHaveLength(HISTORY_CAP);
     expect(j.latest).toHaveLength(HISTORY_CAP + 25);
@@ -157,10 +178,44 @@ describe('buildChangesJson', () => {
 
 // ---- the recent dated records -------------------------------------------------------------------------------------------------------
 
-const LOTS = [{ pin: '010-0001-00010', addr: '100 Main St' }, { pin: '010-0002-00020', addr: '200 Oak Ave' }];
-const insp = (o: Record<string, unknown>) => ({ CaseId: `i-${JSON.stringify(o)}`, CaseNumber: 'CK3:1', CaseType: 'LS Condemnation Inspection', CaseStatus: 'Placard', RequestDate: null, ScheduleDate: '2026-11-10T00:00:00', MainParcel: '010-0001-00010', AddressDisplay: '100 MAIN ST DULUTH MN 55805', ...o });
-const permit = (o: Record<string, unknown>) => ({ CaseId: `p-${JSON.stringify(o)}`, CaseNumber: 'BBLDG1-1', CaseType: 'Wrecking/Demolish Building (Dwelling) - 1 & 2 Family Dwelling', CaseStatus: 'Finaled', ApplyDate: null, IssueDate: null, FinalDate: '2026-10-15T00:00:00', MainParcel: '010-0002-00020', AddressDisplay: '200 OAK AVE DULUTH MN 55805', ...o });
-const lic = (o: Record<string, unknown>) => ({ CaseId: `l-${JSON.stringify(o)}`, CaseNumber: 'FPOP2020-1', CaseType: 'Rental License - Duplex', CaseStatus: 'Issued', IssueDate: '2026-11-01T00:00:00', ApplyDate: '2026-10-01T00:00:00', MainParcel: '010-0001-00010', AddressDisplay: '100 MAIN ST DULUTH MN 55805', ...o });
+const LOTS = [
+  { pin: '010-0001-00010', addr: '100 Main St' },
+  { pin: '010-0002-00020', addr: '200 Oak Ave' },
+];
+const insp = (o: Record<string, unknown>) => ({
+  CaseId: `i-${JSON.stringify(o)}`,
+  CaseNumber: 'CK3:1',
+  CaseType: 'LS Condemnation Inspection',
+  CaseStatus: 'Placard',
+  RequestDate: null,
+  ScheduleDate: '2026-11-10T00:00:00',
+  MainParcel: '010-0001-00010',
+  AddressDisplay: '100 MAIN ST DULUTH MN 55805',
+  ...o,
+});
+const permit = (o: Record<string, unknown>) => ({
+  CaseId: `p-${JSON.stringify(o)}`,
+  CaseNumber: 'BBLDG1-1',
+  CaseType: 'Wrecking/Demolish Building (Dwelling) - 1 & 2 Family Dwelling',
+  CaseStatus: 'Finaled',
+  ApplyDate: null,
+  IssueDate: null,
+  FinalDate: '2026-10-15T00:00:00',
+  MainParcel: '010-0002-00020',
+  AddressDisplay: '200 OAK AVE DULUTH MN 55805',
+  ...o,
+});
+const lic = (o: Record<string, unknown>) => ({
+  CaseId: `l-${JSON.stringify(o)}`,
+  CaseNumber: 'FPOP2020-1',
+  CaseType: 'Rental License - Duplex',
+  CaseStatus: 'Issued',
+  IssueDate: '2026-11-01T00:00:00',
+  ApplyDate: '2026-10-01T00:00:00',
+  MainParcel: '010-0001-00010',
+  AddressDisplay: '100 MAIN ST DULUTH MN 55805',
+  ...o,
+});
 const pick = (over: Partial<Parameters<typeof selectRecent>[0]>) => selectRecent({ capturedOn: '2026-11-30', lots: LOTS, inspections: [], permits: [], licences: [], ...over });
 
 describe('selectRecent: what counts', () => {
@@ -244,7 +299,13 @@ describe('selectRecent: the window', () => {
     expect(r.skipped.noDate).toBe(4);
   });
   it('crosses a year end', () => {
-    const r = selectRecent({ capturedOn: '2027-01-10', lots: LOTS, inspections: [insp({ ScheduleDate: '2026-10-12T00:00:00' }), insp({ ScheduleDate: '2026-10-11T00:00:00' })], permits: [], licences: [] });
+    const r = selectRecent({
+      capturedOn: '2027-01-10',
+      lots: LOTS,
+      inspections: [insp({ ScheduleDate: '2026-10-12T00:00:00' }), insp({ ScheduleDate: '2026-10-11T00:00:00' })],
+      permits: [],
+      licences: [],
+    });
     expect(r.window.from).toBe('2026-10-12');
     expect(r.recent).toHaveLength(1);
   });
@@ -291,7 +352,17 @@ function synthetic(n = 400): ParcelTable {
   const statuses = ['demolished', 'condemned', 'vacant', 'county-held', 'rental', 'homestead', 'unknown'];
   const pin = Array.from({ length: n }, (_, i) => `010-${String(1000 + i)}-00000`);
   const col = <T>(f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
-  const owners = Array.from({ length: 5 }, (_, o) => ({ name: `OWNER ${o}`, aliases: [`OWNER ${o}`], mail: `${o} MAIN ST`, parcels: 1, units: 1, value: 1, rentalParcels: 0, rentalUnits: 0, rentalValue: 0 }));
+  const owners = Array.from({ length: 5 }, (_, o) => ({
+    name: `OWNER ${o}`,
+    aliases: [`OWNER ${o}`],
+    mail: `${o} MAIN ST`,
+    parcels: 1,
+    units: 1,
+    value: 1,
+    rentalParcels: 0,
+    rentalUnits: 0,
+    rentalValue: 0,
+  }));
   return {
     pin,
     addr: col((i) => `${i} Example St`),
@@ -313,7 +384,7 @@ function synthetic(n = 400): ParcelTable {
     hh: col(() => 0),
     useClasses: ['Residential'],
     owners,
-    licType: col((i) => (i % 4 === 0 ? ((i % 3) + 1) as 1 | 2 | 3 : 0)),
+    licType: col((i) => (i % 4 === 0 ? (((i % 3) + 1) as 1 | 2 | 3) : 0)),
     licStatus: col((i) => (i % 4 === 0 ? 1 : 0)),
     licHolder: col(() => ''),
     licStatuses: ['', 'Issued', 'Withdrawn'],

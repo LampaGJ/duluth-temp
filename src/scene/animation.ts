@@ -43,8 +43,7 @@ export function createTicker(deps: TickerDeps): Ticker {
   const raf = deps.raf ?? ((cb: (ms: number) => void) => requestAnimationFrame(cb));
   const cancel = deps.cancelRaf ?? ((h: unknown) => cancelAnimationFrame(h as number));
   const hidden = deps.isHidden ?? (() => typeof document !== 'undefined' && document.hidden);
-  const reduced =
-    deps.reducedMotion ?? (() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduced = deps.reducedMotion ?? (() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const layers = new Set<AnimatedLayer>();
   let handle: unknown = null;
   let disposed = false;

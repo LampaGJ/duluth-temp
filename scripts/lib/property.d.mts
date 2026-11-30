@@ -72,7 +72,11 @@ export interface RankedOwner {
   rentalUnits: number;
   rentalValue: number;
 }
-export function rankOwners(groups: OwnerGroup[], lots: { units: number; value: number; rental: number; piece?: 0 | 1 }[], basis: 'roster' | 'stand-in'): { owners: RankedOwner[]; lotOwner: Uint32Array };
+export function rankOwners(
+  groups: OwnerGroup[],
+  lots: { units: number; value: number; rental: number; piece?: 0 | 1 }[],
+  basis: 'roster' | 'stand-in',
+): { owners: RankedOwner[]; lotOwner: Uint32Array };
 
 export const LOT_RECORD_FIELDS: string[];
 export interface LotPieces {

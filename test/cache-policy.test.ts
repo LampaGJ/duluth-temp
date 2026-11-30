@@ -67,8 +67,7 @@ describe('isCacheExpired', () => {
 
 const lots = { key: 'parcels', label: 'lot records', capturedOn: '2026-11-30' as string | null, cacheFilePresent: true };
 const licences = { key: 'roster', label: 'rental licences', capturedOn: '2026-11-30' as string | null, cacheFilePresent: true };
-const plan = (over: Record<string, unknown> = {}) =>
-  planRefresh({ today: '2026-11-30', maxAgeDays: 7, force: false, sources: [lots, licences], baked: 'current', ...over });
+const plan = (over: Record<string, unknown> = {}) => planRefresh({ today: '2026-11-30', maxAgeDays: 7, force: false, sources: [lots, licences], baked: 'current', ...over });
 const actions = (p: ReturnType<typeof planRefresh>) => p.sources.map((s) => `${s.key}:${s.action}`);
 /** The planned source at `i`; a plan always has the two sources the test gave it. */
 const at = (p: ReturnType<typeof planRefresh>, i: number): PlannedSource => {

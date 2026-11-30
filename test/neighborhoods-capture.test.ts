@@ -7,7 +7,12 @@ import { TIGER_LINE_LAYERS, parseNeighborhoodsGeoJson, parseOverpassBridges, par
 // The boundary of the data scripts: a response is parsed with a schema before anything is written, and anything
 // unexpected stops the script loudly instead of producing an empty list.
 
-const ring = [[-92.1, 46.78], [-92.09, 46.78], [-92.09, 46.79], [-92.1, 46.78]];
+const ring = [
+  [-92.1, 46.78],
+  [-92.09, 46.78],
+  [-92.09, 46.79],
+  [-92.1, 46.78],
+];
 const hood = (name: unknown, geometry: unknown = { type: 'Polygon', coordinates: [ring] }) => ({
   type: 'Feature',
   id: 1,
@@ -18,9 +23,7 @@ const collection = (features: unknown[]) => JSON.stringify({ type: 'FeatureColle
 
 describe('neighborhood GeoJSON boundary', () => {
   it('accepts polygons and multipolygons with a name', () => {
-    const out = parseNeighborhoodsGeoJson(
-      collection([hood('A'), { ...hood('B'), id: 2, properties: { ID: 6, NAME: 'B' }, geometry: { type: 'MultiPolygon', coordinates: [[ring], [ring]] } }]),
-    );
+    const out = parseNeighborhoodsGeoJson(collection([hood('A'), { ...hood('B'), id: 2, properties: { ID: 6, NAME: 'B' }, geometry: { type: 'MultiPolygon', coordinates: [[ring], [ring]] } }]));
     expect(out.features.map((f) => f.properties.NAME)).toEqual(['A', 'B']);
   });
   it('refuses an empty collection instead of returning an empty list', () => {
@@ -55,7 +58,13 @@ describe('neighborhood GeoJSON boundary', () => {
   });
 });
 
-const line = (props: Record<string, unknown>, coordinates: unknown = [[-92.1, 46.78], [-92.09, 46.79]]) => ({
+const line = (
+  props: Record<string, unknown>,
+  coordinates: unknown = [
+    [-92.1, 46.78],
+    [-92.09, 46.79],
+  ],
+) => ({
   type: 'Feature',
   properties: props,
   geometry: { type: 'LineString', coordinates },
@@ -70,7 +79,9 @@ describe('TIGERweb line boundary', () => {
   });
   it('refuses an empty answer, a truncated answer and a non-line', () => {
     expect(() => parseTigerLines(collection([]), 2)).toThrow();
-    expect(() => parseTigerLines(JSON.stringify({ type: 'FeatureCollection', exceededTransferLimit: true, features: [line({ NAME: 'x', RTTYP: 'M', MTFCC: 'S1100' })] }), 2)).toThrow(/transfer limit/i);
+    expect(() => parseTigerLines(JSON.stringify({ type: 'FeatureCollection', exceededTransferLimit: true, features: [line({ NAME: 'x', RTTYP: 'M', MTFCC: 'S1100' })] }), 2)).toThrow(
+      /transfer limit/i,
+    );
     expect(() => parseTigerLines(collection([{ type: 'Feature', properties: { NAME: 'x', RTTYP: 'M', MTFCC: 'S1100' }, geometry: { type: 'Point', coordinates: [1, 2] } }]), 2)).toThrow();
   });
   it('refuses any attribute the capture did not ask for, so nothing the bake does not read is ever pinned', () => {
@@ -137,11 +148,15 @@ describe('the committed TIGER line captures', () => {
 const way = (id: number, extra: Record<string, unknown> = {}) => ({
   type: 'way',
   id,
-  geometry: [{ lat: 46.78, lon: -92.1 }, { lat: 46.79, lon: -92.09 }],
+  geometry: [
+    { lat: 46.78, lon: -92.1 },
+    { lat: 46.79, lon: -92.09 },
+  ],
   tags: { bridge: 'yes', highway: 'primary' },
   ...extra,
 });
-const overpass = (elements: unknown[], extra: Record<string, unknown> = {}) => JSON.stringify({ version: 0.6, generator: 'Overpass API', osm3s: { timestamp_osm_base: 'x', copyright: 'ODbL' }, elements, ...extra });
+const overpass = (elements: unknown[], extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ version: 0.6, generator: 'Overpass API', osm3s: { timestamp_osm_base: 'x', copyright: 'ODbL' }, elements, ...extra });
 
 describe('Overpass boundary', () => {
   it('accepts ways with geometry and tags', () => {

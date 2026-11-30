@@ -210,7 +210,10 @@ export function chainBridges(ways, project) {
   }
   const chains = [];
   for (const group of groups.values()) {
-    for (const { points, members } of mergeTouchingWithMembers(group.map((g) => g.points), JOIN_SNAP_PX)) {
+    for (const { points, members } of mergeTouchingWithMembers(
+      group.map((g) => g.points),
+      JOIN_SNAP_PX,
+    )) {
       const used = members.map((i) => group[i]);
       chains.push({
         kind: used[0].kind,
@@ -244,12 +247,24 @@ export function pickLandmarks(bridges) {
   const set = (key, list) => {
     if (list.length > 0) out.set(key, list);
   };
-  set('aerial-lift', indices((b) => b.wayIds.includes(AERIAL_LIFT_WAY)));
-  for (const [key, word] of [['blatnik', 'blatnik'], ['bong', 'bong']]) {
-    set(key, indices((b) => b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes(word)));
+  set(
+    'aerial-lift',
+    indices((b) => b.wayIds.includes(AERIAL_LIFT_WAY)),
+  );
+  for (const [key, word] of [
+    ['blatnik', 'blatnik'],
+    ['bong', 'bong'],
+  ]) {
+    set(
+      key,
+      indices((b) => b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes(word)),
+    );
   }
   // The Oliver Bridge: its road deck by name, and the CN rail deck above it by its OSM way, so the page never pairs them by distance.
-  set('oliver', indices((b) => (b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes('oliver')) || (b.kind === 'rail' && b.wayIds.includes(OLIVER_RAIL_WAY))));
+  set(
+    'oliver',
+    indices((b) => (b.kind === 'road' && b.overWater && (b.name ?? '').toLowerCase().includes('oliver')) || (b.kind === 'rail' && b.wayIds.includes(OLIVER_RAIL_WAY))),
+  );
   const movableRail = indices((b) => b.kind === 'rail' && b.movable && b.overWater);
   const guessed = movableRail.filter((i) => bridges[i].wayIds.some((id) => GRASSY_POINT_WAYS.includes(id)));
   set('grassy-point', guessed.length > 0 ? guessed : movableRail.length === 1 ? movableRail : []);

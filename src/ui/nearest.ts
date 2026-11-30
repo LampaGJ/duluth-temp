@@ -20,11 +20,7 @@ export interface NearestResult<T extends NearestCandidate> {
  * The `count` closest stations with a fresh, non-suspect air headline.
  * Ties break on key so the order is stable.
  */
-export function nearestStations<T extends NearestCandidate>(
-  point: { lat: number; lon: number },
-  stations: readonly T[],
-  count = 3,
-): NearestResult<T>[] {
+export function nearestStations<T extends NearestCandidate>(point: { lat: number; lon: number }, stations: readonly T[], count = 3): NearestResult<T>[] {
   return stations
     .filter((s) => !s.stale && !s.suspect && s.headline.kind === 'air')
     .map((station) => {

@@ -1,20 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ModelField, Snapshot, Station } from '../src/contract';
 import { hoodWindFor } from '../src/ui/state';
-import {
-  atlasUv,
-  packAtlas,
-  type AtlasRect,
-  hoodAverages,
-  hoodTableRows,
-  meshHeightM,
-  overlayStyles,
-  hoodWindNote,
-  placePhrase,
-  windByNeighborhood,
-} from '../src/scene/hoods';
+import { atlasUv, packAtlas, type AtlasRect, hoodAverages, hoodTableRows, meshHeightM, overlayStyles, hoodWindNote, placePhrase, windByNeighborhood } from '../src/scene/hoods';
 import { FILL_ALPHA, FILL_LIGHT, NO_DATA_ALPHA, RELIEF_MAX, RELIEF_MIN, RELIEF_REF_LUM, fillPaint, paintOverlay } from '../src/scene/hoodOverlay';
 import { toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
 import { titleLine } from '../src/ui/summary';
@@ -95,7 +82,7 @@ describe('meshHeightM', () => {
   const w = 5;
   const h = 3;
   const heights = new Float32Array(w * h).map((_, k) => (k % w) * 10);
-  it('interpolates between the mesh\'s own vertices', () => {
+  it("interpolates between the mesh's own vertices", () => {
     expect(meshHeightM(heights, w, h, 2, 1.5, 1.5)).toBeCloseTo(10, 6);
     expect(meshHeightM(heights, w, h, 2, 4.5, 2.5)).toBeCloseTo(40, 6);
     expect(meshHeightM(heights, w, h, 2, 99, 99)).toBeCloseTo(40, 6);
@@ -186,7 +173,7 @@ describe('label atlas', () => {
     expect(packAtlas([{ w: 3000, h: 10 }], 2048)).toBeNull();
     expect(packAtlas(sizes, 256)).toBeNull();
   });
-  it('maps a cloth\'s corners to its rectangle', () => {
+  it("maps a cloth's corners to its rectangle", () => {
     const r = { x: 10, y: 20, w: 100, h: 50 };
     expect(atlasUv(r, 200, 100, 0, 1)).toEqual([0.05, 0.8]);
     const [u, v] = atlasUv(r, 200, 100, 1, 0);
@@ -263,7 +250,10 @@ describe('windByNeighborhood', () => {
   it('with none within 15 km takes the nearest cell of the model grid, then the nearest stations at any distance', () => {
     const far = [east(40, 'Z', 3, 90), east(60, 'Y', 9, 90)];
     const model = {
-      cols: 2, rows: 1, lats: [DT.lat], lons: [DT.lon - 0.3, DT.lon + 0.001],
+      cols: 2,
+      rows: 1,
+      lats: [DT.lat],
+      lons: [DT.lon - 0.3, DT.lon + 0.001],
       wind: { speedMs: [1, 8], fromDeg: [0, 270], gustMs: [null, 12] },
     };
     expect(windByNeighborhood(hoods, far, GRID, model).get(1)).toEqual({ speedMs: 8, fromDeg: 270, gustMs: 12, source: 'model', count: 0 });
@@ -297,8 +287,18 @@ describe('paintOverlay without strokes', () => {
     const calls: string[] = [];
     const fills: unknown[] = [];
     const ctx = new Proxy({} as Record<string, unknown>, {
-      get: (o, k) => (k in o ? o[k as string] : (...a: unknown[]) => { calls.push(String(k)); if (k === 'fill') fills.push(o.fillStyle); return a.length < 0 ? null : undefined; }),
-      set: (o, k, v) => { o[k as string] = v; return true; },
+      get: (o, k) =>
+        k in o
+          ? o[k as string]
+          : (...a: unknown[]) => {
+              calls.push(String(k));
+              if (k === 'fill') fills.push(o.fillStyle);
+              return a.length < 0 ? null : undefined;
+            },
+      set: (o, k, v) => {
+        o[k as string] = v;
+        return true;
+      },
     });
     const target = { canvas: { width: 100, height: 100 }, ctx, texture: { needsUpdate: false }, scale: 2 } as unknown as Parameters<typeof paintOverlay>[0];
     return { target, calls, fills };
@@ -306,7 +306,10 @@ describe('paintOverlay without strokes', () => {
   it('fills every neighborhood once and draws no outline', () => {
     const hoods = [hoodAround(1, 'A', DT.lon, DT.lat), hoodAround(2, 'B', HILL.lon, HILL.lat)];
     const { target, calls, fills } = fakeTarget();
-    paintOverlay(target, hoods, [{ id: 1, fill: [200, 10, 10] }, { id: 2, fill: null }]);
+    paintOverlay(target, hoods, [
+      { id: 1, fill: [200, 10, 10] },
+      { id: 2, fill: null },
+    ]);
     expect(calls.filter((c) => c === 'stroke' || c === 'strokeRect').length).toBe(0);
     expect(fills.length).toBe(2);
     expect(fills[0]).toBe(`rgba(200, 10, 10, ${FILL_ALPHA})`);

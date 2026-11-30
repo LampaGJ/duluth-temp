@@ -30,12 +30,7 @@ describe('nearestStations', () => {
   });
 
   it('skips stale, suspect and non-air stations', () => {
-    const list = [
-      s('stale', 46.7801, -92.1, { stale: true }),
-      s('suspect', 46.7802, -92.1, { suspect: true }),
-      s('water', 46.7803, -92.1, { headline: { kind: 'water' } }),
-      s('ok', 46.85, -92.1),
-    ];
+    const list = [s('stale', 46.7801, -92.1, { stale: true }), s('suspect', 46.7802, -92.1, { suspect: true }), s('water', 46.7803, -92.1, { headline: { kind: 'water' } }), s('ok', 46.85, -92.1)];
     expect(nearestStations(point, list, 3).map((r) => r.station.key)).toEqual(['ok']);
   });
 

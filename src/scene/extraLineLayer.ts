@@ -108,7 +108,13 @@ export function buildExtraRibbons(
     const p = densifyOnMesh(quantaToWorld(line.points, width, height, kmPerPx), mesh);
     if (p.x.length < 2) continue;
     const lift = style.liftM / 1000;
-    sink.add(p, p.x.map(() => style.halfKm), (_i, x, z) => groundKm(x, z) + lift, kind, 0);
+    sink.add(
+      p,
+      p.x.map(() => style.halfKm),
+      (_i, x, z) => groundKm(x, z) + lift,
+      kind,
+      0,
+    );
     km += p.d[p.d.length - 1] as number;
     drawn++;
   }
@@ -122,7 +128,13 @@ export class ExtraLineLayer {
   readonly stats: ExtraLineStats;
   private readonly ribbons: Mesh<BufferGeometry, ShaderMaterial>;
 
-  constructor(readonly key: ExtraLayerKey, frame: TerrainFrame, heights: Float32Array, step: number, data: ExtraLinesJson) {
+  constructor(
+    readonly key: ExtraLayerKey,
+    frame: TerrainFrame,
+    heights: Float32Array,
+    step: number,
+    data: ExtraLinesJson,
+  ) {
     const { arrays, stats } = buildExtraRibbons(key, data, { width: frame.meta.width, height: frame.meta.height, kmPerPx: frame.kmPerPx }, heights, step);
     const { styles } = styleTable(key, EXTRA_CLASS_ORDER[key]);
     const g = new BufferGeometry();

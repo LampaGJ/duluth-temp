@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FOCUS_MAX_KM,
-  FOCUS_MIN_KM,
-  RING_LIFT_KM,
-  RING_MAX_KM,
-  RING_MIN_KM,
-  RING_SEGMENTS,
-  drapedRing,
-  focusPose,
-  ringRadiusKm,
-} from '../src/scene/locationMarker';
+import { FOCUS_MAX_KM, FOCUS_MIN_KM, RING_LIFT_KM, RING_MAX_KM, RING_MIN_KM, RING_SEGMENTS, drapedRing, focusPose, ringRadiusKm } from '../src/scene/locationMarker';
 
 describe('ringRadiusKm', () => {
   it('is the accuracy in kilometres when that is a sensible size', () => {

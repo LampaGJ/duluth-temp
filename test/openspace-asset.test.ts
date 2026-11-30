@@ -87,7 +87,14 @@ describe('public/property/paper-lanes.json', () => {
   });
 
   it('has no ring with too few points, a repeated point, a point outside the grid or no area', () => {
-    expect(ringOffenders(lanes.lanes.map((l) => l.ring), lanes.quantum, lanes.grid.width, lanes.grid.height)).toBe(0);
+    expect(
+      ringOffenders(
+        lanes.lanes.map((l) => l.ring),
+        lanes.quantum,
+        lanes.grid.width,
+        lanes.grid.height,
+      ),
+    ).toBe(0);
   });
 
   it('holds lanes of a believable shape: a known class, 3 m or wider on average, between 8 m and 700 m long, its centre line inside its outline box', () => {
@@ -122,7 +129,12 @@ describe('the pinned captures behind both files', () => {
   });
 
   it('pin four layers, each file matching its manifest entry, each request naming its fields and no editor field', () => {
-    expect(pins.files.map((f) => f.file.replace(/^data\/(raw|cache)\//, ''))).toEqual(['openspace-parks.geojson', 'openspace-row-active.geojson', 'openspace-row-vacated.geojson', 'openspace-centrelines.geojson']);
+    expect(pins.files.map((f) => f.file.replace(/^data\/(raw|cache)\//, ''))).toEqual([
+      'openspace-parks.geojson',
+      'openspace-row-active.geojson',
+      'openspace-row-vacated.geojson',
+      'openspace-centrelines.geojson',
+    ]);
     const wrong: string[] = [];
     for (const f of pins.files) {
       if (f.file.startsWith('data/cache/')) continue; // a local cache is not in the repository

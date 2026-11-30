@@ -21,7 +21,15 @@ describe('styles', () => {
     for (const [layer, styles] of Object.entries(EXTRA_STYLES)) {
       for (const [cls, s] of Object.entries(styles)) {
         const ok =
-          rgb(s.core) && rgb(s.casing) && s.halfKm > 0 && s.halfKm < 0.02 && s.minPx > 0 && s.minPx <= 6 && s.liftM > 0 && s.liftM < 6 && (s.dash === null || (s.dash.onM > 0 && s.dash.onM < s.dash.periodM));
+          rgb(s.core) &&
+          rgb(s.casing) &&
+          s.halfKm > 0 &&
+          s.halfKm < 0.02 &&
+          s.minPx > 0 &&
+          s.minPx <= 6 &&
+          s.liftM > 0 &&
+          s.liftM < 6 &&
+          (s.dash === null || (s.dash.onM > 0 && s.dash.onM < s.dash.periodM));
         if (!ok) bad.push(`${layer}/${cls}`);
       }
     }

@@ -8,8 +8,7 @@ import { positionCountsSentence, sourceCountsLine, sourcesSummary, windCountsSen
 
 /** The sources panel: one row per source, the model provider, and the attributions. */
 /** Working and failed differ in shape (circle with a tick, triangle with a mark), not only in colour. */
-const statusMark = (ok: boolean) =>
-  el('span', { class: `status ${ok ? 'ok' : 'error'}`, role: 'img', 'aria-label': ok ? 'working' : 'failed' }, icon(ok ? 'check_circle' : 'warning'));
+const statusMark = (ok: boolean) => el('span', { class: `status ${ok ? 'ok' : 'error'}`, role: 'img', 'aria-label': ok ? 'working' : 'failed' }, icon(ok ? 'check_circle' : 'warning'));
 
 /** A feed that has not answered yet (first load only): a turning mark, so it is not mistaken for working or failed. */
 const readingMark = () => el('span', { class: 'status', role: 'img', 'aria-label': 'still reading' }, icon('progress_activity', 'spin'));
@@ -18,7 +17,8 @@ const readingMark = () => el('span', { class: 'status', role: 'img', 'aria-label
 export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
 
 /** The note that goes with the simulated tree cover, shown in the Sources fine print. */
-export const TREE_COVER_NOTE = 'Tree cover is simulated from USGS 3DEP lidar canopy cover and height; each drawn tree stands for a patch of forest, and farther away the ground is drawn as forest from the same lidar.';
+export const TREE_COVER_NOTE =
+  'Tree cover is simulated from USGS 3DEP lidar canopy cover and height; each drawn tree stands for a patch of forest, and farther away the ground is drawn as forest from the same lidar.';
 
 /** The note about "My location" in the fine print: where the device's position goes (nowhere). */
 export const LOCATION_NOTE = "My location uses your device's position only inside this page; it is not sent or stored.";
@@ -38,7 +38,8 @@ export const EXTRA_LINES_CREDIT =
   'Streets, alleys, footpaths, tracks, cycleways and streams outside the city: © OpenStreetMap contributors (ODbL). Official trails and streams inside the city: City of Duluth.';
 
 /** The credit for the buildings; shown in the Sources list. */
-export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed. Duluth International Airport buildings modelled on OpenStreetMap footprints.';
+export const BUILDINGS_CREDIT =
+  'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed. Duluth International Airport buildings modelled on OpenStreetMap footprints.';
 
 /** The credit for the page's typeface, bundled with the page. */
 export const FONT_CREDIT = 'Typeface: Inter by Rasmus Andersson (SIL Open Font License 1.1).';
@@ -125,8 +126,14 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
   render(store.get());
   store.subscribe((n, p) => {
     const outerChanged =
-      n.outerFieldStatus !== p.outerFieldStatus || n.outerFieldStations !== p.outerFieldStations || n.outerFieldError !== p.outerFieldError || n.layers.hoods !== p.layers.hoods ||
-      n.outerAmbientNote !== p.outerAmbientNote || n.outerTerrainNote !== p.outerTerrainNote || n.airportNote !== p.airportNote || n.extraLineNotes !== p.extraLineNotes;
+      n.outerFieldStatus !== p.outerFieldStatus ||
+      n.outerFieldStations !== p.outerFieldStations ||
+      n.outerFieldError !== p.outerFieldError ||
+      n.layers.hoods !== p.layers.hoods ||
+      n.outerAmbientNote !== p.outerAmbientNote ||
+      n.outerTerrainNote !== p.outerTerrainNote ||
+      n.airportNote !== p.airportNote ||
+      n.extraLineNotes !== p.extraLineNotes;
     if (n.snapshot !== p.snapshot || n.fieldStatus !== p.fieldStatus || n.field !== p.field || n.fieldError !== p.fieldError || outerChanged) {
       render(n);
     }

@@ -34,7 +34,11 @@ function readJson(text, what) {
   }
 }
 
-const pathText = (path) => path.map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`)).join('').replace(/^\./, '');
+const pathText = (path) =>
+  path
+    .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
+    .join('')
+    .replace(/^\./, '');
 
 /** One line per distinct message: a whole layer with the same extra attribute is one line with a count, not hundreds. */
 function summariseIssues(issues) {
@@ -68,7 +72,10 @@ const OverpassWay = z.object({
   type: z.literal('way', { error: 'the ways query asks for ways only' }),
   id: z.int().positive(),
   geometry: z.array(z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })).min(2, { error: 'a way needs at least two nodes' }),
-  tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
+  tags: z
+    .record(z.string(), z.string())
+    .optional()
+    .transform((v) => v ?? {}),
 });
 /**
  * The Overpass answer of the ways query: a list of ways with their geometry and tags.
@@ -387,7 +394,10 @@ export function partsAwayFromRoutes(line, index, stepM = OVERLAP_STEP_M) {
   dense.push(line[line.length - 1]);
   const near = dense.map((p) => nearRoute(index, p[0], p[1]));
   if (!near.includes(true)) return [line.map((p) => [p[0], p[1]])];
-  return runsWhere(dense.map((p, i) => ({ p, i })), ({ i }) => !near[i]).map((run) => run.map(({ p }) => [p[0], p[1]]));
+  return runsWhere(
+    dense.map((p, i) => ({ p, i })),
+    ({ i }) => !near[i],
+  ).map((run) => run.map(({ p }) => [p[0], p[1]]));
 }
 
 /** What the streams layer does with one OpenStreetMap waterway way (used outside the city, where the city has no data). */

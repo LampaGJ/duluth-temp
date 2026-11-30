@@ -5,19 +5,7 @@ import { cToF, type Unit } from '../ui/format';
 export type RGB = readonly [number, number, number];
 
 /** Cold to hot. */
-export const SCALE_STOPS = [
-  '#313695',
-  '#4575b4',
-  '#74add1',
-  '#abd9e9',
-  '#e0f3f8',
-  '#ffffbf',
-  '#fee090',
-  '#fdae61',
-  '#f46d43',
-  '#d73027',
-  '#a50026',
-] as const;
+export const SCALE_STOPS = ['#313695', '#4575b4', '#74add1', '#abd9e9', '#e0f3f8', '#ffffbf', '#fee090', '#fdae61', '#f46d43', '#d73027', '#a50026'] as const;
 
 /** Domain used when there are no fresh, non-suspect air readings, in Celsius. */
 export const FALLBACK_DOMAIN_C: readonly [number, number] = [-10, 30];
@@ -29,7 +17,10 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 export function rgbToHex(rgb: RGB): string {
-  const part = (v: number) => Math.min(255, Math.max(0, Math.round(v))).toString(16).padStart(2, '0');
+  const part = (v: number) =>
+    Math.min(255, Math.max(0, Math.round(v)))
+      .toString(16)
+      .padStart(2, '0');
   return `#${part(rgb[0])}${part(rgb[1])}${part(rgb[2])}`;
 }
 
@@ -169,7 +160,7 @@ export function legibleTextColor(rgb: RGB, background: RGB, minContrast = MIN_TE
   }
   // 8-bit rounding can land a hair under the target; step up until it does not.
   let out = at(hi);
-  for (let l = hi; contrastRatio(out, background) < minContrast && l < 1; ) {
+  for (let l = hi; contrastRatio(out, background) < minContrast && l < 1;) {
     l = Math.min(1, l + 0.002);
     out = at(l);
   }

@@ -8,15 +8,49 @@ import type { AirportsJson } from '../src/scene/airportData';
 
 describe('clipping a polygon to a convex window', () => {
   it('keeps the overlap of a square and a triangle', () => {
-    const square: [number, number][] = [[0, 0], [2, 0], [2, 2], [0, 2]];
-    const tri: [number, number][] = [[0, 0], [2, 0], [0, 2]];
+    const square: [number, number][] = [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+    ];
+    const tri: [number, number][] = [
+      [0, 0],
+      [2, 0],
+      [0, 2],
+    ];
     expect(polygonArea(clipConvex(square, tri))).toBeCloseTo(2);
     expect(polygonArea(clipConvex(tri, square))).toBeCloseTo(2);
   });
   it('gives nothing for polygons apart, whichever way the window turns', () => {
-    const a: [number, number][] = [[0, 0], [1, 0], [1, 1]];
-    expect(clipConvex(a, [[5, 5], [6, 5], [6, 6]]).length).toBe(0);
-    expect(clipConvex([[0, 0], [4, 0], [4, 4], [0, 4]], [[1, 1], [1, 2], [2, 2], [2, 1]]).length).toBe(4);
+    const a: [number, number][] = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ];
+    expect(
+      clipConvex(a, [
+        [5, 5],
+        [6, 5],
+        [6, 6],
+      ]).length,
+    ).toBe(0);
+    expect(
+      clipConvex(
+        [
+          [0, 0],
+          [4, 0],
+          [4, 4],
+          [0, 4],
+        ],
+        [
+          [1, 1],
+          [1, 2],
+          [2, 2],
+          [2, 1],
+        ],
+      ).length,
+    ).toBe(4);
   });
 });
 
@@ -36,7 +70,12 @@ describe('the frame of a footprint', () => {
   it('finds the long axis, the length and the depth of a turned rectangle', () => {
     const c = Math.cos(0.3);
     const s = Math.sin(0.3);
-    const corners: [number, number][] = [[-50, -20], [50, -20], [50, 20], [-50, 20]];
+    const corners: [number, number][] = [
+      [-50, -20],
+      [50, -20],
+      [50, 20],
+      [-50, 20],
+    ];
     const pts = corners.map(([x, y]): [number, number] => [x * c - y * s + 7, x * s + y * c - 3]);
     const f = rectFrame(pts);
     expect(f.length).toBeCloseTo(100);

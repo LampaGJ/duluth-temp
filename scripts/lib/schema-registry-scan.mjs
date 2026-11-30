@@ -18,7 +18,8 @@ const DECL_START = /^(export\s+)?(?:(const|let|var)|(async\s+function|function)|
 const CONTINUES = /^[})\]]|^\.|^[?:|&]\s/;
 
 // A `z.` call that builds a shape. `z.prettifyError`, `z.infer` and the like read a schema and do not count.
-const BUILDS_SCHEMA = /\bz\.(?:object|strictObject|looseObject|array|record|tuple|union|discriminatedUnion|intersection|literal|enum|string|number|int|boolean|unknown|iso|coerce|lazy|custom|url|map|set|nullable|optional)\b/;
+const BUILDS_SCHEMA =
+  /\bz\.(?:object|strictObject|looseObject|array|record|tuple|union|discriminatedUnion|intersection|literal|enum|string|number|int|boolean|unknown|iso|coerce|lazy|custom|url|map|set|nullable|optional)\b/;
 const PARSE_CALL = /^\(*\s*[A-Za-z_$][\w$]*\s*\.\s*(?:safeParse|parse|safeParseAsync|parseAsync|safeDecode|decode|encode)\s*\(/;
 
 /** Collapses every run of white space to one space and trims the ends. */
@@ -178,9 +179,7 @@ export function splitBoundaries(decls, schemaNames) {
       continue;
     }
     const word = new RegExp(`\\b${d.name.replace(/\$/g, '\\$')}\\b`);
-    const usedBy = decls
-      .filter((o) => o !== d && BUILDS_SCHEMA.test(blankComments(o.text)) && word.test(blankComments(o.text)))
-      .map((o) => o.name);
+    const usedBy = decls.filter((o) => o !== d && BUILDS_SCHEMA.test(blankComments(o.text)) && word.test(blankComments(o.text))).map((o) => o.name);
     if (usedBy.length > 0) blocks.push({ decl: d, usedBy });
     else boundaries.push(d);
   }

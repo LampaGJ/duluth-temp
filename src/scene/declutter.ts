@@ -53,11 +53,7 @@ export const RANK_WATER = 5;
 export const RANK_PLACE = 9;
 
 /** Priority: selected, hovered, agency air, research, citizen air, water. */
-export function labelRank(
-  station: { operator: 'government' | 'citizen' | 'research'; headline: { kind: string } },
-  selected: boolean,
-  hovered: boolean,
-): number {
+export function labelRank(station: { operator: 'government' | 'citizen' | 'research'; headline: { kind: string } }, selected: boolean, hovered: boolean): number {
   if (selected) return RANK_SELECTED;
   if (hovered) return RANK_HOVERED;
   if (station.headline.kind !== 'air') return RANK_WATER;

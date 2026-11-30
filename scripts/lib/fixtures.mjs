@@ -41,7 +41,8 @@ const OpenMeteoWindPresentSchema = z.object({ current: z.object({ wind_speed_10m
  */
 const NonEmptyRecord = z.record(z.string(), z.unknown());
 
-const observedKeys = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? `[${Object.keys(value).join(', ')}]` : Array.isArray(value) ? `an array of ${value.length}` : typeof value);
+const observedKeys = (value) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? `[${Object.keys(value).join(', ')}]` : Array.isArray(value) ? `an array of ${value.length}` : typeof value;
 
 /** The issues of one parse as lines `path: message`, going into the branches of a union so the line names the field that failed. */
 function issueLines(issues, prefix) {

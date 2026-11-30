@@ -87,7 +87,10 @@ export function cacheLine(cache: CacheBlock): string {
  */
 export function cacheNotice(cache: CacheBlock | undefined, today: string): string | null {
   if (!cache) return null;
-  const past = cache.sources.map((s) => s.expiresOn).filter((d) => today > d).sort();
+  const past = cache.sources
+    .map((s) => s.expiresOn)
+    .filter((d) => today > d)
+    .sort();
   const first = past[0];
   return first === undefined ? null : `This cache is past its refresh date (${first}). The records may have changed at the source.`;
 }
@@ -133,7 +136,13 @@ export const OWNER_LIT_CSS = '#ffb000';
  * Owner: strong for the selected owner's buildings, muted otherwise. Status: 1 + the lot's index in `STATUS_ORDER` (1 demolished
  * ... 7 unknown; a table with no status columns reads as unknown). Always 0 for a building on no lot.
  */
-export function buildingCodes(link: Uint32Array, table: ParcelTable, mode: PropertyMode, ownerIndex: number | null, out: Uint8Array<ArrayBuffer> = new Uint8Array(link.length)): Uint8Array<ArrayBuffer> {
+export function buildingCodes(
+  link: Uint32Array,
+  table: ParcelTable,
+  mode: PropertyMode,
+  ownerIndex: number | null,
+  out: Uint8Array<ArrayBuffer> = new Uint8Array(link.length),
+): Uint8Array<ArrayBuffer> {
   const n = table.pin.length;
   for (let i = 0; i < link.length; i++) {
     const p = link[i] as number;
@@ -391,7 +400,10 @@ export function lotsBox(table: ParcelTable, lots: readonly number[], trim = 0): 
     const hi = lots.length - 1 - lo;
     return { minX: xs[lo] as number, minY: ys[lo] as number, maxX: xs[hi] as number, maxY: ys[hi] as number };
   }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (const i of lots) {
     const x = (table.cx[i] ?? 0) / 8;
     const y = (table.cy[i] ?? 0) / 8;
@@ -473,7 +485,11 @@ export interface CardRow {
 }
 
 /** The detail card for one lot: a title and its rows. */
-export function parcelCard(table: ParcelTable, index: number, basis: ParcelsJson['rentalBasis']): { title: string; rows: CardRow[]; otherNames: string[]; ownerIndex: number; flagLines: string[] } | null {
+export function parcelCard(
+  table: ParcelTable,
+  index: number,
+  basis: ParcelsJson['rentalBasis'],
+): { title: string; rows: CardRow[]; otherNames: string[]; ownerIndex: number; flagLines: string[] } | null {
   const v = parcelAt(table, index);
   if (!v) return null;
   const lic = table as ParcelTable & LicenceColumns;
@@ -565,7 +581,10 @@ export function changesCompareLines(changes: ChangesJson | null, cache: CacheBlo
     return [`Only one capture exists so far (${capturedOn}). Changes appear after the next refresh${due === undefined ? '' : `, due ${due}`}.`];
   }
   const n = changes.latest.length;
-  return [`Compared with the capture of ${previousCapturedOn} (this capture: ${capturedOn}).`, n === 0 ? 'No change was detected between the two captures.' : n === 1 ? '1 change detected.' : `${count(n)} changes detected.`];
+  return [
+    `Compared with the capture of ${previousCapturedOn} (this capture: ${capturedOn}).`,
+    n === 0 ? 'No change was detected between the two captures.' : n === 1 ? '1 change detected.' : `${count(n)} changes detected.`,
+  ];
 }
 
 /** The kind filter after a click on a chip: the kind added or removed, always in the contract's order. An empty filter means every kind. */
@@ -641,7 +660,10 @@ export function lotHistory(changes: ChangesJson | null, pin: string): HistoryEnt
   if (changes === null) return [];
   const detected: HistoryEntry[] = changes.history.filter((r) => r.pin === pin).map((r) => ({ date: r.detectedOn, label: CHANGE_KIND_LABELS[r.kind], text: changeDetail(r), detected: true }));
   const dated: HistoryEntry[] = changes.recent.filter((r) => r.pin === pin).map((r) => ({ date: r.date, label: RECENT_KIND_LABELS[r.kind], text: r.what, detected: false }));
-  return [...detected, ...dated].map((e, i) => ({ e, i })).sort((a, b) => (a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : Number(b.e.detected) - Number(a.e.detected) || a.i - b.i)).map((x) => x.e);
+  return [...detected, ...dated]
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => (a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : Number(b.e.detected) - Number(a.e.detected) || a.i - b.i))
+    .map((x) => x.e);
 }
 
 /** The recent list's one-line summary: how many entries per kind, over what days, and what was left out and why. */
@@ -650,7 +672,11 @@ export function recentSummaryLine(changes: ChangesJson): string {
   const total = RECENT_KINDS.reduce((n, k) => n + changes.recentCounts[k], 0);
   const left = changes.recentSkipped;
   const leftTotal = left.noDate + left.unplaced + left.afterCapture;
-  const why = [left.noDate > 0 ? `${count(left.noDate)} have no usable date` : '', left.unplaced > 0 ? `${count(left.unplaced)} fit no lot` : '', left.afterCapture > 0 ? `${count(left.afterCapture)} are dated after the capture` : ''].filter((s) => s !== '');
+  const why = [
+    left.noDate > 0 ? `${count(left.noDate)} have no usable date` : '',
+    left.unplaced > 0 ? `${count(left.unplaced)} fit no lot` : '',
+    left.afterCapture > 0 ? `${count(left.afterCapture)} are dated after the capture` : '',
+  ].filter((s) => s !== '');
   const tail = leftTotal === 0 ? '' : ` ${count(leftTotal)} more records were left out: ${why.join(', ')}.`;
   if (total === 0) return `No dated entries from ${from} to ${to}.${tail}`;
   const parts = RECENT_KINDS.filter((k) => changes.recentCounts[k] > 0).map((k) => `${count(changes.recentCounts[k])} ${RECENT_KIND_LABELS[k].toLowerCase()}`);

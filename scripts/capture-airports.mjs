@@ -95,7 +95,11 @@ const manifest = {
   bytes: out.length,
   sha256: sha256(out),
   ways: pinned.elements.length,
-  counts: Object.fromEntries(Object.keys(counts).sort().map((k) => [k, counts[k]])),
+  counts: Object.fromEntries(
+    Object.keys(counts)
+      .sort()
+      .map((k) => [k, counts[k]]),
+  ),
   credit: 'OpenStreetMap contributors',
   licence: 'ODbL',
 };

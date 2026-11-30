@@ -97,7 +97,10 @@ const geometryKey = (coords) => {
   return fwd < rev ? fwd : rev;
 };
 const candidates = [];
-for (const [layer, collection] of [['primary', primary], ['secondary', secondary]]) {
+for (const [layer, collection] of [
+  ['primary', primary],
+  ['secondary', secondary],
+]) {
   for (const f of collection.features) {
     const route = parseRoute(f.properties.NAME, f.properties.RTTYP);
     if (!route) continue;
@@ -153,7 +156,15 @@ for (const ref of refOrder) {
 // Lake Avenue (a local street, so `parseRoute` drops it): its TIGER segments joined end to end, one road of class "street", after the routes.
 {
   const lines = [];
-  for (const f of streets.features) for (const coords of parts(f.geometry)) lines.push(...clipPolyline(coords.map(([lon, lat]) => project(lon, lat)), grid.width, grid.height));
+  for (const f of streets.features)
+    for (const coords of parts(f.geometry))
+      lines.push(
+        ...clipPolyline(
+          coords.map(([lon, lat]) => project(lon, lat)),
+          grid.width,
+          grid.height,
+        ),
+      );
   let km = 0;
   for (const dense of mergeTouching(lines, JOIN_SNAP_PX)) {
     const { points, water } = finishLine(dense, ROAD_TOLERANCE_M / mPerPx, isWater);
@@ -172,7 +183,14 @@ const railPieces = new Map(); // operator -> lines
 for (const f of rail.features) {
   const op = railOperator(f.properties.NAME);
   const lines = railPieces.get(op) ?? [];
-  for (const coords of parts(f.geometry)) lines.push(...clipPolyline(coords.map(([lon, lat]) => project(lon, lat)), grid.width, grid.height));
+  for (const coords of parts(f.geometry))
+    lines.push(
+      ...clipPolyline(
+        coords.map(([lon, lat]) => project(lon, lat)),
+        grid.width,
+        grid.height,
+      ),
+    );
   railPieces.set(op, lines);
 }
 const railDense = [];
@@ -222,7 +240,8 @@ const bridgesOut = bridges.map((b) => {
 // ---- the file ------------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-lines.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-lines.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts'])
+  code[p] = sha256(readFileSync(here(p)));
 
 const sources = [
   ['tiger-roads-primary', 'lines-roads-primary.geojson', 'US Census Bureau TIGER/Line, public domain'],
@@ -296,5 +315,6 @@ for (const ref of refOrder) {
 console.log('rails (operator, km inside the grid):');
 for (const op of OPERATOR_ORDER) console.log(`  ${op.padEnd(20)} ${round(railKm.get(op) ?? 0, 2)} km`);
 console.log('bridges over water:');
-for (const b of bridgesOut.filter((x) => x.overWater)) console.log(`  ${b.kind} ${String(b.name).padEnd(40)} ${String(b.lengthKm).padStart(6)} km ${b.movable ? 'movable ' : ''}${b.landmark ? `landmark=${b.landmark} ` : ''}ways=${b.ways.join(',')}`);
+for (const b of bridgesOut.filter((x) => x.overWater))
+  console.log(`  ${b.kind} ${String(b.name).padEnd(40)} ${String(b.lengthKm).padStart(6)} km ${b.movable ? 'movable ' : ''}${b.landmark ? `landmark=${b.landmark} ` : ''}ways=${b.ways.join(',')}`);
 console.log(`landmarks: ${[...landmarks].map(([k, v]) => `${k} x${v.length}`).join(', ') || 'none'}`);

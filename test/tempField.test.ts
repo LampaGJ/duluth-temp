@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildField,
-  fieldFade,
-  FIELD_FADE_END,
-  FIELD_FADE_START,
-  LAPSE_C_PER_KM,
-  modelAt,
-  type FieldModel,
-} from '../src/scene/tempField';
+import { buildField, fieldFade, FIELD_FADE_END, FIELD_FADE_START, LAPSE_C_PER_KM, modelAt, type FieldModel } from '../src/scene/tempField';
 
 /** A 5 x 5 model over lon -93..-91, lat 46..47 with the temperature rising 1 C per column (west to east). */
 function rampModel(elevM: number | null = 300): FieldModel {

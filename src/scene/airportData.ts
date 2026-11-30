@@ -62,14 +62,12 @@ export const AirportsJsonSchema = z
     aprons: z.array(ApronSchema),
     models: z.array(ModelSchema),
   })
-  .refine(
-    (f) => f.counts.runways === f.runways.length && f.counts.taxiways === f.taxiways.length && f.counts.aprons === f.aprons.length && f.counts.models === f.models.length,
-    { error: 'counts do not match the lists' },
-  )
+  .refine((f) => f.counts.runways === f.runways.length && f.counts.taxiways === f.taxiways.length && f.counts.aprons === f.aprons.length && f.counts.models === f.models.length, {
+    error: 'counts do not match the lists',
+  })
   .refine(
     (f) =>
-      f.counts.points ===
-      pointCount(f.runways.map((r) => r.points)) + pointCount(f.taxiways.map((t) => t.points)) + pointCount(f.aprons.map((a) => a.ring)) + pointCount(f.models.map((m) => m.ring)),
+      f.counts.points === pointCount(f.runways.map((r) => r.points)) + pointCount(f.taxiways.map((t) => t.points)) + pointCount(f.aprons.map((a) => a.ring)) + pointCount(f.models.map((m) => m.ring)),
     { error: 'counts.points does not match the geometry' },
   );
 

@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeRecord, packBuildings } from '../scripts/lib/buildings.mjs';
-import {
-  BUILDING_RECORD_BYTES,
-  BuildingsJsonSchema,
-  buildingBinUrl,
-  decodeBuildings,
-  fetchBuildingRecords,
-  loadBuildings,
-} from '../src/scene/buildingData';
+import { BUILDING_RECORD_BYTES, BuildingsJsonSchema, buildingBinUrl, decodeBuildings, fetchBuildingRecords, loadBuildings } from '../src/scene/buildingData';
 
 const GRID = { zoom: 11, originPx: { x: 127503, y: 184512 }, width: 875, height: 745 };
 const SHA = 'ab'.repeat(32);
@@ -67,7 +60,15 @@ describe('BuildingsJsonSchema', () => {
     expect(bad({ ...s, counts: { ...s.counts, input: 9 } })).toBe(false); // input is not total + drops
     expect(bad({ ...s, bin: { ...s.bin, bytes: 25 } })).toBe(false);
     expect(bad({ ...s, prefix: [{ count: 2, minAreaM2: 1, minHeightM: 1 }] })).toBe(false); // does not end at the total
-    expect(bad({ ...s, prefix: [{ count: 3, minAreaM2: 1, minHeightM: 1 }, { count: 3, minAreaM2: 1, minHeightM: 1 }] })).toBe(false); // not increasing
+    expect(
+      bad({
+        ...s,
+        prefix: [
+          { count: 3, minAreaM2: 1, minHeightM: 1 },
+          { count: 3, minAreaM2: 1, minHeightM: 1 },
+        ],
+      }),
+    ).toBe(false); // not increasing
     expect(bad({ ...s, counts: { ...s.counts, keptOnPier: 4 } })).toBe(false);
   });
 

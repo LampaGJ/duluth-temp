@@ -81,13 +81,7 @@ describe('titleLine', () => {
 
 describe('airHeadlinesC', () => {
   it('keeps only fresh, non-suspect air headlines', () => {
-    const list = [
-      station('a', 'A', 1),
-      station('b', 'B', 2, { stale: true }),
-      station('c', 'C', 3, { suspect: true }),
-      station('d', 'D', 4, {}, 'water'),
-      station('e', 'E', 5),
-    ];
+    const list = [station('a', 'A', 1), station('b', 'B', 2, { stale: true }), station('c', 'C', 3, { suspect: true }), station('d', 'D', 4, {}, 'water'), station('e', 'E', 5)];
     expect(airHeadlinesC(list)).toEqual([1, 5]);
   });
 });

@@ -11,7 +11,7 @@ const onDisk = readdirSync(dir)
   .filter((f) => f.endsWith('.json') && f !== 'manifest.json')
   .sort();
 const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('the committed fixtures', () => {
   it('are exactly the files the capture script has a schema for (a new fixture needs one)', () => {
@@ -38,6 +38,7 @@ describe('the committed fixtures', () => {
 });
 
 /** One deliberate breakage per fixture: the edit, and the text the message must carry to name what was observed. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each breakage edits a parsed fixture of a different shape
 const BREAKAGES: [string, (v: any) => void, RegExp][] = [
   ['nws-stations-page.json', (v) => (v.features[0].properties.stationIdentifier = 5), /features\[0\][\s\S]*stationIdentifier/],
   ['nws-observations.json', (v) => (v.observations.KDLH.properties.temperature.unitCode = 'wmoUnit:degF'), /KDLH[\s\S]*unitCode/],

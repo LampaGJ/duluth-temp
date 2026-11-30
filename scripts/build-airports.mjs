@@ -118,7 +118,9 @@ for (const e of pinned.elements) {
     const pb = px[px.length - 1];
     let worst = 0;
     for (const p of px) worst = Math.max(worst, distanceToSegment(p, pa, pb));
-    notes.push(`runway ${airport} ${e.tags.ref ?? '?'} way ${e.id}: ${round(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * mPerPx, 0)} m, its nodes stray at most ${round(worst * mPerPx, 1)} m from the straight line`);
+    notes.push(
+      `runway ${airport} ${e.tags.ref ?? '?'} way ${e.id}: ${round(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * mPerPx, 0)} m, its nodes stray at most ${round(worst * mPerPx, 1)} m from the straight line`,
+    );
     runways.push({
       airport,
       way: e.id,

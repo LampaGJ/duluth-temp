@@ -6,12 +6,8 @@
 // project-specific rules (kinds, the files a schema describes) are scripts/lib/schema-registry-config.mjs.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import {
-  KIND_MEANING, KIND_RULES, KINDS, NODE_SCRIPT, ARTIFACTS, EXTRA_PINNED, OUTPUT, SCAN, SIDECAR_DIR,
-} from './schema-registry-config.mjs';
-import {
-  blankComments, byCodePoint, findSchemas, hostsIn, importBindings, localImports, parseManipulationHeader, pathsNamedIn, scanDeclarations, splitBoundaries,
-} from './schema-registry-scan.mjs';
+import { KIND_MEANING, KIND_RULES, KINDS, NODE_SCRIPT, ARTIFACTS, EXTRA_PINNED, OUTPUT, SCAN, SIDECAR_DIR } from './schema-registry-config.mjs';
+import { blankComments, byCodePoint, findSchemas, hostsIn, importBindings, localImports, parseManipulationHeader, pathsNamedIn, scanDeclarations, splitBoundaries } from './schema-registry-scan.mjs';
 
 export const TAGS = ['displayName', 'strategicPurpose', 'tacticalObjective'];
 export { KINDS, OUTPUT };
@@ -134,7 +130,10 @@ export function buildSchemaRegistry(root) {
     for (const x of b) blocks.push({ path: p, decl: x.decl, usedBy: x.usedBy });
     schemaRanges.set(
       p,
-      decls.get(p).filter((d) => names.has(d.name) || builders.get(p).has(d.name) || found.includes(d)).map((d) => [d.line, d.endLine]),
+      decls
+        .get(p)
+        .filter((d) => names.has(d.name) || builders.get(p).has(d.name) || found.includes(d))
+        .map((d) => [d.line, d.endLine]),
     );
   }
 
@@ -153,7 +152,6 @@ export function buildSchemaRegistry(root) {
     uses.set(p, index);
   }
   const consumerFiles = paths.filter((p) => !SCAN.notConsumers.some((re) => re.test(p)));
-  const filesUsing = (name) => consumerFiles.filter((p) => uses.get(p).has(name));
 
   // The scripts that are manipulation nodes. Which schemas a script reaches is found by following names: a script uses the names it writes
   // outside schema declarations; a name is an import binding (follow it into the file it came from) or a top-level declaration of the same
@@ -207,7 +205,12 @@ export function buildSchemaRegistry(root) {
     return names;
   };
   const reach = new Map(nodeScripts.map((script) => [script, reachedSchemas(script)]));
-  const importsOf = (script) => uniqueSorted(localImports(source.get(script)).map((spec) => resolveImport(script, spec, known)).filter((t) => t !== null));
+  const importsOf = (script) =>
+    uniqueSorted(
+      localImports(source.get(script))
+        .map((spec) => resolveImport(script, spec, known))
+        .filter((t) => t !== null),
+    );
 
   const pins = pinnedFiles(root);
   const idOf = (path, name) => `${path}#${name}`;
@@ -325,9 +328,14 @@ export function buildSchemaRegistry(root) {
   const gaps = [];
   for (const e of sortedEntries) {
     if (e.annotated) continue;
-    const what = e.kind === 'manipulation node'
-      ? (e._hasDoc ? `the @manipulation header lacks ${e._missing.join(', ')}` : 'no @manipulation header')
-      : (e._hasDoc ? `the TSDoc block lacks ${e._missing.map((t) => `@${t}`).join(', ')}` : 'no TSDoc block directly above the declaration');
+    const what =
+      e.kind === 'manipulation node'
+        ? e._hasDoc
+          ? `the @manipulation header lacks ${e._missing.join(', ')}`
+          : 'no @manipulation header'
+        : e._hasDoc
+          ? `the TSDoc block lacks ${e._missing.map((t) => `@${t}`).join(', ')}`
+          : 'no TSDoc block directly above the declaration';
     gaps.push({ id: e.id, kind: e.kind, path: e.path, line: e.line, reason: `${pinNote(e.path)}${what}` });
   }
 
@@ -349,14 +357,18 @@ export function buildSchemaRegistry(root) {
 
   // ---- the files that carry data between entries
   const fileRows = new Map();
-  for (const e of sortedEntries) for (const f of e.files ?? []) {
-    if (!fileRows.has(f)) fileRows.set(f, { file: f, schemas: [], writtenBy: [], readBy: [] });
-    const row = fileRows.get(f);
-    row.schemas.push(e.id);
-    for (const p of e.producedBy) if (p.ref.startsWith('manipulation:') && p.via.includes(`writes ${f}`)) row.writtenBy.push(p.ref);
-    for (const c of e.consumedBy) if (c.ref.startsWith('manipulation:') && c.via.includes(`reads ${f}`)) row.readBy.push(c.ref);
-  }
-  const flow = sorted([...fileRows.values()].map((r) => ({ file: r.file, schemas: uniqueSorted(r.schemas), writtenBy: uniqueSorted(r.writtenBy), readBy: uniqueSorted(r.readBy) })), (r) => r.file);
+  for (const e of sortedEntries)
+    for (const f of e.files ?? []) {
+      if (!fileRows.has(f)) fileRows.set(f, { file: f, schemas: [], writtenBy: [], readBy: [] });
+      const row = fileRows.get(f);
+      row.schemas.push(e.id);
+      for (const p of e.producedBy) if (p.ref.startsWith('manipulation:') && p.via.includes(`writes ${f}`)) row.writtenBy.push(p.ref);
+      for (const c of e.consumedBy) if (c.ref.startsWith('manipulation:') && c.via.includes(`reads ${f}`)) row.readBy.push(c.ref);
+    }
+  const flow = sorted(
+    [...fileRows.values()].map((r) => ({ file: r.file, schemas: uniqueSorted(r.schemas), writtenBy: uniqueSorted(r.writtenBy), readBy: uniqueSorted(r.readBy) })),
+    (r) => r.file,
+  );
 
   const pinned = sorted(
     [...pins.entries()].filter(([f]) => sortedEntries.some((e) => e.path === f)).map(([file, sidecars]) => ({ file, sidecars })),
@@ -367,9 +379,9 @@ export function buildSchemaRegistry(root) {
     schemaVersion: SCHEMA_VERSION,
     generatedBy: 'scripts/build-schema-registry.mjs',
     about:
-      'The schema and artifact registry: one entry per data-artifact boundary (a Zod schema that is exported, tagged, or the root of a parse) and one per capture or bake script. '
-      + 'The text of each entry is copied from the source: the three TSDoc tags above a schema, the @manipulation header of a script. Nothing in this file is edited by hand; '
-      + 'a wrong value is fixed in the source and the file is generated again.',
+      'The schema and artifact registry: one entry per data-artifact boundary (a Zod schema that is exported, tagged, or the root of a parse) and one per capture or bake script. ' +
+      'The text of each entry is copied from the source: the three TSDoc tags above a schema, the @manipulation header of a script. Nothing in this file is edited by hand; ' +
+      'a wrong value is fixed in the source and the file is generated again.',
     sources: { scanned: SCAN.dirs.map(([d, e]) => `${d}/**/*${e}`), skipped: SCAN.skip },
     coverage,
     gaps,
@@ -388,7 +400,10 @@ const strip = (e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.sta
 function dedupe(list) {
   const byRef = new Map();
   for (const x of list) byRef.set(x.ref, [...(byRef.get(x.ref) ?? []), x.via]);
-  return sorted([...byRef.entries()].map(([ref, via]) => ({ ref, via: uniqueSorted(via) })), (r) => r.ref);
+  return sorted(
+    [...byRef.entries()].map(([ref, via]) => ({ ref, via: uniqueSorted(via) })),
+    (r) => r.ref,
+  );
 }
 
 // ---- the human-readable page -------------------------------------------------------------------------------------------------
@@ -408,8 +423,8 @@ function renderMarkdown(m) {
     '',
   );
   out.push(
-    `${m.coverage.annotated} of ${m.coverage.total} entries are fully annotated (${m.coverage.percent.toFixed(1)} percent). ${m.coverage.gaps === 0 ? 'There are no gaps.' : `${m.coverage.gaps} are gaps, listed first.`} `
-      + `${m.coverage.buildingBlocks} smaller schemas are parts of a bigger shape and are listed at the end.`,
+    `${m.coverage.annotated} of ${m.coverage.total} entries are fully annotated (${m.coverage.percent.toFixed(1)} percent). ${m.coverage.gaps === 0 ? 'There are no gaps.' : `${m.coverage.gaps} are gaps, listed first.`} ` +
+      `${m.coverage.buildingBlocks} smaller schemas are parts of a bigger shape and are listed at the end.`,
     '',
   );
   out.push('Each schema entry has three tags, written in the source above the declaration:', '');
@@ -417,18 +432,37 @@ function renderMarkdown(m) {
   out.push('Each script entry copies the `in`, `out` and `effect` lines of its `@manipulation` header.', '');
 
   out.push('## Coverage', '');
-  out.push(table(['Kind', 'Entries', 'Annotated', 'Gaps'], Object.entries(m.coverage.byKind).map(([k, v]) => [k, v.total, v.annotated, v.gaps])), '');
+  out.push(
+    table(
+      ['Kind', 'Entries', 'Annotated', 'Gaps'],
+      Object.entries(m.coverage.byKind).map(([k, v]) => [k, v.total, v.annotated, v.gaps]),
+    ),
+    '',
+  );
 
   out.push('## Gaps', '');
   if (m.gaps.length === 0) out.push('None: every entry carries all three tags (or the three header fields).', '');
-  else out.push(table(['Entry', 'Kind', 'Where', 'Reason'], m.gaps.map((g) => [`\`${g.id}\``, g.kind, `\`${g.path}:${g.line}\``, g.reason])), '');
+  else
+    out.push(
+      table(
+        ['Entry', 'Kind', 'Where', 'Reason'],
+        m.gaps.map((g) => [`\`${g.id}\``, g.kind, `\`${g.path}:${g.line}\``, g.reason]),
+      ),
+      '',
+    );
 
   for (const kind of KINDS) {
     const list = m.entries.filter((e) => e.kind === kind);
     if (list.length === 0) continue;
     out.push(`## ${kind[0].toUpperCase()}${kind.slice(1)}`, '', KIND_MEANING[kind], '');
     if (kind === 'manipulation node') {
-      out.push(table(['Script', 'In', 'Out', 'Effect', 'Where'], list.map((e) => [`\`${e.name}\``, e.in, e.out, e.effect, where(e)])), '');
+      out.push(
+        table(
+          ['Script', 'In', 'Out', 'Effect', 'Where'],
+          list.map((e) => [`\`${e.name}\``, e.in, e.out, e.effect, where(e)]),
+        ),
+        '',
+      );
     } else {
       out.push(
         table(
@@ -441,10 +475,22 @@ function renderMarkdown(m) {
   }
 
   out.push('## Files that carry data between entries', '');
-  out.push(table(['File', 'Described by', 'Written by', 'Read by'], m.flow.map((r) => [`\`${r.file}\``, r.schemas.map((s) => `\`${s}\``).join(', '), r.writtenBy.map((s) => `\`${s}\``).join(', '), r.readBy.map((s) => `\`${s}\``).join(', ')])), '');
+  out.push(
+    table(
+      ['File', 'Described by', 'Written by', 'Read by'],
+      m.flow.map((r) => [`\`${r.file}\``, r.schemas.map((s) => `\`${s}\``).join(', '), r.writtenBy.map((s) => `\`${s}\``).join(', '), r.readBy.map((s) => `\`${s}\``).join(', ')]),
+    ),
+    '',
+  );
 
   out.push('## Smaller schemas (parts of a bigger shape)', '');
   out.push('These have no tags of their own: each is a piece of the schema named in the last column, and that schema carries the annotation.', '');
-  out.push(table(['Schema', 'Where', 'Part of'], m.buildingBlocks.map((b) => [`\`${b.name}\``, `\`${b.path}:${b.line}\``, b.partOf.map((s) => `\`${s}\``).join(', ')])), '');
+  out.push(
+    table(
+      ['Schema', 'Where', 'Part of'],
+      m.buildingBlocks.map((b) => [`\`${b.name}\``, `\`${b.path}:${b.line}\``, b.partOf.map((s) => `\`${s}\``).join(', ')]),
+    ),
+    '',
+  );
   return `${out.join('\n')}\n`;
 }

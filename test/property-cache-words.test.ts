@@ -55,7 +55,13 @@ describe('cacheNotice: the calm notice when the cache is past its date', () => {
     expect(cacheNotice(CACHE, '2026-12-08')).toBe('This cache is past its refresh date (2026-12-07). The records may have changed at the source.');
   });
   it('names the earliest date when the sources expire on different days', () => {
-    const c = { ...CACHE, sources: [{ ...CACHE.sources[0]!, expiresOn: '2026-12-09' }, { ...CACHE.sources[1]!, expiresOn: '2026-12-07' }] };
+    const c = {
+      ...CACHE,
+      sources: [
+        { ...CACHE.sources[0]!, expiresOn: '2026-12-09' },
+        { ...CACHE.sources[1]!, expiresOn: '2026-12-07' },
+      ],
+    };
     expect(cacheNotice(c, '2026-12-08')).toContain('(2026-12-07)');
   });
   it('is null when the sidecar has no cache block, because there is no date to compare', () => {

@@ -45,7 +45,8 @@ export const PAPER_LANE_DEFAULTS = Object.freeze({
 
 // ---- ROW_TYPE ---------------------------------------------------------------------------------------------------------------------
 
-const STREET_WORDS = /\b(road|roads|street|st|ave|avenue|rd|blvd|boulevard|highway|hwy|csah|interstate|mndot|state|county|municipal|condemn\w*|cond|dedicated|opened|assumed|deeded|platted|parkway|drive|lane)\b|s\.a\.p|\bi-\d|u\.s\.|\bus\b/;
+const STREET_WORDS =
+  /\b(road|roads|street|st|ave|avenue|rd|blvd|boulevard|highway|hwy|csah|interstate|mndot|state|county|municipal|condemn\w*|cond|dedicated|opened|assumed|deeded|platted|parkway|drive|lane)\b|s\.a\.p|\bi-\d|u\.s\.|\bus\b/;
 const PEDESTRIAN_WORDS = /\b(walk|walks|walkway|walkways|path|paths|footpath|footpaths|trail|trails|stair|stairs|stairway|stairways|pedestrian|sidewalk|sidewalks)\b/;
 const OTHER_WORDS = /\b(railroad|railway|rail|tarmac|taxi|taxiway|taxiways|drainage|sewer|pipeline|ditch|slope|parcel|torrens|slip|bridge)\b/;
 const EASEMENT_WORDS = /\b(utility|utilities|easement|easements|drain|drains)\b/;

@@ -297,7 +297,9 @@ function makeProgress(total, startMs) {
   const history = join(progressDir, 'build-canopy.jsonl');
   writeFileSync(history, '');
   return (done) => {
+    // eslint-disable-next-line no-restricted-properties -- heartbeat progress file only (run timing), never baked data
     const elapsed = (Date.now() - startMs) / 1000;
+    // eslint-disable-next-line no-restricted-syntax -- heartbeat progress file only (timestamp), never baked data
     const line = { ts: new Date().toISOString(), job: 'build-canopy', done, total, pct: Math.round((done / Math.max(1, total)) * 1000) / 10, elapsed_s: Math.round(elapsed) };
     writeFileSync(latest, JSON.stringify(line) + '\n');
     appendFileSync(history, JSON.stringify(line) + '\n');
@@ -319,6 +321,7 @@ async function pool(items, concurrency, worker) {
 }
 
 async function main(args) {
+  // eslint-disable-next-line no-restricted-properties -- start time for the heartbeat and the closing log line only, never baked data
   const startMs = Date.now();
   const pdalVersion = (await pdal(['--version'])).stdout.split('\n').find((l) => l.startsWith('pdal ')) ?? 'pdal (unknown version)';
   const scratch = mkdtempSync(join(tmpdir(), 'duluth-canopy-'));
@@ -403,7 +406,12 @@ async function main(args) {
             continue;
           }
           if (!result) {
-            const text = String(lastErr?.stderr || lastErr?.message || lastErr).trim().split('\n').slice(-3).join(' | ').slice(0, 300);
+            const text = String(lastErr?.stderr || lastErr?.message || lastErr)
+              .trim()
+              .split('\n')
+              .slice(-3)
+              .join(' | ')
+              .slice(0, 300);
             failures.push({ grid: g.name, chunk: { x0: chunk.x0, y0: chunk.y0, w: chunk.w, h: chunk.h }, resource: resource.name, error: text });
             console.error(`  FAILED ${g.name} chunk (${chunk.x0},${chunk.y0}) ${resource.name}: ${text}`);
             continue;
@@ -427,7 +435,9 @@ async function main(args) {
         rmSync(dir, { recursive: true, force: true });
         done++;
         const line = beat(done);
-        console.log(`[${done}/${total}] ${g.name} chunk ${index + 1}/${g.chunks.length} (${chunk.x0},${chunk.y0}) ${chunk.resources.map((r) => r.name).join('+') || 'no lidar here'}: ${chunkPoints} points, ${line.elapsed_s} s`);
+        console.log(
+          `[${done}/${total}] ${g.name} chunk ${index + 1}/${g.chunks.length} (${chunk.x0},${chunk.y0}) ${chunk.resources.map((r) => r.name).join('+') || 'no lidar here'}: ${chunkPoints} points, ${line.elapsed_s} s`,
+        );
       });
     }
 
@@ -482,10 +492,14 @@ async function main(args) {
       });
     }
 
-    const failedLine = (failures.length === 0 ? 'no failed chunks' : `${failures.length} FAILED chunk reads (recorded in canopy-inputs.json)`) + `, ${noGround.length} chunk reads without ground points (open lake)`;
+    const failedLine =
+      (failures.length === 0 ? 'no failed chunks' : `${failures.length} FAILED chunk reads (recorded in canopy-inputs.json)`) + `, ${noGround.length} chunk reads without ground points (open lake)`;
     for (const o of outputs) {
-      console.log(`${o.file}: ${o.bytes.length} bytes; ${o.stats.landCells} land cells in scope, lidar answer for ${(o.stats.lidarAnswerShareOfLand * 100).toFixed(1)}%, mean land cover ${(o.stats.meanLandCover * 100).toFixed(1)}%, mean canopy height ${o.stats.meanCanopyHeightM} m`);
+      console.log(
+        `${o.file}: ${o.bytes.length} bytes; ${o.stats.landCells} land cells in scope, lidar answer for ${(o.stats.lidarAnswerShareOfLand * 100).toFixed(1)}%, mean land cover ${(o.stats.meanLandCover * 100).toFixed(1)}%, mean canopy height ${o.stats.meanCanopyHeightM} m`,
+      );
     }
+    // eslint-disable-next-line no-restricted-properties -- elapsed seconds in a log line only, never baked data
     console.log(`${pointsRead} points read; ${failedLine}; ${Math.round((Date.now() - startMs) / 1000)} s`);
 
     if (args.probe > 0) {
@@ -516,7 +530,12 @@ async function main(args) {
       eptResources: [...usedResources].sort().map((name) => ({ name, url: `${EPT_BASE}/${name}/ept.json` })),
       footprintIndex: { url: FOOTPRINTS_URL, sha256: footprints.sha256, bytes: footprints.bytes, note: 'used only to decide which resources to ask for a chunk; not read at page time' },
       pipeline: {
-        stepA: pipelineA({ eptUrl: '<EPT_URL>', bounds: { xmin: '<xmin-margin>', xmax: '<xmax+margin>', ymin: '<ymin-margin>', ymax: '<ymax+margin>' }, resolution: '<RESOLUTION>', lasPath: '<scratch.las>' }),
+        stepA: pipelineA({
+          eptUrl: '<EPT_URL>',
+          bounds: { xmin: '<xmin-margin>', xmax: '<xmax+margin>', ymin: '<ymin-margin>', ymax: '<ymax+margin>' },
+          resolution: '<RESOLUTION>',
+          lasPath: '<scratch.las>',
+        }),
         stepB: [
           { name: 'first', pipeline: templateB('first.bin', { outputType: 'count', dimension: 'Z' }) },
           { name: 'canopy', pipeline: templateB('canopy.bin', { outputType: 'count', dimension: 'Z', where: CANOPY_WHERE }) },

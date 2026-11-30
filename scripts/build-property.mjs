@@ -105,9 +105,19 @@ import { parseTaxForfeitFile, taxRecords } from './lib/tax-forfeit.mjs';
 import { gridProjector } from './lib/vector.mjs';
 
 // The contract is a page file with extension-less imports: page-schemas.mjs has registered the resolve hook, so it loads here the way the page loads it.
-const { ChangesJsonSchema, HistoryLineSchema, NO_PARCEL, PARCELS_FORMAT, PARCELS_VERSION, PARCEL_POSITION_QUANTUM, ParcelTableSchema, ParcelsJsonSchema, RENTAL_LICENSED, RENTAL_NONE, RENTAL_STAND_IN } = await import(
-  '../src/property/contract.ts'
-);
+const {
+  ChangesJsonSchema,
+  HistoryLineSchema,
+  NO_PARCEL,
+  PARCELS_FORMAT,
+  PARCELS_VERSION,
+  PARCEL_POSITION_QUANTUM,
+  ParcelTableSchema,
+  ParcelsJsonSchema,
+  RENTAL_LICENSED,
+  RENTAL_NONE,
+  RENTAL_STAND_IN,
+} = await import('../src/property/contract.ts');
 
 const here = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -141,7 +151,9 @@ const parcelsManifest = parseInputsManifest(readFileSync(here('data/raw/parcels-
 if (!existsSync(here(parcelsManifest.file))) fail(`${parcelsManifest.file} is missing. Run: npm run capture:parcels -- --date YYYY-MM-DD`);
 const parcelBytes = readFileSync(here(parcelsManifest.file));
 if (sha256(parcelBytes) !== parcelsManifest.sha256 || parcelBytes.length !== parcelsManifest.bytes) {
-  fail(`STOP: ${parcelsManifest.file} does not match data/raw/parcels-inputs.json (sha256 ${sha256(parcelBytes)}, manifest ${parcelsManifest.sha256}). Run npm run capture:parcels again, or restore the file.`);
+  fail(
+    `STOP: ${parcelsManifest.file} does not match data/raw/parcels-inputs.json (sha256 ${sha256(parcelBytes)}, manifest ${parcelsManifest.sha256}). Run npm run capture:parcels again, or restore the file.`,
+  );
 }
 
 const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json'), 'utf8'), 'public/terrain/duluth.json');
@@ -163,7 +175,8 @@ let rosterManifest = null;
 /** The portal's raw roster records (the dated entries of `changes.json` read their dates); empty without a roster. */
 let rosterRaw = [];
 if (existsSync(here('data/cache/rental-licences.json'))) {
-  if (!existsSync(here('data/raw/rental-licences-inputs.json'))) fail('data/cache/rental-licences.json exists but data/raw/rental-licences-inputs.json does not. Run: node scripts/capture-rental-licences.mjs --date YYYY-MM-DD --verify-only');
+  if (!existsSync(here('data/raw/rental-licences-inputs.json')))
+    fail('data/cache/rental-licences.json exists but data/raw/rental-licences-inputs.json does not. Run: node scripts/capture-rental-licences.mjs --date YYYY-MM-DD --verify-only');
   rosterManifest = parseInputsManifest(readFileSync(here('data/raw/rental-licences-inputs.json'), 'utf8'), 'data/raw/rental-licences-inputs.json', 'duluth-rental-licences-inputs');
   const rosterBytes = readFileSync(here(rosterManifest.file));
   if (sha256(rosterBytes) !== rosterManifest.sha256) fail(`STOP: ${rosterManifest.file} does not match data/raw/rental-licences-inputs.json. Re-run the roster capture, or restore the file.`);
@@ -178,7 +191,8 @@ function readPinned(manifestRel, format) {
   const manifest = parseInputsManifest(readFileSync(here(manifestRel), 'utf8'), manifestRel, format);
   if (!existsSync(here(manifest.file))) return null;
   const bytes = readFileSync(here(manifest.file));
-  if (sha256(bytes) !== manifest.sha256) fail(`STOP: ${manifest.file} does not match ${manifestRel} (sha256 ${sha256(bytes)}, manifest ${manifest.sha256}). Run its capture again, or restore the file.`);
+  if (sha256(bytes) !== manifest.sha256)
+    fail(`STOP: ${manifest.file} does not match ${manifestRel} (sha256 ${sha256(bytes)}, manifest ${manifest.sha256}). Run its capture again, or restore the file.`);
   return { manifest, bytes };
 }
 const inspectionsPinned = readPinned('data/raw/inspections-inputs.json', 'duluth-inspections-inputs');
@@ -241,7 +255,10 @@ p.tick(1, { step: 'lots read' });
 let match = null;
 let lotLicence = null;
 if (roster !== null) {
-  match = matchLicences(primaryLots.map((l) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr) })), roster.licences);
+  match = matchLicences(
+    primaryLots.map((l) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr) })),
+    roster.licences,
+  );
   lotLicence = expandFromPrimaries(pieces, match.lotLicence);
 }
 const rental = lots.map((lot, i) => {
@@ -269,9 +286,20 @@ if (haveStatus) {
   const permits = rawPermits.map(permitFields);
   const taxFile = parseTaxForfeitFile(JSON.parse(taxPinned.bytes.toString('utf8')));
   // The status is decided once per lot (the primary rows) and shared by the lot's pieces; every status count is therefore a count of lots.
-  forfeitMap = buildForfeitMap(primaryLots.map((l) => l.pin), taxFile.forfeited, taxRecords(taxFile));
+  forfeitMap = buildForfeitMap(
+    primaryLots.map((l) => l.pin),
+    taxFile.forfeited,
+    taxRecords(taxFile),
+  );
   const decided = assignStatuses({
-    lots: primaryLots.map((l, k) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr), yearBuilt: l.yearBuilt, emvBldg: l.emvBldg, homestead: l.homestead, rentalActive: match?.lotLicence[k]?.active === true })),
+    lots: primaryLots.map((l, k) => ({
+      pin: l.pin,
+      addrKey: normaliseStreetAddress(l.addr),
+      yearBuilt: l.yearBuilt,
+      emvBldg: l.emvBldg,
+      homestead: l.homestead,
+      rentalActive: match?.lotLicence[k]?.active === true,
+    })),
     inspections,
     permits,
     licences: roster?.licences ?? [],
@@ -285,7 +313,11 @@ p.tick(2, { step: 'rental mark and status' });
 // ---- owners --------------------------------------------------------------------------------------------------------------------
 
 const groups = groupOwners(lots.map((l, i) => ({ taxName: l.taxName, ownerName: l.ownerName, mail: l.mail, piece: pieces.piece[i] })));
-const { owners, lotOwner } = rankOwners(groups, lots.map((l, i) => ({ units: l.units, value: l.emvTotal, rental: rental[i], piece: pieces.piece[i] })), basis);
+const { owners, lotOwner } = rankOwners(
+  groups,
+  lots.map((l, i) => ({ units: l.units, value: l.emvTotal, rental: rental[i], piece: pieces.piece[i] })),
+  basis,
+);
 
 p.tick(3, { step: 'owners' });
 // ---- the table -----------------------------------------------------------------------------------------------------------------
@@ -322,7 +354,7 @@ if (lotLicence !== null) {
   const licStatuses = ['', ...statuses.filter((s) => s !== '')];
   const statusIndex = new Map(licStatuses.map((s, i) => [s, i]));
   table.licType = lotLicence.map((l) => (l === null ? 0 : l.type));
-  table.licStatus = lotLicence.map((l) => (l === null ? 0 : statusIndex.get(l.status) ?? 0));
+  table.licStatus = lotLicence.map((l) => (l === null ? 0 : (statusIndex.get(l.status) ?? 0)));
   table.licHolder = lotLicence.map((l) => (l === null ? '' : l.holder));
   table.licStatuses = licStatuses;
 }
@@ -404,7 +436,8 @@ const credits = [
   `${parcelsManifest.credit}, captured ${parcelsManifest.capturedOn}. Lot outlines, owners (taxpayer name and mailing address) and values are the county's public record; the Wisconsin (Superior) side of the map is not covered.`,
   `Building footprints: ${buildingsSidecar.source.credit} (${buildingsSidecar.source.licence}).`,
 ];
-if (rosterManifest !== null) credits.push(`${rosterManifest.credit}, captured ${rosterManifest.capturedOn}. A lot is marked as a licensed rental only when an active licence matches its lot number or its street address.`);
+if (rosterManifest !== null)
+  credits.push(`${rosterManifest.credit}, captured ${rosterManifest.capturedOn}. A lot is marked as a licensed rental only when an active licence matches its lot number or its street address.`);
 else credits.push('No rental licence roster was available: lots are marked as stand-in rentals (residential, no homestead flag), which is a guess, not a licence.');
 if (haveStatus) {
   credits.push(
@@ -567,7 +600,12 @@ const lines = reportLines(
           },
     changesNote,
     recent: { window: recentSelection.window, counts: recentSelection.counts, kept: recentSelection.recent.length, skipped: recentSelection.skipped },
-    files: [['parcels.json', sidecarBytes], ['parcels-table.json', tableBytes], ['building-parcels.bin', linkBytes], ['changes.json', changesBytes]].map(([name, bytes]) => ({ name, bytes: bytes.length, gzip: gz(bytes), sha256: sha256(bytes) })),
+    files: [
+      ['parcels.json', sidecarBytes],
+      ['parcels-table.json', tableBytes],
+      ['building-parcels.bin', linkBytes],
+      ['changes.json', changesBytes],
+    ].map(([name, bytes]) => ({ name, bytes: bytes.length, gzip: gz(bytes), sha256: sha256(bytes) })),
     useClasses: [...useClassCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
     topHolder,
   },

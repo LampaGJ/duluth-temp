@@ -73,7 +73,7 @@ export function clipConvex(subject: readonly P2[], clip: readonly P2[]): P2[] {
       const sp = side(p);
       const sq = side(q);
       if (sp >= 0) out.push(p);
-      if ((sp >= 0) !== (sq >= 0)) {
+      if (sp >= 0 !== sq >= 0) {
         const t = sp / (sp - sq);
         out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
       }
@@ -255,7 +255,7 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
     return n / BANK_PROBES_M.length;
   };
   const bankLowM = waterM + SHOULDER_LIFT_M;
-  const world =(flat: readonly number[]): P2[] => {
+  const world = (flat: readonly number[]): P2[] => {
     const out: P2[] = [];
     for (let i = 0; i + 1 < flat.length; i += 2) out.push([((flat[i] as number) / Q - W / 2) * k, ((flat[i + 1] as number) / Q - H / 2) * k]);
     return out;
@@ -286,7 +286,10 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
         const ne: P2 = [i1, j0];
         const sw: P2 = [i0, j1];
         const se: P2 = [i1, j1];
-        for (const tri of [[nw, ne, sw], [se, sw, ne]] as P2[][]) {
+        for (const tri of [
+          [nw, ne, sw],
+          [se, sw, ne],
+        ] as P2[][]) {
           const piece = clipConvex(ring, tri);
           if (piece.length < 3 || Math.abs(polygonArea(piece)) < 1e-9) continue;
           const ids = piece.map(([ix, iy]) => {
@@ -355,7 +358,12 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
       edges.push({ cx, cz, nx, nz, h, miter, topM: yM + TAXIWAY_LIFT_M });
       for (const s of [-1, 1]) {
         // s = +1 is the right of the direction of travel (x east, z south): the left normal is (nx, nz).
-        sink.vertex(cx - s * nx * h, (yM + TAXIWAY_LIFT_M) / 1000, cz - s * nz * h, KIND_TAXIWAY, (p.d[i] as number) * 1000, (s * t.widthM) / 2, -s * nx * miter, -s * nz * miter, halfKm, [0, t.widthM / 2, 0, 0]);
+        sink.vertex(cx - s * nx * h, (yM + TAXIWAY_LIFT_M) / 1000, cz - s * nz * h, KIND_TAXIWAY, (p.d[i] as number) * 1000, (s * t.widthM) / 2, -s * nx * miter, -s * nz * miter, halfKm, [
+          0,
+          t.widthM / 2,
+          0,
+          0,
+        ]);
       }
     }
     for (let i = 0; i < n - 1; i++) {
@@ -364,7 +372,12 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
     }
 
     // A sand bank on each side of a stretch that stands over ground painted as water.
-    const bankShare = ([-1, 1] as const).map((s) => smoothShares(edges.map((e) => wetShare(e.cx - s * e.nx * e.h, e.cz - s * e.nz * e.h, -s * e.nx, -s * e.nz)), 1));
+    const bankShare = ([-1, 1] as const).map((s) =>
+      smoothShares(
+        edges.map((e) => wetShare(e.cx - s * e.nx * e.h, e.cz - s * e.nz * e.h, -s * e.nx, -s * e.nz)),
+        1,
+      ),
+    );
     ([-1, 1] as const).forEach((s, side) => {
       const share = bankShare[side] as number[];
       if (!share.some((v) => v > 0)) return;

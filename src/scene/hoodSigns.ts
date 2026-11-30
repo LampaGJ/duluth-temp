@@ -1063,7 +1063,13 @@ export class HoodSignLayer implements AnimatedLayer {
     const rises = poleRises(
       places.map((p) => ({
         ...p,
-        baseKm: p.groundKm * exaggeration + startClearanceKm({ x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise: 0, fabricW: p.fabricW, reliefM: p.reliefM }, exaggeration, structureExaggeration(exaggeration)),
+        baseKm:
+          p.groundKm * exaggeration +
+          startClearanceKm(
+            { x: p.x, z: p.z, groundKm: p.groundKm, clearKm: POLE_CLEARANCE_KM, obstacleM: 0, rise: 0, fabricW: p.fabricW, reliefM: p.reliefM },
+            exaggeration,
+            structureExaggeration(exaggeration),
+          ),
       })),
     );
     const tops: PoleTopInput[] = [];

@@ -16,7 +16,11 @@ describe('the pitched roof prism', () => {
       }) as [number[], number[], number[]];
       const u = [0, 1, 2].map((k) => (p[1][k] as number) - (p[0][k] as number));
       const v = [0, 1, 2].map((k) => (p[2][k] as number) - (p[0][k] as number));
-      const c = [(u[1] as number) * (v[2] as number) - (u[2] as number) * (v[1] as number), (u[2] as number) * (v[0] as number) - (u[0] as number) * (v[2] as number), (u[0] as number) * (v[1] as number) - (u[1] as number) * (v[0] as number)];
+      const c = [
+        (u[1] as number) * (v[2] as number) - (u[2] as number) * (v[1] as number),
+        (u[2] as number) * (v[0] as number) - (u[0] as number) * (v[2] as number),
+        (u[0] as number) * (v[1] as number) - (u[1] as number) * (v[0] as number),
+      ];
       const o = (g.index[t * 3] as number) * 3;
       const dot = (c[0] as number) * (g.normal[o] as number) + (c[1] as number) * (g.normal[o + 1] as number) + (c[2] as number) * (g.normal[o + 2] as number);
       if (!(dot > 0)) wrong++;

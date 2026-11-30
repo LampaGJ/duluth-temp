@@ -27,7 +27,14 @@ describe('theme', () => {
   });
 
   it('falls back when storage throws', () => {
-    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('private'); }, setItem: () => { throw new Error('private'); } });
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('private');
+      },
+      setItem: () => {
+        throw new Error('private');
+      },
+    });
     expect(loadTheme()).toBe('light');
     expect(() => saveTheme('dark')).not.toThrow();
   });

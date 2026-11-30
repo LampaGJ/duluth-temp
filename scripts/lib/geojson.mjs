@@ -42,7 +42,11 @@ function readJson(text, what) {
 /** The top-level keys of a body, for a message that says what arrived. */
 const observedKeys = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? `[${Object.keys(value).join(', ')}]` : typeof value);
 
-const pathText = (path) => path.map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`)).join('').replace(/^\./, '');
+const pathText = (path) =>
+  path
+    .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
+    .join('')
+    .replace(/^\./, '');
 
 /** The issues of a failed parse, one line per distinct message: a whole layer with the same extra attribute is one line with a count, not hundreds. */
 function summariseIssues(issues) {
@@ -52,9 +56,7 @@ function summariseIssues(issues) {
     group.count++;
     groups.set(issue.message, group);
   }
-  return [...groups]
-    .map(([message, { count, first }]) => `✖ ${message}${count > 1 ? ` (${count} times, first at ${first})` : first ? ` (at ${first})` : ''}`)
-    .join('\n');
+  return [...groups].map(([message, { count, first }]) => `✖ ${message}${count > 1 ? ` (${count} times, first at ${first})` : first ? ` (at ${first})` : ''}`).join('\n');
 }
 
 function check(schema, value, what) {
@@ -153,7 +155,10 @@ const OverpassWay = z.object({
   type: z.literal('way'),
   id: z.int(),
   geometry: z.array(z.object({ lat: z.number(), lon: z.number() })).min(2, { error: 'a way needs at least two nodes' }),
-  tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
+  tags: z
+    .record(z.string(), z.string())
+    .optional()
+    .transform((v) => v ?? {}),
 });
 
 /**

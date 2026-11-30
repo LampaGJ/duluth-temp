@@ -14,7 +14,7 @@
  * Everything except `loadCanopyMap` and `ForestStage` is pure.
  */
 
-import { LinearFilter, NoColorSpace, TextureLoader, Vector2, Vector3, type Texture } from 'three';
+import { LinearFilter, NoColorSpace, TextureLoader, type Texture, type Vector2, type Vector3 } from 'three';
 import { z } from 'zod';
 import { GridSchema, type GridIdentity } from './gridSchema';
 import { assetUrl } from './terrain';
@@ -133,7 +133,7 @@ const smoothstep = (a: number, b: number, x: number): number => {
 
 /** The two crown octaves for a pixel footprint (km per pixel). The fragment shader does the same sum. */
 export function crownOctaves(footprintKm: number): CrownOctaves {
-  const level = Math.log2(Math.max(footprintKm, 1e-9) * CROWN_GRAIN_PX / CROWN_MIN_KM);
+  const level = Math.log2((Math.max(footprintKm, 1e-9) * CROWN_GRAIN_PX) / CROWN_MIN_KM);
   const clamped = Math.min(Math.max(level, 0), CROWN_TOP_LEVEL - LEVEL_EPS);
   const k = Math.floor(clamped);
   const lo = CROWN_MIN_KM * 2 ** k;
@@ -163,7 +163,6 @@ export function spriteFade(px: number): number {
 export const FOREST_SHADER_MARKER = 'DULUTH_FOREST_GROUND';
 
 const glsl = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-
 
 /**
  * GLSL shared by the ground's forest stage and the tree sprites, so both draw the same forest: hashes, band-limited noise, the

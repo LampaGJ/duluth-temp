@@ -28,6 +28,7 @@ export const CITY_SOURCES: Record<CitySource, CitySourceSpec>;
 
 export const CityPageSchema: z.ZodType<{ Result: { EntityResults: { CaseId: string; [key: string]: unknown }[]; TotalPages: number; TotalFound: number } }>;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the criteria and the body are free-form JSON of the city's search form, whose shape the script does not model
 export function citySearchBody(criteria: Record<string, any>, source: CitySource, keyword: string, pageNumber: number): Record<string, any>;
 export function cityRequestText(source: CitySource): string;
 export function keepRecord(source: CitySource, rec: { CaseType: string | null }): boolean;

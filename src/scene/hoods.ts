@@ -92,11 +92,7 @@ export interface HoodStyle {
  * one, with no grey wash: the ground has no other way to show an estimate, so the flag's "~" and the table's "estimate" note carry
  * the difference. Only an area with no value at all (no station reports) gets the faint no-data wash.
  */
-export function overlayStyles(
-  neighborhoods: readonly Neighborhood[],
-  means: readonly NeighborhoodMean[],
-  rgbAtC: (c: number) => readonly [number, number, number],
-): HoodStyle[] {
+export function overlayStyles(neighborhoods: readonly Neighborhood[], means: readonly NeighborhoodMean[], rgbAtC: (c: number) => readonly [number, number, number]): HoodStyle[] {
   const byId = new Map(means.map((m) => [m.id, m.meanC]));
   return neighborhoods.map((n) => {
     const m = byId.get(n.id) ?? null;
@@ -147,7 +143,13 @@ export function hoodTableRows(neighborhoods: readonly Neighborhood[], means: rea
       const m = byId.get(n.id);
       const meanC = m?.meanC ?? null;
       const note = hoodEstimateNote(m);
-      const row: HoodRow = { id: n.id, name: n.label, kind: n.kind ?? 'official', count: m?.count ?? 0, average: meanC === null ? 'no readings' : (note ? formatEstimate : formatTemp)(meanC, unit, 1) };
+      const row: HoodRow = {
+        id: n.id,
+        name: n.label,
+        kind: n.kind ?? 'official',
+        count: m?.count ?? 0,
+        average: meanC === null ? 'no readings' : (note ? formatEstimate : formatTemp)(meanC, unit, 1),
+      };
       return note && meanC !== null ? { ...row, estimate: true, note } : row;
     })
     .sort((a, b) => groupOf(a.kind) - groupOf(b.kind) || a.name.localeCompare(b.name, 'en'));
@@ -321,7 +323,14 @@ function weightedWind(picks: readonly { w: { s: { wind: { speedMs: number; gustM
       gustWeight += k;
     }
   });
-  return { speedMs: speed / total, fromDeg: meanFromDeg(picks.map((p) => p.w.s.wind), weights), gustMs: gustWeight > 0 ? gust / gustWeight : null };
+  return {
+    speedMs: speed / total,
+    fromDeg: meanFromDeg(
+      picks.map((p) => p.w.s.wind),
+      weights,
+    ),
+    gustMs: gustWeight > 0 ? gust / gustWeight : null,
+  };
 }
 
 /**
@@ -333,15 +342,8 @@ function weightedWind(picks: readonly { w: { s: { wind: { speedMs: number; gustM
  *  4. 'distant': no model grid, so the same weighted mean of the nearest stations at any distance.
  * An area has no entry only when no station reports a wind direction (and there is no model grid). Stations whose position is not set are left out. Pure.
  */
-export function windByNeighborhood(
-  neighborhoods: readonly Neighborhood[],
-  stations: readonly Station[],
-  grid: GridIdentity,
-  modelWind?: ModelWindField | null,
-): Map<number, HoodWind> {
-  const windy = stations
-    .filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind && !s.positionNotSet)
-    .map((s) => ({ s, q: toQuantisedPx(grid, s.lon, s.lat) }));
+export function windByNeighborhood(neighborhoods: readonly Neighborhood[], stations: readonly Station[], grid: GridIdentity, modelWind?: ModelWindField | null): Map<number, HoodWind> {
+  const windy = stations.filter((s): s is Station & { wind: NonNullable<Station['wind']> } => !!s.wind && !s.positionNotSet).map((s) => ({ s, q: toQuantisedPx(grid, s.lon, s.lat) }));
   const cells: { q: { xQ: number; yQ: number }; w: Pick<HoodWind, 'speedMs' | 'fromDeg' | 'gustMs'> }[] = [];
   const mw = modelWind?.wind;
   if (modelWind && mw) {

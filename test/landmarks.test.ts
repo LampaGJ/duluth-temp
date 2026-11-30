@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  AL,
-  BG,
-  BL,
-  DESIGNS,
-  GP,
-  OL,
-  ORE_DOCK,
-  ORE_DOCKS,
-  axisFromChains,
-  oreDockParts,
-  chainBridge,
-  landmarkDeckM,
-  type Beam,
-  type PartsContext,
-} from '../src/scene/landmarks';
+import { AL, BG, BL, DESIGNS, GP, OL, ORE_DOCK, ORE_DOCKS, axisFromChains, oreDockParts, chainBridge, landmarkDeckM, type Beam, type PartsContext } from '../src/scene/landmarks';
 import { SolidSink, srgbHexToLinear } from '../src/scene/solidKit';
 
 const FT = 0.3048;
@@ -81,7 +66,11 @@ describe('Blatnik Bridge (sheet section 2)', () => {
   it('flanks the arch with side trusses to the ends of the arch unit and carries the approaches on regular bents', () => {
     const side = extent(parts, 'side-truss');
     expect(side.maxU).toBeCloseTo(BL.UNIT_M / 2, 3);
-    const bents = parts.filter((p) => p.tag === 'bent-cap').map((p) => (p.a[0] + p.b[0]) / 2).filter((u) => u > 0).sort((a, b) => a - b);
+    const bents = parts
+      .filter((p) => p.tag === 'bent-cap')
+      .map((p) => (p.a[0] + p.b[0]) / 2)
+      .filter((u) => u > 0)
+      .sort((a, b) => a - b);
     const gaps = bents.slice(1).map((u, i) => u - (bents[i] as number));
     expect(bents.length).toBeGreaterThan(10);
     expect(Math.max(...gaps.map((g) => Math.abs(g - BL.BENT_SPACING_M)))).toBeLessThan(1e-6);
@@ -163,7 +152,14 @@ describe('chains and axes', () => {
     expect(c.line.x).toEqual([0, 1, 2, 3]);
   });
   it('skips empty entries (a placeholder for the other kind) instead of taking them', () => {
-    const c = chainBridge({ x: [1, 2], z: [0, 0] }, [{ x: [], z: [] }, { x: [2, 3], z: [0, 0] }], 0.01);
+    const c = chainBridge(
+      { x: [1, 2], z: [0, 0] },
+      [
+        { x: [], z: [] },
+        { x: [2, 3], z: [0, 0] },
+      ],
+      0.01,
+    );
     expect(c.used).toEqual([1]);
   });
   it('runs the axis of two decks midway between them, from west to east', () => {

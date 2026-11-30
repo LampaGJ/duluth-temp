@@ -124,11 +124,9 @@ const UNAVAILABLE_TEXT: Record<UnavailableReason, string> = {
 };
 
 /** The line shown under "Finding your position…" once `SLOW_ASK_MS` has passed. */
-export const SLOW_ASK_LINE =
-  'If your phone did not ask for permission, location may be turned off for the browser. Tap the button to stop, check the settings, and try again.';
+export const SLOW_ASK_LINE = 'If your phone did not ask for permission, location may be turned off for the browser. Tap the button to stop, check the settings, and try again.';
 
-const DECLINED_TEXT =
-  'You chose not to share your location. To change that, allow location for this site in your browser settings, then tap the button again.';
+const DECLINED_TEXT = 'You chose not to share your location. To change that, allow location for this site in your browser settings, then tap the button again.';
 
 const IOS_SITE_STEP = 'In Safari, open the page menu in the address bar, then Website Settings, and set Location to Ask.';
 
@@ -149,12 +147,10 @@ export function permissionWords(permission: GeoPermission | undefined): string {
 }
 
 /** The iOS system step, worded for a site that is already allowed: the phone's own switch for Safari decides. */
-const IOS_SYSTEM_STEP =
-  'Open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
+const IOS_SYSTEM_STEP = 'Open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
 
 /** The same step, as the second one after the per-site step. */
-const IOS_SYSTEM_STEP_AFTER_SITE =
-  'If it still refuses, open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
+const IOS_SYSTEM_STEP_AFTER_SITE = 'If it still refuses, open Settings, then Privacy & Security, then Location Services. Make sure it is on, then open Safari Websites and choose While Using the App.';
 
 /** The per-site step when the site itself is set to Deny. */
 const IOS_SITE_DENY_STEP = 'In Safari, tap "aA" or the page menu in the address bar, then Website Settings, and set Location to Ask or Allow.';
@@ -175,12 +171,7 @@ export function permissionDetail(before: GeoPermission | undefined, after: GeoPe
 }
 
 /** The text of a refusal: the lead lines and the steps, by how it arrived, what the browser reports and where the settings are. */
-function refusalText(
-  afterMs: number,
-  platform: Platform,
-  device: 'iPhone' | 'iPad',
-  permission: GeoPermission | undefined,
-): { lines: string[]; steps: string[] } {
+function refusalText(afterMs: number, platform: Platform, device: 'iPhone' | 'iPad', permission: GeoPermission | undefined): { lines: string[]; steps: string[] } {
   if (refusalKind(afterMs) === 'declined') {
     return { lines: platform === 'ios' && device === 'iPhone' ? [DECLINED_TEXT, IOS_SITE_STEP] : [DECLINED_TEXT], steps: [] };
   }
@@ -221,9 +212,7 @@ function refusalText(
       };
     case 'other':
       return {
-        lines: [
-          "Your browser refused without asking, so location is blocked for this site. Allow location for this site in the browser's site settings, then tap the button again.",
-        ],
+        lines: ["Your browser refused without asking, so location is blocked for this site. Allow location for this site in the browser's site settings, then tap the button again."],
         steps: [],
       };
   }

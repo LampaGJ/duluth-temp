@@ -16,7 +16,13 @@ export const SCAN = {
    * Files that name schemas without using them: the two generated maps, this registry, and the file that only re-exports the page's
    * schemas to the bakes (the use is in the script that calls the gate). Never counted as a consumer.
    */
-  notConsumers: [/^scripts\/lib\/page-schemas\.mjs$/, /^scripts\/lib\/contract-seams/, /^scripts\/lib\/schema-registry/, /^scripts\/build-contract-seams\.mjs$/, /^scripts\/build-schema-registry\.mjs$/],
+  notConsumers: [
+    /^scripts\/lib\/page-schemas\.mjs$/,
+    /^scripts\/lib\/contract-seams/,
+    /^scripts\/lib\/schema-registry/,
+    /^scripts\/build-contract-seams\.mjs$/,
+    /^scripts\/build-schema-registry\.mjs$/,
+  ],
 };
 
 /** The scripts that are manipulation nodes: each one carries a `@manipulation` header with `in`, `out` and `effect`. */
@@ -26,17 +32,7 @@ export const NODE_SCRIPT = /^scripts\/(?:capture|build)-[^/]+\.mjs$/;
 export const OUTPUT = { json: 'docs/schema-registry.json', markdown: 'docs/schema-registry.md' };
 
 /** The kinds of entry, in the order the human-readable page lists them. */
-export const KINDS = [
-  'external response',
-  'raw capture',
-  'authored input',
-  'inputs manifest',
-  'baked artifact',
-  'module contract',
-  'storage value',
-  'fixture',
-  'manipulation node',
-];
+export const KINDS = ['external response', 'raw capture', 'authored input', 'inputs manifest', 'baked artifact', 'module contract', 'storage value', 'fixture', 'manipulation node'];
 
 /** One line per kind, for the top of the human-readable page. */
 export const KIND_MEANING = {
@@ -89,7 +85,13 @@ export const ARTIFACTS = {
   'src/scene/terrain.ts#OuterTerrainJsonSchema': ['public/terrain/duluth-outer.json'],
   'src/ui/exaggeration.ts#StoredExaggeration': ['localStorage duluth-temp:exaggeration'],
   'src/ui/theme.ts#StoredTheme': ['localStorage duluth-temp:theme'],
-  'scripts/lib/inputs-manifest.mjs#InputsManifestSchema': ['data/raw/areas-inputs.json', 'data/raw/airports-inputs.json', 'data/raw/buildings-inputs.json', 'data/raw/lines-inputs.json', 'data/raw/neighborhoods-inputs.json'],
+  'scripts/lib/inputs-manifest.mjs#InputsManifestSchema': [
+    'data/raw/areas-inputs.json',
+    'data/raw/airports-inputs.json',
+    'data/raw/buildings-inputs.json',
+    'data/raw/lines-inputs.json',
+    'data/raw/neighborhoods-inputs.json',
+  ],
   'scripts/lib/inputs-manifest.mjs#CanopyInputsSchema': ['data/raw/canopy-inputs.json'],
   'scripts/lib/airports.mjs#AirportsPinnedSchema': ['data/raw/airports-osm.json'],
   'scripts/lib/airports.mjs#OverpassAnswer': ['data/raw/airports-osm.json'],

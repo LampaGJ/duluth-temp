@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  fitGroundDistance,
-  START_EAST,
-  START_ELEVATION_DEG,
-  START_FIT_MARGIN,
-  START_LOOK_BEARING_DEG,
-  START_WEST,
-  startPose,
-} from '../../src/scene/startView';
+import { fitGroundDistance, START_EAST, START_ELEVATION_DEG, START_FIT_MARGIN, START_LOOK_BEARING_DEG, START_WEST, startPose } from '../../src/scene/startView';
 
 const V_FOV = 40;
 

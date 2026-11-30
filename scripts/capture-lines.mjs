@@ -141,7 +141,15 @@ if (wanted('lines-streets-local.geojson')) {
   const url = streetsUrl();
   const bytes = await fetchBytes(url);
   const parsed = parseTigerStreets(bytes.toString('utf8'));
-  files.push({ name: 'lines-streets-local.geojson', label: 'TIGERweb local roads (layer 8): Lake Avenue to the Aerial Lift Bridge', source: { url }, bytes, features: parsed.features.length, credit: TIGER_CREDIT, licence: TIGER_LICENCE });
+  files.push({
+    name: 'lines-streets-local.geojson',
+    label: 'TIGERweb local roads (layer 8): Lake Avenue to the Aerial Lift Bridge',
+    source: { url },
+    bytes,
+    features: parsed.features.length,
+    credit: TIGER_CREDIT,
+    licence: TIGER_LICENCE,
+  });
   console.log(`fetched lines-streets-local.geojson: ${bytes.length} bytes, ${parsed.features.length} features`);
   p.tick(++fetched, { file: 'lines-streets-local.geojson' });
 }

@@ -17,14 +17,22 @@ const pct = (a, b) => `${((100 * a) / b).toFixed(1)}%`;
 export function reportLines(r, { showOwners = false } = {}) {
   const lines = [];
   lines.push(`rental basis: ${r.basis}`);
-  lines.push(`rows ${r.lots.rows}, lots ${r.lots.lots} (distinct lot numbers), pieces ${r.lots.pieces} (further map features of ${r.lots.repeatedLotNumbers} repeated lot numbers); no outline ${r.lots.noGeometry}; owners ${r.owners.length}; homestead flag Y ${r.lots.homesteadY}, other non-empty ${r.lots.homesteadOther}`);
+  lines.push(
+    `rows ${r.lots.rows}, lots ${r.lots.lots} (distinct lot numbers), pieces ${r.lots.pieces} (further map features of ${r.lots.repeatedLotNumbers} repeated lot numbers); no outline ${r.lots.noGeometry}; owners ${r.owners.length}; homestead flag Y ${r.lots.homesteadY}, other non-empty ${r.lots.homesteadOther}`,
+  );
   lines.push(`lots whose pieces disagree ${r.lots.disagreeingLots} ${JSON.stringify(r.lots.disagreeingFields)} (each piece takes its primary row's record)`);
   lines.push(`buildings ${r.buildings.records}; linked to a lot ${r.buildings.linked} (${pct(r.buildings.linked, r.buildings.records)})`);
   lines.push(`rental licensed ${r.counts.rentalLicensed}, stand-in ${r.counts.rentalStandIn} (lots)`);
   if (r.roster !== null) lines.push(`roster: records ${r.roster.records} (dropped ${r.roster.dropped}); counts ${JSON.stringify(r.roster.counts)}`);
   if (r.status !== null) {
-    lines.push(`status per designation (lots): ${Object.entries(r.status.perStatus).map(([s, n]) => `${s} ${n}`).join(', ')}`);
-    lines.push(`demolition: by permit ${r.status.demolition.permit}, by licence only ${r.status.demolition.licence}, rebuilt and not marked ${r.status.demolition.rebuiltNotMarked} ${JSON.stringify(r.status.demolition.rebuiltBy)}`);
+    lines.push(
+      `status per designation (lots): ${Object.entries(r.status.perStatus)
+        .map(([s, n]) => `${s} ${n}`)
+        .join(', ')}`,
+    );
+    lines.push(
+      `demolition: by permit ${r.status.demolition.permit}, by licence only ${r.status.demolition.licence}, rebuilt and not marked ${r.status.demolition.rebuiltNotMarked} ${JSON.stringify(r.status.demolition.rebuiltBy)}`,
+    );
     lines.push(`flags ${JSON.stringify(r.status.flags)}; condemned or vacant lots with an active rental licence ${r.status.condemnedOrVacantAlsoLicensed}`);
     lines.push(`status sources: ${JSON.stringify(r.status.sources)}`);
   }
@@ -34,8 +42,13 @@ export function reportLines(r, { showOwners = false } = {}) {
   lines.push(`use classes (lots): ${r.useClasses.map(([c, n]) => `${c}=${n}`).join('; ')}`);
   if (showOwners) {
     lines.push('the 15 largest owners by rental lots (rank, name, rental lots, rental units, rental value, all lots, total value, spellings merged, most common licence holder):');
-    r.owners.slice(0, 15).forEach((o, i) => lines.push(`  ${i + 1}. ${o.name} | ${o.rentalParcels} | ${o.rentalUnits} | ${o.rentalValue} | ${o.parcels} | ${o.value} | ${o.aliases.length} | ${r.topHolder(i)}`));
-    const byAliases = r.owners.map((o, i) => ({ i, o })).sort((a, b) => b.o.aliases.length - a.o.aliases.length || a.i - b.i).slice(0, 8);
+    r.owners
+      .slice(0, 15)
+      .forEach((o, i) => lines.push(`  ${i + 1}. ${o.name} | ${o.rentalParcels} | ${o.rentalUnits} | ${o.rentalValue} | ${o.parcels} | ${o.value} | ${o.aliases.length} | ${r.topHolder(i)}`));
+    const byAliases = r.owners
+      .map((o, i) => ({ i, o }))
+      .sort((a, b) => b.o.aliases.length - a.o.aliases.length || a.i - b.i)
+      .slice(0, 8);
     lines.push('the owners that merged the most spellings (name, spellings, lots, mailing address):');
     for (const { o } of byAliases) lines.push(`  ${o.name} | ${o.aliases.length} | ${o.parcels} | ${o.mail}`);
   } else {

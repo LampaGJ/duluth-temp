@@ -18,14 +18,23 @@ const report = (): BakeReport => ({
   buildings: { records: 50, linked: 45 },
   counts: { rentalLicensed: 5, rentalStandIn: 6 },
   roster: { records: 20, dropped: 1, counts: { total: 20, active: 18, activeByPin: 17, activeByAddress: 1, activeUnmatched: 0 } },
-  status: { perStatus: { demolished: 1, condemned: 2, vacant: 3, 'county-held': 0, rental: 5, homestead: 10, unknown: 15 }, demolition: { permit: 1, licence: 0, rebuiltNotMarked: 2, rebuiltBy: { built: 1, rental: 1, homestead: 0, standing: 0 } }, flags: { delinquent: 1, projectedForfeit: 0, olderDemolition: 2, condemnationClosed: 1 }, condemnedOrVacantAlsoLicensed: 0, sources: { inspections: { read: 5 } } },
+  status: {
+    perStatus: { demolished: 1, condemned: 2, vacant: 3, 'county-held': 0, rental: 5, homestead: 10, unknown: 15 },
+    demolition: { permit: 1, licence: 0, rebuiltNotMarked: 2, rebuiltBy: { built: 1, rental: 1, homestead: 0, standing: 0 } },
+    flags: { delinquent: 1, projectedForfeit: 0, olderDemolition: 2, condemnationClosed: 1 },
+    condemnedOrVacantAlsoLicensed: 0,
+    sources: { inspections: { read: 5 } },
+  },
   changesNote: 'changes: no earlier bake to compare with: no comparison, nothing appended',
   recent: { window: { from: '2026-09-01', to: '2026-11-30' }, counts: { placard: 1 }, kept: 1, skipped: { noDate: 0 } },
   files: [
     { name: 'parcels.json', bytes: 100, gzip: 60, sha256: 'a'.repeat(64) },
     { name: 'parcels-table.json', bytes: 1000, gzip: 300, sha256: 'b'.repeat(64) },
   ],
-  useClasses: [['Residential 1 unit', 30], ['Not classified', 6]],
+  useClasses: [
+    ['Residential 1 unit', 30],
+    ['Not classified', 6],
+  ],
   topHolder: () => 'MANAGER ZED (3)',
 });
 
@@ -59,7 +68,13 @@ describe('the bake report', () => {
   });
   it('does not call the licence-holder lookup when the flag is off', () => {
     let calls = 0;
-    const r = { ...report(), topHolder: () => { calls++; return 'x'; } };
+    const r = {
+      ...report(),
+      topHolder: () => {
+        calls++;
+        return 'x';
+      },
+    };
     reportLines(r, { showOwners: false });
     expect(calls).toBe(0);
   });

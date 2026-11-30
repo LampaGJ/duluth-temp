@@ -270,12 +270,7 @@ export function selectTiles(v: TreeView, extent: TreeExtent, maxTiles = MAX_SELE
  * ancestor is shown, or every wanted tile inside it is), or at once when no wanted tile overlaps it. At most `maxNew` tiles are
  * added; when the free blocks run out, unwanted tiles are dropped early to make room.
  */
-export function planTileUpdate(
-  desired: readonly TileKey[],
-  shown: ReadonlySet<string>,
-  freeBlocks: number,
-  maxNew = TILES_PER_UPDATE,
-): { add: TileKey[]; drop: string[] } {
+export function planTileUpdate(desired: readonly TileKey[], shown: ReadonlySet<string>, freeBlocks: number, maxNew = TILES_PER_UPDATE): { add: TileKey[]; drop: string[] } {
   const want = new Set(desired.map(tileId));
   // For every ancestor of a wanted tile: how many wanted tiles lie inside it, and how many of those are shown.
   const inside = new Map<string, { total: number; shown: number }>();

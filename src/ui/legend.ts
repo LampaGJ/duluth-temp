@@ -39,6 +39,7 @@ export function bindLegend(store: AppStore): void {
     const labels = el('div', { class: 'ramp-labels' }, el('span', null, `${tidy(scale.min)}°`), el('span', null, `Air temperature, ${unitName}`), el('span', null, `${tidy(scale.max)}°`));
 
     const sample = s.unit === 'F' ? '38°' : '3°';
+    // eslint-disable-next-line no-irregular-whitespace -- the template text starts with a no-break space on purpose (the gap after the key mark)
     const item = (mark: HTMLElement, text: string, wide = false) => el('div', { class: wide ? 'key-item wide' : 'key-item' }, mark, `  ${text}`);
     const key = el(
       'div',

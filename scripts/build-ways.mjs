@@ -328,14 +328,30 @@ stages.tick(4, { stage: 'streams' });
 // ---- the files -----------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-ways.mjs', 'scripts/lib/ways.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-ways.mjs', 'scripts/lib/ways.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts'])
+  code[p] = sha256(readFileSync(here(p)));
 
-const sourceOf = (id, entry) => ({ id, ...(entry.url ? { url: entry.url } : { query: entry.query }), capturedOn: entry.capturedOn ?? manifest.capturedOn, rawSha256: entry.sha256, credit: entry.credit, licence: entry.licence });
+const sourceOf = (id, entry) => ({
+  id,
+  ...(entry.url ? { url: entry.url } : { query: entry.query }),
+  capturedOn: entry.capturedOn ?? manifest.capturedOn,
+  rawSha256: entry.sha256,
+  credit: entry.credit,
+  licence: entry.licence,
+});
 const terrain = { file: 'public/terrain/duluth.png', sha256: sha256(pngBytes), waterLevelM: gridJson.waterLevelM, waterMarginM: WATER_MARGIN_M };
 const pointsOf = (lines) => lines.reduce((s, l) => s + l.points.length / 2, 0);
 
 /** The highway routes the streets were compared with, and the rule: written into the streets file only. */
-const routes = { file: 'public/terrain/duluth-lines.json', sha256: sha256(routesBytes), radiusM: OVERLAP_RADIUS_M, stepM: OVERLAP_STEP_M, share: OVERLAP_SHARE, cutShare: OVERLAP_CUT_SHARE, classes: [...OVERLAP_CLASSES].sort(compare) };
+const routes = {
+  file: 'public/terrain/duluth-lines.json',
+  sha256: sha256(routesBytes),
+  radiusM: OVERLAP_RADIUS_M,
+  stepM: OVERLAP_STEP_M,
+  share: OVERLAP_SHARE,
+  cutShare: OVERLAP_CUT_SHARE,
+  classes: [...OVERLAP_CLASSES].sort(compare),
+};
 
 function assemble({ format, order, lines, sources, withTerrain, withRoutes = false, dropped }) {
   const byClass = new Map();
@@ -401,7 +417,11 @@ stages.done({ files: outputs.length });
 
 // ---- report ---------------------------------------------------------------------------------------------------------------------
 
-const kmOf = (lines, cls) => round(lines.filter((l) => l.class === cls).reduce((s, l) => s + polylineLength(chunk(l.points)) * kmPerPx / 8, 0), 1);
+const kmOf = (lines, cls) =>
+  round(
+    lines.filter((l) => l.class === cls).reduce((s, l) => s + (polylineLength(chunk(l.points)) * kmPerPx) / 8, 0),
+    1,
+  );
 function chunk(flat) {
   const out = [];
   for (let i = 0; i + 1 < flat.length; i += 2) out.push([flat[i], flat[i + 1]]);
@@ -409,7 +429,8 @@ function chunk(flat) {
 }
 for (const o of outputs) console.log(`wrote public/property/${o.name}.json: ${o.bytes.length} bytes, sha256 ${sha256(o.bytes)}`);
 console.log('ways: OSM ways kept -> lines after joining (class, ways, lines, km):');
-for (const c of WAY_CLASSES) console.log(`  ${c.padEnd(14)} ${String(wayKept.get(c) ?? 0).padStart(5)} ways -> ${String(wayLines.filter((l) => l.class === c).length).padStart(5)} lines, ${kmOf(wayLines, c)} km`);
+for (const c of WAY_CLASSES)
+  console.log(`  ${c.padEnd(14)} ${String(wayKept.get(c) ?? 0).padStart(5)} ways -> ${String(wayLines.filter((l) => l.class === c).length).padStart(5)} lines, ${kmOf(wayLines, c)} km`);
 console.log('ways dropped (reason: count):');
 for (const [k, v] of [...wayDroppedByReason].sort((a, b) => b[1] - a[1] || compare(a[0], b[0]))) console.log(`  ${k.padEnd(24)} ${v}`);
 console.log('ways dropped by highway class (class: reason, count):');
@@ -421,9 +442,15 @@ for (const c of STREET_CLASSES) {
   );
 }
 console.log(`streets dropped (reason: count): ${JSON.stringify(sortedObject(streetDropped))}`);
-console.log(`streets kept with the stretch along a route cut out (class: ways, km cut):${JSON.stringify(Object.fromEntries([...streetPartial].sort((a, b) => compare(a[0], b[0])).map(([k, v]) => [k, [v.ways, round(v.km, 1)]])))}`);
+console.log(
+  `streets kept with the stretch along a route cut out (class: ways, km cut):${JSON.stringify(Object.fromEntries([...streetPartial].sort((a, b) => compare(a[0], b[0])).map(([k, v]) => [k, [v.ways, round(v.km, 1)]])))}`,
+);
 console.log('trails (class, features, lines, km):');
-for (const c of TRAIL_CLASSES) console.log(`  ${c.padEnd(8)} ${String(trailKept.get(c) ?? 0).padStart(4)} features -> ${String(trailLines.filter((l) => l.class === c).length).padStart(4)} lines, ${kmOf(trailLines, c)} km`);
+for (const c of TRAIL_CLASSES)
+  console.log(`  ${c.padEnd(8)} ${String(trailKept.get(c) ?? 0).padStart(4)} features -> ${String(trailLines.filter((l) => l.class === c).length).padStart(4)} lines, ${kmOf(trailLines, c)} km`);
 console.log('streams (class, city segments, lines, km):');
-for (const c of STREAM_CLASSES) console.log(`  ${c.padEnd(8)} ${String(cityStreamKept.get(c) ?? 0).padStart(5)} city segments -> ${String(streamLines.filter((l) => l.class === c).length).padStart(4)} lines, ${kmOf(streamLines, c)} km`);
+for (const c of STREAM_CLASSES)
+  console.log(
+    `  ${c.padEnd(8)} ${String(cityStreamKept.get(c) ?? 0).padStart(5)} city segments -> ${String(streamLines.filter((l) => l.class === c).length).padStart(4)} lines, ${kmOf(streamLines, c)} km`,
+  );
 console.log(`  OpenStreetMap streams kept outside the city: ${osmStreamKept.get('stream') ?? 0}; dropped: ${JSON.stringify(sortedObject(osmStreamDropped))}`);

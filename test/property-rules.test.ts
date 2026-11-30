@@ -361,23 +361,64 @@ describe('a lot on the grid', () => {
   const identity = (lon: number, lat: number): [number, number] => [lon, lat];
 
   it('gives the centre and the half extent in eighths of a pixel, over all rings', () => {
-    const b = lotBox([[[0, 0], [10, 0], [10, 4], [0, 4], [0, 0]]], identity);
+    const b = lotBox(
+      [
+        [
+          [0, 0],
+          [10, 0],
+          [10, 4],
+          [0, 4],
+          [0, 0],
+        ],
+      ],
+      identity,
+    );
     expect(b).toEqual({ cx: 40, cy: 16, hw: 40, hh: 16 });
   });
 
   it('keeps a position outside the grid, negative included', () => {
-    const b = lotBox([[[-10, -4], [-2, -4], [-2, 0], [-10, 0], [-10, -4]]], identity);
+    const b = lotBox(
+      [
+        [
+          [-10, -4],
+          [-2, -4],
+          [-2, 0],
+          [-10, 0],
+          [-10, -4],
+        ],
+      ],
+      identity,
+    );
     expect(b.cx).toBe(-48);
     expect(b.cy).toBe(-16);
   });
 
   it('rounds the half extent up so the box covers the lot', () => {
-    expect(lotBox([[[0, 0], [0.3, 0], [0.3, 0.3], [0, 0.3], [0, 0]]], identity).hw).toBe(2);
+    expect(
+      lotBox(
+        [
+          [
+            [0, 0],
+            [0.3, 0],
+            [0.3, 0.3],
+            [0, 0.3],
+            [0, 0],
+          ],
+        ],
+        identity,
+      ).hw,
+    ).toBe(2);
   });
 });
 
 describe('buildings on lots', () => {
-  const sq = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+  const sq = (x0: number, y0: number, x1: number, y1: number) => [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+    [x0, y0],
+  ];
   const lots = [
     { rings: [sq(0, 0, 10, 10)] },
     { rings: [sq(20, 0, 30, 10), sq(23, 3, 27, 7)] }, // a lot with a hole

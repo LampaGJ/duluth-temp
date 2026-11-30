@@ -20,9 +20,7 @@ describe('windCountsSentence (sources panel)', () => {
     );
   });
   it('still explains every zero', () => {
-    expect(windCountsSentence(counts({ reporting: 0 }))).toBe(
-      'Wind: 0 stations report it · 0 without a wind speed · 0 with a speed that cannot be real · 0 too old',
-    );
+    expect(windCountsSentence(counts({ reporting: 0 }))).toBe('Wind: 0 stations report it · 0 without a wind speed · 0 with a speed that cannot be real · 0 too old');
   });
   it('uses the singular for one station', () => {
     expect(windCountsSentence(counts({ reporting: 1 })).startsWith('Wind: 1 station reports it ·')).toBe(true);
@@ -45,9 +43,7 @@ describe('positionCountsSentence (sources panel)', () => {
 
 describe('positionNote (station detail)', () => {
   it('says the station reports the centre of Duluth when it stands on that default point', () => {
-    expect(positionNote({ lat: 46.7867, lon: -92.1005 })).toBe(
-      'This station reports a default position (the centre of Duluth); where it really stands is not known.',
-    );
+    expect(positionNote({ lat: 46.7867, lon: -92.1005 })).toBe('This station reports a default position (the centre of Duluth); where it really stands is not known.');
   });
   it('says the position is shared when it is flagged somewhere else, and never claims the centre of Duluth', () => {
     const text = positionNote({ lat: 46.81234, lon: -92.01234 });
@@ -61,15 +57,38 @@ describe('positionNote (station detail)', () => {
 
 describe('titleLine for a station with no set position', () => {
   const reading = (key: string, tempC: number) => ({
-    id: `x:${key}:air`, source: 'ambient' as const, network: 'n', stationId: key, stationKey: key, name: key, lat: 46.7867, lon: -92.1005,
-    stationElevM: null, kind: 'air' as const, operator: 'citizen' as const, tempC, observedAt: '2026-11-28T17:00:00Z', sourceUrl: 'https://example.invalid/',
+    id: `x:${key}:air`,
+    source: 'ambient' as const,
+    network: 'n',
+    stationId: key,
+    stationKey: key,
+    name: key,
+    lat: 46.7867,
+    lon: -92.1005,
+    stationElevM: null,
+    kind: 'air' as const,
+    operator: 'citizen' as const,
+    tempC,
+    observedAt: '2026-11-28T17:00:00Z',
+    sourceUrl: 'https://example.invalid/',
   });
   const station = (key: string, tempC: number, extra: Partial<Station> = {}): Station => ({
-    key, name: key, lat: 46.7867, lon: -92.1005, stationElevM: null, operator: 'citizen', readings: [reading(key, tempC)],
-    headline: reading(key, tempC), stale: false, suspect: false, ...extra,
+    key,
+    name: key,
+    lat: 46.7867,
+    lon: -92.1005,
+    stationElevM: null,
+    operator: 'citizen',
+    readings: [reading(key, tempC)],
+    headline: reading(key, tempC),
+    stale: false,
+    suspect: false,
+    ...extra,
   });
   const snap = (stations: Station[], lo: string, hi: string, minC: number, maxC: number): Snapshot => ({
-    generatedAt: '2026-11-28T17:00:00Z', sources: [], stations,
+    generatedAt: '2026-11-28T17:00:00Z',
+    sources: [],
+    stations,
     summary: { freshAirStations: stations.length, minAirC: minC, maxAirC: maxC, minAirStationKey: lo, maxAirStationKey: hi },
   });
   const placeOf = () => 'in Downtown';

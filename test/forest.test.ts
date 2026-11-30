@@ -38,8 +38,12 @@ describe('canopy map encode / decode', () => {
 describe('smoothCanopy', () => {
   it('averages cover over the 3x3 neighbourhood and height weighted by cover; no answer and water count as open ground', () => {
     const cells = [
-      { cover: 1, heightM: 20, covered: true }, { cover: 0, heightM: 0, covered: true }, { cover: 1, heightM: 10, covered: false },
-      { cover: 0.5, heightM: 10, covered: true }, { cover: 1, heightM: 30, covered: true }, { cover: 1, heightM: 30, covered: true },
+      { cover: 1, heightM: 20, covered: true },
+      { cover: 0, heightM: 0, covered: true },
+      { cover: 1, heightM: 10, covered: false },
+      { cover: 0.5, heightM: 10, covered: true },
+      { cover: 1, heightM: 30, covered: true },
+      { cover: 1, heightM: 30, covered: true },
     ];
     const water = [false, false, false, false, false, true];
     const out = smoothCanopy(cells, water, 3, 2);

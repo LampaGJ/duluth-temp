@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OUTER_GRID_POINTS } from '../../src/data/outerModel';
 import { MODEL_GRID_POINTS } from '../../src/data/schemas';
-import {
-  BUDGET_WINDOW_MS,
-  createPointBudget,
-  isDue,
-  MODEL_EVERY_MS,
-  MODEL_POINT_CAP,
-  modelPointsPer,
-  OUTER_FIELD_EVERY_MS,
-  PLANNED_DAILY_POINTS,
-  PRIORITY_POINT_CAP,
-} from '../../src/ui/refresh';
+import { BUDGET_WINDOW_MS, createPointBudget, isDue, MODEL_EVERY_MS, MODEL_POINT_CAP, modelPointsPer, OUTER_FIELD_EVERY_MS, PLANNED_DAILY_POINTS, PRIORITY_POINT_CAP } from '../../src/ui/refresh';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;

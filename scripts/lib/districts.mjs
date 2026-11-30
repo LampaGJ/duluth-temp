@@ -89,7 +89,14 @@ export function definitionStreetNames(definition) {
 export function streetQuery(names, box) {
   const sorted = [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   // Escaped for the regex, then for the Overpass string: a backslash is written twice.
-  const pattern = sorted.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\/g, '\\\\').replace(/"/g, '\\"')).join('|');
+  const pattern = sorted
+    .map((n) =>
+      n
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"'),
+    )
+    .join('|');
   return `[out:json][timeout:120];\nway["highway"]["name"~"^(${pattern})$"](${box.south},${box.west},${box.north},${box.east});\nout tags geom;\n`;
 }
 
@@ -250,7 +257,13 @@ export function resolveRing(district, ways, snapM, maxFromHintM = 2500) {
       out.push([v.at[0], v.at[1]]);
       continue;
     }
-    const hint = v.near ? { lon: v.near[0], lat: v.near[1] } : district.nodes?.[0] ? { lon: district.nodes[0].lon, lat: district.nodes[0].lat } : out.length > 0 ? { lon: out[out.length - 1][0], lat: out[out.length - 1][1] } : null;
+    const hint = v.near
+      ? { lon: v.near[0], lat: v.near[1] }
+      : district.nodes?.[0]
+        ? { lon: district.nodes[0].lon, lat: district.nodes[0].lat }
+        : out.length > 0
+          ? { lon: out[out.length - 1][0], lat: out[out.length - 1][1] }
+          : null;
     if (!hint) throw new Error(`district ${district.key}: the first vertex ${v.cross.join(' x ')} has nowhere to look (give it a near hint)`);
     let p;
     try {
@@ -258,7 +271,8 @@ export function resolveRing(district, ways, snapM, maxFromHintM = 2500) {
     } catch (err) {
       throw new Error(`district ${district.key}: ${err instanceof Error ? err.message : String(err)}`);
     }
-    if (p.distanceM > maxFromHintM) throw new Error(`district ${district.key}: ${v.cross.join(' x ')} meet ${Math.round(p.distanceM)} m from where they were looked for (limit ${maxFromHintM} m); give a near hint`);
+    if (p.distanceM > maxFromHintM)
+      throw new Error(`district ${district.key}: ${v.cross.join(' x ')} meet ${Math.round(p.distanceM)} m from where they were looked for (limit ${maxFromHintM} m); give a near hint`);
     out.push([p.lon, p.lat]);
   }
   return out;
@@ -267,8 +281,7 @@ export function resolveRing(district, ways, snapM, maxFromHintM = 2500) {
 /** Whether a closed ring (open form, [x, y] points) crosses itself: two edges that are not neighbours meet. Repeated points count as a crossing. */
 export function ringSelfIntersects(ring) {
   const n = ring.length;
-  for (let i = 0; i < n; i++)
-    for (let j = i + 1; j < n; j++) if (ring[i][0] === ring[j][0] && ring[i][1] === ring[j][1]) return true;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (ring[i][0] === ring[j][0] && ring[i][1] === ring[j][1]) return true;
   for (let i = 0; i < n; i++) {
     const a = ring[i];
     const b = ring[(i + 1) % n];

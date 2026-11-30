@@ -1,18 +1,7 @@
 import { STALE_AFTER_MIN, SUSPECT_AGREE_C, SUSPECT_DELTA_C, SUSPECT_SOFT_DELTA_C, SUSPECT_SUPPORT, type PointEstimate, type Station } from '../contract';
 import type { TerrainFrame } from '../geo';
 import { append, byId, clear, copyText, el, type Child } from './dom';
-import {
-  formatAge,
-  formatBothUnits,
-  formatClock,
-  formatCoords,
-  formatCoordsPlain,
-  formatDistance,
-  formatTemp,
-  formatWindLine,
-  metresToFeet,
-  windAgeDiffers,
-} from './format';
+import { formatAge, formatBothUnits, formatClock, formatCoords, formatCoordsPlain, formatDistance, formatTemp, formatWindLine, metresToFeet, windAgeDiffers } from './format';
 import { icon, type IconName } from './icons';
 import { nearestStations } from './nearest';
 import type { AppState, AppStore } from './state';
@@ -27,10 +16,7 @@ export interface DetailDeps {
   clearSelection(): void;
 }
 
-type PointState =
-  | { key: string; status: 'loading' }
-  | { key: string; status: 'ready'; estimate: PointEstimate }
-  | { key: string; status: 'error'; message: string };
+type PointState = { key: string; status: 'loading' } | { key: string; status: 'ready'; estimate: PointEstimate } | { key: string; status: 'error'; message: string };
 
 const OPERATOR_LABEL = { government: 'Government agency', research: 'Research institution', citizen: 'Citizen station (unverified)' } as const;
 
@@ -69,12 +55,7 @@ export function bindDetail(deps: DetailDeps): void {
   };
 
   const osmLink = (lat: number, lon: number) =>
-    el(
-      'a',
-      { href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`, target: '_blank', rel: 'noopener noreferrer' },
-      icon('map'),
-      'Open location in OpenStreetMap',
-    );
+    el('a', { href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`, target: '_blank', rel: 'noopener noreferrer' }, icon('map'), 'Open location in OpenStreetMap');
 
   const terrainRow = (lat: number, lon: number): Child[] => {
     const m = deps.frame?.elevationAt(lon, lat) ?? null;
@@ -129,9 +110,7 @@ export function bindDetail(deps: DetailDeps): void {
       windLine,
       kv,
       station.positionNotSet ? el('p', { class: 'note' }, positionNote(station)) : null,
-      station.stale
-        ? el('p', { class: 'note' }, `Stale: this reading is older than ${STALE_AFTER_MIN} minutes, so its label is dimmed on the map.`)
-        : null,
+      station.stale ? el('p', { class: 'note' }, `Stale: this reading is older than ${STALE_AFTER_MIN} minutes, so its label is dimmed on the map.`) : null,
       station.suspect
         ? el(
             'p',
@@ -158,7 +137,13 @@ export function bindDetail(deps: DetailDeps): void {
       estimate = el('p', { class: 'notice' }, `Model estimate unavailable: ${point.message}`);
     } else {
       const e = point.estimate;
-      estimate = el('p', { class: 'estimate' }, `Model estimate: ${formatBothUnits(e.tempC)}`, el('br'), el('span', { class: 'muted', style: 'font-size:12.5px;font-weight:400' }, `(${e.provider}, valid ${formatClock(e.validAt, true)})`));
+      estimate = el(
+        'p',
+        { class: 'estimate' },
+        `Model estimate: ${formatBothUnits(e.tempC)}`,
+        el('br'),
+        el('span', { class: 'muted', style: 'font-size:12.5px;font-weight:400' }, `(${e.provider}, valid ${formatClock(e.validAt, true)})`),
+      );
     }
 
     const near = nearestStations({ lat, lon }, s.snapshot?.stations ?? [], 3);

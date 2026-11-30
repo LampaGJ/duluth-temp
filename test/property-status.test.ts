@@ -83,7 +83,8 @@ describe('branch 1: demolished', () => {
     expect(v.branch).toBe('demolished-licence');
   });
   it('takes the year from the final date, else the issue date, else the apply date, at the portal (permitFields)', () => {
-    const rec = (over: Record<string, unknown>) => permitFields({ CaseId: 'a', CaseNumber: 'N', CaseType: WRECKING, CaseStatus: 'Finaled', MainParcel: '010-0001-00010', ApplyDate: '2001-02-03T00:00:00', ...over });
+    const rec = (over: Record<string, unknown>) =>
+      permitFields({ CaseId: 'a', CaseNumber: 'N', CaseType: WRECKING, CaseStatus: 'Finaled', MainParcel: '010-0001-00010', ApplyDate: '2001-02-03T00:00:00', ...over });
     expect(rec({ FinalDate: '2003-04-05T00:00:00', IssueDate: '2002-01-01T00:00:00' }).year).toBe(2003);
     expect(rec({ FinalDate: null, IssueDate: '2002-01-01T00:00:00' }).year).toBe(2002);
     expect(rec({ FinalDate: null, IssueDate: null }).year).toBe(2001);

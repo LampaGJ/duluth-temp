@@ -51,11 +51,7 @@ export function reliefNearWeight(footprintKm: number): number {
  * the shader's `hoodTint` does the same sum. The scale never lifts the brightest channel past what the old range allowed (the
  * glare cap), so a pale warm fill stays a colour, and the near floor keeps a dark cold fill from going black.
  */
-export function fillPaint(
-  base: readonly [number, number, number],
-  hood: readonly [number, number, number],
-  footprintKm: number = Infinity,
-): [number, number, number] {
+export function fillPaint(base: readonly [number, number, number], hood: readonly [number, number, number], footprintKm: number = Infinity): [number, number, number] {
   const lb = 0.2126 * base[0] + 0.7152 * base[1] + 0.0722 * base[2];
   const far = Math.min(RELIEF_MAX, Math.max(RELIEF_MIN, lb / RELIEF_REF_LUM));
   const near = Math.min(RELIEF_MAX_NEAR, Math.max(RELIEF_MIN_NEAR, lb / RELIEF_REF_LUM_NEAR));

@@ -86,6 +86,7 @@ export function formatClock(iso: string, withZone: boolean): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return 'time unknown';
   // Newer ICU puts a narrow no-break space before AM/PM; use a plain space.
+  // eslint-disable-next-line no-irregular-whitespace -- the class holds a narrow no-break space and a no-break space on purpose (the clock format emits them)
   return clockFormat(withZone).format(new Date(t)).replace(/[  ]/g, ' ');
 }
 
@@ -133,10 +134,15 @@ export function formatWindCompact(wind: WindLike | null | undefined, unit: Unit)
   if (!wind) return '';
   if (beaufortScale(wind.speedMs).force === 0) return 'calm';
   const from = compassWord(wind.fromDeg);
-  const abbreviation = from === null ? '' : ` ${from.split('-').map((p) => p.charAt(0).toUpperCase()).join('')}`;
+  const abbreviation =
+    from === null
+      ? ''
+      : ` ${from
+          .split('-')
+          .map((p) => p.charAt(0).toUpperCase())
+          .join('')}`;
   return `${formatWindSpeed(wind.speedMs, unit)}${abbreviation}`;
 }
 
 /** A neighborhood's wind for its table: the compact form, or `no wind data`. */
-export const formatHoodWind = (wind: WindLike | null | undefined, unit: Unit): string =>
-  wind ? formatWindCompact(wind, unit) : 'no wind data';
+export const formatHoodWind = (wind: WindLike | null | undefined, unit: Unit): string => (wind ? formatWindCompact(wind, unit) : 'no wind data');

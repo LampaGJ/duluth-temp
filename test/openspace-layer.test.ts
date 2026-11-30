@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyGroundStages, stageKey } from '../src/scene/groundStages';
 import { LANE_COLOURS, OPEN_SPACE_RIBBON_MARKER, closedRingKm, laneFillHalfKm, laneKind } from '../src/scene/openSpace';
 import { LANE_CLASSES, quantaToWorldKm } from '../src/scene/openSpaceData';
-import {
-  OPEN_SPACE_BLOCK_BEGIN,
-  OPEN_SPACE_BLOCK_END,
-  OPEN_SPACE_SHADER_MARKER,
-  OPEN_SPACE_STAGE,
-  makeOpenSpaceUniforms,
-  openSpaceBlockHasError,
-  parkLakeY,
-} from '../src/scene/openSpaceOverlay';
+import { OPEN_SPACE_BLOCK_BEGIN, OPEN_SPACE_BLOCK_END, OPEN_SPACE_SHADER_MARKER, OPEN_SPACE_STAGE, makeOpenSpaceUniforms, openSpaceBlockHasError, parkLakeY } from '../src/scene/openSpaceOverlay';
 import { LAYER_CHIPS } from '../src/ui/chrome';
 import { mapNotes, paperLanesNote, parksNote } from '../src/ui/mapNotes';
 import { OPEN_SPACE_CHIPS, openSpaceKeyLines, openSpaceShaderFailed, shouldLoad, withFailure, withStatus } from '../src/ui/openSpaceUi';
@@ -63,7 +55,11 @@ describe('the park tint ground stage', () => {
     const material = new MeshBasicMaterial();
     const u = makeOpenSpaceUniforms();
     applyGroundStages(material, { forest: null, hood: null, space: u }, 'inner');
-    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <fog_fragment>' };
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: '#include <common>\n#include <project_vertex>',
+      fragmentShader: '#include <common>\n#include <map_fragment>\n#include <fog_fragment>',
+    };
     (material.onBeforeCompile as (s: typeof shader) => void)(shader);
     expect(Object.keys(shader.uniforms)).toEqual(['uSpaceMap', 'uSpaceOn', 'uSpaceOrigin', 'uSpaceSpan', 'uSpaceLakeY']);
     expect(shader.fragmentShader).toContain('uSpaceMap');

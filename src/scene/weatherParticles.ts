@@ -197,15 +197,7 @@ export class WeatherParticles implements AnimatedLayer {
     this.sync();
   }
 
-  private makeMesh(
-    n: number,
-    salt: number,
-    vert: string,
-    frag: string,
-    own: ParticleUniforms,
-    weather: WeatherUniforms,
-    name: string,
-  ): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  private makeMesh(n: number, salt: number, vert: string, frag: string, own: ParticleUniforms, weather: WeatherUniforms, name: string): Mesh<InstancedBufferGeometry, ShaderMaterial> {
     const g = new InstancedBufferGeometry();
     // Snow: a quad -1..1. Rain: x across -1..1, y along 0 (head) .. 1 (tail).
     const quad = salt === 1 ? [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0] : [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0];

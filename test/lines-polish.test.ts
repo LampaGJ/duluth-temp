@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { HALF_KM, KIND_INTERSTATE, KIND_RAIL, KIND_STATE, KIND_STREET, KIND_US, MIN_PX, ROAD_CLASS_KIND, ROAD_STYLE, STREET_STYLE, ribbonLiftM, genericDeckBaseM, genericDeckProfile } from '../src/scene/lines';
+import {
+  HALF_KM,
+  KIND_INTERSTATE,
+  KIND_RAIL,
+  KIND_STATE,
+  KIND_STREET,
+  KIND_US,
+  MIN_PX,
+  ROAD_CLASS_KIND,
+  ROAD_STYLE,
+  STREET_STYLE,
+  ribbonLiftM,
+  genericDeckBaseM,
+  genericDeckProfile,
+} from '../src/scene/lines';
 import { landmarkDeckM } from '../src/scene/landmarks';
 import { SolidSink } from '../src/scene/solidKit';
 import { aboveBaseScale, structureExaggeration, structureY } from '../src/scene/structures';

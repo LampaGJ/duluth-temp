@@ -316,11 +316,13 @@ export function sampleLine(p: Polyline, kind: number, priority: number, ref: str
  * alongside within one rail ribbon width, so yard tracks thin out to ribbons that just touch.
  */
 export function dedupeLines(lines: LineSamples[]): void {
-  const order = lines.map((_, i) => i).sort((a, b) => {
-    const la = lines[a] as LineSamples;
-    const lb = lines[b] as LineSamples;
-    return la.kind - lb.kind || la.priority - lb.priority || a - b;
-  });
+  const order = lines
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const la = lines[a] as LineSamples;
+      const lb = lines[b] as LineSamples;
+      return la.kind - lb.kind || la.priority - lb.priority || a - b;
+    });
   const reach = Math.max(SHARED_ROAD_KM, 2 * (HALF_KM[KIND_INTERSTATE] as number));
   const roads = new SegmentIndex(reach);
   const rails = new SegmentIndex(reach);

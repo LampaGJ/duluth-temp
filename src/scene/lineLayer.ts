@@ -244,7 +244,14 @@ export class LineLayer {
         });
         if (best >= 0) {
           taken.add(best);
-          chains[dk.kind].push(chainBridge(bridgesXZ[best] as XZ, bridgesXZ.map((l, i) => (data.bridges[i]?.kind === dk.kind ? l : { x: [], z: [] })), tol, taken).line);
+          chains[dk.kind].push(
+            chainBridge(
+              bridgesXZ[best] as XZ,
+              bridgesXZ.map((l, i) => (data.bridges[i]?.kind === dk.kind ? l : { x: [], z: [] })),
+              tol,
+              taken,
+            ).line,
+          );
         }
       }
       const mainKind = design.decks[0]?.kind ?? 'road';
@@ -339,7 +346,14 @@ export class LineLayer {
         }
         const p = polylineFrom(xs, zs);
         if (p.x.length !== xs.length) return;
-        ribbonSink.add(p, half, (i) => ys[i] as number, info.kind, 0, (i) => bs[i] as number);
+        ribbonSink.add(
+          p,
+          half,
+          (i) => ys[i] as number,
+          info.kind,
+          0,
+          (i) => bs[i] as number,
+        );
         traces.push({ kind: dk.kind, x: xs, z: zs, clearM: clear });
         landmarkDecks++;
       });
@@ -367,7 +381,14 @@ export class LineLayer {
       const clear = deck.map((h, j) => h - (ground[j] as number));
       const base = genericDeckBaseM(p.d, ground, liftM);
       const halfKm = HALF_KM[kind] as number;
-      ribbonSink.add(p, p.x.map(() => halfKm), (j) => (deck[j] as number) / 1000, kind, 0, (j) => (base[j] as number) / 1000);
+      ribbonSink.add(
+        p,
+        p.x.map(() => halfKm),
+        (j) => (deck[j] as number) / 1000,
+        kind,
+        0,
+        (j) => (base[j] as number) / 1000,
+      );
       traces.push({ kind: b.kind, x: p.x, z: p.z, clearM: clear });
       addGenericShell(genericSink, p, deck, ground, clear, halfKm, b.kind, base);
       genericDecks++;
@@ -530,20 +551,21 @@ function addGenericShell(
   for (let j = 0; j + 1 < p.x.length; j++) {
     // Only where it stands clear: at the abutments the slab would sit in the ground.
     if ((clearM[j] as number) < 0.8 && (clearM[j + 1] as number) < 0.8) continue;
-    sink.beam(
-      [p.x[j] as number, top(j) - depth / 2, p.z[j] as number],
-      [p.x[j + 1] as number, top(j + 1) - depth / 2, p.z[j + 1] as number],
-      2 * halfKm,
-      depth,
-      c.side,
-      false,
-      [bk(j), bk(j), bk(j), bk(j), bk(j + 1), bk(j + 1), bk(j + 1), bk(j + 1)],
-    );
+    sink.beam([p.x[j] as number, top(j) - depth / 2, p.z[j] as number], [p.x[j + 1] as number, top(j + 1) - depth / 2, p.z[j + 1] as number], 2 * halfKm, depth, c.side, false, [
+      bk(j),
+      bk(j),
+      bk(j),
+      bk(j),
+      bk(j + 1),
+      bk(j + 1),
+      bk(j + 1),
+      bk(j + 1),
+    ]);
   }
   for (const s of pierStations(p.d, clearM, PIER_SPACING_KM)) {
     let j = 0;
     while (j + 2 < p.d.length && (p.d[j + 1] as number) < s) j++;
-    const t = (s - (p.d[j] as number)) / (((p.d[j + 1] as number) - (p.d[j] as number)) || 1);
+    const t = (s - (p.d[j] as number)) / ((p.d[j + 1] as number) - (p.d[j] as number) || 1);
     const x = (p.x[j] as number) + ((p.x[j + 1] as number) - (p.x[j] as number)) * t;
     const z = (p.z[j] as number) + ((p.z[j + 1] as number) - (p.z[j] as number)) * t;
     const y1 = top(j) + (top(j + 1) - top(j)) * t - depth;

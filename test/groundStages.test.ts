@@ -14,7 +14,7 @@ describe('ground stages', () => {
     expect(stageKey({ forest: null, hood }, 'inner')).toBe('duluth-hood-inner');
     expect(stageKey({ forest, hood }, 'inner')).toBe('duluth-forest-hood-inner');
   });
-  it('tells water from land in the neighborhood stage with the weather stage\'s own function, defined once in any composition', () => {
+  it("tells water from land in the neighborhood stage with the weather stage's own function, defined once in any composition", () => {
     // The shared function is declared once, and the fill and the weather's snow and wet both call it (no second copy of the test).
     expect(WATER_GLSL).toContain('float wxWater(');
     expect(HOOD_STAGE.fragmentDecl).toContain(WATER_GLSL);

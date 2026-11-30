@@ -80,6 +80,7 @@ export function bindExtraLines(opts: { store: AppStore; scene: MapScene; terrain
     loadExtraLines(key, terrainMeta)
       .then((file) => {
         const made = scene.setExtraLines(key, file);
+        // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
         if (import.meta.env.DEV && made) console.info(key, made);
         // A shader failure while it was drawing the first frame has already marked it failed: that stays.
         if (store.get().extraLines[key] === 'loading') setStatus(key, 'ready');

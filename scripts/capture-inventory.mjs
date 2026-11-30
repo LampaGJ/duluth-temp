@@ -16,23 +16,14 @@
 // Node strips the types from the schema file, so the script shares the browser's schemas.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-  IemCurrentsSchema,
-  IemRowSchema,
-  InventorySchema,
-  NwsStationFeatureSchema,
-  NwsStationsPageSchema,
-} from '../src/data/schemas.ts';
+import { IemCurrentsSchema, IemRowSchema, InventorySchema, NwsStationFeatureSchema, NwsStationsPageSchema } from '../src/data/schemas.ts';
 import { MAP_BOUNDS, OUTER_BOUNDS, OUTER_DISC } from '../src/contract.ts';
 
 // One source of truth: the page's own boxes (test/data/inventory.test.ts checks the import and the written bounds).
 const BOUNDS = { ...MAP_BOUNDS };
 const IEM_BOUNDS = { ...OUTER_BOUNDS };
 const USER_AGENT = 'duluth-temp-map/0.1 (static demo)';
-const IEM_NETWORKS = [
-  'MN_ASOS', 'MN_RWIS', 'MN_DCP', 'MN_COOP',
-  'WI_ASOS', 'WI_RWIS', 'WI_DCP', 'WI_COOP',
-];
+const IEM_NETWORKS = ['MN_ASOS', 'MN_RWIS', 'MN_DCP', 'MN_COOP', 'WI_ASOS', 'WI_RWIS', 'WI_DCP', 'WI_COOP'];
 const OUT = fileURLToPath(new URL('../src/data/inventory.json', import.meta.url));
 
 const args = process.argv.slice(2);

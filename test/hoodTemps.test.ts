@@ -87,7 +87,7 @@ describe('pole top (where the temperature stands)', () => {
 });
 
 describe('pole top of a flag that is fading in (issue #43)', () => {
-  const extentAt = (px: number, camDist = 16) => (px * PX_K * Math.hypot(MID.y - (AREA.groundKm * 5 + AREA.clearKm), camDist));
+  const extentAt = (px: number, camDist = 16) => px * PX_K * Math.hypot(MID.y - (AREA.groundKm * 5 + AREA.clearKm), camDist);
 
   it('is unchanged for an area with no extent, and for one at or above the upper size', () => {
     const plain = poleTop(AREA, 5, 3, MID, PX_K);
@@ -232,10 +232,12 @@ describe('the temperature label', () => {
     expect(boxes.length).toBeGreaterThan(20);
     expect(overlaps).toBe(0);
     // Every candidate that was dropped overlaps a kept one that is at least as near the camera.
-    const nearest = cands.filter((c) => !kept.has(c.id)).filter((c) => {
-      const hit = cands.some((k) => kept.has(k.id) && k.tieBreak <= c.tieBreak && Math.abs(k.x - c.x) < ((k.w ?? 0) + (c.w ?? 0)) / 2 && Math.abs(k.y - c.y) < ((k.h ?? 0) + (c.h ?? 0)) / 2);
-      return !hit;
-    });
+    const nearest = cands
+      .filter((c) => !kept.has(c.id))
+      .filter((c) => {
+        const hit = cands.some((k) => kept.has(k.id) && k.tieBreak <= c.tieBreak && Math.abs(k.x - c.x) < ((k.w ?? 0) + (c.w ?? 0)) / 2 && Math.abs(k.y - c.y) < ((k.h ?? 0) + (c.h ?? 0)) / 2);
+        return !hit;
+      });
     expect(nearest.length).toBe(0);
   });
 

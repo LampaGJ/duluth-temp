@@ -116,11 +116,7 @@ const inventory = InventorySchema.parse(JSON.parse(readFileSync(INVENTORY, 'utf8
   const found = latest.filter(Boolean);
   const withTemp = found.filter((x) => typeof x.body.properties.temperature?.value === 'number');
   const nullTemp = found.filter((x) => x.body.properties.temperature && x.body.properties.temperature.value === null);
-  const chosen = [
-    withTemp.find((x) => x.station.id === 'KDLH') ?? withTemp[0],
-    withTemp.find((x) => x.station.provider === 'APRSWXNET'),
-    nullTemp[0],
-  ].filter(Boolean);
+  const chosen = [withTemp.find((x) => x.station.id === 'KDLH') ?? withTemp[0], withTemp.find((x) => x.station.provider === 'APRSWXNET'), nullTemp[0]].filter(Boolean);
   if (!nullTemp[0]) console.warn('warning: no NWS station had a null temperature today; the fixture has none');
   write('nws-observations.json', {
     observations: Object.fromEntries(chosen.map((x) => [x.station.id, trim(x.body)])),
@@ -157,21 +153,14 @@ const inventory = InventorySchema.parse(JSON.parse(readFileSync(INVENTORY, 'utf8
   ].filter(Boolean);
   for (const r of rows) if (chosen.length < 4 && !chosen.includes(r)) chosen.push(r);
   write('iem-currents.json', {
-    data: chosen.map((r) =>
-      pick(r, ['station', 'name', 'network', 'lat', 'lon', 'utc_valid', 'tmpf', 'tsf0', 'tsf1', 'tsf2', 'tsf3']),
-    ),
+    data: chosen.map((r) => pick(r, ['station', 'name', 'network', 'lat', 'lon', 'utc_valid', 'tmpf', 'tsf0', 'tsf1', 'tsf2', 'tsf3'])),
   });
   // The wind variant also keeps sknt (knots), drct (degrees the wind blows from) and gust (knots).
-  const windRows = [
-    ...chosen,
-    ...rows.filter((r) => !chosen.includes(r) && typeof r.sknt === 'number' && typeof r.gust === 'number').slice(0, 1),
-  ];
+  const windRows = [...chosen, ...rows.filter((r) => !chosen.includes(r) && typeof r.sknt === 'number' && typeof r.gust === 'number').slice(0, 1)];
   write(
     'iem-currents-wind.json',
     {
-      data: windRows.map((r) =>
-        pick(r, ['station', 'name', 'network', 'lat', 'lon', 'utc_valid', 'tmpf', 'tsf0', 'tsf1', 'tsf2', 'tsf3', 'sknt', 'drct', 'gust']),
-      ),
+      data: windRows.map((r) => pick(r, ['station', 'name', 'network', 'lat', 'lon', 'utc_valid', 'tmpf', 'tsf0', 'tsf1', 'tsf2', 'tsf3', 'sknt', 'drct', 'gust'])),
     },
     { wind: true },
   );
@@ -202,11 +191,7 @@ const inventory = InventorySchema.parse(JSON.parse(readFileSync(INVENTORY, 'utf8
   // one device that reports wind in place of the last if none of the six does.
   const hasWind = (d) => typeof d.lastData?.windspeedmph === 'number';
   const windDevices = firstSix.some(hasWind) ? firstSix : [...firstSix.slice(0, 5), body.data.find(hasWind)].filter(Boolean);
-  write(
-    'ambient-devices-wind.json',
-    { data: windDevices.map((d) => shape(d, ['tempf', 'dateutc', 'windspeedmph', 'winddir', 'windgustmph'])) },
-    { wind: true },
-  );
+  write('ambient-devices-wind.json', { data: windDevices.map((d) => shape(d, ['tempf', 'dateutc', 'windspeedmph', 'winddir', 'windgustmph'])) }, { wind: true });
 }
 
 // --- CO-OPS ------------------------------------------------------------------------------
@@ -216,18 +201,14 @@ for (const [file, product, wind] of [
   ['coops-water.json', 'water_temperature', false],
   ['coops-wind.json', 'wind', true],
 ]) {
-  const url =
-    'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9099064' +
-    `&product=${product}&units=metric&time_zone=gmt&format=json&application=duluth-temp-map`;
+  const url = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9099064' + `&product=${product}&units=metric&time_zone=gmt&format=json&application=duluth-temp-map`;
   write(file, await getJson(url), { wind });
 }
 
 // --- USGS --------------------------------------------------------------------------------
 {
   const { west, south, east, north } = BOUNDS;
-  const url =
-    `https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=${west},${south},${east},${north}` +
-    '&parameterCd=00010,00020&siteStatus=active';
+  const url = `https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=${west},${south},${east},${north}` + '&parameterCd=00010,00020&siteStatus=active';
   const body = await getJson(url);
   write('usgs-iv.json', {
     value: {
@@ -269,14 +250,17 @@ for (const [file, product, wind] of [
   // wind_speed_unit=ms is explicit: the default would be km/h. The temperature fixtures keep their temperature-only
   // shape; the wind fixtures hold the wind variables too.
   const CURRENT = 'temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms';
-  const grid = await getJson(
-    `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lons.join(',')}&current=${CURRENT}`,
+  const grid = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lons.join(',')}&current=${CURRENT}`);
+  write(
+    'openmeteo-grid.json',
+    grid.map((p) => trim(p, TEMP)),
   );
-  write('openmeteo-grid.json', grid.map((p) => trim(p, TEMP)));
-  write('openmeteo-grid-wind.json', grid.map((p) => trim(p, WIND)), { wind: true });
-  const point = await getJson(
-    `https://api.open-meteo.com/v1/forecast?latitude=46.7867&longitude=-92.1005&current=${CURRENT}`,
+  write(
+    'openmeteo-grid-wind.json',
+    grid.map((p) => trim(p, WIND)),
+    { wind: true },
   );
+  const point = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=46.7867&longitude=-92.1005&current=${CURRENT}`);
   write('openmeteo-point.json', trim(point, TEMP));
   write('openmeteo-point-wind.json', trim(point, WIND), { wind: true });
 }

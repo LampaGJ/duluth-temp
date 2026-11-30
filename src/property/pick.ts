@@ -20,7 +20,8 @@ export interface BuildingIndex {
 }
 
 export function buildIndex(records: BuildingRecords, mPerPx: number, cell = 16): BuildingIndex {
-  let maxX = 1, maxY = 1;
+  let maxX = 1,
+    maxY = 1;
   for (let i = 0; i < records.count; i++) {
     maxX = Math.max(maxX, records.x[i] as number);
     maxY = Math.max(maxY, records.y[i] as number);

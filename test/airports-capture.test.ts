@@ -63,7 +63,20 @@ describe('reading the pinned file', () => {
   });
 
   it('fails on a tag it does not expect', () => {
-    const text = JSON.stringify({ format: 'duluth-airports-osm', version: 1, elements: [{ id: 1, tags: { aeroway: 'apron', user: 'x' }, geometry: [[0, 0], [1, 1]] }] });
+    const text = JSON.stringify({
+      format: 'duluth-airports-osm',
+      version: 1,
+      elements: [
+        {
+          id: 1,
+          tags: { aeroway: 'apron', user: 'x' },
+          geometry: [
+            [0, 0],
+            [1, 1],
+          ],
+        },
+      ],
+    });
     expect(() => parseAirportsPinned(text)).toThrow();
   });
 });

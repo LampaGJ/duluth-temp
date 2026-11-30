@@ -2,9 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildSchemaRegistry, KINDS, OUTPUT, TAGS } from '../scripts/lib/schema-registry.mjs';
-import {
-  blankComments, declaredNames, docAbove, findSchemas, importBindings, parseManipulationHeader, pathsNamedIn, scanDeclarations, splitBoundaries,
-} from '../scripts/lib/schema-registry-scan.mjs';
+import { blankComments, declaredNames, docAbove, findSchemas, importBindings, parseManipulationHeader, pathsNamedIn, scanDeclarations, splitBoundaries } from '../scripts/lib/schema-registry-scan.mjs';
 
 // The schema and artifact registry (docs/schema-registry.json and .md) is generated from the source by scripts/build-schema-registry.mjs.
 // The first group pins the source reader on small fixtures. The second builds the registry in memory and checks it. The last two tests are the
@@ -74,14 +72,9 @@ describe('the source reader', () => {
   });
 
   it('makes a non-exported schema that another shape uses a building block, and one nothing uses a boundary', () => {
-    const text = [
-      'const Part = z.string();',
-      'const Whole = z.object({ part: Part });',
-      'const Root = z.object({ n: z.number() });',
-      'export function use() {',
-      '  return Root.parse(1);',
-      '}',
-    ].join('\n');
+    const text = ['const Part = z.string();', 'const Whole = z.object({ part: Part });', 'const Root = z.object({ n: z.number() });', 'export function use() {', '  return Root.parse(1);', '}'].join(
+      '\n',
+    );
     const decls = scanDeclarations(text);
     const { schemas } = findSchemas(new Map([['f.mjs', decls]]));
     const split = splitBoundaries(decls, schemas.get('f.mjs') as Set<string>);
@@ -98,7 +91,15 @@ describe('the source reader', () => {
 
   it('parses a @manipulation header with wrapped fields and reads the effect kind', () => {
     const header = parseManipulationHeader(
-      ['#!/usr/bin/env node', '// @manipulation build-x', '//   in:     a.json', '//           and b.json', '//   out:    c.json', '//   effect: reduces (drops d)', '// @pocTriage: not a throwaway.'].join('\n'),
+      [
+        '#!/usr/bin/env node',
+        '// @manipulation build-x',
+        '//   in:     a.json',
+        '//           and b.json',
+        '//   out:    c.json',
+        '//   effect: reduces (drops d)',
+        '// @pocTriage: not a throwaway.',
+      ].join('\n'),
     );
     expect(header).toMatchObject({ name: 'build-x', in: 'a.json and b.json', out: 'c.json', effect: 'reduces (drops d)', effectKind: 'reduces', line: 2 });
     expect(parseManipulationHeader('// nothing here')).toBeNull();
@@ -107,7 +108,13 @@ describe('the source reader', () => {
   it('names the repository paths in a header and the names an import binds', () => {
     expect(pathsNamedIn('reads data/raw/a.json, public/terrain/b.png (see src/geo.ts) and lines-x.json')).toEqual(['data/raw/a.json', 'public/terrain/b.png', 'src/geo.ts']);
     expect(importBindings("import { a, b as c, type T } from './x.mjs';\nimport type { U } from './u';\nimport z from 'zod';")).toEqual([
-      { spec: './x.mjs', names: [{ imported: 'a', local: 'a' }, { imported: 'b', local: 'c' }] },
+      {
+        spec: './x.mjs',
+        names: [
+          { imported: 'a', local: 'a' },
+          { imported: 'b', local: 'c' },
+        ],
+      },
     ]);
   });
 
@@ -116,7 +123,9 @@ describe('the source reader', () => {
     let offenders = 0;
     for (const f of files) {
       const text = readFileSync(join(root, f), 'utf8');
-      const scanned = scanDeclarations(text).filter((d) => d.exported).map((d) => d.name);
+      const scanned = scanDeclarations(text)
+        .filter((d) => d.exported)
+        .map((d) => d.name);
       if (JSON.stringify(scanned) !== JSON.stringify(declaredNames(text))) offenders += 1;
     }
     expect(files.length).toBeGreaterThan(100);
@@ -213,7 +222,9 @@ describe('the registry', () => {
 
   it('records, for every pinned code file that still has a gap, why annotation was deferred and which sidecar pins it', () => {
     const pinned = new Map(m.pinnedCodeFiles.map((p) => [p.file, p.sidecars]));
-    const offenders = m.gaps.filter((g) => pinned.has(g.path) && !(g.reason.startsWith('annotation deferred: file hash is pinned by a baked sidecar (') && pinned.get(g.path)?.every((s) => g.reason.includes(s)))).length;
+    const offenders = m.gaps.filter(
+      (g) => pinned.has(g.path) && !(g.reason.startsWith('annotation deferred: file hash is pinned by a baked sidecar (') && pinned.get(g.path)?.every((s) => g.reason.includes(s))),
+    ).length;
     expect(offenders).toBe(0);
     expect(m.pinnedCodeFiles.every((p) => p.sidecars.length > 0)).toBe(true);
   });

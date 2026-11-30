@@ -133,11 +133,17 @@ if (existsSync(manifestPath)) {
   const committed = parseInputsManifest(readFileSync(manifestPath, 'utf8'), MANIFEST_REL, 'duluth-tax-forfeit-inputs');
   if (committed.sha256 !== sha && !update) {
     rmSync(tmpPath);
-    console.error(`STOP: the county now returns different bytes than ${MANIFEST_REL} records (committed sha256 ${committed.sha256}, new ${sha}). Nothing was written. Look at the difference, then pass --update to re-pin.`);
+    console.error(
+      `STOP: the county now returns different bytes than ${MANIFEST_REL} records (committed sha256 ${committed.sha256}, new ${sha}). Nothing was written. Look at the difference, then pass --update to re-pin.`,
+    );
     process.exit(1);
   }
 }
-const asSent = (query) => Object.entries(query).filter(([k]) => k !== 'resultOffset' && k !== 'resultRecordCount').map(([k, v]) => `${k}=${v}`).join(' & ');
+const asSent = (query) =>
+  Object.entries(query)
+    .filter(([k]) => k !== 'resultOffset' && k !== 'resultRecordCount')
+    .map(([k, v]) => `${k}=${v}`)
+    .join(' & ');
 const manifest = {
   format: 'duluth-tax-forfeit-inputs',
   version: 1,

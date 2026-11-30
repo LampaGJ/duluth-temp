@@ -21,6 +21,7 @@ export interface RosterRecord {
 export const RosterRecordSchema: z.ZodType<RosterRecord>;
 export const RosterPageSchema: z.ZodType<{ Result: { EntityResults: RosterRecord[]; TotalPages: number; TotalFound: number } }>;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the criteria and the body are free-form JSON of the roster's search form, whose shape the script does not model
 export function searchBody(criteria: Record<string, any>, pageNumber: number): Record<string, any>;
 export function isRental(rec: { CaseType: string | null }): boolean;
 export function parseRosterFile(raw: unknown): RosterRecord[];

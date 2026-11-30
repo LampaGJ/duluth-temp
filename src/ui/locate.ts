@@ -199,7 +199,10 @@ export function browserErrorOf(raw: unknown): BrowserError {
   if (typeof code === 'number' && Number.isInteger(code)) out.code = code;
   if (typeof message === 'string') {
     // \p{Cc} is the control characters; \p{Zl} and \p{Zp} are the Unicode line and paragraph separators.
-    let text = message.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, MESSAGE_MAX);
+    let text = message
+      .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ')
+      .trim()
+      .slice(0, MESSAGE_MAX);
     if (/[\ud800-\udbff]$/.test(text)) text = text.slice(0, -1); // never end on half of a surrogate pair
     text = text.trimEnd();
     if (text !== '') out.message = text;

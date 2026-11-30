@@ -67,18 +67,21 @@ const cacheText = (() => {
     return null;
   }
 })();
-describe.skipIf(cacheText === null)(cacheText === null ? 'the roster file in the cache is not built here, so its checks are skipped (run npm run refresh:property to build it)' : 'the roster file in the cache', () => {
-  it('parses with the schema, every record a rental licence with its own CaseId', () => {
-    const rows = parseRosterFile(JSON.parse(cacheText ?? '[]'));
-    expect(rows.filter((r) => !isRental(r)).length).toBe(0);
-    expect(uniqueCaseIds(rows)).toBe(rows.length);
-    expect(rows.length).toBeGreaterThan(1000);
-  });
+describe.skipIf(cacheText === null)(
+  cacheText === null ? 'the roster file in the cache is not built here, so its checks are skipped (run npm run refresh:property to build it)' : 'the roster file in the cache',
+  () => {
+    it('parses with the schema, every record a rental licence with its own CaseId', () => {
+      const rows = parseRosterFile(JSON.parse(cacheText ?? '[]'));
+      expect(rows.filter((r) => !isRental(r)).length).toBe(0);
+      expect(uniqueCaseIds(rows)).toBe(rows.length);
+      expect(rows.length).toBeGreaterThan(1000);
+    });
 
-  it('reads into licences, dropping only the test records', () => {
-    const raw = JSON.parse(cacheText ?? '[]');
-    const { licences, dropped } = parseRoster(raw);
-    expect(licences.length + dropped).toBe(raw.length);
-    expect(licences.filter((l) => l.type === 0).length).toBe(0);
-  });
-});
+    it('reads into licences, dropping only the test records', () => {
+      const raw = JSON.parse(cacheText ?? '[]');
+      const { licences, dropped } = parseRoster(raw);
+      expect(licences.length + dropped).toBe(raw.length);
+      expect(licences.filter((l) => l.type === 0).length).toBe(0);
+    });
+  },
+);

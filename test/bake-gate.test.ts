@@ -93,7 +93,9 @@ describe('the elevation sidecar gate (a bake parses the sidecar it reads with th
   });
 
   it('fires when a field the bakes read is renamed, naming what arrived', () => {
-    expect(() => parseTerrainSidecar(TerrainJsonSchema, renamed(terrain('duluth.json'), 'originPx'), 'public/terrain/duluth.json')).toThrow(/originPx[\s\S]*originPx_renamed|originPx_renamed[\s\S]*originPx/);
+    expect(() => parseTerrainSidecar(TerrainJsonSchema, renamed(terrain('duluth.json'), 'originPx'), 'public/terrain/duluth.json')).toThrow(
+      /originPx[\s\S]*originPx_renamed|originPx_renamed[\s\S]*originPx/,
+    );
     expect(() => parseTerrainSidecar(TerrainJsonSchema, renamed(terrain('duluth.json'), 'width'), 'public/terrain/duluth.json')).toThrow(/width_renamed/);
   });
 

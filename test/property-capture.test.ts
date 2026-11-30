@@ -2,25 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  CITY_SOURCES,
-  CityPageSchema,
-  citySearchBody,
-  keepRecord,
-  parseCityFile,
-  recordCounts,
-  uniqueCaseIds,
-} from '../scripts/lib/city-records.mjs';
+import { CITY_SOURCES, CityPageSchema, citySearchBody, keepRecord, parseCityFile, recordCounts, uniqueCaseIds } from '../scripts/lib/city-records.mjs';
 import { parseInputsManifest, serialiseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
-import {
-  FORFEIT_LAYER_URL,
-  FORFEIT_PAGE_SIZE,
-  TaxFeatureSchema,
-  forfeitQuery,
-  parseTaxForfeitFile,
-  taxQuery,
-  taxRecords,
-} from '../scripts/lib/tax-forfeit.mjs';
+import { FORFEIT_LAYER_URL, FORFEIT_PAGE_SIZE, TaxFeatureSchema, forfeitQuery, parseTaxForfeitFile, taxQuery, taxRecords } from '../scripts/lib/tax-forfeit.mjs';
 
 // The three new captures of the property status (issue #55): the city's inspection and permit searches, and the county's tax-forfeit query.
 // Their parse side and request bodies are tested here; no test calls the network. The cache files are git-ignored, so those checks skip where absent.
@@ -150,7 +134,12 @@ describe('the county tax query', () => {
   });
   it('asks for the delinquent and projected-forfeiture lots with their two fields', () => {
     const q = taxQuery(0);
-    expect(q).toMatchObject({ where: "PRCL_NBR like '010-%' AND (DELINQUENT='Y' OR PRJ_FORF_YR IS NOT NULL)", outFields: 'PRCL_NBR,DELINQUENT,PRJ_FORF_YR', returnGeometry: 'false', resultOffset: '0' });
+    expect(q).toMatchObject({
+      where: "PRCL_NBR like '010-%' AND (DELINQUENT='Y' OR PRJ_FORF_YR IS NOT NULL)",
+      outFields: 'PRCL_NBR,DELINQUENT,PRJ_FORF_YR',
+      returnGeometry: 'false',
+      resultOffset: '0',
+    });
   });
   it('refuses a feature with an attribute it did not ask for (a strict schema), and takes null where the county has none', () => {
     expect(TaxFeatureSchema.safeParse({ attributes: { PRCL_NBR: '010-0001-00010', DELINQUENT: 'Y', PRJ_FORF_YR: null } }).success).toBe(true);

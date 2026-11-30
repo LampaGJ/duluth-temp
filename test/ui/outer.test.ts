@@ -269,7 +269,12 @@ describe('buildOuterGeometry', () => {
       probes.push([r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)]);
     }
     const inTri = (px: number, pz: number, k0: number, k1: number, k2: number) => {
-      const ax = pos.getX(k0), az = pos.getZ(k0), bx = pos.getX(k1), bz = pos.getZ(k1), cx = pos.getX(k2), cz = pos.getZ(k2);
+      const ax = pos.getX(k0),
+        az = pos.getZ(k0),
+        bx = pos.getX(k1),
+        bz = pos.getZ(k1),
+        cx = pos.getX(k2),
+        cz = pos.getZ(k2);
       const s1 = (bx - ax) * (pz - az) - (bz - az) * (px - ax);
       const s2 = (cx - bx) * (pz - bz) - (cz - bz) * (px - bx);
       const s3 = (ax - cx) * (pz - cz) - (az - cz) * (px - cx);
@@ -358,7 +363,10 @@ describe('the seam against a hilly inner terrain', () => {
       if (!ks.every((k) => seamDistances(pos.getX(k), pos.getZ(k), ext).inside >= SINK_RAMP_KM)) continue;
       // The centroid of the triangle, outer height against inner surface height.
       const c = (f: (k: number) => number) => (f(ks[0] as number) + f(ks[1] as number) + f(ks[2] as number)) / 3;
-      const ll = frame.worldToLonLat(c((k) => pos.getX(k)), c((k) => pos.getZ(k)));
+      const ll = frame.worldToLonLat(
+        c((k) => pos.getX(k)),
+        c((k) => pos.getZ(k)),
+      );
       const centroidY = c((k) => pos.getY(k));
       const innerKm = (frame.elevationAt(ll.lon, ll.lat) ?? 0) / 1000;
       worst = Math.max(worst, centroidY - innerKm);
@@ -374,7 +382,13 @@ describe('the inner skirt', () => {
     const meta = innerMeta();
     const small = { ...meta, width: 12, height: 9 };
     const heights = new Float32Array(small.width * small.height).fill(250);
-    const data: TerrainData = { meta: { ...small, encoding: 'terrarium', minElevM: 250, maxElevM: 250, attribution: 't', source: 't' }, heights, frame: createTerrainFrame(small, heights), minElevM: 250, maxElevM: 250 };
+    const data: TerrainData = {
+      meta: { ...small, encoding: 'terrarium', minElevM: 250, maxElevM: 250, attribution: 't', source: 't' },
+      heights,
+      frame: createTerrainFrame(small, heights),
+      minElevM: 250,
+      maxElevM: 250,
+    };
     const { skirt } = buildTerrainGeometries(data);
     const uv = skirt.getAttribute('uv');
     const pos = skirt.getAttribute('position');

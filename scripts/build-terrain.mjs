@@ -46,8 +46,7 @@ const BOUNDS = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 
 const TILE_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const SOURCE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-const ATTRIBUTION =
-  'Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.';
+const ATTRIBUTION = 'Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.';
 const TILE = 256;
 const CONCURRENCY = 4;
 // The disc around the map spans three map widths: radius = 1.5 x the inner map width.
@@ -213,18 +212,32 @@ async function bakeCrop(zoom, x0, y0, x1, y1, fixedWaterLevelM, despikeThreshold
   const nwEdge = globalPxToLonLat(x0, y0, zoom);
   const seEdge = globalPxToLonLat(x1, y1, zoom);
   return {
-    zoom, x0, y0, width, height, tiles, pngBytes, outputSha256, despiked,
+    zoom,
+    x0,
+    y0,
+    width,
+    height,
+    tiles,
+    pngBytes,
+    outputSha256,
+    despiked,
     bounds: { west: nwEdge.lon, east: seEdge.lon, south: seEdge.lat, north: nwEdge.lat },
     minElevM: Math.round(minElev * 100) / 100,
     maxElevM: Math.round(maxElev * 100) / 100,
-    waterLevelM, ownWaterLevelM, modeCount, belowWater, total,
+    waterLevelM,
+    ownWaterLevelM,
+    modeCount,
+    belowWater,
+    total,
   };
 }
 
 function report(label, crop) {
   console.log(`wrote public/terrain/${label}.png  ${crop.width} x ${crop.height} px  ${crop.pngBytes.length} bytes (${(crop.pngBytes.length / 1048576).toFixed(2)} MiB)`);
   if (crop.despiked) console.log(`despike: ${crop.despiked.window}x${crop.despiked.window} median, threshold ${crop.despiked.thresholdM} m, ${crop.despiked.replaced} pixels replaced`);
-  console.log(`elevation ${crop.minElevM} .. ${crop.maxElevM} m, waterLevelM ${crop.waterLevelM} (own most common level ${crop.ownWaterLevelM}, ${((crop.modeCount / crop.total) * 100).toFixed(1)}% of pixels)`);
+  console.log(
+    `elevation ${crop.minElevM} .. ${crop.maxElevM} m, waterLevelM ${crop.waterLevelM} (own most common level ${crop.ownWaterLevelM}, ${((crop.modeCount / crop.total) * 100).toFixed(1)}% of pixels)`,
+  );
   if (crop.waterLevelM === null) {
     console.log('bathymetry check: skipped (no dominant water level)');
   } else if (crop.belowWater > 0) {
@@ -254,15 +267,7 @@ const scale = 2 ** (outerZoom - zoom);
 const cx = (x0 + inner.width / 2) * scale;
 const cy = (y0 + inner.height / 2) * scale;
 const half = DISC_RADIUS_WIDTHS * inner.width * scale;
-const outer = await bakeCrop(
-  outerZoom,
-  Math.floor(cx - half),
-  Math.floor(cy - half),
-  Math.ceil(cx + half),
-  Math.ceil(cy + half),
-  inner.waterLevelM,
-  DESPIKE_THRESHOLD_M,
-);
+const outer = await bakeCrop(outerZoom, Math.floor(cx - half), Math.floor(cy - half), Math.ceil(cx + half), Math.ceil(cy + half), inner.waterLevelM, DESPIKE_THRESHOLD_M);
 
 const sharedMeta = (crop) => ({
   zoom: crop.zoom,

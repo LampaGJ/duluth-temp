@@ -102,7 +102,10 @@ function jpegSize(bytes) {
   while (p + 9 < bytes.length) {
     if (bytes[p] !== 0xff) return null;
     const marker = bytes[p + 1];
-    if (marker === 0xff) { p += 1; continue; }
+    if (marker === 0xff) {
+      p += 1;
+      continue;
+    }
     const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (isSof) return { height: bytes.readUInt16BE(p + 5), width: bytes.readUInt16BE(p + 7) };
     p += 2 + bytes.readUInt16BE(p + 2);
@@ -221,5 +224,7 @@ mkdirSync(outDir, { recursive: true });
 for (const { p, metaText } of toWrite) {
   writeFileSync(p.jpgPath, p.bytes);
   writeFileSync(p.jsonPath, metaText);
-  console.log(`wrote public/terrain/${p.name}.jpg  ${p.sidecarFields.width} x ${p.sidecarFields.height} px  ${p.bytes.length} bytes (${(p.bytes.length / 1024).toFixed(0)} kB), quality ${args.quality}, sha256 ${p.sidecarFields.sha256}`);
+  console.log(
+    `wrote public/terrain/${p.name}.jpg  ${p.sidecarFields.width} x ${p.sidecarFields.height} px  ${p.bytes.length} bytes (${(p.bytes.length / 1024).toFixed(0)} kB), quality ${args.quality}, sha256 ${p.sidecarFields.sha256}`,
+  );
 }

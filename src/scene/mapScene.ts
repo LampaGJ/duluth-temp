@@ -16,6 +16,8 @@ import {
   RingGeometry,
   Scene,
   SRGBColorSpace,
+  type Object3D,
+  type ShaderMaterial,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -535,7 +537,14 @@ export class MapScene {
     // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
     const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
     try {
-      const grid = { meta: this.terrain.meta, heights: this.terrain.heights, shade: this.shade, rgba: readCanopyPixels(inner.texture), coverLevels: inner.header.encoding.coverLevels, heightStepM: inner.header.encoding.heightStepM };
+      const grid = {
+        meta: this.terrain.meta,
+        heights: this.terrain.heights,
+        shade: this.shade,
+        rgba: readCanopyPixels(inner.texture),
+        coverLevels: inner.header.encoding.coverLevels,
+        heightStepM: inner.header.encoding.heightStepM,
+      };
       const layer = new TreeLayer(this.terrain.frame, grid, this.exaggeration, multisampled, this.forestSwitches.uRecolour, this.hoodUniforms, (n) => this.handlers.onTreesShown?.(n));
       addWeatherFog(layer.material, this.wx, 'vWxTreeWorld');
       layer.setVisible(this.treesVisible && !this.field);
@@ -829,7 +838,7 @@ export class MapScene {
   }
 
   /** The weather's fog on the park and lane ribbons, like the roads'. */
-  private prepareOpenSpace(materials: readonly import('three').ShaderMaterial[]): void {
+  private prepareOpenSpace(materials: readonly ShaderMaterial[]): void {
     for (const m of materials) addWeatherFog(m, this.wx);
   }
 
@@ -961,7 +970,7 @@ export class MapScene {
   }
 
   /** Add or remove an object drawn in world space (the property lot markers). */
-  propertyOverlay(obj: import('three').Object3D, on: boolean): void {
+  propertyOverlay(obj: Object3D, on: boolean): void {
     if (on) this.scene.add(obj);
     else this.scene.remove(obj);
     this.requestRender();
@@ -1216,7 +1225,14 @@ export class MapScene {
       return;
     }
     try {
-      const grid = { meta: o.data.meta, heights: o.data.heights, shade: o.shade, rgba: readCanopyPixels(map.texture), coverLevels: map.header.encoding.coverLevels, heightStepM: map.header.encoding.heightStepM };
+      const grid = {
+        meta: o.data.meta,
+        heights: o.data.heights,
+        shade: o.shade,
+        rgba: readCanopyPixels(map.texture),
+        coverLevels: map.header.encoding.coverLevels,
+        heightStepM: map.header.encoding.heightStepM,
+      };
       this.trees.setOuter(grid, o.data.radiusKm * RIM_START_FRACTION);
     } catch (err) {
       console.warn(`The outer tree cover was left out (${err instanceof Error ? err.message : String(err)}).`);
@@ -1234,7 +1250,12 @@ export class MapScene {
     const fsLog = gl.getShaderInfoLog(fs)?.trim() ?? '';
     const linkLog = gl.getProgramInfoLog(program)?.trim() ?? '';
     console.error(`WebGL shader error.\nvertex: ${vsLog}\nfragment: ${fsLog}\nprogram: ${linkLog}`);
-    const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
+    const first =
+      [vsLog, fsLog, linkLog]
+        .join('\n')
+        .split('\n')
+        .map((l) => l.trim())
+        .find((l) => l.length > 0) ?? 'no log';
     const source = gl.getShaderSource(vs) ?? '';
     const log = `${vsLog}\n${fsLog}\n${linkLog}`;
     // A ground program holds several stages and its log rarely names one: the failing line says whether it is inside the
@@ -1258,12 +1279,7 @@ export class MapScene {
       return;
     }
     // The weather's ground stage goes first when the log names it, or when it is the only ground stage in the program.
-    if (
-      source.includes(WX_GROUND_MARKER) &&
-      this.wxGroundOk &&
-      hoodAtFault !== true &&
-      (/wx/i.test(log) || (!source.includes(FOREST_SHADER_MARKER) && !source.includes(HOOD_SHADER_MARKER)))
-    ) {
+    if (source.includes(WX_GROUND_MARKER) && this.wxGroundOk && hoodAtFault !== true && (/wx/i.test(log) || (!source.includes(FOREST_SHADER_MARKER) && !source.includes(HOOD_SHADER_MARKER)))) {
       console.warn(`The snow cover, wet ground and ground fog were turned off (the ground shader did not compile on this device: ${first}).`);
       this.wxGroundOk = false;
       this.applyAllGroundStages();

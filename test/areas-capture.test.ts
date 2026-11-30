@@ -7,7 +7,12 @@ import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
 
 // The boundary of the area captures: each response or authored file is parsed with a strict schema before anything is written.
 
-const ring = [[-92.1, 46.78], [-92.09, 46.78], [-92.09, 46.79], [-92.1, 46.78]];
+const ring = [
+  [-92.1, 46.78],
+  [-92.09, 46.78],
+  [-92.09, 46.79],
+  [-92.1, 46.78],
+];
 const tiger = (props: unknown, geometry: unknown = { type: 'Polygon', coordinates: [ring] }) => ({ type: 'Feature', properties: props, geometry });
 const collection = (features: unknown[], extra: object = {}) => JSON.stringify({ type: 'FeatureCollection', features, ...extra });
 
@@ -63,9 +68,7 @@ const authored = (over: object = {}) =>
     version: 1,
     author: 'claude-sonnet-5-5 (2026-11-29)',
     date: '2026-11-29',
-    features: [
-      { type: 'Feature', properties: { key: 'miller-hill', name: 'Miller Hill', note: 'edges on US 53 and Trinity Road' }, geometry: { type: 'Polygon', coordinates: [ring] } },
-    ],
+    features: [{ type: 'Feature', properties: { key: 'miller-hill', name: 'Miller Hill', note: 'edges on US 53 and Trinity Road' }, geometry: { type: 'Polygon', coordinates: [ring] } }],
     ...over,
   });
 

@@ -68,9 +68,7 @@ export function stillReadingNote(sources: readonly SourceReport[]): string | nul
 /** The readings table's caption. While feeds are still pending the count is "so far", so it is not read as the full one. */
 export function tableCaption(rows: number, sources: readonly SourceReport[]): string {
   const reading = stillReadingNote(sources);
-  return reading
-    ? `${rows} station${rows === 1 ? '' : 's'} so far, ${reading}, coldest first. Click a row to select it.`
-    : `${rows} stations, coldest first. Click a row to select it.`;
+  return reading ? `${rows} station${rows === 1 ? '' : 's'} so far, ${reading}, coldest first. Click a row to select it.` : `${rows} stations, coldest first. Click a row to select it.`;
 }
 
 /** The count line of one row in the sources panel. A feed not answered yet says so instead of showing zeros. */
@@ -107,9 +105,7 @@ export function positionNote(at: { lat: number; lon: number }): string {
 export function positionCountsSentence(counts: PositionCounts | undefined): string | null {
   const n = counts?.notSet ?? 0;
   if (n <= 0) return null;
-  return n === 1
-    ? '1 station reports a default position and is left out of neighborhood averages.'
-    : `${n} stations report a default position and are left out of neighborhood averages.`;
+  return n === 1 ? '1 station reports a default position and is left out of neighborhood averages.' : `${n} stations report a default position and are left out of neighborhood averages.`;
 }
 
 /** The sources panel's wind line for one feed, in the style of its other counts. A zero is still explained. */

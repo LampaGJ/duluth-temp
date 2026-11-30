@@ -139,8 +139,26 @@ describe('the overlap rule: when a way is already drawn as a highway route', () 
   });
 
   it('keeps a way past the end of the route, and a way with no route near it', () => {
-    expect(isAlreadyDrawn([[200, 10], [250, 10]], index, opts)).toBe(false);
-    expect(isAlreadyDrawn([[10, 400], [60, 400]], index, opts)).toBe(false);
+    expect(
+      isAlreadyDrawn(
+        [
+          [200, 10],
+          [250, 10],
+        ],
+        index,
+        opts,
+      ),
+    ).toBe(false);
+    expect(
+      isAlreadyDrawn(
+        [
+          [10, 400],
+          [60, 400],
+        ],
+        index,
+        opts,
+      ),
+    ).toBe(false);
   });
 
   it('samples a way shorter than the step at both ends, so a short way along the route is still found', () => {
@@ -175,7 +193,16 @@ describe('the overlap rule: when a way is already drawn as a highway route', () 
       [60, 40],
     ];
     expect(partsAwayFromRoutes(away, index, OVERLAP_STEP_M)).toEqual([away]);
-    expect(partsAwayFromRoutes([[10, 10], [60, 10]], index, OVERLAP_STEP_M)).toEqual([]);
+    expect(
+      partsAwayFromRoutes(
+        [
+          [10, 10],
+          [60, 10],
+        ],
+        index,
+        OVERLAP_STEP_M,
+      ),
+    ).toEqual([]);
   });
 
   it('does not depend on the direction the way is written or the order of the routes', () => {

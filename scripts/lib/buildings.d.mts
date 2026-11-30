@@ -22,9 +22,7 @@ export const MAX_MIN_FOOTPRINT_M2: number;
 export const MAX_RECORDS: number;
 export const MAX_BIN_BYTES: number;
 
-export type Geometry =
-  | { type: 'Polygon'; coordinates: number[][][] }
-  | { type: 'MultiPolygon'; coordinates: number[][][][] };
+export type Geometry = { type: 'Polygon'; coordinates: number[][][] } | { type: 'MultiPolygon'; coordinates: number[][][][] };
 
 export interface BuildingRow {
   id: string;
@@ -92,7 +90,4 @@ export function dropReason(
 ): { reason: DropRule | null; pier: boolean };
 export function underModel(cx: number, cy: number, rings: readonly (readonly (readonly number[])[])[], marginPx: number): boolean;
 export function percentile(sortedAscending: number[], p: number): number;
-export function prefixTable(
-  ordered: { areaM2: number; heightM: number }[],
-  thresholds: number[],
-): { count: number; minAreaM2: number; minHeightM: number }[];
+export function prefixTable(ordered: { areaM2: number; heightM: number }[], thresholds: number[]): { count: number; minAreaM2: number; minHeightM: number }[];

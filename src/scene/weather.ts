@@ -163,7 +163,13 @@ export function parseHex(hex: string): [number, number, number] | null {
 }
 
 export function toHex(c: Rgb): string {
-  return `#${c.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join('')}`;
+  return `#${c
+    .map((x) =>
+      Math.round(Math.min(1, Math.max(0, x)) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 // ---- mirrors of the shader sums -----------------------------------------------------------------------------

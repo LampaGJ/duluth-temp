@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { packAtlas } from '../src/scene/hoods';
 import type { Neighborhood } from '../src/scene/neighborhoodData';
 import { MAX_POLE_TIERS } from '../src/scene/poleLayout';
 import {
-  ATLAS_K,
   ATLAS_MAX,
   CLOTH_MAX_KM,
   CLOTH_MIN_KM,
@@ -42,10 +40,37 @@ const hoods = (JSON.parse(readFileSync(join(__dirname, '..', 'public', 'terrain'
 
 /** The 31 areas the page started with; the list has grown since, so the tests assert these are present and never the count. */
 const OFFICIAL_31 = [
-  'Fond du Lac', 'Gary-New Duluth', 'Morgan Park', 'Smithville', 'Riverside', 'Norton Park', 'Cody', 'Fairmount', 'Irving', 'Bayview Heights',
-  'Hunters Park', 'Spirit Valley', 'Oneota', 'Lincoln Park', 'Piedmont Heights', 'East Hillside', 'Duluth Heights', 'Endion', 'Park Point',
-  'Kenwood', 'Central Hillside', 'Woodland', 'Downtown', 'Chester Park-UMD', 'Denfeld', 'Morley Heights / Parkview', 'Congdon Park',
-  'Lakeside-Lester Park', 'North Shore', 'Rice Lake Annex', 'Midway Annex',
+  'Fond du Lac',
+  'Gary-New Duluth',
+  'Morgan Park',
+  'Smithville',
+  'Riverside',
+  'Norton Park',
+  'Cody',
+  'Fairmount',
+  'Irving',
+  'Bayview Heights',
+  'Hunters Park',
+  'Spirit Valley',
+  'Oneota',
+  'Lincoln Park',
+  'Piedmont Heights',
+  'East Hillside',
+  'Duluth Heights',
+  'Endion',
+  'Park Point',
+  'Kenwood',
+  'Central Hillside',
+  'Woodland',
+  'Downtown',
+  'Chester Park-UMD',
+  'Denfeld',
+  'Morley Heights / Parkview',
+  'Congdon Park',
+  'Lakeside-Lester Park',
+  'North Shore',
+  'Rice Lake Annex',
+  'Midway Annex',
 ];
 
 describe('wind to flag strength', () => {
@@ -100,8 +125,7 @@ describe('cloth layout and atlas', () => {
 });
 
 describe('poles', () => {
-  const places = () =>
-    hoods.map((n, i) => ({ id: n.id, x: n.anchor.x / 1000, z: n.anchor.y / 1000, fabricW: 4 + (i % 5) * 0.5 }));
+  const places = () => hoods.map((n, i) => ({ id: n.id, x: n.anchor.x / 1000, z: n.anchor.y / 1000, fabricW: 4 + (i % 5) * 0.5 }));
 
   it('vary in height by the computed tier layout, the same on every call, in whole tiers within the cap', () => {
     const a = poleRises(places());
@@ -116,7 +140,11 @@ describe('poles', () => {
   }, 30_000);
 
   it('give two clustered neighbours different heights', () => {
-    const r = poleRises(places().slice(0, 2).map((p, i) => ({ ...p, x: i * 0.1, z: 0 })));
+    const r = poleRises(
+      places()
+        .slice(0, 2)
+        .map((p, i) => ({ ...p, x: i * 0.1, z: 0 })),
+    );
     const [first, second] = hoods.slice(0, 2).map((n) => r.get(n.id));
     expect(first).not.toBe(second);
   });
@@ -130,7 +158,15 @@ describe('pole clearance over buildings', () => {
   });
   it('finds the tallest building within the radius of each anchor', () => {
     const recs = { count: 3, x: Float32Array.of(10, 11, 50), y: Float32Array.of(10, 10, 50), heightM: Float32Array.of(30, 80, 200) };
-    const out = tallestBuildingNear([{ id: 7, x: 10, y: 10 }, { id: 8, x: 100, y: 100 }], recs, 0.1, 0.017);
+    const out = tallestBuildingNear(
+      [
+        { id: 7, x: 10, y: 10 },
+        { id: 8, x: 100, y: 100 },
+      ],
+      recs,
+      0.1,
+      0.017,
+    );
     expect(out.get(7)).toBe(80);
     expect(out.get(8)).toBe(0);
   });

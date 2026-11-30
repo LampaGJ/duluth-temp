@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  EXAGGERATION_DEFAULT,
-  EXAGGERATION_MAX,
-  EXAGGERATION_MIN,
-  EXAGGERATION_STEP,
-  parseExaggeration,
-} from '../../src/ui/exaggeration';
+import { EXAGGERATION_DEFAULT, EXAGGERATION_MAX, EXAGGERATION_MIN, EXAGGERATION_STEP, parseExaggeration } from '../../src/ui/exaggeration';
 
 describe('vertical exaggeration setting', () => {
   it('defaults to 5x on a 1x to 10x slider with half steps', () => {

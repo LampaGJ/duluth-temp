@@ -1,14 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  NeighborhoodsJsonSchema,
-  gridMismatch,
-  loadNeighborhoods,
-  meanByNeighborhood,
-  neighborhoodAt,
-  pointInPolygons,
-  toQuantisedPx,
-  type Neighborhood,
-} from '../src/scene/neighborhoodData';
+import { NeighborhoodsJsonSchema, gridMismatch, loadNeighborhoods, meanByNeighborhood, neighborhoodAt, pointInPolygons, toQuantisedPx, type Neighborhood } from '../src/scene/neighborhoodData';
 
 // The page-side reader of public/terrain/duluth-neighborhoods.json: the schema, the loader, and the two pure helpers.
 
@@ -29,7 +20,16 @@ function file(neighborhoods: Neighborhood[]) {
     grid: GRID,
     quantum: 8,
     precedence: ['unofficial', 'official', 'town'],
-    sources: [{ name: 'official', kind: 'official', inputs: [{ file: 'data/raw/neighborhoods.geojson', sha256: HEX }], capturedOn: '2026-11-28', credit: 'City of Duluth Planning Division', licence: 'CC BY-NC-ND' }],
+    sources: [
+      {
+        name: 'official',
+        kind: 'official',
+        inputs: [{ file: 'data/raw/neighborhoods.geojson', sha256: HEX }],
+        capturedOn: '2026-11-28',
+        credit: 'City of Duluth Planning Division',
+        licence: 'CC BY-NC-ND',
+      },
+    ],
     code: { 'scripts/build-neighborhoods.mjs': HEX },
     counts: { neighborhoods: neighborhoods.length, polygons: neighborhoods.length, rings: neighborhoods.length, points: neighborhoods.length * 4, byKind: { official: neighborhoods.length } },
     neighborhoods,
@@ -66,12 +66,15 @@ describe('neighborhoodAt and meanByNeighborhood', () => {
     expect(neighborhoodAt([a, b], 150, 50)).toBeNull();
   });
   it('averages the readings inside each neighborhood', () => {
-    const out = meanByNeighborhood([a, b], [
-      { xQ: 10, yQ: 10, tempC: 10 },
-      { xQ: 20, yQ: 20, tempC: 14 },
-      { xQ: 250, yQ: 50, tempC: -3 },
-      { xQ: 900, yQ: 900, tempC: 99 },
-    ]);
+    const out = meanByNeighborhood(
+      [a, b],
+      [
+        { xQ: 10, yQ: 10, tempC: 10 },
+        { xQ: 20, yQ: 20, tempC: 14 },
+        { xQ: 250, yQ: 50, tempC: -3 },
+        { xQ: 900, yQ: 900, tempC: 99 },
+      ],
+    );
     expect(out).toEqual([
       { id: 1, count: 2, meanC: 12 },
       { id: 2, count: 1, meanC: -3 },
@@ -83,10 +86,13 @@ describe('neighborhoodAt and meanByNeighborhood', () => {
     expect(meanByNeighborhood([a], [])).toEqual([{ id: 1, count: 0, meanC: null }]);
   });
   it('leaves out a reading whose temperature is not a number', () => {
-    const out = meanByNeighborhood([a], [
-      { xQ: 10, yQ: 10, tempC: Number.NaN },
-      { xQ: 20, yQ: 20, tempC: 8 },
-    ]);
+    const out = meanByNeighborhood(
+      [a],
+      [
+        { xQ: 10, yQ: 10, tempC: Number.NaN },
+        { xQ: 20, yQ: 20, tempC: 8 },
+      ],
+    );
     expect(out).toEqual([{ id: 1, count: 1, meanC: 8 }]);
   });
   it('keeps the neighborhoods in the order given', () => {
@@ -162,15 +168,24 @@ describe('loadNeighborhoods', () => {
     expect(calls[0]?.[1]).toMatchObject({ cache: 'no-cache' });
   });
   it('throws a plain reason on an HTTP error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply({}, 404)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({}, 404)),
+    );
     await expect(loadNeighborhoods(GRID)).rejects.toThrow(/HTTP 404/);
   });
   it('throws on a file that is not valid', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply({ format: 'nope' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({ format: 'nope' })),
+    );
     await expect(loadNeighborhoods(GRID)).rejects.toThrow(/not valid/);
   });
   it('throws when the file was cut for another grid', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply(file([hood(1, [[sq(0, 0, 100, 100)]])]))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(file([hood(1, [[sq(0, 0, 100, 100)]])]))),
+    );
     await expect(loadNeighborhoods({ ...GRID, originPx: { x: 5, y: 5 } })).rejects.toThrow(/does not fit the terrain/);
   });
 });

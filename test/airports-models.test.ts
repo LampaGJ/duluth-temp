@@ -60,18 +60,38 @@ describe('the airport models', () => {
 describe('the walls a glass front covers', () => {
   it('are every long enough edge facing the direction, and no other', () => {
     // A south wall broken by a notch: two south-facing pieces of 4 and 5, and a 1-long step between them.
-    const ring: [number, number][] = [[0, 0], [10, 0], [10, 4], [5, 4], [5, 5], [4, 5], [4, 4], [0, 4]];
+    const ring: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 4],
+      [5, 4],
+      [5, 5],
+      [4, 5],
+      [4, 4],
+      [0, 4],
+    ];
     const south = facingEdges(ring, [0, 1], 0.5, 2);
     expect(south.map((e) => [e.a, e.b])).toEqual([
-      [[10, 4], [5, 4]],
-      [[4, 4], [0, 4]],
+      [
+        [10, 4],
+        [5, 4],
+      ],
+      [
+        [4, 4],
+        [0, 4],
+      ],
     ]);
   });
 });
 
 describe('the edge a door or a glass front goes on', () => {
   it('is the longest edge that faces the given direction', () => {
-    const ring: [number, number][] = [[0, 0], [10, 0], [10, 4], [0, 4]];
+    const ring: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 4],
+      [0, 4],
+    ];
     // z south: the edge at z = 0 faces north (-z).
     const north = outwardEdge(ring, [0, -1]);
     expect(north.a).toEqual([0, 0]);

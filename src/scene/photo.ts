@@ -80,10 +80,7 @@ export async function loadPhoto(name: string, grid: GridIdentity): Promise<Photo
     bitmap.close();
     throw new Error(`photo image is ${bitmap.width}x${bitmap.height}, metadata says ${meta.width}x${meta.height}`);
   }
-  const canvas =
-    typeof OffscreenCanvas !== 'undefined'
-      ? new OffscreenCanvas(meta.width, meta.height)
-      : Object.assign(document.createElement('canvas'), { width: meta.width, height: meta.height });
+  const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(meta.width, meta.height) : Object.assign(document.createElement('canvas'), { width: meta.width, height: meta.height });
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
   if (!ctx) {
     bitmap.close();

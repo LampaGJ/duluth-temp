@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  cToF,
-  formatAge,
-  formatBothUnits,
-  formatClock,
-  formatCoords,
-  formatCoordsPlain,
-  formatDistance,
-  formatTemp,
-  kmToMiles,
-  metresToFeet,
-} from '../../src/ui/format';
+import { cToF, formatAge, formatBothUnits, formatClock, formatCoords, formatCoordsPlain, formatDistance, formatTemp, kmToMiles, metresToFeet } from '../../src/ui/format';
 
 describe('temperature', () => {
   it('converts C to F', () => {

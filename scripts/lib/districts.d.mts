@@ -35,7 +35,12 @@ export function parseOverpassStreets(text: string): { elements: (StreetWay & { t
 export function reducedStreetElements(elements: readonly StreetWay[]): string;
 export function parseStreetFile(text: string): { elements: StreetWay[] };
 
-export function resolveCross(ways: readonly StreetWay[], pair: readonly [string, string], near: { lat: number; lon: number }, snapM: number): { lon: number; lat: number; distanceM: number; gapM: number };
+export function resolveCross(
+  ways: readonly StreetWay[],
+  pair: readonly [string, string],
+  near: { lat: number; lon: number },
+  snapM: number,
+): { lon: number; lat: number; distanceM: number; gapM: number };
 type LooseVertex = { cross: readonly string[]; near?: readonly number[] } | { at: readonly number[]; why: string };
 export function resolveRing(district: { key: string; ring: readonly LooseVertex[]; nodes?: District['nodes'] }, ways: readonly StreetWay[], snapM: number, maxFromHintM?: number): LonLat[];
 export function ringSelfIntersects(ring: readonly (readonly number[])[]): boolean;

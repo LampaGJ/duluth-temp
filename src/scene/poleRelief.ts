@@ -60,16 +60,7 @@ export function reliefWithinM(heights: Float32Array, width: number, height: numb
  * The relief at each of `radiiKm` around (`u`, `v`), true metres: the profile an area carries, never falling as the radius grows.
  * One pass over the vertices inside the largest radius, run once per area at load.
  */
-export function reliefProfileM(
-  heights: Float32Array,
-  width: number,
-  height: number,
-  step: number,
-  u: number,
-  v: number,
-  kmPerPx: number,
-  radiiKm: readonly number[] = RELIEF_RADII_KM,
-): number[] {
+export function reliefProfileM(heights: Float32Array, width: number, height: number, step: number, u: number, v: number, kmPerPx: number, radiiKm: readonly number[] = RELIEF_RADII_KM): number[] {
   const g0 = meshHeightM(heights, width, height, step, u, v);
   const maxPx = (radiiKm[radiiKm.length - 1] ?? 0) / kmPerPx;
   const rows = vertexRange(height, step, v - maxPx - 0.5, v + maxPx - 0.5);

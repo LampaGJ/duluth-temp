@@ -33,7 +33,14 @@ export function bindHoodsTable(store: AppStore): void {
           const note = hoodWindNote(w);
           // An average that is not from a station inside the area says so too: "~" before it, the word "estimate" under it, the reason in the tooltip.
           const average = el('td', r.note ? { title: r.note.title } : null, r.average, r.note ? el('span', { class: 'wind-est' }, r.note.label) : null);
-          return el('tr', null, el('th', { scope: 'row' }, r.name), el('td', null, String(r.count)), average, el('td', note ? { title: note.title } : null, formatHoodWind(w, s.unit), note ? el('span', { class: 'wind-est' }, note.label) : null));
+          return el(
+            'tr',
+            null,
+            el('th', { scope: 'row' }, r.name),
+            el('td', null, String(r.count)),
+            average,
+            el('td', note ? { title: note.title } : null, formatHoodWind(w, s.unit), note ? el('span', { class: 'wind-est' }, note.label) : null),
+          );
         }),
       ),
     ]);

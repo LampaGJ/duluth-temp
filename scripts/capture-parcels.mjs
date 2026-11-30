@@ -120,7 +120,11 @@ const idsAnswer = await ask(Object.fromEntries([...FIXED.filter(([k]) => ['where
  * @strategicPurpose The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.
  * @tacticalObjective Parses the answer of the id-only query as `{ objectIds: positive integers }` and sorts the ids ascending; any other shape stops the capture.
  */
-const ids = z.object({ objectIds: z.array(z.int().positive()) }).parse(idsAnswer).objectIds.slice().sort((a, b) => a - b);
+const ids = z
+  .object({ objectIds: z.array(z.int().positive()) })
+  .parse(idsAnswer)
+  .objectIds.slice()
+  .sort((a, b) => a - b);
 /**
  * The number of features the capture must write.
  *

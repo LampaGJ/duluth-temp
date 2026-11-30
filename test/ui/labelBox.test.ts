@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ACTIVE_FONT_PX,
-  labelBoxSize,
-  MIN_HIT_H,
-  MIN_HIT_W,
-  pickLabel,
-  textWidthPx,
-  valueLabelText,
-  VALUE_FONT_PX,
-  type PickBox,
-} from '../../src/scene/labelBox';
+import { ACTIVE_FONT_PX, labelBoxSize, MIN_HIT_H, MIN_HIT_W, pickLabel, textWidthPx, valueLabelText, VALUE_FONT_PX, type PickBox } from '../../src/scene/labelBox';
 
 describe('valueLabelText', () => {
   it('prefixes water with an approx sign and suffixes a suspect reading with a question mark', () => {

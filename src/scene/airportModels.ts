@@ -177,7 +177,12 @@ function panel(c: Ctx, e: { a: P2; b: P2; normal: P2 }, f0: number, f1: number, 
   const y0 = c.baseKm + y0M / 1000;
   const y1 = c.baseKm + y1M / 1000;
   const inside: Vec3 = [c.centre[0], (y0 + y1) / 2, c.centre[1]];
-  c.sink.quad([p0[0] + o[0], y0, p0[1] + o[1]], [p1[0] + o[0], y0, p1[1] + o[1]], [p1[0] + o[0], y1, p1[1] + o[1]], [p0[0] + o[0], y1, p0[1] + o[1]], rgb, inside, [c.baseKm, c.baseKm, c.baseKm, c.baseKm]);
+  c.sink.quad([p0[0] + o[0], y0, p0[1] + o[1]], [p1[0] + o[0], y0, p1[1] + o[1]], [p1[0] + o[0], y1, p1[1] + o[1]], [p0[0] + o[0], y1, p0[1] + o[1]], rgb, inside, [
+    c.baseKm,
+    c.baseKm,
+    c.baseKm,
+    c.baseKm,
+  ]);
 }
 
 /** A box turned to the unit axis (ux, uz): `halfL` along it, `halfW` across, from `y0M` to `y1M` above the base (`y0M` null: the bottom). */

@@ -56,9 +56,7 @@ export function applyGroundStages(material: MeshBasicMaterial, stages: GroundSta
     const fTail = body.map((s) => s.src.fragmentTail ?? '').join('\n');
     material.onBeforeCompile = (shader) => {
       for (const s of body) Object.assign(shader.uniforms, s.uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${vDecl}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\n${vBody}`);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${vDecl}`).replace('#include <project_vertex>', `#include <project_vertex>\n${vBody}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${fDecl}`)
         .replace('#include <map_fragment>', `#include <map_fragment>\n${fBody}`)

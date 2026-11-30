@@ -62,7 +62,10 @@ export class PlaceLayer {
   private covered: ReadonlySet<string> = new Set();
   private hoodsOn = false;
 
-  constructor(frame: TerrainFrame, private exaggeration: number) {
+  constructor(
+    frame: TerrainFrame,
+    private exaggeration: number,
+  ) {
     for (const p of PLACES) {
       const elev = frame.elevationAt(p.lon, p.lat);
       if (elev === null) continue;
@@ -118,10 +121,12 @@ export class PlaceLayer {
   }
 
   candidates(project: Projector): LabelCandidate[] {
-    return this.entries.filter((e) => (this.bridgesVisible || !e.bridge) && !(this.hoodsOn && !e.bridge && this.covered.has(e.name))).map((e) => {
-      const p = project(e.anchor);
-      return { id: `place:${e.name}`, x: p.x, y: p.y, rank: RANK_PLACE, tieBreak: 0, w: boxWidth(e.name), h: 14, onScreen: p.onScreen };
-    });
+    return this.entries
+      .filter((e) => (this.bridgesVisible || !e.bridge) && !(this.hoodsOn && !e.bridge && this.covered.has(e.name)))
+      .map((e) => {
+        const p = project(e.anchor);
+        return { id: `place:${e.name}`, x: p.x, y: p.y, rank: RANK_PLACE, tieBreak: 0, w: boxWidth(e.name), h: 14, onScreen: p.onScreen };
+      });
   }
 
   applyKept(kept: ReadonlySet<string>): void {

@@ -22,8 +22,7 @@ import { captureArgs, comparePinned, fetchBytes, sha256 } from './lib/capture.mj
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
 import { serialiseInputsManifest } from './lib/inputs-manifest.mjs';
 
-const URL_SOURCE =
-  'https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson';
+const URL_SOURCE = 'https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson';
 const CREDIT = 'City of Duluth Planning Division';
 // The licence field of the ArcGIS Online item reads "CC BY-NC-ND"; recorded as found.
 const LICENCE = 'CC BY-NC-ND';

@@ -127,10 +127,7 @@ export function poleTiers(sites: readonly PoleSite[], maxTiers: number = MAX_POL
       // Flags that stream the same way overlap across the screen when their anchors are nearer than one cloth length.
       const acrossReach = reach / 2;
       const up = pb.up - pa.up;
-      const meetOnScreen =
-        view !== undefined &&
-        Math.abs(pb.across - pa.across) < Math.max(acrossReach, labelW) &&
-        Math.abs(up) < Math.max(clothUp, labelH) + (maxTiers - 1) * stepUp;
+      const meetOnScreen = view !== undefined && Math.abs(pb.across - pa.across) < Math.max(acrossReach, labelW) && Math.abs(up) < Math.max(clothUp, labelH) + (maxTiers - 1) * stepUp;
       if (weight === 0 && !meetOnScreen) continue;
       const base = (b.baseKm ?? 0) - (a.baseKm ?? 0);
       (near[i] as Neighbor[]).push({ j, weight, base, across: pb.across - pa.across, up, acrossReach });

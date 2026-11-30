@@ -17,16 +17,7 @@ import { bindOpenSpace, openSpaceShaderFailed } from './ui/openSpaceUi';
 import { bindExtraLines, type ExtraLinesBinding } from './ui/extraLines';
 import { airportNote, outerAmbientNote, outerTerrainNote } from './ui/mapNotes';
 import { createLocator, type GeoApi } from './ui/locate';
-import {
-  BUDGET_PAUSED_NOTE,
-  createPointBudget,
-  isDue,
-  MODEL_EVERY_MS,
-  OUTER_FIELD_EVERY_MS,
-  OUTER_FIELD_RETRY_MS,
-  showPartialSnapshot,
-  SNAPSHOT_EVERY_MS,
-} from './ui/refresh';
+import { BUDGET_PAUSED_NOTE, createPointBudget, isDue, MODEL_EVERY_MS, OUTER_FIELD_EVERY_MS, OUTER_FIELD_RETRY_MS, showPartialSnapshot, SNAPSHOT_EVERY_MS } from './ui/refresh';
 import { loadOuterField, OUTER_GRID_POINTS } from './data/outerModel';
 import { MODEL_GRID_POINTS } from './data/schemas';
 import { fetchAmbientOuter } from './data/sources/ambient';
@@ -219,15 +210,12 @@ async function main(): Promise<void> {
   bindSources(store, terrain?.meta.attribution ?? null);
   bindTreeStatus(store);
   // Terrain elevation for the detail panel: the inner grid first, then the outer disc once it is loaded.
-  const detailFrame = terrain
-    ? { ...terrain.frame, elevationAt: (lon: number, lat: number) => (scene ? scene.elevationAt(lon, lat) : terrain.frame.elevationAt(lon, lat)) }
-    : null;
+  const detailFrame = terrain ? { ...terrain.frame, elevationAt: (lon: number, lat: number) => (scene ? scene.elevationAt(lon, lat) : terrain.frame.elevationAt(lon, lat)) } : null;
   bindDetail({
     store,
     frame: detailFrame,
     // A clicked point counts one point and goes before the Model layer's refresh.
-    loadPointEstimate: (lat, lon) =>
-      pointBudget.request(Date.now(), 1, 'priority') ? loadPointEstimate(lat, lon) : Promise.reject(new Error(BUDGET_PAUSED_NOTE)),
+    loadPointEstimate: (lat, lon) => (pointBudget.request(Date.now(), 1, 'priority') ? loadPointEstimate(lat, lon) : Promise.reject(new Error(BUDGET_PAUSED_NOTE))),
     selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
     clearSelection: () => store.set({ selection: null }),
   });
@@ -274,8 +262,7 @@ async function main(): Promise<void> {
         onTreesShown: (shown) => {
           if (store.get().trees.status !== 'failed') store.set({ trees: { status: 'ready', shown } });
         },
-        onTreeShaderError: (reason) =>
-          store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
+        onTreeShaderError: (reason) => store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
         onForestShaderError: (reason) => store.set({ forest: { status: 'failed', reason } }),
         onLinesShaderError: (reason) => linesFailed(`their shader did not compile on this device: ${reason}`),
         onOpenSpaceShaderError: (what, reason) => openSpaceShaderFailed(store, controls, what, reason),
@@ -336,7 +323,14 @@ async function main(): Promise<void> {
   if (scene && terrain) bindOpenSpace({ store, scene, grid: terrain.meta, controls });
   // The alleys and paths, the trails and the streams: three switches, each loading its file the first time it is turned on.
   if (scene && terrain) extraLines = bindExtraLines({ store, scene, terrainMeta: terrain.meta });
-  if (scene) bindProperty({ store, scene, closeSheetIfNarrow: () => { if (window.matchMedia('(max-width: 719px)').matches) drawer.close(); } });
+  if (scene)
+    bindProperty({
+      store,
+      scene,
+      closeSheetIfNarrow: () => {
+        if (window.matchMedia('(max-width: 719px)').matches) drawer.close();
+      },
+    });
 
   if (scene) {
     scene.setExaggeration(store.get().exaggeration);
@@ -351,8 +345,7 @@ async function main(): Promise<void> {
     scene.setBuildingsVisible(store.get().layers.buildings);
     store.subscribe((n, p) => {
       if (!scene) return;
-      const filtersChanged =
-        n.layers.agency !== p.layers.agency || n.layers.citizen !== p.layers.citizen || n.layers.water !== p.layers.water;
+      const filtersChanged = n.layers.agency !== p.layers.agency || n.layers.citizen !== p.layers.citizen || n.layers.water !== p.layers.water;
       if (n.snapshot !== p.snapshot || n.unit !== p.unit || filtersChanged) syncPins(n);
       if (n.exaggeration !== p.exaggeration) scene.setExaggeration(n.exaggeration);
       if (n.layers.photo !== p.layers.photo) scene.setPhotoVisible(n.layers.photo);
@@ -438,6 +431,7 @@ async function main(): Promise<void> {
     loadNeighborhoods(terrain.meta)
       .then((file) => {
         const made = scene?.setNeighborhoods(file.neighborhoods);
+        // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
         if (import.meta.env.DEV && made) console.info('neighborhoods', made);
         // The terrain's own heights (inner grid, then the outer disc once loaded) rank the stations for an area with none inside.
         const frame = hoodFrame;
@@ -454,6 +448,7 @@ async function main(): Promise<void> {
       .then((file) => {
         if (!scene) throw new Error('the 3D map is not there to draw them');
         const made = scene.setLines(file);
+        // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
         if (import.meta.env.DEV && made) console.info('lines', made);
         if (store.get().linesStatus === 'loading') store.set({ linesStatus: 'ready' });
       })
@@ -466,6 +461,7 @@ async function main(): Promise<void> {
       .then((file) => {
         if (!scene) throw new Error('the 3D map is not there to draw them');
         const made = scene.setBuildings(file);
+        // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
         if (import.meta.env.DEV && made) console.info('buildings', made);
         if (store.get().buildingsStatus === 'loading') store.set({ buildingsStatus: 'ready' });
       })
@@ -479,6 +475,7 @@ async function main(): Promise<void> {
       .then((file) => {
         if (!scene) throw new Error('the 3D map is not there to draw them');
         const made = scene.setAirports(file);
+        // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
         if (import.meta.env.DEV && made) console.info('airports', made);
         if (store.get().airportStatus === 'loading') store.set({ airportStatus: 'ready' });
       })

@@ -25,9 +25,7 @@ const AROUND = hood(1, [[sq(HERE_Q.xQ - 800, HERE_Q.yQ - 800, HERE_Q.xQ + 800, H
 
 describe('drawsValue', () => {
   const inputs = [false, true];
-  const cases = inputs.flatMap((hoodsVisible) =>
-    inputs.flatMap((averagesDrawing) => inputs.map((selected) => ({ hoodsVisible, averagesDrawing, selected }))),
-  );
+  const cases = inputs.flatMap((hoodsVisible) => inputs.flatMap((averagesDrawing) => inputs.map((selected) => ({ hoodsVisible, averagesDrawing, selected }))));
   it('is false only when the layer is on, the averages are drawing, and the station is not selected', () => {
     const table = cases.map((c) => [c.hoodsVisible, c.averagesDrawing, c.selected, drawsValue(c)]);
     expect(table).toEqual([
@@ -69,10 +67,7 @@ describe('stationsInsideNeighborhoods', () => {
   });
 
   it('judges a station with no set position from its reported position', () => {
-    const stations = [
-      station('unset-in', HERE.lon, HERE.lat, { positionNotSet: true }),
-      station('unset-out', -92.4, 46.6, { positionNotSet: true }),
-    ];
+    const stations = [station('unset-in', HERE.lon, HERE.lat, { positionNotSet: true }), station('unset-out', -92.4, 46.6, { positionNotSet: true })];
     expect([...stationsInsideNeighborhoods(stations, hoods)]).toEqual(['unset-in']);
   });
 

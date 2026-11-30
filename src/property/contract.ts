@@ -223,14 +223,24 @@ export const ParcelTableSchema = z
     if (optional.some((c) => c !== undefined) && (optional.some((c) => c === undefined) || t.licStatuses === undefined)) {
       ctx.addIssue({ code: 'custom', message: 'the licence columns (licType, licStatus, licHolder, licStatuses) come together or not at all' });
     }
-    for (const [name, c] of [['licType', t.licType], ['licStatus', t.licStatus], ['licHolder', t.licHolder]] as const) {
+    for (const [name, c] of [
+      ['licType', t.licType],
+      ['licStatus', t.licStatus],
+      ['licHolder', t.licHolder],
+    ] as const) {
       if (c !== undefined && c.length !== n) ctx.addIssue({ code: 'custom', message: `column ${name} has ${c.length} entries, pin has ${n}` });
     }
     const designation = [t.status, t.statusDate, t.statusNote, t.flags, t.forfeitYear, t.statuses];
     if (designation.some((c) => c !== undefined) && designation.some((c) => c === undefined)) {
       ctx.addIssue({ code: 'custom', message: 'the status columns (status, statusDate, statusNote, flags, forfeitYear, statuses) come together or not at all' });
     }
-    for (const [name, c] of [['status', t.status], ['statusDate', t.statusDate], ['statusNote', t.statusNote], ['flags', t.flags], ['forfeitYear', t.forfeitYear]] as const) {
+    for (const [name, c] of [
+      ['status', t.status],
+      ['statusDate', t.statusDate],
+      ['statusNote', t.statusNote],
+      ['flags', t.flags],
+      ['forfeitYear', t.forfeitYear],
+    ] as const) {
       if (c !== undefined && c.length !== n) ctx.addIssue({ code: 'custom', message: `column ${name} has ${c.length} entries, pin has ${n}` });
     }
     let badOwner = 0;

@@ -57,22 +57,13 @@ export function pixelSizeKm(frame: TerrainFrame, zoom: number): number {
 }
 
 /** World position of sample (col, row) of another grid, through the inner frame's lon/lat conversion. */
-export function outerSampleToWorld(
-  frame: TerrainFrame,
-  grid: Pick<TerrainMeta, 'zoom' | 'originPx'>,
-  col: number,
-  row: number,
-): { x: number; z: number } {
+export function outerSampleToWorld(frame: TerrainFrame, grid: Pick<TerrainMeta, 'zoom' | 'originPx'>, col: number, row: number): { x: number; z: number } {
   const ll = globalPxToLonLat(grid.originPx.x + col + 0.5, grid.originPx.y + row + 0.5, grid.zoom);
   return frame.lonLatToWorld(ll.lon, ll.lat);
 }
 
 /** True when the grid's pixels reach all four corners of the square that bounds the disc. */
-export function outerCoversDisc(
-  frame: TerrainFrame,
-  grid: Pick<TerrainMeta, 'zoom' | 'originPx' | 'width' | 'height'>,
-  radiusKm: number,
-): boolean {
+export function outerCoversDisc(frame: TerrainFrame, grid: Pick<TerrainMeta, 'zoom' | 'originPx' | 'width' | 'height'>, radiusKm: number): boolean {
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const ll = frame.worldToLonLat(sx * radiusKm, sz * radiusKm);
@@ -150,12 +141,7 @@ export function innerLocalMinKm(frame: TerrainFrame, ext: Extent, x: number, z: 
  * outside it blends from the inner edge height back to `outerKm` over `SEAM_BLEND_KM`. At the edge itself
  * the outer surface equals the inner one, so the seam shows no step.
  */
-export function seamHeightKm(
-  outerKm: number,
-  innerKm: number,
-  d: { outside: number; inside: number },
-  innerMinKm: number = innerKm,
-): number {
+export function seamHeightKm(outerKm: number, innerKm: number, d: { outside: number; inside: number }, innerMinKm: number = innerKm): number {
   if (d.inside > 0) {
     const ramp = Math.min(1, d.inside / SINK_RAMP_KM);
     const low = Math.min(innerMinKm, innerKm);
@@ -208,7 +194,10 @@ export function buildOuterGeometry(frame: TerrainFrame, outer: OuterTerrainData)
       const b = (r + 1) * nc + c; // SW
       const d = r * nc + c + 1; // NE
       const e = (r + 1) * nc + c + 1; // SE
-      for (const t of [[a, b, d], [d, b, e]] as const) {
+      for (const t of [
+        [a, b, d],
+        [d, b, e],
+      ] as const) {
         if (!keepTriangle([vertexXZ(t[0]), vertexXZ(t[1]), vertexXZ(t[2])], R, ext)) continue;
         take(t[0]);
         take(t[1]);

@@ -465,7 +465,17 @@ export class TreeLayer {
   ) {
     this.exaggeration = exaggeration;
     const a = treeAffine(frame, inner.meta);
-    this.innerGrid = { origin: a.origin, span: a.span, width: inner.meta.width, height: inner.meta.height, heights: inner.heights, shade: inner.shade, rgba: inner.rgba, coverLevels: inner.coverLevels, heightStepM: inner.heightStepM };
+    this.innerGrid = {
+      origin: a.origin,
+      span: a.span,
+      width: inner.meta.width,
+      height: inner.meta.height,
+      heights: inner.heights,
+      shade: inner.shade,
+      rgba: inner.rgba,
+      coverLevels: inner.coverLevels,
+      heightStepM: inner.heightStepM,
+    };
     // Before the outer disc: the inner map's own corners bound the trees.
     this.source = new GridTreeSource(this.innerGrid, Math.hypot(a.span[0], a.span[1]) / 2, TREE_BOX_HALF_KM);
     this.cover = this.makeCover();
@@ -539,7 +549,17 @@ export class TreeLayer {
   /** Add the outer disc's grid: trees then stand out to `radiusKm` (the part of the disc that shows). */
   setOuter(outer: TreeGridInput, radiusKm: number): void {
     const a = treeAffine(this.frame, outer.meta);
-    this.source.outer = { origin: a.origin, span: a.span, width: outer.meta.width, height: outer.meta.height, heights: outer.heights, shade: outer.shade, rgba: outer.rgba, coverLevels: outer.coverLevels, heightStepM: outer.heightStepM };
+    this.source.outer = {
+      origin: a.origin,
+      span: a.span,
+      width: outer.meta.width,
+      height: outer.meta.height,
+      heights: outer.heights,
+      shade: outer.shade,
+      rgba: outer.rgba,
+      coverLevels: outer.coverLevels,
+      heightStepM: outer.heightStepM,
+    };
     this.source.radiusKm = Math.max(this.source.radiusKm, radiusKm);
     this.cover = this.makeCover();
     this.invalidate();

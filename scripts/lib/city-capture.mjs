@@ -47,7 +47,8 @@ export async function runCityCapture(spec) {
     } catch (err) {
       return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
     }
-    if (res.status !== 200) return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
+    if (res.status !== 200)
+      return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
     const body = await res.text();
     try {
       return JSON.parse(body);
@@ -97,7 +98,10 @@ export async function runCityCapture(spec) {
       }
       p.tick(k + 1, { distinct: byId.size });
     }
-    rows = parseCityFile(source, [...byId.values()].filter((r) => keepRecord(source, r)));
+    rows = parseCityFile(
+      source,
+      [...byId.values()].filter((r) => keepRecord(source, r)),
+    );
     if (rows.length === 0) fail('STOP: no record of a kept type came back. Nothing was written.');
     mkdirSync(join(root, 'data', 'cache'), { recursive: true });
     writeFileSync(tmpPath, JSON.stringify(rows));

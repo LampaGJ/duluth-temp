@@ -163,11 +163,27 @@ export function diffLotTables(previous, next, detectedOn) {
     }
     const hA = previous.homestead[i] === 1;
     const hB = next.homestead[j] === 1;
-    if (hA !== hB) add('homestead', next, j, hA ? 'homestead flag' : 'no homestead flag', hB ? 'homestead flag' : 'no homestead flag', hB ? 'The county homestead flag was set' : 'The county homestead flag was cleared');
+    if (hA !== hB)
+      add(
+        'homestead',
+        next,
+        j,
+        hA ? 'homestead flag' : 'no homestead flag',
+        hB ? 'homestead flag' : 'no homestead flag',
+        hB ? 'The county homestead flag was set' : 'The county homestead flag was cleared',
+      );
     if (tax) {
       const dA = ((previous.flags?.[i] ?? 0) & FLAG_DELINQUENT) !== 0;
       const dB = ((next.flags?.[j] ?? 0) & FLAG_DELINQUENT) !== 0;
-      if (dA !== dB) add('tax', next, j, dA ? 'delinquent' : 'not delinquent', dB ? 'delinquent' : 'not delinquent', dB ? 'The county marked the property tax delinquent' : 'The county no longer marks the property tax delinquent');
+      if (dA !== dB)
+        add(
+          'tax',
+          next,
+          j,
+          dA ? 'delinquent' : 'not delinquent',
+          dB ? 'delinquent' : 'not delinquent',
+          dB ? 'The county marked the property tax delinquent' : 'The county no longer marks the property tax delinquent',
+        );
       const fA = forfeitText(previous, i);
       const fB = forfeitText(next, j);
       if (fA !== fB) {
@@ -182,7 +198,12 @@ export function diffLotTables(previous, next, detectedOn) {
     const delta = Math.abs(vB - vA);
     // Integer test: delta / vA >= VALUE_MIN_SHARE, written without a division so exactly 10 percent counts.
     if (delta >= VALUE_MIN_DOLLARS && delta >= vA * VALUE_MIN_SHARE) {
-      const note = vA === 0 ? 'The estimated market value appeared' : vB === 0 ? 'The estimated market value is no longer on record' : `The estimated market value ${vB > vA ? 'rose' : 'fell'} ${Math.round((delta / vA) * 100)}%`;
+      const note =
+        vA === 0
+          ? 'The estimated market value appeared'
+          : vB === 0
+            ? 'The estimated market value is no longer on record'
+            : `The estimated market value ${vB > vA ? 'rose' : 'fell'} ${Math.round((delta / vA) * 100)}%`;
       add('value', next, j, usd(vA), usd(vB), note);
     }
   }
@@ -204,7 +225,10 @@ export function capturesDiffer(a, b) {
 }
 
 const DATA_INPUT = (key) => !/^(scripts|src)\//.test(key);
-const dataEntries = (inputs) => Object.entries(inputs ?? {}).filter(([k]) => DATA_INPUT(k)).sort((a, b) => byCodeUnit(a[0], b[0]));
+const dataEntries = (inputs) =>
+  Object.entries(inputs ?? {})
+    .filter(([k]) => DATA_INPUT(k))
+    .sort((a, b) => byCodeUnit(a[0], b[0]));
 /**
  * The key of one comparison: sha256 of the previous and the new sidecar's data input hashes (the captures, the elevation grid, the buildings; not the
  * code files, so a code edit between a failed and a repeated run does not make the same comparison look new).
@@ -307,7 +331,8 @@ export function selectRecent({ capturedOn, lots, inspections, permits, licences,
     const number = text(rec?.CaseNumber);
     const phrase = `${TYPE_PHRASE[f.type] ?? 'Rental licence'}${number === '' ? '' : ` ${number}`}`;
     if (ACTIVE_STATUSES.has(f.status)) consider('City rental licences', f.id, 'licence-issued', dayOf(f.issued), `${phrase} issued`, f.address, f.pin);
-    else if (ENDED_LICENCE_STATUSES.has(f.status)) consider('City rental licences', f.id, 'licence-ended', dayOf(f.issued) || dayOf(rec?.ApplyDate), `${phrase} ${f.status.toLowerCase()}`, f.address, f.pin);
+    else if (ENDED_LICENCE_STATUSES.has(f.status))
+      consider('City rental licences', f.id, 'licence-ended', dayOf(f.issued) || dayOf(rec?.ApplyDate), `${phrase} ${f.status.toLowerCase()}`, f.address, f.pin);
   }
 
   const lookup = buildLotLookup(lots.map((l) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr) })));
@@ -362,7 +387,35 @@ export function buildChangesJson({ history, capturedOn, selection }) {
 
 // ---- the simulated second capture (a demo aid, scripts/simulate-property-change.mjs) --------------------------------------------------
 
-const PER_LOT_COLUMNS = ['pin', 'addr', 'owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'saleYear', 'saleValue', 'finSqFt', 'rental', 'cx', 'cy', 'hw', 'hh', 'licType', 'licStatus', 'licHolder', 'status', 'statusDate', 'statusNote', 'flags', 'forfeitYear', 'piece'];
+const PER_LOT_COLUMNS = [
+  'pin',
+  'addr',
+  'owner',
+  'emvTotal',
+  'emvLand',
+  'emvBldg',
+  'yearBuilt',
+  'units',
+  'useClass',
+  'homestead',
+  'saleYear',
+  'saleValue',
+  'finSqFt',
+  'rental',
+  'cx',
+  'cy',
+  'hw',
+  'hh',
+  'licType',
+  'licStatus',
+  'licHolder',
+  'status',
+  'statusDate',
+  'statusNote',
+  'flags',
+  'forfeitYear',
+  'piece',
+];
 
 /**
  * A modified copy of a baked lot table, as a second capture would have changed it, with a handful of fixed edits: three status flips, a licence withdrawn

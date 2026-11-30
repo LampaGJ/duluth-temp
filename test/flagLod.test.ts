@@ -1,18 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  FLAG_HIDE_PX,
-  FLAG_LOD_GLSL,
-  FLAG_SHOW_PX,
-  NAMED_AREA_BOOST,
-  areaExtentKm,
-  flagExtentKm,
-  areaScreenPx,
-  flagFade,
-  polygonsAreaKm2,
-  ringAreaUnits,
-} from '../src/scene/flagLod';
+import { FLAG_HIDE_PX, FLAG_LOD_GLSL, FLAG_SHOW_PX, NAMED_AREA_BOOST, areaExtentKm, flagExtentKm, areaScreenPx, flagFade, polygonsAreaKm2, ringAreaUnits } from '../src/scene/flagLod';
 import { CLOTH_VERT, PARTS_VERT, POSE_GLSL } from '../src/scene/hoodSigns';
 import { NEIGHBORHOOD_QUANTUM, type Neighborhood } from '../src/scene/neighborhoodData';
 
@@ -33,9 +22,12 @@ describe('the on-screen size of an area', () => {
   });
   it('counts any area but an unofficial district for NAMED_AREA_BOOST times its extent, and an absent kind as official', () => {
     expect(flagExtentKm(0.25, 'unofficial')).toBe(0.5);
-    expect([flagExtentKm(0.25, 'official'), flagExtentKm(0.25, 'town'), flagExtentKm(0.25, 'town-neighborhood'), flagExtentKm(0.25, undefined)]).toEqual(
-      [0.5 * NAMED_AREA_BOOST, 0.5 * NAMED_AREA_BOOST, 0.5 * NAMED_AREA_BOOST, 0.5 * NAMED_AREA_BOOST],
-    );
+    expect([flagExtentKm(0.25, 'official'), flagExtentKm(0.25, 'town'), flagExtentKm(0.25, 'town-neighborhood'), flagExtentKm(0.25, undefined)]).toEqual([
+      0.5 * NAMED_AREA_BOOST,
+      0.5 * NAMED_AREA_BOOST,
+      0.5 * NAMED_AREA_BOOST,
+      0.5 * NAMED_AREA_BOOST,
+    ]);
     expect(NAMED_AREA_BOOST).toBeGreaterThan(1);
   });
 });

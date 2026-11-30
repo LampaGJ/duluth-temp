@@ -66,8 +66,35 @@ describe('averages and wind honour the precedence', () => {
     const gy = GRID.originPx.y + yPx;
     const lon = (gx / n) * 360 - 180;
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * gy) / n))) * 180) / Math.PI;
-    const reading = { id: `nws:${key}:air`, source: 'nws' as const, network: 'ASOS', stationId: key, stationKey: key, name: key, lat, lon, stationElevM: null, kind: 'air' as const, operator: 'government' as const, tempC: 1, observedAt: '2026-01-15T16:00:00Z', sourceUrl: 'https://example.test' };
-    return { key, name: key, lat, lon, stationElevM: null, operator: 'government', readings: [reading], headline: reading, stale: false, suspect: false, wind: { speedMs, gustMs: null, fromDeg: 90, observedAt: '2026-01-15T16:00:00Z' } };
+    const reading = {
+      id: `nws:${key}:air`,
+      source: 'nws' as const,
+      network: 'ASOS',
+      stationId: key,
+      stationKey: key,
+      name: key,
+      lat,
+      lon,
+      stationElevM: null,
+      kind: 'air' as const,
+      operator: 'government' as const,
+      tempC: 1,
+      observedAt: '2026-01-15T16:00:00Z',
+      sourceUrl: 'https://example.test',
+    };
+    return {
+      key,
+      name: key,
+      lat,
+      lon,
+      stationElevM: null,
+      operator: 'government',
+      readings: [reading],
+      headline: reading,
+      stale: false,
+      suspect: false,
+      wind: { speedMs, gustMs: null, fromDeg: 90, observedAt: '2026-01-15T16:00:00Z' },
+    };
   };
 
   it('gives the wind of a station inside the Airport to the Airport only', () => {
@@ -120,7 +147,12 @@ describe('every kind is an area for the place phrase and the table', () => {
 
 describe('the town names the map hides while their flags are on', () => {
   it('lists the place labels that a town area also carries', () => {
-    const areas = [square(2731, 'Hermantown', 'town', 2, 0, 0, 1, 1), square(2799, 'Midway Township', 'town', 2, 0, 0, 1, 1), square(1001, 'Airport', 'unofficial', 0, 0, 0, 1, 1), square(7, 'Superior', 'official', 1, 0, 0, 1, 1)];
+    const areas = [
+      square(2731, 'Hermantown', 'town', 2, 0, 0, 1, 1),
+      square(2799, 'Midway Township', 'town', 2, 0, 0, 1, 1),
+      square(1001, 'Airport', 'unofficial', 0, 0, 0, 1, 1),
+      square(7, 'Superior', 'official', 1, 0, 0, 1, 1),
+    ];
     expect([...placesCoveredByAreas(areas)].sort()).toEqual(['Hermantown']); // only a town; Superior here is not a town area, Midway is not a place
   });
 });
@@ -151,8 +183,16 @@ describe('paintOverlay with areas over areas', () => {
   it('paints the least specific first and lets each area clear its own shape, so a fill replaces the one under it', () => {
     const calls: string[] = [];
     const ctx = new Proxy({} as Record<string, unknown>, {
-      get: (o, k) => (k in o ? o[k as string] : (..._a: unknown[]) => { calls.push(k === 'fill' ? `fill ${String(o.fillStyle)}` : String(k)); }),
-      set: (o, k, v) => { o[k as string] = v; return true; },
+      get: (o, k) =>
+        k in o
+          ? o[k as string]
+          : (..._a: unknown[]) => {
+              calls.push(k === 'fill' ? `fill ${String(o.fillStyle)}` : String(k));
+            },
+      set: (o, k, v) => {
+        o[k as string] = v;
+        return true;
+      },
     });
     const target = { canvas: { width: 100, height: 100 }, ctx, texture: { needsUpdate: false }, scale: 1 } as unknown as Parameters<typeof paintOverlay>[0];
     const styles = [

@@ -43,6 +43,6 @@
     }
   ],
   "inputHash": "ff0d81bf6050b93b6b3e681ada4cca93bfdd51f0955f6edbf3ced1ecdabc3b19",
-  "codeSha256": "f316aa33d2a1216b048382897a2d8e859894370a1113478fbd3655f4302b8c40",
+  "codeSha256": "fbd807f8bcd17fd79679adf56e892ea99d97d4687c15b22a97ca257144cd9b7d",
   "source": "USGS 3DEP lidar canopy cover and height (data/raw/canopy-inputs.json), public domain"
 }

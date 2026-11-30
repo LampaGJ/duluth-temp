@@ -12,7 +12,8 @@ export interface Controls {
   failLayer(key: keyof Layers, reason: string): void;
 }
 
-const CHECK_SVG = '<svg class="chip-check" aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 L5.5 10.5 L11.5 3.5"/></svg>';
+const CHECK_SVG =
+  '<svg class="chip-check" aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 L5.5 10.5 L11.5 3.5"/></svg>';
 
 const WEATHER_ROWS: readonly { kind: WeatherKind; name: string }[] = [
   { kind: 'snow', name: 'Snow' },

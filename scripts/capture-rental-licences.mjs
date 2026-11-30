@@ -74,7 +74,8 @@ async function call(path, init, what) {
   } catch (err) {
     return fail(`STOP: ${what} failed (${err instanceof Error ? err.message : String(err)}). Nothing was written.`);
   }
-  if (res.status !== 200) return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
+  if (res.status !== 200)
+    return fail(`STOP: the portal answered ${res.status} to ${what}${res.status === 403 || res.status === 429 ? ' (a refusal: do not retry from here)' : ''}. Nothing was written.`);
   const body = await res.text();
   try {
     return JSON.parse(body);

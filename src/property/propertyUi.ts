@@ -51,7 +51,6 @@ import {
   condemnedOrVacantAlsoLicensed,
   condemnedOrVacantByOwner,
   count,
-  coverageLine,
   dollars,
   hasStatus,
   lotAtPoint,
@@ -60,7 +59,6 @@ import {
   ownerLots,
   ownerSummary,
   parcelCard,
-  rampColour,
   rankOwners,
   shortDollars,
   statusBoxLots,
@@ -101,7 +99,8 @@ interface GroundBox {
 /** County-held ground boxes are drawn only within this view-space depth of the camera, km. */
 const COUNTY_HELD_FAR_KM = 7;
 
-const CHECK_SVG = '<svg class="chip-check" aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 L5.5 10.5 L11.5 3.5"/></svg>';
+const CHECK_SVG =
+  '<svg class="chip-check" aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 L5.5 10.5 L11.5 3.5"/></svg>';
 
 export interface PropertyDeps {
   store: AppStore;
@@ -210,7 +209,9 @@ export function bindProperty(deps: PropertyDeps): void {
       if (nearOnly) {
         // Cut the boxes beyond COUNTY_HELD_FAR_KM of the camera (view-space depth): a fragment test, so the cut follows the camera without any code per frame.
         material.onBeforeCompile = (shader) => {
-          shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vNearDepth;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvNearDepth = -mvPosition.z;');
+          shader.vertexShader = shader.vertexShader
+            .replace('void main() {', 'varying float vNearDepth;\nvoid main() {')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvNearDepth = -mvPosition.z;');
           shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying float vNearDepth;\nvoid main() {\n  if (vNearDepth > ${COUNTY_HELD_FAR_KM.toFixed(1)}) discard;`);
         };
         material.customProgramCacheKey = () => 'property-boxes-near';
@@ -320,7 +321,7 @@ export function bindProperty(deps: PropertyDeps): void {
   };
 
   // ---- the panel
-  const seg =<T extends string>(caption: string, options: readonly [T, string][], value: T, pick: (v: T) => void) => {
+  const seg = <T extends string>(caption: string, options: readonly [T, string][], value: T, pick: (v: T) => void) => {
     const id = `prop-${caption.toLowerCase().replace(/\W+/g, '-')}-cap`;
     const g = el('div', { class: 'seg', role: 'group', 'aria-labelledby': id });
     for (const [v, text] of options) {
@@ -336,39 +337,54 @@ export function bindProperty(deps: PropertyDeps): void {
   const legend = (s: PropState, d: PropertyData) => {
     const words = basisWords(d.sidecar.rentalBasis);
     if (s.mode === 'status') {
-      return el('div', { class: 'prop-legend' },
+      return el(
+        'div',
+        { class: 'prop-legend' },
         ...statusLegend(d.table, d.sidecar).map((r) => el('div', { class: 'prop-key' }, swatch(r.css), r.label, el('span', { class: 'prop-key-count' }, count(r.count)))),
-        el('p', { class: 'small-note prop-warn' }, STATUS_CAVEAT));
+        el('p', { class: 'small-note prop-warn' }, STATUS_CAVEAT),
+      );
     }
     if (s.mode === 'value') {
       const stops = VALUE_RAMP.map((c, i) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')}) ${(i / (VALUE_RAMP.length - 1)) * 100}%`).join(',');
       const ticks = el('div', { class: 'prop-ticks' });
       for (const v of VALUE_TICKS) ticks.append(el('span', { style: `left:${(valueFraction(v) ?? 0) * 100}%` }, shortDollars(v)));
-      return el('div', { class: 'prop-legend' },
+      return el(
+        'div',
+        { class: 'prop-legend' },
         el('div', { class: 'small-note' }, 'Estimated market value of the lot (county estimate), log scale'),
         el('div', { class: 'prop-ramp', style: `background:linear-gradient(90deg,${stops})` }),
         ticks,
-        el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'No lot or no value on record'));
+        el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'No lot or no value on record'),
+      );
     }
     if (s.mode === 'rental') {
-      return el('div', { class: 'prop-legend' },
+      return el(
+        'div',
+        { class: 'prop-legend' },
         el('div', { class: 'prop-key' }, swatch(RENTAL_STRONG_CSS), words.strong),
         el('div', { class: 'prop-key' }, swatch(RENTAL_PALE_CSS), words.pale),
         el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'Everything else, or no lot'),
-        d.sidecar.rentalBasis === 'stand-in' ? el('p', { class: 'small-note prop-warn' }, words.note) : null);
+        d.sidecar.rentalBasis === 'stand-in' ? el('p', { class: 'small-note prop-warn' }, words.note) : null,
+      );
     }
-    return el('div', { class: 'prop-legend' },
+    return el(
+      'div',
+      { class: 'prop-legend' },
       el('div', { class: 'prop-key' }, swatch(OWNER_LIT_CSS), s.owner === null ? 'Pick an owner below to light up their buildings' : 'Buildings and empty lots of the selected owner'),
-      el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'Everything else'));
+      el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'Everything else'),
+    );
   };
 
   /** One row of a change or recent list: the lot's address, what happened, and the date. A lot the table does not have is shown, not clickable. */
   const listRow = (pin: string, addr: string, what: string, date: string, title: string) => {
     const known = pinIndex.has(pin);
-    const row = el('button', { type: 'button', class: 'prop-row', title, disabled: !known },
+    const row = el(
+      'button',
+      { type: 'button', class: 'prop-row', title, disabled: !known },
       el('span', { class: 'prop-name' }, addr || `Lot ${pin}`),
       el('span', { class: 'prop-date' }, date),
-      el('span', { class: 'prop-what' }, what));
+      el('span', { class: 'prop-what' }, what),
+    );
     if (known) row.addEventListener('click', () => selectLot(pin));
     return el('li', null, row);
   };
@@ -385,7 +401,11 @@ export function bindProperty(deps: PropertyDeps): void {
     const counts = changeKindCounts(c.history);
     const chips = el('div', { class: 'prop-chips', role: 'group', 'aria-label': 'Show changes of these kinds' });
     for (const kind of CHANGE_KINDS) {
-      const chip = el('button', { type: 'button', class: 'prop-chip', 'aria-pressed': String(s.kinds.includes(kind)), disabled: counts[kind] === 0 && !s.kinds.includes(kind) }, `${CHANGE_KIND_LABELS[kind]} ${count(counts[kind])}`);
+      const chip = el(
+        'button',
+        { type: 'button', class: 'prop-chip', 'aria-pressed': String(s.kinds.includes(kind)), disabled: counts[kind] === 0 && !s.kinds.includes(kind) },
+        `${CHANGE_KIND_LABELS[kind]} ${count(counts[kind])}`,
+      );
       chip.addEventListener('click', () => ps.set({ kinds: toggleKind(ps.get().kinds, kind) }));
       chips.append(chip);
     }
@@ -437,10 +457,18 @@ export function bindProperty(deps: PropertyDeps): void {
     // Display only, so the page may read the clock here: the day in UTC, the same day the cache dates are written in.
     const stale = cacheNotice(d.sidecar.cache, new Date().toISOString().slice(0, 10));
     if (stale !== null) panel.append(el('p', { class: 'small-note prop-warn', role: 'status' }, stale));
-    const modes: [PropertyMode, string][] = [['value', 'Value'], ['rental', 'Rental'], ['owner', 'Owner']];
+    const modes: [PropertyMode, string][] = [
+      ['value', 'Value'],
+      ['rental', 'Rental'],
+      ['owner', 'Owner'],
+    ];
     if (hasStatus(d.table)) modes.push(['status', 'Status']);
     panel.append(
-      el('div', { class: 'seg-row' }, seg('Colour buildings by', modes, s.mode, (mode) => ps.set({ mode }))),
+      el(
+        'div',
+        { class: 'seg-row' },
+        seg('Colour buildings by', modes, s.mode, (mode) => ps.set({ mode })),
+      ),
       legend(s, d),
       changesSection(s, d),
       recentSection(s, d),
@@ -450,7 +478,19 @@ export function bindProperty(deps: PropertyDeps): void {
       const ranked = condemnedOrVacantByOwner(d.table, 15);
       const list = el('ol', { class: 'prop-owners' });
       ranked.forEach((r, i) => {
-        list.append(el('li', null, el('div', { class: 'prop-owner' }, el('span', { class: 'prop-rank' }, String(i + 1)), el('span', { class: 'prop-name', title: r.name }, r.name), el('span', { class: 'prop-badge prop-badge-status', title: 'condemned or vacant lots' }, count(r.count)))));
+        list.append(
+          el(
+            'li',
+            null,
+            el(
+              'div',
+              { class: 'prop-owner' },
+              el('span', { class: 'prop-rank' }, String(i + 1)),
+              el('span', { class: 'prop-name', title: r.name }, r.name),
+              el('span', { class: 'prop-badge prop-badge-status', title: 'condemned or vacant lots' }, count(r.count)),
+            ),
+          ),
+        );
       });
       if (ranked.length === 0) list.append(el('li', { class: 'small-note' }, 'No condemned or vacant lot in the records.'));
       panel.append(
@@ -470,7 +510,22 @@ export function bindProperty(deps: PropertyDeps): void {
     }
     panel.append(el('h3', { class: 'cap prop-title' }, words.title), el('p', { class: 'small-note' }, words.note));
     const rankLots = d.sidecar.rentalBasis === 'roster' ? 'Licensed lots' : 'Lots';
-    panel.append(el('div', { class: 'seg-row' }, seg('Rank by', [['lots', 'Lots'], ['units', 'Units'], ['value', 'Value']], s.rankBy, (rankBy) => ps.set({ rankBy }))));
+    panel.append(
+      el(
+        'div',
+        { class: 'seg-row' },
+        seg(
+          'Rank by',
+          [
+            ['lots', 'Lots'],
+            ['units', 'Units'],
+            ['value', 'Value'],
+          ],
+          s.rankBy,
+          (rankBy) => ps.set({ rankBy }),
+        ),
+      ),
+    );
     filterInput = el('input', { type: 'search', class: 'prop-filter', placeholder: 'Filter by owner name', 'aria-label': 'Filter owners by name' });
     filterInput.value = s.filter;
     filterInput.addEventListener('input', () => ps.set({ filter: filterInput?.value ?? '' }));
@@ -478,11 +533,14 @@ export function bindProperty(deps: PropertyDeps): void {
     const rows = rankOwners(d.table, d.sidecar.rentalBasis, s.rankBy, s.filter, 60);
     const list = el('ol', { class: 'prop-owners' });
     rows.forEach((r, i) => {
-      const b = el('button', { type: 'button', class: 'prop-owner', 'aria-pressed': String(r.index === s.owner) },
+      const b = el(
+        'button',
+        { type: 'button', class: 'prop-owner', 'aria-pressed': String(r.index === s.owner) },
         el('span', { class: 'prop-rank' }, String(i + 1)),
         el('span', { class: 'prop-name' }, r.name),
         el('span', { class: 'prop-badge', title: `${rankLots.toLowerCase()}` }, count(r.rentalLots)),
-        el('span', { class: 'prop-meta' }, `${count(r.rentalUnits)} units · ${dollars(r.rentalValue)} est.`));
+        el('span', { class: 'prop-meta' }, `${count(r.rentalUnits)} units · ${dollars(r.rentalValue)} est.`),
+      );
       b.addEventListener('click', () => selectOwner(r.index === s.owner ? null : r.index));
       list.append(el('li', null, b));
     });
@@ -516,14 +574,26 @@ export function bindProperty(deps: PropertyDeps): void {
     holds.addEventListener('click', () => selectOwner(c.ownerIndex));
     // The History block: this lot's detected changes and its dated source records, newest first.
     const history = lotHistory(data.changes, data.table.pin[s.lot] ?? '');
-    const historyBlock = el('div', { class: 'prop-history' },
+    const historyBlock = el(
+      'div',
+      { class: 'prop-history' },
       el('h3', { class: 'cap prop-title' }, 'History'),
       history.length === 0
         ? el('p', { class: 'small-note' }, data.changes === null ? 'The list of changes is not available.' : HISTORY_EMPTY)
-        : el('ul', { class: 'prop-history-list' }, ...history.map((e) => el('li', { class: e.detected ? 'prop-hist-detected' : 'prop-hist-dated' },
-            el('span', { class: 'prop-date' }, e.date),
-            el('span', null, `${e.label}: ${e.text}`),
-            e.detected ? null : el('span', { class: 'prop-hist-src' }, 'dated source record')))));
+        : el(
+            'ul',
+            { class: 'prop-history-list' },
+            ...history.map((e) =>
+              el(
+                'li',
+                { class: e.detected ? 'prop-hist-detected' : 'prop-hist-dated' },
+                el('span', { class: 'prop-date' }, e.date),
+                el('span', null, `${e.label}: ${e.text}`),
+                e.detected ? null : el('span', { class: 'prop-hist-src' }, 'dated source record'),
+              ),
+            ),
+          ),
+    );
     card.append(
       el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, c.title), close),
       el('p', { class: 'muted' }, 'County property record. Values are the county’s estimated market value.'),
@@ -540,7 +610,17 @@ export function bindProperty(deps: PropertyDeps): void {
       if (n.on) start();
     }
     if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.lot !== p.lot) syncBuildings();
-    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.lot !== p.lot || n.changesOpen !== p.changesOpen || n.recentOpen !== p.recentOpen || n.kinds !== p.kinds) syncMarkers();
+    if (
+      n.on !== p.on ||
+      n.status !== p.status ||
+      n.mode !== p.mode ||
+      n.owner !== p.owner ||
+      n.lot !== p.lot ||
+      n.changesOpen !== p.changesOpen ||
+      n.recentOpen !== p.recentOpen ||
+      n.kinds !== p.kinds
+    )
+      syncMarkers();
     if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.rankBy !== p.rankBy || n.filter !== p.filter || n.kinds !== p.kinds) renderPanel();
     if (n.on !== p.on || n.status !== p.status || n.lot !== p.lot) renderCard();
   });
@@ -549,5 +629,11 @@ export function bindProperty(deps: PropertyDeps): void {
     if (n.buildingsStatus !== p.buildingsStatus && ps.get().on) start();
     if (n.exaggeration !== p.exaggeration && markers) syncMarkers();
   });
-  if (import.meta.env.DEV) (window as unknown as { __property?: unknown }).__property = { ps, get data() { return data; } };
+  if (import.meta.env.DEV)
+    (window as unknown as { __property?: unknown }).__property = {
+      ps,
+      get data() {
+        return data;
+      },
+    };
 }

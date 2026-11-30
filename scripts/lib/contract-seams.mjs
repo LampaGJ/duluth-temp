@@ -5,18 +5,29 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import {
-  DESCRIBES, EXTRA_NULL_SEARCHES, GROUPS, INSTANCES, NEEDS_FROM_OTHERS, NODES, NOT_APPLICABLE, OBSERVATIONS, RANKING, SEARCHES_RUN,
-} from './contract-seams-register.mjs';
+import { DESCRIBES, EXTRA_NULL_SEARCHES, GROUPS, INSTANCES, NEEDS_FROM_OTHERS, NODES, NOT_APPLICABLE, OBSERVATIONS, RANKING, SEARCHES_RUN } from './contract-seams-register.mjs';
 
 export const SEAM_KINDS = [
-  '1-artifact-contract', '2-module-boundary', '3-external-source-response', '4-http-response-shape', '5-ui-type-mirror',
-  '6-database-row-shape', '7-inter-tool-file-handoff', '8-llm-subagent-output', '9-config-and-environment',
+  '1-artifact-contract',
+  '2-module-boundary',
+  '3-external-source-response',
+  '4-http-response-shape',
+  '5-ui-type-mirror',
+  '6-database-row-shape',
+  '7-inter-tool-file-handoff',
+  '8-llm-subagent-output',
+  '9-config-and-environment',
 ];
 const SEAM_TITLES = {
-  '1-artifact-contract': 'Artifact contracts', '2-module-boundary': 'Module boundaries', '3-external-source-response': 'External source responses',
-  '4-http-response-shape': 'HTTP response shapes', '5-ui-type-mirror': 'UI type mirrors', '6-database-row-shape': 'Database row shapes',
-  '7-inter-tool-file-handoff': 'Inter-tool file handoffs', '8-llm-subagent-output': 'LLM and subagent output', '9-config-and-environment': 'Configuration and environment',
+  '1-artifact-contract': 'Artifact contracts',
+  '2-module-boundary': 'Module boundaries',
+  '3-external-source-response': 'External source responses',
+  '4-http-response-shape': 'HTTP response shapes',
+  '5-ui-type-mirror': 'UI type mirrors',
+  '6-database-row-shape': 'Database row shapes',
+  '7-inter-tool-file-handoff': 'Inter-tool file handoffs',
+  '8-llm-subagent-output': 'LLM and subagent output',
+  '9-config-and-environment': 'Configuration and environment',
 };
 export const STATUSES = ['gated', 'derived', 'soft-gate', 'input-only', 'output-only', 'no-schema', 'unknown-instrument', 'gap', 'not-applicable'];
 const DUPLICATION = new Set(['5-ui-type-mirror', '6-database-row-shape']);
@@ -188,8 +199,14 @@ export function buildContractSeams(root) {
     const sweep = sweepNode(n, resolver, root);
     sweeps.set(n.id, sweep);
     return {
-      kind: 'manipulation', id: n.id, module: n.module, group: n.group, citation: resolve(n.cite),
-      inSchema: n.inSchema, outSchema: n.outSchema, effect: n.effect,
+      kind: 'manipulation',
+      id: n.id,
+      module: n.module,
+      group: n.group,
+      citation: resolve(n.cite),
+      inSchema: n.inSchema,
+      outSchema: n.outSchema,
+      effect: n.effect,
       ...(n.effectDeclared ? { effectDeclared: n.effectDeclared } : {}),
       replay: {
         status: 'unverified',
@@ -205,7 +222,13 @@ export function buildContractSeams(root) {
   const instanceLinks = new Map();
   const sideOut = (side, inst) => {
     const link = {
-      id: '', source: '', target: '', seam: inst.kind, status: side.status, direction: 'input', citation: resolve(side.cite),
+      id: '',
+      source: '',
+      target: '',
+      seam: inst.kind,
+      status: side.status,
+      direction: 'input',
+      citation: resolve(side.cite),
     };
     if (side.status === 'gated' || side.status === 'soft-gate') {
       if (!side.schema || !side.parse || !side.fail) throw new Error(`${inst.id}: a ${side.status} side needs schema, parse and fail`);
@@ -227,10 +250,17 @@ export function buildContractSeams(root) {
     if (inst.carrier) need(inst.carrier);
     const ids = [];
     const entry = {
-      id: inst.id, seam: inst.kind, title: inst.title, emitter: inst.emitter, consumer: inst.consumer, carrier: inst.carrier ?? null,
+      id: inst.id,
+      seam: inst.kind,
+      title: inst.title,
+      emitter: inst.emitter,
+      consumer: inst.consumer,
+      carrier: inst.carrier ?? null,
       emitter_gate: { state: inst.em.state, status: inst.em.status, note: inst.em.note },
       consumer_gate: { state: inst.co.state, status: inst.co.status, note: inst.co.note },
-      failure: inst.failure, lands: inst.lands, links: ids,
+      failure: inst.failure,
+      lands: inst.lands,
+      links: ids,
     };
     if (inst.em.cite) {
       const l = sideOut(inst.em, inst);
@@ -290,7 +320,7 @@ export function buildContractSeams(root) {
     const cycle = findCycle([...new Set(flow.flatMap((l) => [l.source, l.target]))], flow);
     if (!cycle) break;
     const pick = cycle.slice(0, -1).find((id) => flow.some((l) => l.source === id) && flow.some((l) => l.target === id));
-    if (!pick) throw new Error(`cycle ${cycle.join(" -> ")} has no node to split`);
+    if (!pick) throw new Error(`cycle ${cycle.join(' -> ')} has no node to split`);
     splits.push(pick);
     for (const l of links) {
       if (l.source === pick) l.source = `${pick}:send`;
@@ -298,9 +328,12 @@ export function buildContractSeams(root) {
     }
     const at = nodes.findIndex((n) => n.id === pick);
     const base = nodes[at];
-    nodes.splice(at, 1,
-      { kind: "module", id: `${pick}:send`, module: `${base.module} [send half]`, group: base.group, splitRole: "send", splitFrom: pick },
-      { kind: "module", id: `${pick}:receive`, module: `${base.module} [receive half]`, group: base.group, splitRole: "receive", splitFrom: pick });
+    nodes.splice(
+      at,
+      1,
+      { kind: 'module', id: `${pick}:send`, module: `${base.module} [send half]`, group: base.group, splitRole: 'send', splitFrom: pick },
+      { kind: 'module', id: `${pick}:receive`, module: `${base.module} [receive half]`, group: base.group, splitRole: 'receive', splitFrom: pick },
+    );
   }
 
   // seams
@@ -328,7 +361,9 @@ export function buildContractSeams(root) {
     if (!inst) throw new Error(`ranking names an unknown instance: ${id}`);
     const ids = instanceLinks.get(id);
     const weak = ids.map((x) => linkById.get(x)).filter((l) => !COVERED.has(l.status) && l.status !== 'not-applicable');
-    const pick = forced ? weak.find((l) => l.direction === (forced === 'in' ? 'input' : 'output')) : weak.find((l) => l.direction === 'output' && inst.emitter_gate.state === 'not covered') ?? weak[0];
+    const pick = forced
+      ? weak.find((l) => l.direction === (forced === 'in' ? 'input' : 'output'))
+      : (weak.find((l) => l.direction === 'output' && inst.emitter_gate.state === 'not covered') ?? weak[0]);
     if (!pick) throw new Error(`ranking names ${key}, which has no non-verified link`);
     if (rankedIds.has(pick.id)) throw new Error(`ranking lists ${pick.id} twice`);
     rankedIds.add(pick.id);
@@ -338,7 +373,8 @@ export function buildContractSeams(root) {
   const rest = links
     .filter((l) => !COVERED.has(l.status) && l.status !== 'not-applicable' && !rankedIds.has(l.id))
     .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || (a.id < b.id ? -1 : 1));
-  for (const l of rest) ranked.push({ linkId: l.id, rank: ranked.length + 1, rationale: `Listed for completeness (${l.status}); see the note on the link and the ranked entry for the same family above it.` });
+  for (const l of rest)
+    ranked.push({ linkId: l.id, rank: ranked.length + 1, rationale: `Listed for completeness (${l.status}); see the note on the link and the ranked entry for the same family above it.` });
 
   // roll-up and coverage
   const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0]));
@@ -361,11 +397,21 @@ export function buildContractSeams(root) {
       notApplicable: INSTANCES.filter((i) => !DUPLICATION.has(i.kind)).length - apply.length,
     };
   };
-  const coverage = { instances: INSTANCES.length, foreignDataInstances: INSTANCES.filter((i) => !DUPLICATION.has(i.kind)).length, duplicationInstances: INSTANCES.filter((i) => DUPLICATION.has(i.kind)).length, duplicationDerived: INSTANCES.filter((i) => DUPLICATION.has(i.kind) && i.co.status === 'derived').length, consumer_gate: side('co'), emitter_gate: side('em') };
+  const coverage = {
+    instances: INSTANCES.length,
+    foreignDataInstances: INSTANCES.filter((i) => !DUPLICATION.has(i.kind)).length,
+    duplicationInstances: INSTANCES.filter((i) => DUPLICATION.has(i.kind)).length,
+    duplicationDerived: INSTANCES.filter((i) => DUPLICATION.has(i.kind) && i.co.status === 'derived').length,
+    consumer_gate: side('co'),
+    emitter_gate: side('em'),
+  };
   const perKind = SEAM_KINDS.map((kind) => {
     const mine = INSTANCES.filter((i) => i.kind === kind);
     const row = { seam: kind, instances: mine.length };
-    for (const [key, which] of [['consumer_gate', 'co'], ['emitter_gate', 'em']]) {
+    for (const [key, which] of [
+      ['consumer_gate', 'co'],
+      ['emitter_gate', 'em'],
+    ]) {
       const apply = mine.filter((i) => i[which].state !== 'not applicable');
       row[key] = { applicable: apply.length, covered: apply.filter((i) => i[which].state === 'covered').length };
     }
@@ -387,7 +433,8 @@ export function buildContractSeams(root) {
     if (!bytes.includes(0)) throw new Error(`${f} is listed as binary but holds no NUL byte`);
     return {
       file: f,
-      flaggedBy: '`file --mime-encoding` reported `binary` (the survey also ran `grep -IL .`, which printed nothing for the whole tracked set, including these files: the grep on the survey machine is ugrep, whose -I does not list binary files, so that instrument was broken and `file` was used instead)',
+      flaggedBy:
+        '`file --mime-encoding` reported `binary` (the survey also ran `grep -IL .`, which printed nothing for the whole tracked set, including these files: the grep on the survey machine is ugrep, whose -I does not list binary files, so that instrument was broken and `file` was used instead)',
       resolution: 'resolved-binary',
       note: 'An image or a record file, read by a loader, never swept as source. Correctly excluded from the text sweeps.',
     };
@@ -439,9 +486,15 @@ export function buildContractSeams(root) {
 // ---- families ------------------------------------------------------------------------------------------------------------------
 /** The binary files of the tracked set (11), found with `file --mime-encoding` on 2026-11-30. */
 const BINARY_FILES = [
-  'data/raw/canopy-inner.png', 'data/raw/canopy-outer.png', 'public/terrain/duluth-buildings.bin', 'public/terrain/duluth-canopy.png',
-  'public/terrain/duluth-outer-canopy.png', 'public/terrain/duluth-outer-photo.jpg', 'public/terrain/duluth-outer.png',
-  'public/terrain/duluth-photo.jpg', 'public/terrain/duluth.png',
+  'data/raw/canopy-inner.png',
+  'data/raw/canopy-outer.png',
+  'public/terrain/duluth-buildings.bin',
+  'public/terrain/duluth-canopy.png',
+  'public/terrain/duluth-outer-canopy.png',
+  'public/terrain/duluth-outer-photo.jpg',
+  'public/terrain/duluth-outer.png',
+  'public/terrain/duluth-photo.jpg',
+  'public/terrain/duluth.png',
 ];
 function buildFamilies(root, resolver) {
   const present = (rel) => existsSync(join(root, rel));
@@ -453,12 +506,19 @@ function buildFamilies(root, resolver) {
   ];
   const terrain = { family: 'public/terrain files named by the page loaders', pattern: 'public/terrain/${name}.{json,png|jpg}', instances: [] };
   for (const [label, names, exts] of loaders) {
-    for (const n of names) for (const e of exts) {
-      const rel = `public/terrain/${n}.${e}`;
-      terrain.instances.push(present(rel) ? { present: true, path: rel } : { present: false, pattern: label, reason: `predicted by the loader call for "${n}"; not on disk` });
-    }
+    for (const n of names)
+      for (const e of exts) {
+        const rel = `public/terrain/${n}.${e}`;
+        terrain.instances.push(present(rel) ? { present: true, path: rel } : { present: false, pattern: label, reason: `predicted by the loader call for "${n}"; not on disk` });
+      }
   }
-  for (const rel of ['public/terrain/duluth-neighborhoods.json', 'public/terrain/duluth-lines.json', 'public/terrain/duluth-airports.json', 'public/terrain/duluth-buildings.json', 'public/terrain/duluth-buildings.bin']) {
+  for (const rel of [
+    'public/terrain/duluth-neighborhoods.json',
+    'public/terrain/duluth-lines.json',
+    'public/terrain/duluth-airports.json',
+    'public/terrain/duluth-buildings.json',
+    'public/terrain/duluth-buildings.bin',
+  ]) {
     terrain.instances.push(present(rel) ? { present: true, path: rel } : { present: false, pattern: 'fixed name in its loader', reason: 'not on disk' });
   }
   families.push(terrain);
@@ -466,7 +526,9 @@ function buildFamilies(root, resolver) {
   const manifests = { family: 'raw-input manifests', pattern: 'data/raw/${source}-inputs.json', instances: [] };
   for (const s of ['neighborhoods', 'areas', 'lines', 'buildings', 'airports', 'canopy']) {
     const rel = `data/raw/${s}-inputs.json`;
-    manifests.instances.push(present(rel) ? { present: true, path: rel } : { present: false, pattern: 'data/raw/${source}-inputs.json', reason: `${s} has a capture or bake script that names it; not on disk` });
+    manifests.instances.push(
+      present(rel) ? { present: true, path: rel } : { present: false, pattern: 'data/raw/${source}-inputs.json', reason: `${s} has a capture or bake script that names it; not on disk` },
+    );
   }
   families.push(manifests);
 
@@ -474,10 +536,14 @@ function buildFamilies(root, resolver) {
   const captureText = readFileSync(join(root, 'scripts', 'capture-fixtures.mjs'), 'utf8');
   resolver.used.add('scripts/capture-fixtures.mjs');
   const predicted = [...captureText.matchAll(/write\(\s*'([A-Za-z0-9-]+\.json)'/g)].map((m) => m[1]);
-  const onDisk = readdirSync(fixDir).filter((f) => f.endsWith('.json')).sort();
+  const onDisk = readdirSync(fixDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
   const fixtures = { family: 'test fixtures written by capture-fixtures', pattern: 'test/fixtures/${feed}[-wind].json', instances: [] };
   for (const f of onDisk) fixtures.instances.push({ present: true, path: `test/fixtures/${f}` });
-  for (const f of [...new Set(predicted)].sort()) if (!onDisk.includes(f)) fixtures.instances.push({ present: false, pattern: "write('<name>.json') in scripts/capture-fixtures.mjs", reason: `${f} is named by a literal write() call and is not on disk` });
+  for (const f of [...new Set(predicted)].sort())
+    if (!onDisk.includes(f))
+      fixtures.instances.push({ present: false, pattern: "write('<name>.json') in scripts/capture-fixtures.mjs", reason: `${f} is named by a literal write() call and is not on disk` });
   families.push(fixtures);
 
   const authored = { family: 'authored district definitions', pattern: 'data/authored/areas-v${n}.{json,geojson}', instances: [] };
@@ -486,7 +552,10 @@ function buildFamilies(root, resolver) {
   const bakeNames = /const AUTHORED_FILE = '([^']+)'/.exec(buildText)?.[1];
   const capNames = /const DISTRICT_FILE = '([^']+)'/.exec(capText)?.[1];
   for (const f of readdirSync(join(root, 'data', 'authored')).sort()) authored.instances.push({ present: true, path: `data/authored/${f}` });
-  for (const [who, name] of [['scripts/build-neighborhoods.mjs AUTHORED_FILE', bakeNames], ['scripts/capture-areas.mjs DISTRICT_FILE', capNames]]) {
+  for (const [who, name] of [
+    ['scripts/build-neighborhoods.mjs AUTHORED_FILE', bakeNames],
+    ['scripts/capture-areas.mjs DISTRICT_FILE', capNames],
+  ]) {
     if (name && !present(name)) authored.instances.push({ present: false, pattern: who, reason: `${name} is named by ${who} and is not on disk` });
   }
   authored.readBy = { 'scripts/build-neighborhoods.mjs': bakeNames ?? 'not found', 'scripts/capture-areas.mjs': capNames ?? 'not found' };
@@ -502,7 +571,13 @@ function buildFamilies(root, resolver) {
   for (const rel of [cacheRel, `${cacheRel}.tmp`]) {
     // data/cache/ is git-ignored: the file exists on a machine that ran the buildings capture and never in CI. The disk is
     // therefore NOT consulted here, or the manifest would differ between checkouts and the staleness gate would fail in CI.
-    cache.instances.push({ present: false, pattern: rel.endsWith('.tmp') ? 'TMP_REL = `${CACHE_REL}.tmp` in scripts/capture-buildings.mjs' : 'CACHE_REL in scripts/capture-buildings.mjs', reason: rel.endsWith('.tmp') ? 'a temporary file renamed into place when the capture finishes, so it is absent after a clean run' : 'never committed (data/cache/ is git-ignored); whether it is on disk depends on the machine, so the manifest does not record it. Run the buildings capture to make it' });
+    cache.instances.push({
+      present: false,
+      pattern: rel.endsWith('.tmp') ? 'TMP_REL = `${CACHE_REL}.tmp` in scripts/capture-buildings.mjs' : 'CACHE_REL in scripts/capture-buildings.mjs',
+      reason: rel.endsWith('.tmp')
+        ? 'a temporary file renamed into place when the capture finishes, so it is absent after a clean run'
+        : 'never committed (data/cache/ is git-ignored); whether it is on disk depends on the machine, so the manifest does not record it. Run the buildings capture to make it',
+    });
   }
   families.push(cache);
   return families;
@@ -544,14 +619,28 @@ function layoutSankey(manifest, root) {
     .nodeAlign(d3.sankeyJustify)
     .nodeWidth(14)
     .nodePadding(14)
-    .extent([[300, 14], [W - 300, H - 14]])
+    .extent([
+      [300, 14],
+      [W - 300, H - 14],
+    ])
     .iterations(48);
   const graph = layout({ nodes, links });
   const path = d3.sankeyLinkHorizontal();
   const r = (n) => Math.round(n * 100) / 100;
   return {
-    W, H,
-    nodes: graph.nodes.map((n) => ({ id: n.id, x0: r(n.x0), x1: r(n.x1), y0: r(n.y0), y1: r(n.y1), depth: n.depth, module: byId.get(n.id).module, kind: byId.get(n.id).kind, group: byId.get(n.id).group })),
+    W,
+    H,
+    nodes: graph.nodes.map((n) => ({
+      id: n.id,
+      x0: r(n.x0),
+      x1: r(n.x1),
+      y0: r(n.y0),
+      y1: r(n.y1),
+      depth: n.depth,
+      module: byId.get(n.id).module,
+      kind: byId.get(n.id).kind,
+      group: byId.get(n.id).group,
+    })),
     links: graph.links.map((l) => ({ id: l.id, d: path(l).replace(/-?\d+\.\d+/g, (m) => String(r(Number(m)))), width: Math.max(r(l.width), 1.5), status: l.status, seam: l.seam })),
   };
 }
@@ -583,7 +672,9 @@ details{margin:6px 0}summary{cursor:pointer}.num{font-variant-numeric:tabular-nu
 `;
 
 function chips(counts) {
-  return Object.entries(counts).map(([s, n]) => `<span class="chip s-${s}">${esc(statusLabel(s))} ${n}</span>`).join('');
+  return Object.entries(counts)
+    .map(([s, n]) => `<span class="chip s-${s}">${esc(statusLabel(s))} ${n}</span>`)
+    .join('');
 }
 const cellFor = (items) => {
   const counts = {};
@@ -595,14 +686,19 @@ const cellFor = (items) => {
 function renderHtml(manifest, root) {
   const lay = layoutSankey(manifest, root);
   const nodeById = new Map(NODES.map((n) => [n.id, n]));
-  const lead = Object.entries(manifest.rollup.byStatus).map(([s, n]) => `${s} ${n}`).join(', ');
+  const lead = Object.entries(manifest.rollup.byStatus)
+    .map(([s, n]) => `${s} ${n}`)
+    .join(', ');
   const cov = manifest.coverage;
   const fmt = (g) => `${g.covered} of ${g.applicable}`;
   const kindTitle = (k) => `${k.split('-')[0]}. ${SEAM_TITLES[k]}`;
 
   // Sankey
   const svgLinks = lay.links
-    .map((l) => `<path class="lk s-${l.status}" d="${l.d}" stroke-width="${l.width}"><title>${esc(l.id)} (${l.status})</title></path><path class="lk hatch s-${l.status}" d="${l.d}" stroke-width="${l.width}" stroke-dasharray="2 4"/>`)
+    .map(
+      (l) =>
+        `<path class="lk s-${l.status}" d="${l.d}" stroke-width="${l.width}"><title>${esc(l.id)} (${l.status})</title></path><path class="lk hatch s-${l.status}" d="${l.d}" stroke-width="${l.width}" stroke-dasharray="2 4"/>`,
+    )
     .join('\n');
   const svgNodes = lay.nodes
     .map((n) => {
@@ -617,7 +713,8 @@ function renderHtml(manifest, root) {
   const groupsUsed = GROUPS.filter((g) => manifest.links.some((l) => nodeById.get(l.owner)?.group === g));
   const matrixRows = manifest.seams
     .map((s) => {
-      if (s.disposition === 'not-applicable') return `<tr><th>${esc(kindTitle(s.seam))}</th><td colspan="${groupsUsed.length}"><span class="chip s-not-applicable">not-applicable</span> ${esc(s.reason)}</td></tr>`;
+      if (s.disposition === 'not-applicable')
+        return `<tr><th>${esc(kindTitle(s.seam))}</th><td colspan="${groupsUsed.length}"><span class="chip s-not-applicable">not-applicable</span> ${esc(s.reason)}</td></tr>`;
       const cells = groupsUsed.map((g) => `<td>${cellFor(manifest.links.filter((l) => l.seam === s.seam && nodeById.get(l.owner).group === g).map((l) => l.status))}</td>`).join('');
       return `<tr><th>${esc(kindTitle(s.seam))}<br><span class="muted">${esc(s.disposition)}, ${s.instanceCount} instances</span></th>${cells}</tr>`;
     })
@@ -627,8 +724,12 @@ function renderHtml(manifest, root) {
   const parity = manifest.seamRegister
     .filter((r) => r.parity)
     .map((r) => {
-      const rows = r.parity.rows.map((x) => `<tr class="${x.drift ? 'diff' : ''}"><td><code>${esc(x.field)}</code></td><td>${esc(x.left)}</td><td>${esc(x.right)}</td><td>${x.drift ? 'differs' : 'same'}</td></tr>`).join('');
-      const copies = r.parity.copies ? `<p class="muted">Sites listed beside the right-hand side (${r.parity.copies.length}): ${r.parity.copies.map((c) => `<code>${esc(c)}</code>`).join(', ')}.</p>` : '';
+      const rows = r.parity.rows
+        .map((x) => `<tr class="${x.drift ? 'diff' : ''}"><td><code>${esc(x.field)}</code></td><td>${esc(x.left)}</td><td>${esc(x.right)}</td><td>${x.drift ? 'differs' : 'same'}</td></tr>`)
+        .join('');
+      const copies = r.parity.copies
+        ? `<p class="muted">Sites listed beside the right-hand side (${r.parity.copies.length}): ${r.parity.copies.map((c) => `<code>${esc(c)}</code>`).join(', ')}.</p>`
+        : '';
       return `<h3>${esc(r.title)}</h3><p class="muted"><code>${esc(r.parity.left.citation)}</code> (${esc(r.parity.left.title)}) against <code>${esc(r.parity.right.citation)}</code> (${esc(r.parity.right.title)}). Emitter: ${esc(r.emitter_gate.status)}; consumer: ${esc(r.consumer_gate.status)}.</p>${copies}<table><tr><th>field</th><th>${esc(r.parity.left.title)}</th><th>${esc(r.parity.right.title)}</th><th>drift</th></tr>${rows}</table><p>${esc(r.consumer_gate.note)}</p>`;
     })
     .join('\n');
@@ -655,8 +756,12 @@ function renderHtml(manifest, root) {
     }
     const rows = mine
       .map((r) => {
-        const side = (g, which) => `<span class="chip s-${g.status}">${esc(which)}: ${esc(g.state)} (${esc(g.status)})</span>${g.citation ? `<br><code>${esc(g.citation)}</code>` : ''}${g.parseSite ? `<br>parse <code>${esc(g.parseSite)}</code>` : ''}${g.failureBranch ? `<br>failure <code>${esc(g.failureBranch)}</code>` : ''}${g.ciBackstop ? `<br>CI backstop <code>${esc(g.ciBackstop)}</code>` : ''}`;
-        const schema = manifest.links.filter((l) => r.links.includes(l.id) && l.schemaName).map((l) => l.schemaName)[0] ?? manifest.links.filter((l) => r.links.includes(l.id) && l.schemaDeclaration).map((l) => `declared at ${l.schemaDeclaration}`)[0] ?? 'none';
+        const side = (g, which) =>
+          `<span class="chip s-${g.status}">${esc(which)}: ${esc(g.state)} (${esc(g.status)})</span>${g.citation ? `<br><code>${esc(g.citation)}</code>` : ''}${g.parseSite ? `<br>parse <code>${esc(g.parseSite)}</code>` : ''}${g.failureBranch ? `<br>failure <code>${esc(g.failureBranch)}</code>` : ''}${g.ciBackstop ? `<br>CI backstop <code>${esc(g.ciBackstop)}</code>` : ''}`;
+        const schema =
+          manifest.links.filter((l) => r.links.includes(l.id) && l.schemaName).map((l) => l.schemaName)[0] ??
+          manifest.links.filter((l) => r.links.includes(l.id) && l.schemaDeclaration).map((l) => `declared at ${l.schemaDeclaration}`)[0] ??
+          'none';
         return `<tr><td><code>${esc(r.id)}</code><br>${esc(r.title)}</td><td>${esc(nodeById.get(r.emitter).module)}<br>&darr;<br>${esc(nodeById.get(r.consumer).module)}</td><td>${esc(schema)}</td><td>${side(r.emitter_gate, 'emitter')}<br>${esc(r.emitter_gate.note)}</td><td>${side(r.consumer_gate, 'consumer')}<br>${esc(r.consumer_gate.note)}</td><td>${esc(r.failure)}</td><td>${esc(r.lands)}</td></tr>`;
       })
       .join('\n');
@@ -668,17 +773,33 @@ function renderHtml(manifest, root) {
     .filter((n) => n.kind === 'manipulation')
     .map((n) => {
       const sw = manifest.determinismSweep.nodes.find((x) => x.node === n.id);
-      const counts = sw.patterns.filter((p) => p.matches > 0).map((p) => `${p.construct} ${p.matches}`).join(', ') || 'no hits';
+      const counts =
+        sw.patterns
+          .filter((p) => p.matches > 0)
+          .map((p) => `${p.construct} ${p.matches}`)
+          .join(', ') || 'no hits';
       return `<tr><td><code>${esc(n.module)}</code><br><code>${esc(n.citation)}</code></td><td>${esc(n.inSchema)}</td><td>${esc(n.outSchema)}</td><td>${esc(n.effect)}${n.effectDeclared ? `<br><span class="muted">${esc(n.effectDeclared)}</span>` : ''}</td><td><span class="chip s-gap">unverified</span><br>${esc(n.replay.reason)}</td><td>${esc(counts)}${n.hazards.length ? `<br>${n.hazards.map((h) => `<code>${esc(h.construct)} ${esc(h.citation)}</code>${h.note ? ` ${esc(h.note)}` : ''}`).join('<br>')}` : ''}</td></tr>`;
     })
     .join('\n');
   const controlRows = manifest.determinismSweep.control.map((c) => `<tr><td><code>${esc(c.construct)}</code></td><td class="num">${c.matchesInFixture}</td></tr>`).join('');
 
   const famRows = manifest.templatedFamilies
-    .map((f) => `<tr><td>${esc(f.family)}<br><code>${esc(f.pattern)}</code>${f.readBy ? `<br>read by: ${Object.entries(f.readBy).map(([k, v]) => `<code>${esc(k)}</code> names <code>${esc(v)}</code>`).join('; ')}` : ''}</td><td>${f.instances.map((i) => (i.present ? `<code>${esc(i.path)}</code>` : `<span class="chip s-gap">absent</span> ${esc(i.reason)} (<code>${esc(i.pattern)}</code>)`)).join('<br>')}</td></tr>`)
+    .map(
+      (f) =>
+        `<tr><td>${esc(f.family)}<br><code>${esc(f.pattern)}</code>${
+          f.readBy
+            ? `<br>read by: ${Object.entries(f.readBy)
+                .map(([k, v]) => `<code>${esc(k)}</code> names <code>${esc(v)}</code>`)
+                .join('; ')}`
+            : ''
+        }</td><td>${f.instances.map((i) => (i.present ? `<code>${esc(i.path)}</code>` : `<span class="chip s-gap">absent</span> ${esc(i.reason)} (<code>${esc(i.pattern)}</code>)`)).join('<br>')}</td></tr>`,
+    )
     .join('\n');
   const nullRows = manifest.nullSearchCounts
-    .map((s) => `<tr><td>${esc(s.seam)}</td><td><code>${esc(s.query)}</code></td><td class="num">${s.resultCount}</td><td>${esc(manifest.nullSearches.find((x) => x.query === s.query).wouldHaveMatched)}</td></tr>`)
+    .map(
+      (s) =>
+        `<tr><td>${esc(s.seam)}</td><td><code>${esc(s.query)}</code></td><td class="num">${s.resultCount}</td><td>${esc(manifest.nullSearches.find((x) => x.query === s.query).wouldHaveMatched)}</td></tr>`,
+    )
     .join('\n');
   const obsRows = manifest.observations.map((o) => `<li>${esc(o.text)} <code>${esc(o.citation)}</code></li>`).join('\n');
   const needs = manifest.needsFromOthers.map((n) => `<li>${esc(n)}</li>`).join('\n');

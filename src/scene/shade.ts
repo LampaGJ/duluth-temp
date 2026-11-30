@@ -66,8 +66,7 @@ export function hillshade(
   const lx = Math.sin(az) * Math.cos(alt);
   const ly = Math.cos(az) * Math.cos(alt);
   const lz = Math.sin(alt);
-  const at = (i: number, j: number) =>
-    heights[Math.min(height - 1, Math.max(0, j)) * width + Math.min(width - 1, Math.max(0, i))] ?? 0;
+  const at = (i: number, j: number) => heights[Math.min(height - 1, Math.max(0, j)) * width + Math.min(width - 1, Math.max(0, i))] ?? 0;
   for (let j = 0; j < height; j++) {
     for (let i = 0; i < width; i++) {
       const a = at(i - 1, j - 1);

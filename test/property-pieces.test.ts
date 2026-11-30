@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ParcelTableSchema, ParcelsJsonSchema, RENTAL_LICENSED, type ParcelTable } from '../src/property/contract';
 import { propertyMismatch } from '../src/property/propertyData';
-import { condemnedOrVacantAlsoLicensed, condemnedOrVacantByOwner, datasetSummary, licensedTotals, lotIndexByPin, lotsWithoutBuilding, rankOwners as rankPageOwners, statusBoxLots, statusLegend, stackedPieces } from '../src/property/rules';
+import {
+  condemnedOrVacantAlsoLicensed,
+  condemnedOrVacantByOwner,
+  datasetSummary,
+  licensedTotals,
+  lotIndexByPin,
+  lotsWithoutBuilding,
+  rankOwners as rankPageOwners,
+  statusBoxLots,
+  statusLegend,
+  stackedPieces,
+} from '../src/property/rules';
 import { copyPrimaryRecords, expandFromPrimaries, groupOwners, lotPieces, pieceDisagreements, rankOwners } from '../scripts/lib/property.mjs';
 import { FIXTURE_GRID, fixtureSidecar, fixtureTable } from './fixtures/property/fixture';
 
@@ -13,39 +24,92 @@ const rowsOf = (spec: [pin: string, value: number, objectId: number][]) => spec.
 
 describe('the primary row of a lot number', () => {
   it('makes every row primary when no lot number repeats', () => {
-    const p = lotPieces(rowsOf([['a', 5, 1], ['b', 5, 2], ['c', 5, 3]]));
+    const p = lotPieces(
+      rowsOf([
+        ['a', 5, 1],
+        ['b', 5, 2],
+        ['c', 5, 3],
+      ]),
+    );
     expect(Array.from(p.piece)).toEqual([0, 0, 0]);
     expect(Array.from(p.primaries)).toEqual([0, 1, 2]);
     expect(p).toMatchObject({ lots: 3, features: 3, piecesOfRepeatedLots: 0, repeatedLotNumbers: 0 });
   });
   it('takes the row with the largest value as the lot record, whatever the row order', () => {
-    const p = lotPieces(rowsOf([['a', 100, 1], ['a', 300, 2], ['a', 200, 3], ['b', 1, 4]]));
+    const p = lotPieces(
+      rowsOf([
+        ['a', 100, 1],
+        ['a', 300, 2],
+        ['a', 200, 3],
+        ['b', 1, 4],
+      ]),
+    );
     expect(Array.from(p.piece)).toEqual([1, 0, 1, 0]);
     expect(Array.from(p.primaryOf)).toEqual([1, 1, 1, 3]);
     expect(p).toMatchObject({ lots: 2, features: 4, piecesOfRepeatedLots: 2, repeatedLotNumbers: 1 });
   });
   it('breaks a tie in value by the lowest object id, not by row order', () => {
-    const p = lotPieces(rowsOf([['a', 100, 9], ['a', 100, 4], ['a', 100, 7]]));
+    const p = lotPieces(
+      rowsOf([
+        ['a', 100, 9],
+        ['a', 100, 4],
+        ['a', 100, 7],
+      ]),
+    );
     expect(Array.from(p.piece)).toEqual([1, 0, 1]);
   });
   it('never joins rows with no lot number: each is its own lot', () => {
-    const p = lotPieces(rowsOf([['', 1, 1], ['', 1, 2], ['a', 1, 3]]));
+    const p = lotPieces(
+      rowsOf([
+        ['', 1, 1],
+        ['', 1, 2],
+        ['a', 1, 3],
+      ]),
+    );
     expect(Array.from(p.piece)).toEqual([0, 0, 0]);
     expect(p.lots).toBe(3);
   });
   it('lists the primary rows in row order and gives each row its slot among them', () => {
-    const p = lotPieces(rowsOf([['a', 1, 1], ['b', 9, 2], ['a', 5, 3], ['b', 2, 4]]));
+    const p = lotPieces(
+      rowsOf([
+        ['a', 1, 1],
+        ['b', 9, 2],
+        ['a', 5, 3],
+        ['b', 2, 4],
+      ]),
+    );
     expect(Array.from(p.primaries)).toEqual([1, 2]);
     expect(Array.from(p.slotOf)).toEqual([1, 0, 1, 0]);
   });
   it('gives the same answer for the same rows', () => {
-    const rows = rowsOf([['a', 1, 1], ['a', 1, 2], ['b', 3, 3]]);
+    const rows = rowsOf([
+      ['a', 1, 1],
+      ['a', 1, 2],
+      ['b', 3, 3],
+    ]);
     expect(JSON.stringify(lotPieces(rows))).toBe(JSON.stringify(lotPieces(rows)));
   });
 });
 
 describe('what a lot number keeps from its primary row', () => {
-  const rec = (over: Record<string, unknown> = {}) => ({ addr: '1 A ST', taxName: 'ALPHA', ownerName: '', mail: ['PO BOX 1'], emvLand: 1, emvBldg: 2, emvTotal: 3, yearBuilt: 1900, units: 2, useClass: 'X', homestead: false, saleYear: 2000, saleValue: 10, finSqFt: 5, rings: [[[0, 0]]], ...over });
+  const rec = (over: Record<string, unknown> = {}) => ({
+    addr: '1 A ST',
+    taxName: 'ALPHA',
+    ownerName: '',
+    mail: ['PO BOX 1'],
+    emvLand: 1,
+    emvBldg: 2,
+    emvTotal: 3,
+    yearBuilt: 1900,
+    units: 2,
+    useClass: 'X',
+    homestead: false,
+    saleYear: 2000,
+    saleValue: 10,
+    finSqFt: 5,
+    rings: [[[0, 0]]],
+    ...over,
+  });
   it('counts the lots whose pieces disagree, and on which fields', () => {
     const rows = [rec(), rec({ saleValue: 7 }), rec({ taxName: 'BETA' }), rec({ saleValue: 1 }), rec()];
     const primaryOf = [0, 0, 2, 2, 4];
@@ -59,7 +123,13 @@ describe('what a lot number keeps from its primary row', () => {
     expect(rows[1]).toMatchObject({ saleValue: 10, emvTotal: 3, taxName: 'ALPHA', rings: [[[2, 2]]] });
   });
   it('spreads a per-primary list over every row of the lot', () => {
-    const p = lotPieces(rowsOf([['a', 1, 1], ['b', 9, 2], ['a', 5, 3]]));
+    const p = lotPieces(
+      rowsOf([
+        ['a', 1, 1],
+        ['b', 9, 2],
+        ['a', 5, 3],
+      ]),
+    );
     expect(expandFromPrimaries(p, ['lot b', 'lot a'])).toEqual(['lot a', 'lot b', 'lot a']);
   });
 });
@@ -101,8 +171,18 @@ describe('owners over lot pieces', () => {
     expect(Array.from(lotOwner)).toEqual([0, 0, 0, 1]);
   });
   it('counts every row when no piece flag is given (older callers)', () => {
-    const groups = groupOwners([{ taxName: 'A', ownerName: '', mail: [] }, { taxName: 'A', ownerName: '', mail: [] }]);
-    const { owners } = rankOwners(groups, [{ units: 1, value: 1, rental: 0 }, { units: 1, value: 1, rental: 0 }], 'roster');
+    const groups = groupOwners([
+      { taxName: 'A', ownerName: '', mail: [] },
+      { taxName: 'A', ownerName: '', mail: [] },
+    ]);
+    const { owners } = rankOwners(
+      groups,
+      [
+        { units: 1, value: 1, rental: 0 },
+        { units: 1, value: 1, rental: 0 },
+      ],
+      'roster',
+    );
     expect(owners[0]?.parcels).toBe(2);
   });
 });
@@ -112,10 +192,15 @@ describe('owners over lot pieces', () => {
 /** The made-up 36-lot table with lots 1, 2 and 7 turned into pieces of lots 0, 0 and 6 (same record, so the same owner, rental mark and value). */
 function withPieces(): ParcelTable {
   const t = fixtureTable();
-  const primaryOf = new Map([[1, 0], [2, 0], [7, 6]]);
+  const primaryOf = new Map([
+    [1, 0],
+    [2, 0],
+    [7, 6],
+  ]);
   for (const [piece, primary] of primaryOf) {
     t.pin[piece] = t.pin[primary] as string;
-    for (const col of ['owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'rental'] as const) (t[col] as number[])[piece] = (t[col] as number[])[primary] as number;
+    for (const col of ['owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'rental'] as const)
+      (t[col] as number[])[piece] = (t[col] as number[])[primary] as number;
   }
   return { ...t, piece: t.pin.map((_, i) => (primaryOf.has(i) ? 1 : 0)) as (0 | 1)[] };
 }
@@ -181,7 +266,15 @@ describe('the page counts lots, not map pieces', () => {
   it('counts a designation, a condemned or vacant lot and a licensed condemned lot once per lot', () => {
     const base = withPieces();
     const status = base.pin.map((_, i) => (i === 1 || i === 2 || i === 4 ? 1 : 6));
-    const s: ParcelTable = { ...base, status, statusDate: status.map(() => 0), statusNote: status.map(() => ''), flags: status.map(() => 0), forfeitYear: status.map(() => 0), statuses: ['demolished', 'condemned', 'vacant', 'county-held', 'rental', 'homestead', 'unknown'] };
+    const s: ParcelTable = {
+      ...base,
+      status,
+      statusDate: status.map(() => 0),
+      statusNote: status.map(() => ''),
+      flags: status.map(() => 0),
+      forfeitYear: status.map(() => 0),
+      statuses: ['demolished', 'condemned', 'vacant', 'county-held', 'rental', 'homestead', 'unknown'],
+    };
     // Rows 1 and 2 are pieces of lot 0 and carry its record (condemned here only for the test); row 4 is a lot of its own.
     const legend = statusLegend(s, fixtureSidecar(s, 160));
     expect(legend[1]?.count).toBe(1);
@@ -207,7 +300,15 @@ describe('the page counts lots, not map pieces', () => {
     });
     it('does the same for the status boxes', () => {
       const status = twin.pin.map((_, i) => (i <= 2 ? 0 : 6));
-      const s: ParcelTable = { ...twin, status, statusDate: status.map(() => 0), statusNote: status.map(() => ''), flags: status.map(() => 0), forfeitYear: status.map(() => 0), statuses: ['demolished', 'condemned', 'vacant', 'county-held', 'rental', 'homestead', 'unknown'] };
+      const s: ParcelTable = {
+        ...twin,
+        status,
+        statusDate: status.map(() => 0),
+        statusNote: status.map(() => ''),
+        flags: status.map(() => 0),
+        forfeitYear: status.map(() => 0),
+        statuses: ['demolished', 'condemned', 'vacant', 'county-held', 'rental', 'homestead', 'unknown'],
+      };
       expect(statusBoxLots(s, building)).toEqual([2]);
       expect(statusBoxLots(s, new Uint32Array(0))).toEqual([0, 2]);
     });

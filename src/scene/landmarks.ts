@@ -61,10 +61,12 @@ const adder =
     out.push({ a, b, w, h, color, tag });
 
 /** Both signs of u: the builder draws one side, this draws its mirror too. */
-const mirrored = (add: Add): Add => (a, b, w, h) => {
-  add(a, b, w, h);
-  add([-a[0], a[1], a[2]], [-b[0], b[1], b[2]], w, h);
-};
+const mirrored =
+  (add: Add): Add =>
+  (a, b, w, h) => {
+    add(a, b, w, h);
+    add([-a[0], a[1], a[2]], [-b[0], b[1], b[2]], w, h);
+  };
 
 /** u stations from u0 to u1 in n equal panels. */
 const stations = (u0: number, u1: number, n: number) => Array.from({ length: n + 1 }, (_, k) => u0 + ((u1 - u0) * k) / n);
@@ -73,7 +75,18 @@ const stations = (u0: number, u1: number, n: number) => Array.from({ length: n +
  * One truss plane at v: chords along bot(u) and top(u), a post at every node, and diagonals in the pattern ('x' both, 'warren'
  * alternating, 'pratt' leaning toward the middle).
  */
-function trussPlane(add: Add, u0: number, u1: number, n: number, v: number | ((up: number) => number), bot: (u: number) => number, top: (u: number) => number, chord: number, web: number, pattern: 'x' | 'warren' | 'pratt'): void {
+function trussPlane(
+  add: Add,
+  u0: number,
+  u1: number,
+  n: number,
+  v: number | ((up: number) => number),
+  bot: (u: number) => number,
+  top: (u: number) => number,
+  chord: number,
+  web: number,
+  pattern: 'x' | 'warren' | 'pratt',
+): void {
   const vv = typeof v === 'number' ? () => v : v;
   const p = (u: number, up: number): Vec3 => [u, vv(up), up];
   const us = stations(u0, u1, n);
@@ -662,7 +675,7 @@ const flat = (m: number) => () => m;
 export const DESIGNS: Record<LandmarkKey, LandmarkDesign> = {
   'aerial-lift': {
     key: 'aerial-lift',
-    centre: { lat: 46.77898660, lon: -92.09290579 },
+    centre: { lat: 46.7789866, lon: -92.09290579 },
     decks: [{ kind: 'road', halfM: AL.DECK_HALF_M, target: flat(AL.DECK_M) }],
     parts: aerialLiftParts,
   },

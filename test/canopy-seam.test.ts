@@ -87,7 +87,12 @@ describe('the seam blend', () => {
     const water = dry(outerGrid);
     // Outer cell (23, 25) lies just south of the east half of... any cell near the edge will do: pick one that is within 0.3 km.
     let pick = -1;
-    for (let j = 0; j < outerGrid.height && pick < 0; j++) for (let i = 0; i < outerGrid.width; i++) if (kmOutside(i, j) > 0 && kmOutside(i, j) < 0.3) { pick = j * outerGrid.width + i; break; }
+    for (let j = 0; j < outerGrid.height && pick < 0; j++)
+      for (let i = 0; i < outerGrid.width; i++)
+        if (kmOutside(i, j) > 0 && kmOutside(i, j) < 0.3) {
+          pick = j * outerGrid.width + i;
+          break;
+        }
     const open = pick;
     const wet = pick + 1;
     const blank = pick + 2;

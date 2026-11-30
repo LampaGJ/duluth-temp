@@ -102,7 +102,10 @@ const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export function siteAddress(a) {
   const number = a.ANUMBER;
   if (number === null || number === undefined || !(number > 0) || collapse(a.ST_NAME) === '') return '';
-  return [a.ANUMBERPRE, String(Math.trunc(number)), a.ANUMBERSUF, a.ST_PRE_DIR, a.ST_NAME, a.ST_POS_TYP, a.ST_POS_DIR].map(collapse).filter((s) => s !== '').join(' ');
+  return [a.ANUMBERPRE, String(Math.trunc(number)), a.ANUMBERSUF, a.ST_PRE_DIR, a.ST_NAME, a.ST_POS_TYP, a.ST_POS_DIR]
+    .map(collapse)
+    .filter((s) => s !== '')
+    .join(' ');
 }
 
 // ---- names and mailing addresses ---------------------------------------------------------------------------------------------------
@@ -125,9 +128,18 @@ const NAME_WORDS = new Map([
 export function normaliseName(raw) {
   let s = (raw ?? '').toUpperCase();
   s = s.replace(/\bC\/O\b.*$/, ' ');
-  s = s.replace(/&/g, ' AND ').replace(/['`]/g, '').replace(/\./g, '').replace(/[^A-Z0-9 ]/g, ' ');
+  s = s
+    .replace(/&/g, ' AND ')
+    .replace(/['`]/g, '')
+    .replace(/\./g, '')
+    .replace(/[^A-Z0-9 ]/g, ' ');
   s = collapse(s);
-  s = s.replace(/\bET (AL|UX|VIR)\b/g, ' ').replace(/\bL L L P\b/g, 'LLLP').replace(/\bL L C\b/g, 'LLC').replace(/\bL L P\b/g, 'LLP').replace(/\bL P\b/g, 'LP');
+  s = s
+    .replace(/\bET (AL|UX|VIR)\b/g, ' ')
+    .replace(/\bL L L P\b/g, 'LLLP')
+    .replace(/\bL L C\b/g, 'LLC')
+    .replace(/\bL L P\b/g, 'LLP')
+    .replace(/\bL P\b/g, 'LP');
   return collapse(
     collapse(s)
       .split(' ')
@@ -333,7 +345,10 @@ export function groupOwners(lots) {
     if (lot.piece === 1) return;
     const name = raw === '' ? NO_OWNER : raw;
     g.names.set(name, (g.names.get(name) ?? 0) + 1);
-    const mail = lot.mail.map(collapse).filter((l) => l !== '').join(', ');
+    const mail = lot.mail
+      .map(collapse)
+      .filter((l) => l !== '')
+      .join(', ');
     if (mail !== '') g.mails.set(mail, (g.mails.get(mail) ?? 0) + 1);
   });
   return groups.map((g) => {

@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot, Station } from '../../src/contract';
 import { createColorScale } from '../../src/scene/colorScale';
-import {
-  LAYER_CHIPS,
-  chipModel,
-  lowHighCard,
-  meanWeatherWind,
-  rampTicks,
-  setWeatherLevel,
-  sheetStep,
-  statusLine,
-} from '../../src/ui/chrome';
+import { LAYER_CHIPS, chipModel, lowHighCard, meanWeatherWind, rampTicks, setWeatherLevel, sheetStep, statusLine } from '../../src/ui/chrome';
 
 function station(key: string, tempC: number, extra: Partial<Station> = {}): Station {
   const reading = {
@@ -102,9 +93,7 @@ describe('rampTicks', () => {
 
 describe('chips', () => {
   it('has nine layers with short labels and full names, keeping the input ids', () => {
-    expect(LAYER_CHIPS.map((c) => c.id)).toEqual([
-      'layer-agency', 'layer-citizen', 'layer-water', 'layer-model', 'layer-photo', 'layer-trees', 'layer-hoods', 'layer-lines', 'layer-buildings',
-    ]);
+    expect(LAYER_CHIPS.map((c) => c.id)).toEqual(['layer-agency', 'layer-citizen', 'layer-water', 'layer-model', 'layer-photo', 'layer-trees', 'layer-hoods', 'layer-lines', 'layer-buildings']);
     for (const c of LAYER_CHIPS) expect(c.label.length).toBeLessThanOrEqual(9);
   });
   it('models on, off and a failed layer', () => {

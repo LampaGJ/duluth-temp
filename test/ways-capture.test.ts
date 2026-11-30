@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  STREAM_FIELDS,
-  TRAIL_FIELDS,
-  WAY_TAG_KEYS,
-  parseWaysPinned,
-  pinOverpassWays,
-  pinStreams,
-  pinTrails,
-  serialisePinnedWays,
-  streamsUrl,
-  trailsUrl,
-} from '../scripts/lib/ways.mjs';
+import { STREAM_FIELDS, TRAIL_FIELDS, WAY_TAG_KEYS, parseWaysPinned, pinOverpassWays, pinStreams, pinTrails, serialisePinnedWays, streamsUrl, trailsUrl } from '../scripts/lib/ways.mjs';
 
 // The parse and pin step of scripts/capture-ways.mjs: each answer becomes a committed raw file holding only the fields the bake reads.
 
@@ -79,7 +68,16 @@ describe('pinning an Overpass ways answer', () => {
   });
 });
 
-const trailFeature = (properties: Record<string, unknown>, geometry: unknown = { type: 'LineString', coordinates: [[-92.1000001234, 46.8], [-92.1, 46.8100004567]] }) => ({
+const trailFeature = (
+  properties: Record<string, unknown>,
+  geometry: unknown = {
+    type: 'LineString',
+    coordinates: [
+      [-92.1000001234, 46.8],
+      [-92.1, 46.8100004567],
+    ],
+  },
+) => ({
   type: 'Feature',
   geometry,
   properties,
@@ -102,7 +100,7 @@ describe('pinning the city trails', () => {
     expect(pinned.features[0]!.parts).toEqual([
       [
         [-92.1, 46.8],
-        [-92.1, 46.810000],
+        [-92.1, 46.81],
       ],
     ]);
   });
@@ -111,8 +109,14 @@ describe('pinning the city trails', () => {
     const geometry = {
       type: 'MultiLineString',
       coordinates: [
-        [[-92.1, 46.8], [-92.2, 46.8]],
-        [[-92.2, 46.8], [-92.3, 46.9]],
+        [
+          [-92.1, 46.8],
+          [-92.2, 46.8],
+        ],
+        [
+          [-92.2, 46.8],
+          [-92.3, 46.9],
+        ],
       ],
     };
     expect(pinTrails(collection([trailFeature(props, geometry)])).features[0]!.parts).toHaveLength(2);

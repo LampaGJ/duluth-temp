@@ -22,7 +22,7 @@
  * Everything except `BuildingLayer` is pure.
  */
 
-import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Group, Mesh, ShaderMaterial, Texture, Vector2, Vector3 } from 'three';
+import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Group, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
 import type { TerrainFrame } from '../geo';
 import type { BuildingRecords } from './buildingData';
 import { BUILDING_ANGLE_STEPS, BUILDING_HEIGHT_SCALE, BUILDING_POSITION_QUANTUM, BUILDING_SIZE_SCALE } from './buildingData';
@@ -210,11 +210,51 @@ const LIGHTNESS_SPREAD = 0.16;
 export function boxGeometryData(): { position: Float32Array; normal: Float32Array; index: Uint16Array } {
   // Each face: its outward normal and its four corners, counter-clockwise from outside.
   const faces: { n: [number, number, number]; c: [number, number, number][] }[] = [
-    { n: [0, 1, 0], c: [[-0.5, 1, -0.5], [-0.5, 1, 0.5], [0.5, 1, 0.5], [0.5, 1, -0.5]] },
-    { n: [1, 0, 0], c: [[0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.5]] },
-    { n: [-1, 0, 0], c: [[-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.5], [-0.5, 1, -0.5]] },
-    { n: [0, 0, 1], c: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5]] },
-    { n: [0, 0, -1], c: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5]] },
+    {
+      n: [0, 1, 0],
+      c: [
+        [-0.5, 1, -0.5],
+        [-0.5, 1, 0.5],
+        [0.5, 1, 0.5],
+        [0.5, 1, -0.5],
+      ],
+    },
+    {
+      n: [1, 0, 0],
+      c: [
+        [0.5, 0, 0.5],
+        [0.5, 0, -0.5],
+        [0.5, 1, -0.5],
+        [0.5, 1, 0.5],
+      ],
+    },
+    {
+      n: [-1, 0, 0],
+      c: [
+        [-0.5, 0, -0.5],
+        [-0.5, 0, 0.5],
+        [-0.5, 1, 0.5],
+        [-0.5, 1, -0.5],
+      ],
+    },
+    {
+      n: [0, 0, 1],
+      c: [
+        [-0.5, 0, 0.5],
+        [0.5, 0, 0.5],
+        [0.5, 1, 0.5],
+        [-0.5, 1, 0.5],
+      ],
+    },
+    {
+      n: [0, 0, -1],
+      c: [
+        [0.5, 0, -0.5],
+        [-0.5, 0, -0.5],
+        [-0.5, 1, -0.5],
+        [0.5, 1, -0.5],
+      ],
+    },
   ];
   const position = new Float32Array(faces.length * 12);
   const normal = new Float32Array(faces.length * 12);
@@ -224,7 +264,10 @@ export function boxGeometryData(): { position: Float32Array; normal: Float32Arra
       position.set(p, (fi * 4 + vi) * 3);
       normal.set(f.n, (fi * 4 + vi) * 3);
     });
-    index.set([0, 1, 2, 0, 2, 3].map((k) => fi * 4 + k), fi * 6);
+    index.set(
+      [0, 1, 2, 0, 2, 3].map((k) => fi * 4 + k),
+      fi * 6,
+    );
   });
   return { position, normal, index };
 }
@@ -330,7 +373,12 @@ export function groundAndRelief(records: BuildingRecords, heights: ArrayLike<num
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     let lowest = g;
-    for (const [sw, sd] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+    for (const [sw, sd] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
       const u = x + dx * hw * sw - dy * hd * sd;
       const v = y + dy * hw * sw + dx * hd * sd;
       lowest = Math.min(lowest, meshSurfaceM(heights, mesh.width, mesh.height, mesh.step, u, v));
@@ -369,10 +417,40 @@ export function isPitched(areaM2: number, heightM: number, px: number): boolean 
 export function roofGeometryData(): { position: Float32Array; normal: Float32Array; index: Uint16Array } {
   const s = Math.SQRT1_2;
   const faces: { n: [number, number, number]; c: [number, number, number][] }[] = [
-    { n: [0, s, s], c: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]] },
-    { n: [0, s, -s], c: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]] },
-    { n: [1, 0, 0], c: [[0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, 0]] },
-    { n: [-1, 0, 0], c: [[-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0]] },
+    {
+      n: [0, s, s],
+      c: [
+        [-0.5, 0, 0.5],
+        [0.5, 0, 0.5],
+        [0.5, 1, 0],
+        [-0.5, 1, 0],
+      ],
+    },
+    {
+      n: [0, s, -s],
+      c: [
+        [0.5, 0, -0.5],
+        [-0.5, 0, -0.5],
+        [-0.5, 1, 0],
+        [0.5, 1, 0],
+      ],
+    },
+    {
+      n: [1, 0, 0],
+      c: [
+        [0.5, 0, 0.5],
+        [0.5, 0, -0.5],
+        [0.5, 1, 0],
+      ],
+    },
+    {
+      n: [-1, 0, 0],
+      c: [
+        [-0.5, 0, -0.5],
+        [-0.5, 0, 0.5],
+        [-0.5, 1, 0],
+      ],
+    },
   ];
   const nv = faces.reduce((a, f) => a + f.c.length, 0);
   const position = new Float32Array(nv * 3);
@@ -718,7 +796,11 @@ export class BuildingLayer {
     (this.mesh.geometry.getAttribute('aSel') as InstancedBufferAttribute).needsUpdate = true;
   }
 
-  setProperty(mode: 0 | 1 | 2 | 3, codes: Uint8Array | null, colours?: { ramp: readonly (readonly number[])[]; strong: readonly number[]; pale: readonly number[]; muted: readonly number[]; status?: readonly (readonly number[])[] }): void {
+  setProperty(
+    mode: 0 | 1 | 2 | 3,
+    codes: Uint8Array | null,
+    colours?: { ramp: readonly (readonly number[])[]; strong: readonly number[]; pale: readonly number[]; muted: readonly number[]; status?: readonly (readonly number[])[] },
+  ): void {
     this.uniforms.uPropMode.value = mode;
     if (codes && codes.length === this.propCodes.length) {
       this.propCodes.set(codes);

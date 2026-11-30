@@ -173,7 +173,14 @@ export class PinLayer {
 
   /** Apply the `drawsValue` rule (through `drawnKeys`) to every entry. A value that does not draw is hidden now and stays out of declutter and picking. */
   private applyDrawn(): void {
-    const drawn = new Set(drawnKeys(this.entries.map((e) => e.station.key), this.hoodsVisible, this.averagesDrawing, this.selectedKey));
+    const drawn = new Set(
+      drawnKeys(
+        this.entries.map((e) => e.station.key),
+        this.hoodsVisible,
+        this.averagesDrawing,
+        this.selectedKey,
+      ),
+    );
     for (const e of this.entries) {
       e.drawn = drawn.has(e.station.key);
       if (!e.drawn) {
@@ -235,21 +242,23 @@ export class PinLayer {
 
   /** Label candidates for the declutter pass, centred on each station's ground point. */
   candidates(project: Projector): LabelCandidate[] {
-    return this.entries.filter((e) => e.drawn).map((e) => {
-      const p = project(e.anchor);
-      const key = e.station.key;
-      const { w, h } = this.boxOf(e);
-      return {
-        id: key,
-        x: p.x,
-        y: p.y,
-        w,
-        h,
-        rank: labelRank(e.station, key === this.selectedKey, key === this.hoveredKey),
-        tieBreak: e.ageMin,
-        onScreen: p.onScreen,
-      };
-    });
+    return this.entries
+      .filter((e) => e.drawn)
+      .map((e) => {
+        const p = project(e.anchor);
+        const key = e.station.key;
+        const { w, h } = this.boxOf(e);
+        return {
+          id: key,
+          x: p.x,
+          y: p.y,
+          w,
+          h,
+          rank: labelRank(e.station, key === this.selectedKey, key === this.hoveredKey),
+          tieBreak: e.ageMin,
+          onScreen: p.onScreen,
+        };
+      });
   }
 
   applyKept(kept: ReadonlySet<string>): void {

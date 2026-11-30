@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  bearingDeg,
-  compassPoint,
-  createTerrainFrame,
-  globalPxToLonLat,
-  haversineKm,
-  lonLatToGlobalPx,
-  type TerrainMeta,
-} from '../src/geo';
+import { bearingDeg, compassPoint, createTerrainFrame, globalPxToLonLat, haversineKm, lonLatToGlobalPx, type TerrainMeta } from '../src/geo';
 
 const CITY_HALL = { lat: 46.7867, lon: -92.1005 };
 

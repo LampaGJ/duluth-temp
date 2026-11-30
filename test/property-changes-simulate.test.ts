@@ -39,7 +39,10 @@ describe.skipIf(!present)('simulate-property-change', { timeout: 60_000 }, () =>
     expect(existsSync(join(root, 'public/property/simulate-refused'))).toBe(false);
   });
   it('does not change the baked files', () => {
-    const hash = () => createHash('sha256').update(readFileSync(join(root, 'public/property/parcels-table.json'))).digest('hex');
+    const hash = () =>
+      createHash('sha256')
+        .update(readFileSync(join(root, 'public/property/parcels-table.json')))
+        .digest('hex');
     const before = hash();
     const out = mkdtempSync(join(tmpdir(), 'simulate-property-'));
     scratch.push(out);

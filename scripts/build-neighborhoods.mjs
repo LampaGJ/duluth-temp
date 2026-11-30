@@ -183,7 +183,14 @@ function officialSource() {
       prep: 'in',
       geoPolys: geoPolygons(f.geometry),
     }));
-  const source = { name: 'official', kind: 'official', inputs: [{ file: manifest.file, sha256: manifest.sha256 }], capturedOn: manifest.capturedOn, credit: manifest.credit, licence: manifest.licence };
+  const source = {
+    name: 'official',
+    kind: 'official',
+    inputs: [{ file: manifest.file, sha256: manifest.sha256 }],
+    capturedOn: manifest.capturedOn,
+    credit: manifest.credit,
+    licence: manifest.licence,
+  };
   return { source, drafts };
 }
 
@@ -287,7 +294,8 @@ function superiorNeighborhoodSource() {
   const drafts = [...collection.features]
     .sort((a, b) => a.properties.OBJECTID - b.properties.OBJECTID)
     .map((f) => {
-      if (!(f.properties.OBJECTID >= 1 && f.properties.OBJECTID <= 999)) throw new Error(`Superior neighborhood ${f.properties.NBRHOOD}: the OBJECTID ${f.properties.OBJECTID} is outside 1 to 999, so its id would leave the 2001 to 2999 range`);
+      if (!(f.properties.OBJECTID >= 1 && f.properties.OBJECTID <= 999))
+        throw new Error(`Superior neighborhood ${f.properties.NBRHOOD}: the OBJECTID ${f.properties.OBJECTID} is outside 1 to 999, so its id would leave the 2001 to 2999 range`);
       return {
         id: TOWN_NEIGHBORHOOD_ID_BASE + f.properties.OBJECTID,
         name: f.properties.NBRHOOD,
@@ -371,7 +379,13 @@ for (const d of drafts) {
   // Projected, clipped to the frame (an outer ring that leaves nothing inside drops its polygon).
   d.pxPolys = [];
   for (const poly of d.geoPolys) {
-    const [outer, ...holes] = poly.map((ring) => clipRingToRect(openGeo(ring).map(([lon, lat]) => project(lon, lat)), grid.width, grid.height));
+    const [outer, ...holes] = poly.map((ring) =>
+      clipRingToRect(
+        openGeo(ring).map(([lon, lat]) => project(lon, lat)),
+        grid.width,
+        grid.height,
+      ),
+    );
     // A polygon whose outer ring has nothing inside the frame is gone; a hole clipped away entirely is gone too.
     if (outer && outer.length >= 3) d.pxPolys.push([outer, ...holes.filter((r) => r.length >= 3)]);
   }
@@ -447,7 +461,9 @@ if (replacements.length > 0) {
     const m = landRemainder(town.pxPolys, cutters, isLand, { step: REMAINDER_STEP_PX, kmPerPx });
     const numbers = { town: name, remainderKm2: round(m.remainderKm2, 2), landKm2: round(m.landKm2, 2), waterKm2: round(m.waterKm2, 2), largestLandPieceKm2: round(m.largestLandPieceKm2, 2) };
     if (m.landKm2 >= KEEP_REMAINDER_KM2) {
-      throw new Error(`${name}: ${numbers.landKm2} km2 of land is left after its neighborhoods are cut out (limit ${KEEP_REMAINDER_KM2}). Keeping it needs a polygon difference this bake does not have.`);
+      throw new Error(
+        `${name}: ${numbers.landKm2} km2 of land is left after its neighborhoods are cut out (limit ${KEEP_REMAINDER_KM2}). Keeping it needs a polygon difference this bake does not have.`,
+      );
     }
     drafts = drafts.filter((d) => d !== town);
     replaced.push(numbers);
@@ -461,7 +477,13 @@ for (const d of drafts) {
   for (const rings of d.pxPolys) {
     const outer = storeRing(rings[0]);
     if (!outer) continue; // holes without an outer ring mean nothing
-    d.polygons.push([outer, ...rings.slice(1).map(storeRing).filter((r) => r !== null)]);
+    d.polygons.push([
+      outer,
+      ...rings
+        .slice(1)
+        .map(storeRing)
+        .filter((r) => r !== null),
+    ]);
   }
   if (d.polygons.length === 0) throw new Error(`area ${d.name}: no polygon is left after clipping and simplification`);
   d.rank = rankOfKind(d.kind);
@@ -531,7 +553,16 @@ for (const d of drafts) {
 // ---- write ----------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-neighborhoods.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/districts.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/geojson.mjs', 'scripts/lib/terrarium.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of [
+  'scripts/build-neighborhoods.mjs',
+  'scripts/lib/areas.mjs',
+  'scripts/lib/districts.mjs',
+  'scripts/lib/vector.mjs',
+  'scripts/lib/geojson.mjs',
+  'scripts/lib/terrarium.mjs',
+  'src/geo.ts',
+])
+  code[p] = sha256(readFileSync(here(p)));
 
 const ringCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.length, 0), 0);
 const pointCount = areas.reduce((s, n) => s + n.polygons.reduce((t, p) => t + p.reduce((u, r) => u + r.length / 2, 0), 0), 0);

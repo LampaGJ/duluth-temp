@@ -90,7 +90,10 @@ describe('schema', () => {
 
 describe('waterRanges', () => {
   it('turns the flat span list into index pairs', () => {
-    expect(waterRanges([1, 2, 5, 9])).toEqual([[1, 2], [5, 9]]);
+    expect(waterRanges([1, 2, 5, 9])).toEqual([
+      [1, 2],
+      [5, 9],
+    ]);
     expect(waterRanges([])).toEqual([]);
   });
 });
@@ -109,11 +112,20 @@ describe('loadLines', () => {
     expect(calls[0]?.[1]).toMatchObject({ cache: 'no-cache' });
   });
   it('throws a plain reason on an HTTP error, an invalid file or another grid', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply({}, 500)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({}, 500)),
+    );
     await expect(loadLines(GRID)).rejects.toThrow(/HTTP 500/);
-    vi.stubGlobal('fetch', vi.fn(async () => reply({ format: 'nope' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({ format: 'nope' })),
+    );
     await expect(loadLines(GRID)).rejects.toThrow(/not valid/);
-    vi.stubGlobal('fetch', vi.fn(async () => reply(file())));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(file())),
+    );
     await expect(loadLines({ ...GRID, width: 100 })).rejects.toThrow(/does not fit the terrain/);
   });
 });

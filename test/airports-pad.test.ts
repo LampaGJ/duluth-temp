@@ -43,7 +43,12 @@ describe('the bank rules', () => {
     expect(smoothShares([0.25], 3)).toEqual([0.25]);
   });
   it('moves every ring corner out by the distance, whichever way the ring turns', () => {
-    const square: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    const square: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ];
     for (const ring of [square, [...square].reverse()]) {
       // Each corner of the offset square is 2 outside both sides it touches.
       const out = offsetRing(ring, 2).map((p) => `${Math.round(p[0] * 1e6) / 1e6},${Math.round(p[1] * 1e6) / 1e6}`);

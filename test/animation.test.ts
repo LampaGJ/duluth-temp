@@ -18,7 +18,13 @@ function harness(opts: { reduced?: boolean } = {}) {
 }
 
 function layer(active = true): AnimatedLayer & { times: number[]; active: boolean } {
-  return { active, times: [] as number[], update(t: number) { this.times.push(t); } };
+  return {
+    active,
+    times: [] as number[],
+    update(t: number) {
+      this.times.push(t);
+    },
+  };
 }
 
 describe('animation ticker', () => {

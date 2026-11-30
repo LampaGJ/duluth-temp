@@ -163,7 +163,10 @@ let minAreaM2 = startMinArea;
 let chosen = select(minAreaM2);
 while (chosen.kept.length > MAX_RECORDS || chosen.kept.length * BUILDING_RECORD_BYTES > MAX_BIN_BYTES) {
   const over = `${chosen.kept.length} records (${chosen.kept.length * BUILDING_RECORD_BYTES} bytes) at a minimum footprint of ${minAreaM2} m2`;
-  if (minAreaM2 >= MAX_MIN_FOOTPRINT_M2) fail(`STOP: ${over} is over the budget of ${MAX_RECORDS} records and ${MAX_BIN_BYTES} bytes, and the minimum footprint is already at its limit of ${MAX_MIN_FOOTPRINT_M2} m2. Report this; do not raise the budget silently.`);
+  if (minAreaM2 >= MAX_MIN_FOOTPRINT_M2)
+    fail(
+      `STOP: ${over} is over the budget of ${MAX_RECORDS} records and ${MAX_BIN_BYTES} bytes, and the minimum footprint is already at its limit of ${MAX_MIN_FOOTPRINT_M2} m2. Report this; do not raise the budget silently.`,
+    );
   console.log(`over budget: ${over}; raising the minimum footprint by ${MIN_AREA_STEP_M2} m2`);
   minAreaM2 = Math.min(MAX_MIN_FOOTPRINT_M2, minAreaM2 + MIN_AREA_STEP_M2);
   chosen = select(minAreaM2);
@@ -194,7 +197,8 @@ const stats = (values) => {
 const prefix = prefixTable(kept, [...PREFIX_THRESHOLDS, kept.length]).map((r) => ({ count: r.count, minAreaM2: round(r.minAreaM2, 1), minHeightM: round(r.minHeightM, 1) }));
 
 const code = {};
-for (const p of ['scripts/build-buildings.mjs', 'scripts/lib/buildings.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'scripts/lib/airports.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of ['scripts/build-buildings.mjs', 'scripts/lib/buildings.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/lines.mjs', 'scripts/lib/terrarium.mjs', 'scripts/lib/airports.mjs', 'src/geo.ts'])
+  code[p] = sha256(readFileSync(here(p)));
 
 const header = {
   format: 'duluth-buildings',
@@ -227,7 +231,9 @@ writeFileSync(here('public/terrain/duluth-buildings.json'), jsonBytes);
 
 console.log(`wrote public/terrain/duluth-buildings.bin: ${bin.length} bytes, sha256 ${header.bin.sha256}`);
 console.log(`wrote public/terrain/duluth-buildings.json: ${jsonBytes.length} bytes, sha256 ${sha256(jsonBytes)}`);
-console.log(`${kept.length} records from ${buildings.length} footprints (minimum footprint ${minAreaM2} m2); height paths ${JSON.stringify(byHeightPath)}; dropped ${JSON.stringify(dropped)}; kept on a pier ${keptOnPier}`);
+console.log(
+  `${kept.length} records from ${buildings.length} footprints (minimum footprint ${minAreaM2} m2); height paths ${JSON.stringify(byHeightPath)}; dropped ${JSON.stringify(dropped)}; kept on a pier ${keptOnPier}`,
+);
 console.log(`height m ${JSON.stringify(header.stats.heightM)}; area m2 ${JSON.stringify(header.stats.areaM2)}`);
 console.log(`prefix ${JSON.stringify(prefix)}`);
 console.log('the ten most important buildings (centre lon, lat; width x depth m; height m):');

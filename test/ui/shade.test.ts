@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chooseStep, gridIndices } from '../../src/scene/grid';
-import {
-  hillshade,
-  landColor,
-  paintTerrain,
-  PHOTO_DIM,
-  PHOTO_LAND_BLEND,
-  PHOTO_NODATA_MAX,
-  sampleField,
-  shadeFactor,
-  WATER_RGB,
-} from '../../src/scene/shade';
+import { hillshade, landColor, paintTerrain, PHOTO_DIM, PHOTO_LAND_BLEND, PHOTO_NODATA_MAX, sampleField, shadeFactor, WATER_RGB } from '../../src/scene/shade';
 
 describe('chooseStep / gridIndices', () => {
   it('uses step 1 when the grid already fits', () => {
@@ -31,7 +21,11 @@ describe('chooseStep / gridIndices', () => {
   });
 
   it('counts the vertices that gridIndices produces within the cap', () => {
-    for (const [w, h] of [[875, 745], [1749, 1489], [333, 777]] as const) {
+    for (const [w, h] of [
+      [875, 745],
+      [1749, 1489],
+      [333, 777],
+    ] as const) {
       const s = chooseStep(w, h, 300_000);
       expect(gridIndices(w, s).length * gridIndices(h, s).length).toBeLessThanOrEqual(300_000);
     }
@@ -160,9 +154,7 @@ describe('paintTerrain with an aerial photo', () => {
   const expectedLand = (photo: [number, number, number], elev: number, hs: number) => {
     const land = landColor(elev);
     const shade = shadeFactor(hs);
-    return [0, 1, 2].map((c) =>
-      Math.round(((photo[c] as number) * PHOTO_DIM * (1 - PHOTO_LAND_BLEND) + (land[c] as number) * PHOTO_LAND_BLEND) * shade),
-    );
+    return [0, 1, 2].map((c) => Math.round(((photo[c] as number) * PHOTO_DIM * (1 - PHOTO_LAND_BLEND) + (land[c] as number) * PHOTO_LAND_BLEND) * shade));
   };
 
   it('sizes the output to the photo, not the elevation grid', () => {
@@ -225,7 +217,12 @@ describe('paintTerrain with an aerial photo', () => {
     const red: [number, number, number] = [200, 0, 0];
     const photo = flatPhoto(2, 1, [100, 150, 80]);
     const land = paintTerrain({
-      width: 1, height: 1, heights: uniform(1, 300), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo,
+      width: 1,
+      height: 1,
+      heights: uniform(1, 300),
+      hillshade: uniform(1, 0.5),
+      waterLevelM: 183.5,
+      photo,
       model: { tempC: uniform(1, 5), rgbAtC: () => red },
     });
     const l = landColor(300);
@@ -234,7 +231,12 @@ describe('paintTerrain with an aerial photo', () => {
     expect(land[0]).toBe(Math.round(((base[0] as number) * 0.35 + 200 * 0.65) * shade));
     expect(land[1]).toBe(Math.round((base[1] as number) * 0.35 * shade));
     const water = paintTerrain({
-      width: 1, height: 1, heights: uniform(1, 183.5), hillshade: uniform(1, 0.5), waterLevelM: 183.5, photo,
+      width: 1,
+      height: 1,
+      heights: uniform(1, 183.5),
+      hillshade: uniform(1, 0.5),
+      waterLevelM: 183.5,
+      photo,
       model: { tempC: uniform(1, 5), rgbAtC: () => red },
     });
     expect(water[0]).toBe(Math.round(WATER_RGB[0] * 0.55 + 200 * 0.45));

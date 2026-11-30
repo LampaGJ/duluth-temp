@@ -154,11 +154,7 @@ export function buildingBinUrl(header: { bin: { file: string; sha256: string } }
  * Fetch the record file and check its length. A wrong length (a stale half of the file pair in some cache) is retried
  * once with `cache: 'reload'`; if it is still wrong, the error names both byte counts.
  */
-export async function fetchBuildingRecords(
-  url: string,
-  expectedBytes: number,
-  fetchFn: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
-): Promise<ArrayBuffer> {
+export async function fetchBuildingRecords(url: string, expectedBytes: number, fetchFn: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i)): Promise<ArrayBuffer> {
   let got = 0;
   for (const init of [undefined, { cache: 'reload' } as RequestInit]) {
     const res = await fetchFn(url, init);

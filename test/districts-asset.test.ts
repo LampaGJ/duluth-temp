@@ -26,7 +26,10 @@ const owner = (lat: number, lon: number) => {
   const q = toQuantisedPx(grid, lon, lat);
   return neighborhoodAt(data.neighborhoods, q.xQ, q.yQ)?.label ?? null;
 };
-const sha = (value: unknown) => createHash('sha256').update(new TextEncoder().encode(JSON.stringify(value))).digest('hex');
+const sha = (value: unknown) =>
+  createHash('sha256')
+    .update(new TextEncoder().encode(JSON.stringify(value)))
+    .digest('hex');
 
 describe('the districts in the baked file', () => {
   it('bakes all 14 districts of the definition as unofficial areas with the preposition each asks for', () => {
@@ -94,9 +97,9 @@ describe('version 3 of the authored districts', () => {
     expect(group).toHaveLength(10);
     expect(sha(group)).toBe('6c9053f541fd3374199bdea7ede626c7be5052bdc37fab2af75da98a0458d453');
   });
-  it('bakes the four redrawn districts to the areas the rings of version 3 give (km2; version 2 gave Canal Park 0.297, Goat Hill 0.23, Rice\'s Point 1.691, Miller Creek 2.029)', () => {
+  it("bakes the four redrawn districts to the areas the rings of version 3 give (km2; version 2 gave Canal Park 0.297, Goat Hill 0.23, Rice's Point 1.691, Miller Creek 2.029)", () => {
     const areaOf = (label: string) => data.neighborhoods.find((n) => n.label === label)?.areaKm2;
-    expect({ canal: areaOf('Canal Park'), goat: areaOf('Goat Hill'), rices: areaOf('Rice\'s Point'), creek: areaOf('Miller Creek') }).toEqual({ canal: 0.289, goat: 0.189, rices: 2.104, creek: 1.476 });
+    expect({ canal: areaOf('Canal Park'), goat: areaOf('Goat Hill'), rices: areaOf("Rice's Point"), creek: areaOf('Miller Creek') }).toEqual({ canal: 0.289, goat: 0.189, rices: 2.104, creek: 1.476 });
   });
   it('draws Goat Hill from Craft District edge up to the Skyline edge and back down Piedmont Avenue, sharing the edge with Craft District', () => {
     const goat = districtOf(definition, 'goat-hill').ring as Vertex[];
@@ -124,7 +127,7 @@ describe('version 3 of the authored districts', () => {
     expect(creek.slice(-2)).toEqual(hill.slice(0, 2).reverse());
     expect((districtOf(definition, 'miller-creek').ring as Vertex[])[1]).toEqual({ cross: ['West Arrowhead Road', 'Swan Lake Road'], near: [-92.158, 46.822] });
   });
-  it('moves the tip of Rice\'s Point north of the v2 tip, adds a bay-side vertex after it, and follows the east dock shore out to the broad end', () => {
+  it("moves the tip of Rice's Point north of the v2 tip, adds a bay-side vertex after it, and follows the east dock shore out to the broad end", () => {
     const v3 = districtOf(definition, 'rices-point').ring as Vertex[];
     const v2 = districtOf(definitionV2, 'rices-point').ring as Vertex[];
     // v2 had 7 vertices. v3 keeps the first three and the last two, replaces the v2 harbor vertex at -92.102 (it stood about 800 m inside the dock shore)
@@ -163,7 +166,7 @@ describe('the shoreline vertices stand on land by the page water test', () => {
     };
   })();
   const WATER_ABOVE_M = 0.6; // a point less than this far over the lake level is water (the bake's WATER_ABOVE_M, `wxWater` in src/scene/weatherGlsl.ts)
-  it('puts every vertex version 3 adds or moves on land: the Rice\'s Point tip and bay vertex and the Canal Park pier end', () => {
+  it("puts every vertex version 3 adds or moves on land: the Rice's Point tip and bay vertex and the Canal Park pier end", () => {
     const fresh: string[] = [];
     for (const key of ['rices-point', 'canal-park']) {
       const before = new Set(districtOf(definitionV2, key).ring.map((v: Vertex) => JSON.stringify(v)));

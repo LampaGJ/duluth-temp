@@ -81,7 +81,14 @@ export function styleTable(layer: ExtraLayerKey, classes: readonly string[]): { 
   return { styles, index };
 }
 
-const hex = (c: Rgb) => `#${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
+const hex = (c: Rgb) =>
+  `#${c
+    .map((v) =>
+      Math.round(Math.min(1, Math.max(0, v)) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 
 /** The trails' legend: each main use with the colour it is drawn in (the colour comes from `EXTRA_STYLES`, so the two cannot drift). */
 export const TRAIL_LEGEND: readonly { cls: 'hike' | 'bike' | 'multi' | 'ski'; label: string; css: string }[] = [

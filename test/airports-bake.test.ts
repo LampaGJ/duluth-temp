@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  AIRPORTS,
-  AIRPORT_QUANTUM,
-  MODELS,
-  assignAirport,
-  isPaved,
-  modelRings,
-  parseWidthM,
-  quantiseLine,
-  quantiseRing,
-  runwayNumbers,
-} from '../scripts/lib/airports.mjs';
+import { AIRPORTS, AIRPORT_QUANTUM, MODELS, assignAirport, isPaved, modelRings, parseWidthM, quantiseLine, quantiseRing, runwayNumbers } from '../scripts/lib/airports.mjs';
 
 // The pure steps of scripts/build-airports.mjs (and the footprint list scripts/build-buildings.mjs reads for its exclusion).
 
@@ -61,11 +50,33 @@ describe('tags', () => {
 describe('quantising', () => {
   it('stores integers of 1/64 pixel, never a negative zero, and drops repeats', () => {
     expect(AIRPORT_QUANTUM).toBe(64);
-    expect(quantiseLine([[0, -0.001], [1.5, 2], [1.5, 2], [3, 4]])).toEqual([0, 0, 96, 128, 192, 256]);
-    expect(Object.is(quantiseLine([[-0.001, 0], [1, 1]])[0], -0)).toBe(false);
+    expect(
+      quantiseLine([
+        [0, -0.001],
+        [1.5, 2],
+        [1.5, 2],
+        [3, 4],
+      ]),
+    ).toEqual([0, 0, 96, 128, 192, 256]);
+    expect(
+      Object.is(
+        quantiseLine([
+          [-0.001, 0],
+          [1, 1],
+        ])[0],
+        -0,
+      ),
+    ).toBe(false);
   });
   it('drops the closing point of a ring', () => {
-    expect(quantiseRing([[0, 0], [1, 0], [1, 1], [0, 0]])).toEqual([0, 0, 64, 0, 64, 64]);
+    expect(
+      quantiseRing([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+      ]),
+    ).toEqual([0, 0, 64, 0, 64, 64]);
   });
 });
 
@@ -78,7 +89,16 @@ describe('modelled buildings', () => {
     for (const k of kinds) expect(MODELS.some((m) => m.kind === k)).toBe(true);
   });
   it('finds every model footprint in the pinned data, and stops when one is missing', () => {
-    const els = MODELS.map((m) => ({ id: m.way, tags: { building: 'yes' }, geometry: [[-92.19, 46.84], [-92.189, 46.84], [-92.189, 46.841], [-92.19, 46.84]] as [number, number][] }));
+    const els = MODELS.map((m) => ({
+      id: m.way,
+      tags: { building: 'yes' },
+      geometry: [
+        [-92.19, 46.84],
+        [-92.189, 46.84],
+        [-92.189, 46.841],
+        [-92.19, 46.84],
+      ] as [number, number][],
+    }));
     const rings = modelRings({ format: 'duluth-airports-osm', version: 1, elements: els });
     expect(rings.length).toBe(MODELS.length);
     expect(rings[0]?.ring.length).toBe(3);

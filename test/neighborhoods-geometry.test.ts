@@ -28,7 +28,14 @@ function rect(w: number, h: number, cx = 0, cy = 0, deg = 0): Pt[] {
   const a = (deg * Math.PI) / 180;
   const c = Math.cos(a);
   const s = Math.sin(a);
-  return ([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] as Pt[]).map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+  return (
+    [
+      [-w / 2, -h / 2],
+      [w / 2, -h / 2],
+      [w / 2, h / 2],
+      [-w / 2, h / 2],
+    ] as Pt[]
+  ).map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
 }
 
 describe('quantisation', () => {
@@ -66,7 +73,17 @@ describe('projection into the grid', () => {
 });
 
 describe('Douglas-Peucker', () => {
-  const zig: Pt[] = [[0, 0], [1, 0.05], [2, -0.04], [3, 0.03], [4, 0], [5, 3], [6, 6], [7, 3], [8, 0]];
+  const zig: Pt[] = [
+    [0, 0],
+    [1, 0.05],
+    [2, -0.04],
+    [3, 0.03],
+    [4, 0],
+    [5, 3],
+    [6, 6],
+    [7, 3],
+    [8, 0],
+  ];
 
   it('keeps both endpoints', () => {
     const out = simplifyPolyline(zig, 0.2);
@@ -75,7 +92,10 @@ describe('Douglas-Peucker', () => {
   });
   it('drops collinear points', () => {
     const line: Pt[] = Array.from({ length: 50 }, (_, i) => [i, 2 * i + 1] as Pt);
-    expect(simplifyPolyline(line, 0.001)).toEqual([[0, 1], [49, 99]]);
+    expect(simplifyPolyline(line, 0.001)).toEqual([
+      [0, 1],
+      [49, 99],
+    ]);
   });
   it('never leaves a dropped point farther than the tolerance from the result', () => {
     const tol = 0.5;
@@ -104,7 +124,11 @@ describe('Douglas-Peucker', () => {
     }
     const out = simplifyRing(dense, 0.01);
     expect(out).toHaveLength(4);
-    const tri: Pt[] = [[0, 0], [5, 0], [0, 5]];
+    const tri: Pt[] = [
+      [0, 0],
+      [5, 0],
+      [0, 5],
+    ];
     expect(simplifyRing(tri, 1)).toHaveLength(3);
   });
 });
@@ -127,7 +151,14 @@ describe('polylabel (pole of inaccessibility)', () => {
     expect(Math.abs(r.y)).toBeLessThan(0.05);
   });
   it('sits in the fat part of an L shape, not on the bounding-box centre', () => {
-    const ell: Pt[] = [[0, 0], [10, 0], [10, 2], [2, 2], [2, 10], [0, 10]];
+    const ell: Pt[] = [
+      [0, 0],
+      [10, 0],
+      [10, 2],
+      [2, 2],
+      [2, 10],
+      [0, 10],
+    ];
     const r = polylabel([ell], 0.01);
     expect(pointInRings(r.x, r.y, [ell])).toBe(true);
     expect(r.distance).toBeGreaterThan(0.9);
@@ -138,7 +169,14 @@ describe('polylabel (pole of inaccessibility)', () => {
     expect(r.x).toBeGreaterThan(1);
   });
   it('is deterministic', () => {
-    const shape: Pt[] = [[0, 0], [10, 1], [12, 8], [7, 5], [3, 11], [-2, 6]];
+    const shape: Pt[] = [
+      [0, 0],
+      [10, 1],
+      [12, 8],
+      [7, 5],
+      [3, 11],
+      [-2, 6],
+    ];
     expect(polylabel([shape], 0.01)).toEqual(polylabel([shape], 0.01));
   });
 });
@@ -176,35 +214,113 @@ describe('long axis', () => {
 
 describe('area on the sphere', () => {
   it('measures a 0.01 by 0.01 degree box at Duluth to within 0.5% of the flat answer', () => {
-    const ring: Pt[] = [[-92.1, 46.78], [-92.09, 46.78], [-92.09, 46.79], [-92.1, 46.79]];
+    const ring: Pt[] = [
+      [-92.1, 46.78],
+      [-92.09, 46.78],
+      [-92.09, 46.79],
+      [-92.1, 46.79],
+    ];
     const flatKm2 = 0.01 * 111.195 * 0.01 * 111.195 * Math.cos((46.785 * Math.PI) / 180);
     expect(Math.abs(sphericalRingAreaKm2(ring) / flatKm2 - 1)).toBeLessThan(0.005);
   });
   it('does not depend on the direction the ring runs', () => {
-    const ring: Pt[] = [[-92.1, 46.78], [-92.09, 46.78], [-92.09, 46.79], [-92.1, 46.79]];
+    const ring: Pt[] = [
+      [-92.1, 46.78],
+      [-92.09, 46.78],
+      [-92.09, 46.79],
+      [-92.1, 46.79],
+    ];
     expect(sphericalRingAreaKm2([...ring].reverse())).toBeCloseTo(sphericalRingAreaKm2(ring), 12);
   });
 });
 
 describe('clipping a polyline to the grid', () => {
   it('keeps a line that is inside', () => {
-    expect(clipPolyline([[1, 1], [5, 5]], 10, 10)).toEqual([[[1, 1], [5, 5]]]);
+    expect(
+      clipPolyline(
+        [
+          [1, 1],
+          [5, 5],
+        ],
+        10,
+        10,
+      ),
+    ).toEqual([
+      [
+        [1, 1],
+        [5, 5],
+      ],
+    ]);
   });
   it('cuts a line at the edge', () => {
-    expect(clipPolyline([[-5, 5], [5, 5]], 10, 10)).toEqual([[[0, 5], [5, 5]]]);
+    expect(
+      clipPolyline(
+        [
+          [-5, 5],
+          [5, 5],
+        ],
+        10,
+        10,
+      ),
+    ).toEqual([
+      [
+        [0, 5],
+        [5, 5],
+      ],
+    ]);
   });
   it('returns two pieces for a line that leaves and comes back', () => {
-    const out = clipPolyline([[2, 5], [12, 5], [12, 8], [3, 8]], 10, 10);
-    expect(out).toEqual([[[2, 5], [10, 5]], [[10, 8], [3, 8]]]);
+    const out = clipPolyline(
+      [
+        [2, 5],
+        [12, 5],
+        [12, 8],
+        [3, 8],
+      ],
+      10,
+      10,
+    );
+    expect(out).toEqual([
+      [
+        [2, 5],
+        [10, 5],
+      ],
+      [
+        [10, 8],
+        [3, 8],
+      ],
+    ]);
   });
   it('returns nothing for a line that is outside', () => {
-    expect(clipPolyline([[-5, -5], [-1, -9]], 10, 10)).toEqual([]);
+    expect(
+      clipPolyline(
+        [
+          [-5, -5],
+          [-1, -9],
+        ],
+        10,
+        10,
+      ),
+    ).toEqual([]);
   });
 });
 
 describe('merging touching lines', () => {
   it('joins two lines that meet end to end, in either direction', () => {
-    const out = mergeTouching([[[0, 0], [1, 0]], [[3, 0], [2, 0], [1, 0]]], 0.01);
+    const out = mergeTouching(
+      [
+        [
+          [0, 0],
+          [1, 0],
+        ],
+        [
+          [3, 0],
+          [2, 0],
+          [1, 0],
+        ],
+      ],
+      0.01,
+    );
     expect(out).toHaveLength(1);
     const line = out[0] as Pt[];
     expect(line.length).toBe(4);
@@ -212,23 +328,94 @@ describe('merging touching lines', () => {
     expect(xs).toEqual(xs[0] === 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]);
   });
   it('does not join where three lines meet', () => {
-    const out = mergeTouching([[[0, 0], [1, 0]], [[1, 0], [2, 0]], [[1, 0], [1, 1]]], 0.01);
+    const out = mergeTouching(
+      [
+        [
+          [0, 0],
+          [1, 0],
+        ],
+        [
+          [1, 0],
+          [2, 0],
+        ],
+        [
+          [1, 0],
+          [1, 1],
+        ],
+      ],
+      0.01,
+    );
     expect(out).toHaveLength(3);
   });
   it('joins a chain of many pieces and never loops forever on a closed ring', () => {
-    const pieces: Pt[][] = Array.from({ length: 20 }, (_, i) => [[i, 0], [i + 1, 0]] as Pt[]);
+    const pieces: Pt[][] = Array.from(
+      { length: 20 },
+      (_, i) =>
+        [
+          [i, 0],
+          [i + 1, 0],
+        ] as Pt[],
+    );
     expect(mergeTouching(pieces, 0.01)).toHaveLength(1);
-    const ring: Pt[][] = [[[0, 0], [1, 0]], [[1, 0], [1, 1]], [[1, 1], [0, 0]]];
+    const ring: Pt[][] = [
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      [
+        [1, 0],
+        [1, 1],
+      ],
+      [
+        [1, 1],
+        [0, 0],
+      ],
+    ];
     expect(mergeTouching(ring, 0.01).length).toBeGreaterThanOrEqual(1);
   });
   it('gives the same answer whatever order the pieces arrive in', () => {
-    const pieces: Pt[][] = Array.from({ length: 12 }, (_, i) => [[i, i % 3], [i + 1, (i + 1) % 3]] as Pt[]);
+    const pieces: Pt[][] = Array.from(
+      { length: 12 },
+      (_, i) =>
+        [
+          [i, i % 3],
+          [i + 1, (i + 1) % 3],
+        ] as Pt[],
+    );
     const a = mergeTouching(pieces, 0.01);
     const b = mergeTouching([...pieces].reverse(), 0.01);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   it('snaps ends that are a hair apart', () => {
-    expect(mergeTouching([[[0, 0], [1, 0]], [[1.004, 0], [2, 0]]], 0.02)).toHaveLength(1);
-    expect(mergeTouching([[[0, 0], [1, 0]], [[1.5, 0], [2, 0]]], 0.02)).toHaveLength(2);
+    expect(
+      mergeTouching(
+        [
+          [
+            [0, 0],
+            [1, 0],
+          ],
+          [
+            [1.004, 0],
+            [2, 0],
+          ],
+        ],
+        0.02,
+      ),
+    ).toHaveLength(1);
+    expect(
+      mergeTouching(
+        [
+          [
+            [0, 0],
+            [1, 0],
+          ],
+          [
+            [1.5, 0],
+            [2, 0],
+          ],
+        ],
+        0.02,
+      ),
+    ).toHaveLength(2);
   });
 });

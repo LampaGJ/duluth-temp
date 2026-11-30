@@ -42,7 +42,15 @@ function scanMinArea(pts: [number, number][]): number {
 
 describe('convexHull', () => {
   it('drops interior and collinear points and is the same for any input order', () => {
-    const pts: [number, number][] = [[0, 0], [2, 0], [4, 0], [4, 4], [2, 2], [0, 4], [1, 1]];
+    const pts: [number, number][] = [
+      [0, 0],
+      [2, 0],
+      [4, 0],
+      [4, 4],
+      [2, 2],
+      [0, 4],
+      [1, 1],
+    ];
     const a = convexHull(pts);
     const b = convexHull([...pts].reverse());
     expect(a).toEqual(b);
@@ -52,7 +60,12 @@ describe('convexHull', () => {
 
 describe('minAreaRect', () => {
   it('finds an axis-aligned rectangle, the long side first, angle 0', () => {
-    const r = minAreaRect([[2, 1], [12, 1], [12, 5], [2, 5]]);
+    const r = minAreaRect([
+      [2, 1],
+      [12, 1],
+      [12, 5],
+      [2, 5],
+    ]);
     expect(r.long).toBeCloseTo(10, 9);
     expect(r.short).toBeCloseTo(4, 9);
     expect(r.cx).toBeCloseTo(7, 9);
@@ -61,14 +74,31 @@ describe('minAreaRect', () => {
   });
 
   it('puts a tall rectangle on the 90 degree axis', () => {
-    const r = minAreaRect([[0, 0], [4, 0], [4, 10], [0, 10]]);
+    const r = minAreaRect([
+      [0, 0],
+      [4, 0],
+      [4, 10],
+      [0, 10],
+    ]);
     expect(r.long).toBeCloseTo(10, 9);
     expect(r.short).toBeCloseTo(4, 9);
     expect(r.angleDeg).toBeCloseTo(90, 6);
   });
 
   it('recovers a rotated rectangle: sides, centre and direction (clockwise from east on a y-south plane)', () => {
-    const r = minAreaRect(rotate([[-5, -2], [5, -2], [5, 2], [-5, 2]], 30, 100, 50));
+    const r = minAreaRect(
+      rotate(
+        [
+          [-5, -2],
+          [5, -2],
+          [5, 2],
+          [-5, 2],
+        ],
+        30,
+        100,
+        50,
+      ),
+    );
     expect(r.long).toBeCloseTo(10, 6);
     expect(r.short).toBeCloseTo(4, 6);
     expect(r.cx).toBeCloseTo(100, 6);
@@ -77,45 +107,92 @@ describe('minAreaRect', () => {
   });
 
   it('keeps the angle in [0, 180) for a rectangle turned past a half turn', () => {
-    const r = minAreaRect(rotate([[-5, -2], [5, -2], [5, 2], [-5, 2]], 150));
+    const r = minAreaRect(
+      rotate(
+        [
+          [-5, -2],
+          [5, -2],
+          [5, 2],
+          [-5, 2],
+        ],
+        150,
+      ),
+    );
     expect(r.angleDeg).toBeGreaterThanOrEqual(0);
     expect(r.angleDeg).toBeLessThan(180);
     expect(r.angleDeg).toBeCloseTo(150, 5);
   });
 
   it('matches a brute-force angle scan on an L-shape and covers the outline', () => {
-    const L: [number, number][] = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
+    const L: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 4],
+      [4, 4],
+      [4, 10],
+      [0, 10],
+    ];
     const r = minAreaRect(L);
     expect(r.long * r.short).toBeLessThanOrEqual(scanMinArea(L) + 1e-6);
     expect(r.long * r.short).toBeGreaterThanOrEqual(64 - 1e-9); // never smaller than the L itself
   });
 
   it('matches the scan on a turned irregular polygon', () => {
-    const P = rotate([[0, 0], [9, 1], [12, 5], [8, 9], [2, 7], [-1, 3]], 17);
+    const P = rotate(
+      [
+        [0, 0],
+        [9, 1],
+        [12, 5],
+        [8, 9],
+        [2, 7],
+        [-1, 3],
+      ],
+      17,
+    );
     const r = minAreaRect(P);
     expect(r.long * r.short).toBeLessThanOrEqual(scanMinArea(P) + 1e-6);
   });
 
   it('is deterministic: the same ring in a different order and start gives the same rectangle', () => {
-    const P: [number, number][] = [[0, 0], [9, 1], [12, 5], [8, 9], [2, 7], [-1, 3]];
+    const P: [number, number][] = [
+      [0, 0],
+      [9, 1],
+      [12, 5],
+      [8, 9],
+      [2, 7],
+      [-1, 3],
+    ];
     const a = minAreaRect(P);
     const b = minAreaRect([...P.slice(3), ...P.slice(0, 3)]);
     expect(b).toEqual(a);
   });
 
   it('survives a degenerate sliver (collinear points): zero short side, no NaN', () => {
-    const r = minAreaRect([[0, 0], [10, 0], [5, 0], [0, 0]]);
+    const r = minAreaRect([
+      [0, 0],
+      [10, 0],
+      [5, 0],
+      [0, 0],
+    ]);
     expect(r.long).toBeCloseTo(10, 9);
     expect(r.short).toBe(0);
     expect(Number.isFinite(r.angleDeg)).toBe(true);
-    const dot = minAreaRect([[3, 3], [3, 3], [3, 3]]);
+    const dot = minAreaRect([
+      [3, 3],
+      [3, 3],
+      [3, 3],
+    ]);
     expect(dot.long).toBe(0);
     expect(dot.short).toBe(0);
     expect(dot.cx).toBe(3);
   });
 
   it('survives a hair-thin triangle', () => {
-    const r = minAreaRect([[0, 0], [10, 0], [10, 1e-9]]);
+    const r = minAreaRect([
+      [0, 0],
+      [10, 0],
+      [10, 1e-9],
+    ]);
     expect(Number.isFinite(r.long) && Number.isFinite(r.short)).toBe(true);
     expect(r.long).toBeCloseTo(10, 6);
   });
@@ -138,15 +215,43 @@ describe('scaleToArea', () => {
 
 describe('polygonAreaM2 and largestPartRings', () => {
   it('subtracts holes', () => {
-    const outer: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
-    const hole: [number, number][] = [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]];
+    const outer: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+      [0, 0],
+    ];
+    const hole: [number, number][] = [
+      [2, 2],
+      [2, 4],
+      [4, 4],
+      [4, 2],
+      [2, 2],
+    ];
     expect(polygonAreaM2([outer, hole])).toBeCloseTo(96, 9);
     expect(polygonAreaM2([outer])).toBeCloseTo(100, 9);
   });
 
   it('picks the largest part of a MultiPolygon, and the only part of a Polygon', () => {
-    const small = [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]];
-    const big = [[[0, 0], [5, 0], [5, 5], [0, 5], [0, 0]]];
+    const small = [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ],
+    ];
+    const big = [
+      [
+        [0, 0],
+        [5, 0],
+        [5, 5],
+        [0, 5],
+        [0, 0],
+      ],
+    ];
     expect(largestPartRings({ type: 'MultiPolygon', coordinates: [small, big, small] })).toEqual(big);
     expect(largestPartRings({ type: 'Polygon', coordinates: big })).toEqual(big);
   });
@@ -155,7 +260,17 @@ describe('polygonAreaM2 and largestPartRings', () => {
 describe('footprintOf', () => {
   it('projects, measures the area (holes out) and gives a rectangle of exactly that area', () => {
     // An L of 64 m2 drawn in "degrees" that the fake projector maps to metres at 1 : 1 (mPerPx = 1).
-    const L = [[[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10], [0, 0]]];
+    const L = [
+      [
+        [0, 0],
+        [10, 0],
+        [10, 4],
+        [4, 4],
+        [4, 10],
+        [0, 10],
+        [0, 0],
+      ],
+    ];
     const f = footprintOf({ type: 'Polygon', coordinates: L }, (lon: number, lat: number) => [lon, lat], 1);
     expect(f.areaM2).toBeCloseTo(64, 9);
     expect(f.widthM * f.depthM).toBeCloseTo(64, 9);
@@ -163,7 +278,15 @@ describe('footprintOf', () => {
   });
 
   it('puts the centre back in pixels, whatever the scale, and uses the largest part of a MultiPolygon', () => {
-    const part = (x0: number, w: number) => [[[x0, 0], [x0 + w, 0], [x0 + w, 2], [x0, 2], [x0, 0]]];
+    const part = (x0: number, w: number) => [
+      [
+        [x0, 0],
+        [x0 + w, 0],
+        [x0 + w, 2],
+        [x0, 2],
+        [x0, 0],
+      ],
+    ];
     const f = footprintOf({ type: 'MultiPolygon', coordinates: [part(0, 1), part(100, 6)] }, (lon: number, lat: number) => [lon, lat], 2);
     expect(f.cxPx).toBeCloseTo(103, 9); // 100 + 6 / 2, in pixels
     expect(f.cyPx).toBeCloseTo(1, 9);
@@ -255,7 +378,10 @@ describe('record encoding', () => {
     const bytes = packBuildings(recs);
     expect(bytes.length).toBe(16);
     const back = unpackBuildings(bytes);
-    expect(back.map((r) => [r.xQ, r.yQ])).toEqual([[10, 20], [11, 21]]);
+    expect(back.map((r) => [r.xQ, r.yQ])).toEqual([
+      [10, 20],
+      [11, 21],
+    ]);
     expect(() => unpackBuildings(bytes.subarray(0, 15))).toThrow(/multiple of 8/);
   });
 });
@@ -344,7 +470,17 @@ describe('BuildingRowSchema', () => {
     subtype: 'residential',
     class: null,
     primary_source: 'OpenStreetMap',
-    geometry: { type: 'Polygon', coordinates: [[[-92.1, 46.78], [-92.1, 46.781], [-92.099, 46.781], [-92.1, 46.78]]] },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-92.1, 46.78],
+          [-92.1, 46.781],
+          [-92.099, 46.781],
+          [-92.1, 46.78],
+        ],
+      ],
+    },
   };
 
   it('accepts a good row and a MultiPolygon', () => {
@@ -363,7 +499,19 @@ describe('BuildingRowSchema', () => {
     expect(bad({ num_floors: 'x' })).toBe(false);
     expect(bad({ geometry: { type: 'Point', coordinates: [-92.1, 46.78] } })).toBe(false);
     expect(bad({ geometry: { type: 'Polygon', coordinates: [] } })).toBe(false);
-    expect(bad({ geometry: { type: 'Polygon', coordinates: [[[-92.1, 46.78], [-92.1, 46.781]]] } })).toBe(false);
+    expect(
+      bad({
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-92.1, 46.78],
+              [-92.1, 46.781],
+            ],
+          ],
+        },
+      }),
+    ).toBe(false);
     expect(bad({ geometry: null })).toBe(false);
   });
 });

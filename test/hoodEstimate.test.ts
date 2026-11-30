@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot, Station } from '../src/contract';
 import { ELEVATION_WEIGHT, GRADE, locateCost } from '../src/data/nearness';
 import * as locateModule from '../src/ui/locate';
-import {
-  ESTIMATE_MIN_COST_M,
-  ESTIMATE_NEAREST_COUNT,
-  estimateAreaTemps,
-  type AreaPoint,
-  type EstimateStation,
-} from '../src/scene/hoodEstimate';
+import { ESTIMATE_MIN_COST_M, ESTIMATE_NEAREST_COUNT, estimateAreaTemps, type AreaPoint, type EstimateStation } from '../src/scene/hoodEstimate';
 import { hoodAverages, hoodEstimateNote, hoodTableRows, measuredMeans, placePhrase } from '../src/scene/hoods';
 import { toQuantisedPx, type Neighborhood, type NeighborhoodMean } from '../src/scene/neighborhoodData';
 import { titleLine } from '../src/ui/summary';
@@ -174,7 +168,12 @@ describe('hoodAverages with an elevation source', () => {
   });
 
   it('leaves out stale, suspect and no-set-position stations from the estimate, like the averages', () => {
-    const more = [...stations, station('s', mid.lon, mid.lat, 50, { stale: true }), station('q', mid.lon, mid.lat, 50, { suspect: true }), station('p', mid.lon, mid.lat, 50, { positionNotSet: true })];
+    const more = [
+      ...stations,
+      station('s', mid.lon, mid.lat, 50, { stale: true }),
+      station('q', mid.lon, mid.lat, 50, { suspect: true }),
+      station('p', mid.lon, mid.lat, 50, { positionNotSet: true }),
+    ];
     const m = hoodAverages(hoods, more, GRID, flat)[2] as NeighborhoodMean;
     expect(m.meanC).toBeLessThan(10);
     expect(m.estimateCount).toBe(2);

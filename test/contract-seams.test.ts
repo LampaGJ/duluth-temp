@@ -134,9 +134,7 @@ describe('machine independence', () => {
       .map((l) => l.trim())
       .filter((l) => l.endsWith('/'));
     const families = (JSON.parse(built.json) as { templatedFamilies: { instances: { present: boolean; path?: string }[] }[] }).templatedFamilies;
-    const offenders = families
-      .flatMap((f) => f.instances)
-      .filter((i) => i.present && i.path !== undefined && ignored.some((dir) => i.path!.startsWith(dir)));
+    const offenders = families.flatMap((f) => f.instances).filter((i) => i.present && i.path !== undefined && ignored.some((dir) => i.path!.startsWith(dir)));
     expect(offenders).toEqual([]);
   });
 });

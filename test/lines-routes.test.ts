@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  chainBridges,
-  finishLine,
-  makeIsWater,
-  parseRoute,
-  OLIVER_RAIL_WAY,
-  STREET_NAMES,
-  parseTigerStreets,
-  pickLandmarks,
-  railOperator,
-  simplifyPinned,
-  waterSpans,
-} from '../scripts/lib/lines.mjs';
+import { chainBridges, finishLine, makeIsWater, parseRoute, OLIVER_RAIL_WAY, STREET_NAMES, parseTigerStreets, pickLandmarks, railOperator, simplifyPinned, waterSpans } from '../scripts/lib/lines.mjs';
 import type { Pt } from '../scripts/lib/vector.mjs';
 
 // The pure steps of scripts/build-lines.mjs.
@@ -81,7 +69,12 @@ describe('water test', () => {
 
 describe('water spans', () => {
   const wetBetween = (x0: number, x1: number) => (x: number, y: number) => y === 5 && x >= x0 && x <= x1;
-  const line: Pt[] = [[0, 5], [4, 5], [8, 5], [12, 5]];
+  const line: Pt[] = [
+    [0, 5],
+    [4, 5],
+    [8, 5],
+    [12, 5],
+  ];
 
   it('finds the run of segments that lie over water, as vertex index ranges', () => {
     expect(waterSpans(line, wetBetween(3.5, 8.5))).toEqual([[1, 2]]);
@@ -91,12 +84,38 @@ describe('water spans', () => {
     expect(waterSpans(line, () => false)).toEqual([]);
   });
   it('joins neighbouring wet segments into one span and keeps separate runs apart', () => {
-    const l: Pt[] = [[0, 5], [4, 5], [8, 5], [12, 5], [16, 5], [20, 5]];
-    expect(waterSpans(l, (x) => (x >= 3.9 && x <= 12.1) || x >= 16)).toEqual([[1, 3], [4, 5]]);
+    const l: Pt[] = [
+      [0, 5],
+      [4, 5],
+      [8, 5],
+      [12, 5],
+      [16, 5],
+      [20, 5],
+    ];
+    expect(waterSpans(l, (x) => (x >= 3.9 && x <= 12.1) || x >= 16)).toEqual([
+      [1, 3],
+      [4, 5],
+    ]);
   });
   it('counts a segment as wet when most of it is, and dry when most of it is not', () => {
-    expect(waterSpans([[0, 5], [10, 5]], (x) => x >= 4)).toEqual([[0, 1]]);
-    expect(waterSpans([[0, 5], [10, 5]], (x) => x >= 6)).toEqual([]);
+    expect(
+      waterSpans(
+        [
+          [0, 5],
+          [10, 5],
+        ],
+        (x) => x >= 4,
+      ),
+    ).toEqual([[0, 1]]);
+    expect(
+      waterSpans(
+        [
+          [0, 5],
+          [10, 5],
+        ],
+        (x) => x >= 6,
+      ),
+    ).toEqual([]);
   });
   it('returns nothing for a line of one point', () => {
     expect(waterSpans([[1, 1]], () => true)).toEqual([]);
@@ -108,10 +127,21 @@ describe('simplifying with pins', () => {
     const pts: Pt[] = Array.from({ length: 11 }, (_, i) => [i, 0] as Pt);
     const { points, index } = simplifyPinned(pts, 0.01, new Set([4, 7]));
     expect(index).toEqual([0, 4, 7, 10]);
-    expect(points).toEqual([[0, 0], [4, 0], [7, 0], [10, 0]]);
+    expect(points).toEqual([
+      [0, 0],
+      [4, 0],
+      [7, 0],
+      [10, 0],
+    ]);
   });
   it('is plain Douglas-Peucker without pins', () => {
-    const pts: Pt[] = [[0, 0], [1, 0.01], [2, 0], [3, 5], [4, 0]];
+    const pts: Pt[] = [
+      [0, 0],
+      [1, 0.01],
+      [2, 0],
+      [3, 5],
+      [4, 0],
+    ];
     expect(simplifyPinned(pts, 2, new Set()).index).toEqual([0, 3, 4]);
   });
 });
@@ -124,20 +154,30 @@ describe('finishing a polyline', () => {
     expect(out.points).toEqual([0, 80, 40 * 8, 80, 60 * 8, 80, 100 * 8, 80]);
     expect(out.water).toEqual([1, 2]);
   });
-  it('drops a wet stretch shorter than one cell, which is noise at the height grid\'s resolution', () => {
+  it("drops a wet stretch shorter than one cell, which is noise at the height grid's resolution", () => {
     const dense: Pt[] = Array.from({ length: 41 }, (_, i) => [i / 2, 10] as Pt); // 20 px in half-pixel steps
     expect(finishLine(dense, 0.25, (x) => x >= 5 && x < 5.75).water).toEqual([]);
     expect(finishLine(dense, 0.25, (x) => x >= 5 && x < 7).water).toEqual([1, 2]);
   });
   it('gives no spans for a dry line', () => {
-    const dense: Pt[] = [[0, 0], [0.01, 0], [5, 0]];
+    const dense: Pt[] = [
+      [0, 0],
+      [0.01, 0],
+      [5, 0],
+    ];
     const out = finishLine(dense, 0.05, () => false);
     expect(out.water).toEqual([]);
     expect(out.points).toEqual([0, 0, 40, 0]);
   });
   it('drops a stored point that rounds onto the one before it, and keeps the span indices right', () => {
     // Vertices 1 and 2 are 0.02 px apart (under one eighth), so they store as one point; the span runs from vertex 2 on.
-    const dense: Pt[] = [[0, 0], [10, 0], [10.02, 0.02], [10.02, 8], [20, 8]];
+    const dense: Pt[] = [
+      [0, 0],
+      [10, 0],
+      [10.02, 0.02],
+      [10.02, 8],
+      [20, 8],
+    ];
     const out = finishLine(dense, 0.001, (x, y) => y >= 7 || x >= 19);
     expect(out.points).toEqual([0, 0, 80, 0, 80, 64, 160, 64]);
     expect(out.water.length % 2).toBe(0);
@@ -149,7 +189,10 @@ describe('bridge chains', () => {
   const way = (id: number, a: Pt, b: Pt, tags: Record<string, string>) => ({
     type: 'way' as const,
     id,
-    geometry: [{ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] }],
+    geometry: [
+      { lon: a[0], lat: a[1] },
+      { lon: b[0], lat: b[1] },
+    ],
     tags,
   });
   const project = (lon: number, lat: number): Pt => [lon, lat];
@@ -170,20 +213,11 @@ describe('bridge chains', () => {
     expect(long?.kind).toBe('road');
   });
   it('keeps a road bridge and a rail bridge of one name apart', () => {
-    const out = chainBridges(
-      [
-        way(1, [0, 0], [1, 0], { bridge: 'yes', highway: 'primary', name: 'Twin' }),
-        way(2, [1, 0], [2, 0], { bridge: 'yes', railway: 'rail', name: 'Twin' }),
-      ],
-      project,
-    );
+    const out = chainBridges([way(1, [0, 0], [1, 0], { bridge: 'yes', highway: 'primary', name: 'Twin' }), way(2, [1, 0], [2, 0], { bridge: 'yes', railway: 'rail', name: 'Twin' })], project);
     expect(out.map((b) => b.kind).sort()).toEqual(['rail', 'road']);
   });
   it('never merges unnamed bridges, and gives them a null name', () => {
-    const out = chainBridges(
-      [way(1, [0, 0], [1, 0], { bridge: 'yes', highway: 'primary' }), way(2, [1, 0], [2, 0], { bridge: 'yes', highway: 'primary' })],
-      project,
-    );
+    const out = chainBridges([way(1, [0, 0], [1, 0], { bridge: 'yes', highway: 'primary' }), way(2, [1, 0], [2, 0], { bridge: 'yes', highway: 'primary' })], project);
     expect(out).toHaveLength(2);
     expect(out.every((b) => b.name === null)).toBe(true);
   });
@@ -201,7 +235,17 @@ describe('bridge chains', () => {
 describe('bridge names', () => {
   it('prefers bridge:name over the street name the deck carries', () => {
     const out = chainBridges(
-      [{ type: 'way', id: 7, geometry: [{ lon: 0, lat: 0 }, { lon: 1, lat: 0 }], tags: { bridge: 'movable', highway: 'tertiary', name: 'South Lake Avenue', 'bridge:name': 'Aerial Lift Bridge' } }],
+      [
+        {
+          type: 'way',
+          id: 7,
+          geometry: [
+            { lon: 0, lat: 0 },
+            { lon: 1, lat: 0 },
+          ],
+          tags: { bridge: 'movable', highway: 'tertiary', name: 'South Lake Avenue', 'bridge:name': 'Aerial Lift Bridge' },
+        },
+      ],
       (lon, lat) => [lon, lat],
     );
     expect(out[0]?.name).toBe('Aerial Lift Bridge');
@@ -252,13 +296,27 @@ describe('landmarks', () => {
 describe('the Oliver Bridge keys both of its decks', () => {
   it('marks the CN rail bridge (its OSM way) with the oliver key beside the road deck', () => {
     const b = (over: Record<string, unknown>) => ({ kind: 'road', name: null, movable: false, overWater: true, lengthKm: 1, wayIds: [999], ...over });
-    const out = pickLandmarks([b({ name: 'Oliver Bridge' }), b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [OLIVER_RAIL_WAY] }), b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [5] })] as never);
+    const out = pickLandmarks([
+      b({ name: 'Oliver Bridge' }),
+      b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [OLIVER_RAIL_WAY] }),
+      b({ kind: 'rail', name: 'CN Superior Subdivision', wayIds: [5] }),
+    ] as never);
     expect(out.get('oliver')).toEqual([0, 1]);
   });
 });
 
 describe('local streets (Lake Avenue to the Aerial Lift Bridge)', () => {
-  const feature = (props: Record<string, unknown>) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: [[-92.09, 46.78], [-92.091, 46.779]] } });
+  const feature = (props: Record<string, unknown>) => ({
+    type: 'Feature',
+    properties: props,
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [-92.09, 46.78],
+        [-92.091, 46.779],
+      ],
+    },
+  });
   const body = (features: unknown[]) => JSON.stringify({ type: 'FeatureCollection', features });
   it('accepts only the requested fields and the Lake Avenue names', () => {
     expect(STREET_NAMES).toContain('S Lake Ave');

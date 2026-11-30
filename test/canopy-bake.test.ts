@@ -157,7 +157,13 @@ describe('mercatorToLonLat', () => {
 });
 
 describe('rectIntersectsRing', () => {
-  const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]] as [number, number][];
+  const square = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+    [0, 0],
+  ] as [number, number][];
   const rect = (xmin: number, ymin: number, xmax: number, ymax: number) => ({ xmin, ymin, xmax, ymax });
 
   it('is true when the rectangle is inside the ring, contains it, overlaps it or crosses an edge only', () => {
@@ -173,7 +179,17 @@ describe('rectIntersectsRing', () => {
   });
 
   it('handles a concave ring: the notch is outside', () => {
-    const u = [[0, 0], [10, 0], [10, 10], [7, 10], [7, 3], [3, 3], [3, 10], [0, 10], [0, 0]] as [number, number][];
+    const u = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [7, 10],
+      [7, 3],
+      [3, 3],
+      [3, 10],
+      [0, 10],
+      [0, 0],
+    ] as [number, number][];
     expect(rectIntersectsRing(rect(4, 5, 6, 9), u)).toBe(false);
     expect(rectIntersectsRing(rect(4, 1, 6, 9), u)).toBe(true);
   });

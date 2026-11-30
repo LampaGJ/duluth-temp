@@ -208,7 +208,13 @@ export class ParksLayer extends RibbonLayer {
       for (const polygon of park.polygons) {
         for (const ring of polygon) {
           const line = densifyOnMesh(closedRingKm(ring, data.quantum, width, height, frame.kmPerPx), d.mesh);
-          sink.add(line, line.x.map(() => OUTLINE_HALF_M / 1000), (_i, x, z) => d.groundKm(x, z) + lift, 0, 0);
+          sink.add(
+            line,
+            line.x.map(() => OUTLINE_HALF_M / 1000),
+            (_i, x, z) => d.groundKm(x, z) + lift,
+            0,
+            0,
+          );
           shapes++;
         }
       }
@@ -235,9 +241,21 @@ export class PaperLanesLayer extends RibbonLayer {
       const axis = quantaToWorldKm(lane.axis, data.quantum, width, height, frame.kmPerPx);
       const centre = densifyOnMesh(polylineFrom(axis.x, axis.z), d.mesh);
       const half = laneFillHalfKm(lane.widthM);
-      fill.add(centre, centre.x.map(() => half), (_i, x, z) => d.groundKm(x, z) + fillLift, kind, 0);
+      fill.add(
+        centre,
+        centre.x.map(() => half),
+        (_i, x, z) => d.groundKm(x, z) + fillLift,
+        kind,
+        0,
+      );
       const ring = densifyOnMesh(closedRingKm(lane.ring, data.quantum, width, height, frame.kmPerPx), d.mesh);
-      outline.add(ring, ring.x.map(() => OUTLINE_HALF_M / 1000), (_i, x, z) => d.groundKm(x, z) + outlineLift, kind, 0);
+      outline.add(
+        ring,
+        ring.x.map(() => OUTLINE_HALF_M / 1000),
+        (_i, x, z) => d.groundKm(x, z) + outlineLift,
+        kind,
+        0,
+      );
     }
     this.add(ribbonMesh(fill, ribbonMaterial(2, MIN_PX.laneFill)));
     this.add(ribbonMesh(outline, ribbonMaterial(1, MIN_PX.laneOutline)));

@@ -128,7 +128,11 @@ function collectionSchema(spec) {
   });
 }
 
-const pathText = (path) => path.map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`)).join('').replace(/^\./, '');
+const pathText = (path) =>
+  path
+    .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
+    .join('')
+    .replace(/^\./, '');
 
 /** One line per distinct issue message, with a count: a whole layer with the same extra attribute is one line, not thousands. */
 function summarise(issues) {

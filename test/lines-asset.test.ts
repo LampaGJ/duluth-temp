@@ -101,7 +101,12 @@ describe('baked lines', () => {
         (b.landmark === 'grassy-point' ? b.kind !== 'rail' || !b.movable : b.landmark === 'oliver' ? b.kind === 'rail' && !b.ways.includes(OLIVER_RAIL_WAY) : b.kind !== 'road'),
     );
     expect(wrong).toEqual([]);
-    expect(data.bridges.filter((b) => b.landmark === 'oliver').map((b) => b.kind).sort()).toEqual(['rail', 'road']);
+    expect(
+      data.bridges
+        .filter((b) => b.landmark === 'oliver')
+        .map((b) => b.kind)
+        .sort(),
+    ).toEqual(['rail', 'road']);
   });
 
   it('has the Blatnik Bridge about 2.4 km long and the Bong Bridge about 1.4 km', () => {

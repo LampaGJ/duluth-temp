@@ -53,8 +53,7 @@ describe('fieldStations', () => {
 });
 
 describe('fieldTexels', () => {
-  const run = (stations: Station[]) =>
-    fieldTexels({ model, stations, radiusKm: 69, n: 32, worldToLonLat, groundM: () => 300, colour: (c) => [Math.round(c * 10), 0, 0] });
+  const run = (stations: Station[]) => fieldTexels({ model, stations, radiusKm: 69, n: 32, worldToLonLat, groundM: () => 300, colour: (c) => [Math.round(c * 10), 0, 0] });
 
   it('is opaque at the centre and clear at the corners of the square', () => {
     const t = run([]);

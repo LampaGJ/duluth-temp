@@ -10,7 +10,12 @@ import { NeighborhoodsJsonSchema, neighborhoodAt, toQuantisedPx } from '../src/s
 
 // The City of Superior's 9 official neighborhoods: the capture boundary, the name mapping, and the baked file.
 
-const ring = [[-92.1, 46.72], [-92.09, 46.72], [-92.09, 46.73], [-92.1, 46.72]];
+const ring = [
+  [-92.1, 46.72],
+  [-92.09, 46.72],
+  [-92.09, 46.73],
+  [-92.1, 46.72],
+];
 const feature = (props: unknown, id: unknown = 1, geometry: unknown = { type: 'Polygon', coordinates: [ring] }) => ({ type: 'Feature', id, properties: props, geometry });
 const collection = (features: unknown[], extra: object = {}) => JSON.stringify({ type: 'FeatureCollection', features, ...extra });
 
@@ -31,9 +36,7 @@ describe('Superior neighborhoods capture boundary', () => {
 
 describe('Superior neighborhood labels', () => {
   it('names all 9 raw values explicitly, with the three that need cleaning', () => {
-    expect([...SUPERIOR_NEIGHBORHOOD_LABELS.keys()].sort()).toEqual(
-      ['Allouez\\Itasca', 'Billings Park', 'CBD', 'Central Park', 'East End', 'NorthEnd', 'Pattison School', 'SouthEnd', 'Wade Bowl'],
-    );
+    expect([...SUPERIOR_NEIGHBORHOOD_LABELS.keys()].sort()).toEqual(['Allouez\\Itasca', 'Billings Park', 'CBD', 'Central Park', 'East End', 'NorthEnd', 'Pattison School', 'SouthEnd', 'Wade Bowl']);
     expect(superiorNeighborhoodLabel('CBD')).toBe('Downtown Superior'); // "Downtown" is already the label of Duluth's CBD
     expect(superiorNeighborhoodLabel('NorthEnd')).toBe('North End');
     expect(superiorNeighborhoodLabel('SouthEnd')).toBe('South End');
@@ -46,7 +49,12 @@ describe('Superior neighborhood labels', () => {
   });
 });
 
-const square = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const square = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
+];
 
 describe('land left of a town after the neighborhoods are cut out of it', () => {
   const opts = { step: 0.5, kmPerPx: 1 };

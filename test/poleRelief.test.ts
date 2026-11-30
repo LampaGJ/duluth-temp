@@ -1,26 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  POLE_CLEARANCE_KM,
-  POSE_GLSL,
-  CLOTH_VERT,
-  PARTS_VERT,
-  OBSTACLE_MARGIN_KM,
-  buildSignGeometry,
-  poleClearanceFor,
-  poleTop,
-  signScale,
-  type PoleTopInput,
-} from '../src/scene/hoodSigns';
-import {
-  RELIEF_GLSL,
-  RELIEF_MARGIN_KM,
-  RELIEF_RADII_KM,
-  RELIEF_SAMPLES,
-  poleClearanceOver,
-  reliefAtReach,
-  reliefProfileM,
-  reliefWithinM,
-} from '../src/scene/poleRelief';
+import { POLE_CLEARANCE_KM, POSE_GLSL, CLOTH_VERT, PARTS_VERT, OBSTACLE_MARGIN_KM, buildSignGeometry, poleClearanceFor, poleTop, signScale, type PoleTopInput } from '../src/scene/hoodSigns';
+import { RELIEF_GLSL, RELIEF_MARGIN_KM, RELIEF_RADII_KM, RELIEF_SAMPLES, poleClearanceOver, reliefAtReach, reliefProfileM, reliefWithinM } from '../src/scene/poleRelief';
 
 // Issue #46: a pole rises over the relief around it as drawn, so no flag sits below the hills beside it.
 
@@ -72,7 +52,15 @@ describe('the relief profile (reliefProfileM)', () => {
     const falls = p.filter((x, i) => i > 0 && x < (p[i - 1] as number)).length;
     expect(falls).toBe(0);
     expect(p[RELIEF_SAMPLES - 1]).toBeGreaterThan(0);
-    const plain = reliefProfileM(field(W, H, () => 200), W, H, STEP, 100.5, 100.5, KM_PER_PX);
+    const plain = reliefProfileM(
+      field(W, H, () => 200),
+      W,
+      H,
+      STEP,
+      100.5,
+      100.5,
+      KM_PER_PX,
+    );
     expect(plain.every((x) => x === 0)).toBe(true);
   });
 

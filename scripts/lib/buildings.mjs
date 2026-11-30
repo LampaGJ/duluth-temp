@@ -208,10 +208,12 @@ export function largestPartRings(geometry) {
  * the rectangle's sides scaled to that area (`widthM` the longer, along `angleDeg`) and the angle.
  */
 export function footprintOf(geometry, project, mPerPx) {
-  const rings = largestPartRings(geometry).map((ring) => ring.map(([lon, lat]) => {
-    const [x, y] = project(lon, lat);
-    return [x * mPerPx, y * mPerPx];
-  }));
+  const rings = largestPartRings(geometry).map((ring) =>
+    ring.map(([lon, lat]) => {
+      const [x, y] = project(lon, lat);
+      return [x * mPerPx, y * mPerPx];
+    }),
+  );
   const areaM2 = polygonAreaM2(rings);
   const rect = minAreaRect(rings[0]);
   const sides = scaleToArea(rect.long, rect.short, areaM2);

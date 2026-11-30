@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DROPPED_AS_DRAWN,
-  classifyWaterway,
-  classifyWay,
-  cutAndFinish,
-  runsWhere,
-  streamClass,
-  trailClass,
-} from '../scripts/lib/ways.mjs';
+import { DROPPED_AS_DRAWN, classifyWaterway, classifyWay, cutAndFinish, runsWhere, streamClass, trailClass } from '../scripts/lib/ways.mjs';
 
 // The rules of scripts/build-ways.mjs: which OpenStreetMap ways the "Alleys and paths" layer keeps, how a city trail and a city stream
 // are classed, and how lines are cut, joined and simplified. All pure: no files, no clock.
@@ -147,7 +139,17 @@ describe('cutAndFinish: clip to the grid, join, simplify, quantise', () => {
   const grid = { width: 100, height: 80 };
 
   it('cuts a line at the grid edge, so no coordinate falls outside', () => {
-    const out = cutAndFinish([[[-20, 10], [50, 10], [130, 10]]], grid, 0.1);
+    const out = cutAndFinish(
+      [
+        [
+          [-20, 10],
+          [50, 10],
+          [130, 10],
+        ],
+      ],
+      grid,
+      0.1,
+    );
     expect(out).toHaveLength(1);
     const xs = out[0]!.filter((_: number, i: number) => i % 2 === 0);
     expect(Math.min(...xs)).toBe(0);
@@ -155,14 +157,31 @@ describe('cutAndFinish: clip to the grid, join, simplify, quantise', () => {
   });
 
   it('drops a line that lies wholly outside the grid', () => {
-    expect(cutAndFinish([[[-20, 10], [-5, 10]]], grid, 0.1)).toEqual([]);
+    expect(
+      cutAndFinish(
+        [
+          [
+            [-20, 10],
+            [-5, 10],
+          ],
+        ],
+        grid,
+        0.1,
+      ),
+    ).toEqual([]);
   });
 
   it('joins two lines that meet end to end into one', () => {
     const out = cutAndFinish(
       [
-        [[10, 10], [20, 10]],
-        [[20, 10], [30, 12]],
+        [
+          [10, 10],
+          [20, 10],
+        ],
+        [
+          [20, 10],
+          [30, 12],
+        ],
       ],
       grid,
       0.01,
@@ -172,15 +191,41 @@ describe('cutAndFinish: clip to the grid, join, simplify, quantise', () => {
   });
 
   it('simplifies a wiggle under the tolerance and stores integers of one eighth of a pixel', () => {
-    const out = cutAndFinish([[[10, 10], [20, 10.05], [30, 10]]], grid, 0.5);
+    const out = cutAndFinish(
+      [
+        [
+          [10, 10],
+          [20, 10.05],
+          [30, 10],
+        ],
+      ],
+      grid,
+      0.5,
+    );
     expect(out).toEqual([[80, 80, 240, 80]]);
     expect(out[0]!.every((v: number) => Number.isInteger(v))).toBe(true);
   });
 
   it('gives the same lines whatever order they arrive in', () => {
-    const a = [[[10, 10], [20, 10]]];
-    const b = [[[40, 40], [50, 45]]];
-    const c = [[[60, 60], [70, 60], [80, 65]]];
+    const a = [
+      [
+        [10, 10],
+        [20, 10],
+      ],
+    ];
+    const b = [
+      [
+        [40, 40],
+        [50, 45],
+      ],
+    ];
+    const c = [
+      [
+        [60, 60],
+        [70, 60],
+        [80, 65],
+      ],
+    ];
     const one = cutAndFinish([...a, ...b, ...c], grid, 0.1);
     const two = cutAndFinish([...c, ...a, ...b], grid, 0.1);
     expect(two).toEqual(one);

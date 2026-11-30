@@ -57,7 +57,10 @@ export function diffInventory(oldInv, newInv, options = {}) {
   }
 
   const reasons = [];
-  for (const [label, net] of [['NWS', nws], ['IEM', iem]]) {
+  for (const [label, net] of [
+    ['NWS', nws],
+    ['IEM', iem],
+  ]) {
     if (net.after === 0) reasons.push(`${label} dropped to zero stations (it had ${net.before})`);
     else if (net.removed.length > net.before * maxLoss) {
       reasons.push(`${label} lost ${net.removed.length} of ${net.before} stations (more than ${Math.round(maxLoss * 100)} percent)`);

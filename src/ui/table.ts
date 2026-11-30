@@ -48,11 +48,7 @@ export function bindTable(store: AppStore, selectStation: (key: string) => void)
         'table',
         { class: 'readings-table' },
         el('caption', { class: 'muted' }, tableCaption(rows.length, s.snapshot?.sources ?? [])),
-        el(
-          'thead',
-          null,
-          el('tr', null, ...['Name', 'Temperature', 'Wind', 'Kind', 'Measured', 'Latitude', 'Longitude', 'Operator', 'Source'].map((t) => el('th', { scope: 'col' }, t))),
-        ),
+        el('thead', null, el('tr', null, ...['Name', 'Temperature', 'Wind', 'Kind', 'Measured', 'Latitude', 'Longitude', 'Operator', 'Source'].map((t) => el('th', { scope: 'col' }, t)))),
         body,
       ),
     );

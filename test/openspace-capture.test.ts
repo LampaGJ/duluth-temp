@@ -13,13 +13,24 @@ import {
 
 const KEYS = Object.keys(OPEN_SPACE_LAYERS) as OpenSpaceKey[];
 
-const polygon = { type: 'Polygon', coordinates: [[[-92.1, 46.8], [-92.1, 46.81], [-92.09, 46.81], [-92.1, 46.8]]] };
+const polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [-92.1, 46.8],
+      [-92.1, 46.81],
+      [-92.09, 46.81],
+      [-92.1, 46.8],
+    ],
+  ],
+};
 const row = (extra: Record<string, unknown> = {}) => ({
   type: 'Feature',
   geometry: polygon,
   properties: { ROAD_JURIS: 'City', ROW_STATUS: 'Active', ROW_TYPE: 'platted alley', FILE_NUM: '12', ...extra },
 });
-const page = (features: unknown[], more = false) => JSON.stringify({ type: 'FeatureCollection', ...(more ? { exceededTransferLimit: true, properties: { exceededTransferLimit: true } } : {}), features });
+const page = (features: unknown[], more = false) =>
+  JSON.stringify({ type: 'FeatureCollection', ...(more ? { exceededTransferLimit: true, properties: { exceededTransferLimit: true } } : {}), features });
 
 describe('the open-space requests', () => {
   it('ask for the layer fields by name, never everything, always the box and WGS84', () => {
@@ -63,14 +74,45 @@ describe('the open-space response gate', () => {
   });
 
   it('keeps a degenerate ring the county layer holds (the bake drops and counts it), and refuses a geometry of the wrong kind', () => {
-    const degenerate = { ...row(), geometry: { type: 'Polygon', coordinates: [[[-92.1, 46.8], [-92.1, 46.81]]] } };
+    const degenerate = {
+      ...row(),
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-92.1, 46.8],
+            [-92.1, 46.81],
+          ],
+        ],
+      },
+    };
     expect(parseOpenSpacePage(page([degenerate]), 'rowActive').features).toHaveLength(1);
-    const line = { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-92.1, 46.8], [-92.1, 46.81]] }, properties: { ROAD_JURIS: null, ROW_STATUS: 'Active', ROW_TYPE: null, FILE_NUM: null } };
+    const line = {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-92.1, 46.8],
+          [-92.1, 46.81],
+        ],
+      },
+      properties: { ROAD_JURIS: null, ROW_STATUS: 'Active', ROW_TYPE: null, FILE_NUM: null },
+    };
     expect(() => parseOpenSpacePage(page([line]), 'rowActive')).toThrow();
   });
 
   it('reads a centreline page and a park page with their own fields', () => {
-    const centre = { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-92.1, 46.8], [-92.1, 46.81]] }, properties: { FeatureType: 'Thoroughfare', SURF_TYPE: 'Bituminous' } };
+    const centre = {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-92.1, 46.8],
+          [-92.1, 46.81],
+        ],
+      },
+      properties: { FeatureType: 'Thoroughfare', SURF_TYPE: 'Bituminous' },
+    };
     expect(parseOpenSpacePage(page([centre]), 'centrelines').features).toHaveLength(1);
     const park = { type: 'Feature', geometry: polygon, properties: { PARK_NAME: 'Hartley Park', PARK_TYPE: null, DISTRICT: '5', ACRES: 676.4 } };
     expect(parseOpenSpacePage(page([park]), 'parks').features).toHaveLength(1);

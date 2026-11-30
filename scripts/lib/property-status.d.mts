@@ -68,7 +68,10 @@ export interface PlaceCounts {
   unmatched: number;
   noLotNumber: number;
 }
-export function placeRecords<T extends { pin?: string | undefined; address?: string | undefined }>(lots: { pin?: string; addrKey?: string }[], records: T[]): { byLot: Map<number, T[]>; counts: PlaceCounts };
+export function placeRecords<T extends { pin?: string | undefined; address?: string | undefined }>(
+  lots: { pin?: string; addrKey?: string }[],
+  records: T[],
+): { byLot: Map<number, T[]>; counts: PlaceCounts };
 
 export interface TaxEntry {
   countyHeld: boolean;

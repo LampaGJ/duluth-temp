@@ -53,20 +53,23 @@ describe('flag size (issue #33)', () => {
 describe('level cloth in a vertical plane (issue #33 follow-up)', () => {
   it('keeps the top edge level, at the hoist height, for every wind, time and point along it', () => {
     const off: string[] = [];
-    for (const ms of WINDS_MS) for (const t of TIMES) for (let i = 0; i <= 10; i++) {
-      const y = clothLocal((i / 10) * W, FABRIC_H / 2, W, t, 1.3, windStrength(ms), 2)[1];
-      if (Math.abs(y - FABRIC_H / 2) > 1e-12) off.push(`${ms} ${t} ${i}`);
-    }
+    for (const ms of WINDS_MS)
+      for (const t of TIMES)
+        for (let i = 0; i <= 10; i++) {
+          const y = clothLocal((i / 10) * W, FABRIC_H / 2, W, t, 1.3, windStrength(ms), 2)[1];
+          if (Math.abs(y - FABRIC_H / 2) > 1e-12) off.push(`${ms} ${t} ${i}`);
+        }
     expect(off).toEqual([]);
   });
 
   it('keeps the text baseline level: every point of a horizontal line in the text box stays at one height', () => {
     // The name sits a little above the middle; a line there may belly at most its share of BELLY, far below a slant.
     let worst = 0;
-    for (const ms of WINDS_MS) for (const t of TIMES) {
-      const ys = [0.2, 0.4, 0.6, 0.8].map((u) => clothLocal(u * W, 0.2, W, t, 0.4, windStrength(ms), 1)[1]);
-      worst = Math.max(worst, Math.max(...ys) - Math.min(...ys));
-    }
+    for (const ms of WINDS_MS)
+      for (const t of TIMES) {
+        const ys = [0.2, 0.4, 0.6, 0.8].map((u) => clothLocal(u * W, 0.2, W, t, 0.4, windStrength(ms), 1)[1]);
+        worst = Math.max(worst, Math.max(...ys) - Math.min(...ys));
+      }
     expect(worst).toBeLessThan(0.05 * FABRIC_H);
   });
 
@@ -86,11 +89,12 @@ describe('vertical pole (issue #33 follow-up)', () => {
   it('puts the pole top straight over the base for every wind and time', () => {
     const base = [4.96, 0.92, 1.13] as const;
     const off: number[] = [];
-    for (const ms of WINDS_MS) for (const t of TIMES) {
-      const sS = 0.2 + 0.01 * t;
-      const top = poleVertex(base, 0, 1, 0, poleRadiusKm(sS, 5, 0.001), base[1] + signCenterAboveKm(0.12, sS) + windStrength(ms));
-      off.push(Math.hypot(top[0] - base[0], top[2] - base[2]));
-    }
+    for (const ms of WINDS_MS)
+      for (const t of TIMES) {
+        const sS = 0.2 + 0.01 * t;
+        const top = poleVertex(base, 0, 1, 0, poleRadiusKm(sS, 5, 0.001), base[1] + signCenterAboveKm(0.12, sS) + windStrength(ms));
+        off.push(Math.hypot(top[0] - base[0], top[2] - base[2]));
+      }
     expect(Math.max(...off)).toBe(0);
   });
 });
@@ -98,12 +102,14 @@ describe('vertical pole (issue #33 follow-up)', () => {
 describe('no part of the cloth below the pole base (issue #33 clipping cause)', () => {
   it('keeps the lowest cloth point (bottom edge and calm belly) at or above the clearance for every wind and scale', () => {
     const bad: string[] = [];
-    for (const ms of WINDS_MS) for (const sS of [0.05, 0.1, 0.3, 0.45]) for (const t of TIMES) {
-      const centre = signCenterAboveKm(0.12, sS);
-      let lowest = Infinity;
-      for (let i = 0; i <= 20; i++) lowest = Math.min(lowest, clothLocal((i / 20) * W, -FABRIC_H / 2, W, t, 0, windStrength(ms), 2)[1]);
-      if (centre + lowest * sS < 0.12 - 1e-12) bad.push(`${ms} ${sS} ${t}`);
-    }
+    for (const ms of WINDS_MS)
+      for (const sS of [0.05, 0.1, 0.3, 0.45])
+        for (const t of TIMES) {
+          const centre = signCenterAboveKm(0.12, sS);
+          let lowest = Infinity;
+          for (let i = 0; i <= 20; i++) lowest = Math.min(lowest, clothLocal((i / 20) * W, -FABRIC_H / 2, W, t, 0, windStrength(ms), 2)[1]);
+          if (centre + lowest * sS < 0.12 - 1e-12) bad.push(`${ms} ${sS} ${t}`);
+        }
     expect(bad).toEqual([]);
   });
 });
@@ -140,8 +146,14 @@ describe('pole tiers in cloth units (issue #41)', () => {
 
   it('measures the cloth at the largest size a sign reaches: two areas a cloth length apart at the cap conflict, two a little beyond both clothes do not', () => {
     const lenKm = (4 * CLOTH_MAX_KM) / FABRIC_H;
-    const near = poleRises([{ id: 1, x: 0, z: 0, fabricW: 4 }, { id: 2, x: 1.9 * lenKm, z: 0, fabricW: 4 }]);
-    const far = poleRises([{ id: 1, x: 0, z: 0, fabricW: 4 }, { id: 2, x: 2.1 * lenKm, z: 0, fabricW: 4 }]);
+    const near = poleRises([
+      { id: 1, x: 0, z: 0, fabricW: 4 },
+      { id: 2, x: 1.9 * lenKm, z: 0, fabricW: 4 },
+    ]);
+    const far = poleRises([
+      { id: 1, x: 0, z: 0, fabricW: 4 },
+      { id: 2, x: 2.1 * lenKm, z: 0, fabricW: 4 },
+    ]);
     expect([near.get(1) !== near.get(2), far.get(1), far.get(2)]).toEqual([true, 0, 0]);
   });
 

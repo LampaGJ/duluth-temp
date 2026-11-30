@@ -122,6 +122,7 @@ export function bindOpenSpace(deps: OpenSpaceDeps): void {
     try {
       const data = await loadParks(grid);
       const made = scene.setParks(data);
+      // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
       if (import.meta.env.DEV && made) console.info('parks', made);
       store.set({ openSpace: withStatus(store.get().openSpace, 'parks', 'ready') });
       scene.setParksVisible(store.get().layers.parks);
@@ -136,6 +137,7 @@ export function bindOpenSpace(deps: OpenSpaceDeps): void {
     try {
       const data = await loadPaperLanes(grid);
       const made = scene.setPaperLanes(data);
+      // eslint-disable-next-line no-console -- dev-only layer report, behind import.meta.env.DEV
       if (import.meta.env.DEV && made) console.info('paper lanes', made);
       store.set({ openSpace: { ...withStatus(store.get().openSpace, 'paperLanes', 'ready'), laneNote: data.note, laneCount: data.lanes.length } });
       scene.setPaperLanesVisible(store.get().layers.paperLanes);

@@ -64,12 +64,7 @@ function cellOf(axis: readonly number[], v: number): { i: number; t: number } {
 function crWeights(t: number): [number, number, number, number] {
   const t2 = t * t;
   const t3 = t2 * t;
-  return [
-    0.5 * (-t3 + 2 * t2 - t),
-    0.5 * (3 * t3 - 5 * t2 + 2),
-    0.5 * (-3 * t3 + 4 * t2 + t),
-    0.5 * (t3 - t2),
-  ];
+  return [0.5 * (-t3 + 2 * t2 - t), 0.5 * (3 * t3 - 5 * t2 + 2), 0.5 * (-3 * t3 + 4 * t2 + t), 0.5 * (t3 - t2)];
 }
 
 /** True when every model point has a height, so the lapse correction can be used. */

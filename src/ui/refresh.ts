@@ -24,8 +24,7 @@ export function modelPointsPer(spanMs: number, points: number, intervalMs: numbe
 }
 
 /** Both grids' points, asked for over 24 hours of an open, visible page with both layers on. */
-export const PLANNED_DAILY_POINTS =
-  modelPointsPer(24 * 3_600_000, OUTER_GRID_POINTS, OUTER_FIELD_EVERY_MS) + modelPointsPer(24 * 3_600_000, MODEL_GRID_POINTS, MODEL_EVERY_MS);
+export const PLANNED_DAILY_POINTS = modelPointsPer(24 * 3_600_000, OUTER_GRID_POINTS, OUTER_FIELD_EVERY_MS) + modelPointsPer(24 * 3_600_000, MODEL_GRID_POINTS, MODEL_EVERY_MS);
 
 /** True when a fetch is due: the page is visible and the interval has passed (or nothing was fetched yet). */
 export function isDue(nowMs: number, lastMs: number | null, intervalMs: number, hidden: boolean): boolean {

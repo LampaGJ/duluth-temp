@@ -12,9 +12,7 @@ describe('treeStatusText with the forest texture', () => {
   });
 
   it('says why the forest texture is missing and that every tree is drawn', () => {
-    expect(treeStatusText({ status: 'ready', shown: 110421 }, { status: 'failed', reason: 'canopy map: HTTP 404' })).toBe(
-      'Forest texture unavailable: canopy map: HTTP 404 · 110,421 trees drawn',
-    );
+    expect(treeStatusText({ status: 'ready', shown: 110421 }, { status: 'failed', reason: 'canopy map: HTTP 404' })).toBe('Forest texture unavailable: canopy map: HTTP 404 · 110,421 trees drawn');
   });
 
   it('keeps the tree failure text', () => {

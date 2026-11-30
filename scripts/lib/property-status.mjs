@@ -102,7 +102,12 @@ const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export function latestRecord(records) {
   let best;
   for (const r of records) {
-    if (best === undefined || byCodeUnit(r.scheduleDate, best.scheduleDate) > 0 || (r.scheduleDate === best.scheduleDate && (byCodeUnit(r.requestDate, best.requestDate) > 0 || (r.requestDate === best.requestDate && byCodeUnit(r.number, best.number) > 0)))) best = r;
+    if (
+      best === undefined ||
+      byCodeUnit(r.scheduleDate, best.scheduleDate) > 0 ||
+      (r.scheduleDate === best.scheduleDate && (byCodeUnit(r.requestDate, best.requestDate) > 0 || (r.requestDate === best.requestDate && byCodeUnit(r.number, best.number) > 0)))
+    )
+      best = r;
   }
   return best;
 }
@@ -194,7 +199,8 @@ export function decideStatus(facts) {
   const openLatest = latestRecord(open);
   if (openLatest !== undefined) return verdict('vacant', yearOf(recordDay(openLatest)), inspectionNote(openLatest), 'vacant-inspection', rebuilt, oldNote);
   const vacantLicence = facts.licences.filter((l) => l.status === 'Vacant').sort((a, b) => byCodeUnit(b.issued, a.issued))[0];
-  if (vacantLicence !== undefined) return verdict('vacant', yearOf(day(vacantLicence.issued)), `Rental licence status Vacant${withYear(yearOf(day(vacantLicence.issued)))}`, 'vacant-licence', rebuilt, oldNote);
+  if (vacantLicence !== undefined)
+    return verdict('vacant', yearOf(day(vacantLicence.issued)), `Rental licence status Vacant${withYear(yearOf(day(vacantLicence.issued)))}`, 'vacant-licence', rebuilt, oldNote);
 
   // 4 to 7
   if (facts.countyHeld) return verdict('county-held', 0, 'Listed by the county as tax forfeit land', 'county-held', rebuilt, oldNote);
@@ -230,7 +236,10 @@ export function placeRecords(lots, records) {
   return { byLot, counts };
 }
 
-const pinKey = (pin) => text(pin).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+const pinKey = (pin) =>
+  text(pin)
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase();
 
 /**
  * The county's tax records as a lookup by lot number. `forfeited`: `{ pin }` of every lot the county lists as tax forfeit; `tax`: `{ pin, delinquent,
@@ -280,7 +289,10 @@ export function buildForfeitMap(lotPins, forfeited, tax) {
 export function assignStatuses({ lots, inspections, permits, licences, forfeit, referenceYear }) {
   const insp = placeRecords(lots, inspections);
   const perm = placeRecords(lots, permits);
-  const lic = placeRecords(lots, licences.filter((l) => l.status === 'Torn Down' || l.status === 'Vacant'));
+  const lic = placeRecords(
+    lots,
+    licences.filter((l) => l.status === 'Torn Down' || l.status === 'Vacant'),
+  );
   const perStatus = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   const demolition = { permit: 0, licence: 0, rebuiltNotMarked: 0, rebuiltBy: { built: 0, rental: 0, homestead: 0, standing: 0 } };
   const flags = { delinquent: 0, projectedForfeit: 0, olderDemolition: 0, condemnationClosed: 0 };

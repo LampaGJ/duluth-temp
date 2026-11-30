@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTerrainFrame } from '../src/geo';
-import {
-  HOOD_FIELD_GLSL,
-  HOOD_SPRITE_BODY,
-  HOOD_SPRITE_DECL,
-  HOOD_SPRITE_FIELD_BODY,
-  HOOD_SPRITE_FIELD_DECL,
-  HOOD_STAGE,
-  FIELD_STRENGTH,
-  fillPaint,
-} from '../src/scene/hoodOverlay';
+import { HOOD_FIELD_GLSL, HOOD_SPRITE_BODY, HOOD_SPRITE_DECL, HOOD_SPRITE_FIELD_BODY, HOOD_SPRITE_FIELD_DECL, HOOD_STAGE, FIELD_STRENGTH, fillPaint } from '../src/scene/hoodOverlay';
 import { TreeLayer, type TreeGridInput } from '../src/scene/trees';
 
 // The sum that tints land with the area fill and the continuous field is written once (hoodOverlay.ts). The ground's neighborhood

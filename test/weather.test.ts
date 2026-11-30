@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LEVELS,
-  WEATHER_OFF,
-  particlesAllowed,
-  skyColour,
-  snowCoverAt,
-  weatherParams,
-  wrapInVolume,
-  type Level,
-  type Weather,
-  type WeatherParams,
-} from '../src/scene/weather';
+import { LEVELS, WEATHER_OFF, particlesAllowed, skyColour, snowCoverAt, weatherParams, wrapInVolume, type Level, type Weather, type WeatherParams } from '../src/scene/weather';
 import { stageKey } from '../src/scene/groundStages';
 import { makeHoodUniforms } from '../src/scene/hoodOverlay';
 import { makeWeatherUniforms } from '../src/scene/weatherGlsl';
@@ -123,7 +112,7 @@ describe('particle volume wrap', () => {
     const size = 2.5;
     let outside = 0;
     for (let i = 0; i < 2000; i++) {
-      const p = { x: (i * 7.31) % 400 - 200, y: (i * 3.17) % 90 - 45, z: (i * 1.13) % 300 - 150 };
+      const p = { x: ((i * 7.31) % 400) - 200, y: ((i * 3.17) % 90) - 45, z: ((i * 1.13) % 300) - 150 };
       const q = wrapInVolume(p, c, size);
       for (const k of ['x', 'y', 'z'] as const) if (Math.abs(q[k] - c[k]) > size / 2 + 1e-9) outside++;
     }

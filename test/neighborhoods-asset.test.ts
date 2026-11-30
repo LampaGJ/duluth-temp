@@ -10,7 +10,14 @@ const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('he
 const bytes = readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'));
 const data = NeighborhoodsJsonSchema.parse(JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'neighborhoods-inputs.json'), 'utf8')) as { sha256: string; bytes: number; features: number; capturedOn: string; credit: string; licence: string };
+const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'neighborhoods-inputs.json'), 'utf8')) as {
+  sha256: string;
+  bytes: number;
+  features: number;
+  capturedOn: string;
+  credit: string;
+  licence: string;
+};
 const areasManifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number }[] };
 const ofKind = (kind: string) => data.neighborhoods.filter((n) => n.kind === kind);
 const official = ofKind('official');
@@ -38,10 +45,34 @@ describe('baked areas', () => {
   });
 
   it('adds the 15 unofficial areas (the airport and 14 districts) and the towns, with ids that cannot meet', () => {
-    expect(ofKind('unofficial').map((n) => n.label).sort()).toEqual(
-      ['Airpark', 'Airport', 'Canal Park', 'Craft District', 'Fremont and Indian Point', 'Goat Hill', 'HART District', 'Harbor Highlands', 'Medical District', 'Miller Creek', 'Miller Hill', 'Observation Hill', 'Parkwood', "Rice's Point", 'RiverWest'].sort(),
+    expect(
+      ofKind('unofficial')
+        .map((n) => n.label)
+        .sort(),
+    ).toEqual(
+      [
+        'Airpark',
+        'Airport',
+        'Canal Park',
+        'Craft District',
+        'Fremont and Indian Point',
+        'Goat Hill',
+        'HART District',
+        'Harbor Highlands',
+        'Medical District',
+        'Miller Creek',
+        'Miller Hill',
+        'Observation Hill',
+        'Parkwood',
+        "Rice's Point",
+        'RiverWest',
+      ].sort(),
     );
-    expect(ofKind('unofficial').map((n) => n.id).sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, i) => 1001 + i));
+    expect(
+      ofKind('unofficial')
+        .map((n) => n.id)
+        .sort((a, b) => a - b),
+    ).toEqual(Array.from({ length: 15 }, (_, i) => 1001 + i));
     const towns = ofKind('town');
     expect(towns.length).toBeGreaterThanOrEqual(15);
     expect(towns.filter((n) => n.id < 1_000_000).map((n) => n.name)).toEqual([]); // a Census GEOID has 7 to 10 digits
@@ -184,6 +215,6 @@ describe('files added under data/', () => {
   it('carry no email address, account name or edit record', () => {
     const forbidden = /@|_user|created_|edited|uid|changeset|timestamp/;
     const hits = files.filter((f) => forbidden.test(readFileSync(join(root, f), 'utf8')));
-        expect(hits).toEqual([]);
+    expect(hits).toEqual([]);
   });
 });

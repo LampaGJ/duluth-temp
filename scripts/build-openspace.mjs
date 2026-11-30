@@ -133,7 +133,22 @@ for (const f of centreFeatures) {
   }
 }
 // OpenStreetMap: every drivable way, and every service road (an alley that exists is not a paper lane). Used only when the ways capture is pinned.
-const OSM_BUILT = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service']);
+const OSM_BUILT = new Set([
+  'motorway',
+  'motorway_link',
+  'trunk',
+  'trunk_link',
+  'primary',
+  'primary_link',
+  'secondary',
+  'secondary_link',
+  'tertiary',
+  'tertiary_link',
+  'unclassified',
+  'residential',
+  'living_street',
+  'service',
+]);
 let osmUsed = false;
 if (existsSync(here('data/cache/ways-osm.json')) && existsSync(here('data/raw/ways-inputs.json'))) {
   const { parseWaysPinned } = await import('./lib/ways.mjs');
@@ -216,7 +231,14 @@ parksFeatures.forEach((f, i) => {
     return;
   }
   const text = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
-  parks.push({ id: i + 1, name: f.properties.PARK_NAME.trim(), type: text(f.properties.PARK_TYPE), district: text(f.properties.DISTRICT), acres: typeof f.properties.ACRES === 'number' ? round(f.properties.ACRES, 2) : null, polygons });
+  parks.push({
+    id: i + 1,
+    name: f.properties.PARK_NAME.trim(),
+    type: text(f.properties.PARK_TYPE),
+    district: text(f.properties.DISTRICT),
+    acres: typeof f.properties.ACRES === 'number' ? round(f.properties.ACRES, 2) : null,
+    polygons,
+  });
 });
 
 // Paper lanes.
@@ -224,7 +246,11 @@ const lanes = [];
 let lanesDropped = 0;
 let holesDropped = 0;
 for (const l of found.lanes) {
-  const ring = storeRing(l.rings[0].map(([x, y]) => [x / mPerPx, y / mPerPx]), LANE_SIMPLIFY_M / mPerPx, LANE_QUANTUM);
+  const ring = storeRing(
+    l.rings[0].map(([x, y]) => [x / mPerPx, y / mPerPx]),
+    LANE_SIMPLIFY_M / mPerPx,
+    LANE_QUANTUM,
+  );
   if (!ring) {
     lanesDropped++;
     continue;
@@ -232,13 +258,30 @@ for (const l of found.lanes) {
   holesDropped += l.rings.length - 1;
   const [a, b] = l.axis;
   const axis = [a[0] / mPerPx, a[1] / mPerPx, b[0] / mPerPx, b[1] / mPerPx].map((v) => Math.round(v * LANE_QUANTUM) + 0);
-  lanes.push({ id: l.id, class: l.class, fileNum: typeof l.fileNum === 'string' && l.fileNum.trim() !== '' ? l.fileNum.trim() : null, ring, axis, lengthM: round(l.lengthM, 1), widthM: round(l.widthM, 1) });
+  lanes.push({
+    id: l.id,
+    class: l.class,
+    fileNum: typeof l.fileNum === 'string' && l.fileNum.trim() !== '' ? l.fileNum.trim() : null,
+    ring,
+    axis,
+    lengthM: round(l.lengthM, 1),
+    widthM: round(l.widthM, 1),
+  });
 }
 
 // ---- write ------------------------------------------------------------------------------------------------------------------------
 
 const code = {};
-for (const p of ['scripts/build-openspace.mjs', 'scripts/lib/openspace.mjs', 'scripts/lib/openspace-capture.mjs', 'scripts/lib/vector.mjs', 'scripts/lib/areas.mjs', 'scripts/lib/geojson.mjs', 'src/geo.ts']) code[p] = sha256(readFileSync(here(p)));
+for (const p of [
+  'scripts/build-openspace.mjs',
+  'scripts/lib/openspace.mjs',
+  'scripts/lib/openspace-capture.mjs',
+  'scripts/lib/vector.mjs',
+  'scripts/lib/areas.mjs',
+  'scripts/lib/geojson.mjs',
+  'src/geo.ts',
+])
+  code[p] = sha256(readFileSync(here(p)));
 const parkSources = sources.filter((s) => s.file.endsWith('openspace-parks.geojson'));
 
 const pointsOf = (rings) => rings.reduce((s, r) => s + r.length / 2, 0);
@@ -263,11 +306,33 @@ const laneHeader = {
   version: 1,
   grid,
   quantum: LANE_QUANTUM,
-  rule: { tolM: PAPER_LANE_DEFAULTS.tolM, minAreaM2: PAPER_LANE_DEFAULTS.minAreaM2, minWidthM: PAPER_LANE_DEFAULTS.minWidthM, vacatedShare: PAPER_LANE_DEFAULTS.vacatedShare, builtShare: PAPER_LANE_DEFAULTS.builtShare, edgeReachM: PAPER_LANE_DEFAULTS.edgeReachM, edgeReachStreetM: PAPER_LANE_DEFAULTS.edgeReachStreetM, edgeShare: PAPER_LANE_DEFAULTS.edgeShare, includeUnspecified: INCLUDE_UNSPECIFIED },
+  rule: {
+    tolM: PAPER_LANE_DEFAULTS.tolM,
+    minAreaM2: PAPER_LANE_DEFAULTS.minAreaM2,
+    minWidthM: PAPER_LANE_DEFAULTS.minWidthM,
+    vacatedShare: PAPER_LANE_DEFAULTS.vacatedShare,
+    builtShare: PAPER_LANE_DEFAULTS.builtShare,
+    edgeReachM: PAPER_LANE_DEFAULTS.edgeReachM,
+    edgeReachStreetM: PAPER_LANE_DEFAULTS.edgeReachStreetM,
+    edgeShare: PAPER_LANE_DEFAULTS.edgeShare,
+    includeUnspecified: INCLUDE_UNSPECIFIED,
+  },
   note: NOTE,
   sources: sources.filter((s) => !s.file.endsWith('openspace-parks.geojson')),
   code,
-  counts: { lanes: lanes.length, byClass, points: lanes.reduce((s, l) => s + l.ring.length / 2, 0), activeParts: c.rows, excluded: c.excluded, sliver: c.sliver, vacated: c.vacated, built: c.built, partlyBuilt: c.partlyBuilt, strip: c.strip, touching: c.touching },
+  counts: {
+    lanes: lanes.length,
+    byClass,
+    points: lanes.reduce((s, l) => s + l.ring.length / 2, 0),
+    activeParts: c.rows,
+    excluded: c.excluded,
+    sliver: c.sliver,
+    vacated: c.vacated,
+    built: c.built,
+    partlyBuilt: c.partlyBuilt,
+    strip: c.strip,
+    touching: c.touching,
+  },
 };
 const laneText = `${JSON.stringify(laneHeader).slice(0, -1)},"lanes":[\n${lanes.map((l) => JSON.stringify(l)).join(',\n')}\n]}\n`;
 
@@ -292,8 +357,12 @@ const laneLengthKm = lanes.reduce((s, l) => s + l.lengthM, 0) / 1000;
 console.log(`wrote public/property/parks.json: ${Buffer.byteLength(parkText)} bytes, sha256 ${sha256(Buffer.from(parkText))}`);
 console.log(`  ${parks.length} parks (${parkParts()} polygons, ${parkPoints} points), ${parksOutside} outside the grid`);
 console.log(`wrote public/property/paper-lanes.json: ${Buffer.byteLength(laneText)} bytes, sha256 ${sha256(Buffer.from(laneText))}`);
-console.log(`  ${lanes.length} lanes (${JSON.stringify(byClass)}), ${laneHeader.counts.points} points, ${round(laneLengthKm, 1)} km long in all; ${lanesDropped} dropped by clipping, ${holesDropped} holes left out`);
-console.log(`  right-of-way parts ${c.rows} (+${degenerateParts} degenerate outer rings dropped): excluded ${c.excluded} ${JSON.stringify(c.excludedByClass)}, sliver ${c.sliver}, vacated ${c.vacated}, built ${c.built}, partly built ${c.partlyBuilt}, strip beside a road ${c.strip}, paper ${c.paper} (touching ${c.touching})`);
+console.log(
+  `  ${lanes.length} lanes (${JSON.stringify(byClass)}), ${laneHeader.counts.points} points, ${round(laneLengthKm, 1)} km long in all; ${lanesDropped} dropped by clipping, ${holesDropped} holes left out`,
+);
+console.log(
+  `  right-of-way parts ${c.rows} (+${degenerateParts} degenerate outer rings dropped): excluded ${c.excluded} ${JSON.stringify(c.excludedByClass)}, sliver ${c.sliver}, vacated ${c.vacated}, built ${c.built}, partly built ${c.partlyBuilt}, strip beside a road ${c.strip}, paper ${c.paper} (touching ${c.touching})`,
+);
 console.log(`  built-road evidence: ${JSON.stringify(builtBy)} (${builtLines.length} lines); OpenStreetMap ${osmUsed ? 'used' : 'not pinned yet, not used'}`);
 const top = [...typeCounts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 40);
 console.log(`  top 40 ROW_TYPE spellings (active): ${top.map(([t, n]) => `${JSON.stringify(t)} ${n}=${classifyRowType(t === '(none)' ? null : t)}`).join('; ')}`);

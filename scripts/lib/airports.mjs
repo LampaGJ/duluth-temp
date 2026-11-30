@@ -15,7 +15,10 @@ const OverpassWay = z.object({
   type: z.literal('way', { error: 'the airport query asks for ways only' }),
   id: z.int().positive(),
   geometry: z.array(z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })).min(2, { error: 'a way needs at least two nodes' }),
-  tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
+  tags: z
+    .record(z.string(), z.string())
+    .optional()
+    .transform((v) => v ?? {}),
 });
 /**
  * The Overpass answer to the airport query, as it arrives: ways with their node positions and free-form tags.
@@ -188,7 +191,7 @@ export function runwayNumbers(ref, bearingDeg) {
 export function bearingDeg(lon1, lat1, lon2, lat2) {
   const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
   const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
-  return (((Math.atan2(y, x) * 180) / Math.PI) % 360 + 360) % 360;
+  return ((((Math.atan2(y, x) * 180) / Math.PI) % 360) + 360) % 360;
 }
 
 // `+ 0` turns a rounded -0 into 0.

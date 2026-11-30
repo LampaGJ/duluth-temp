@@ -14,13 +14,13 @@ const text = (name: string) => readFileSync(join(raw, name), 'utf8');
 const FORMATTED = ['airports', 'areas', 'buildings', 'lines', 'neighborhoods'] as const;
 
 /** The committed manifest with one edit, as text. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the change edits a parsed manifest of any shape
 const edited = (name: string, change: (v: any) => void) => {
   const v = JSON.parse(text(name));
   change(v);
   return JSON.stringify(v, null, 2) + '\n';
 };
-const parseAny = (name: string, body: string) =>
-  name === 'canopy-inputs.json' ? parseCanopyInputs(body, name) : parseInputsManifest(body, name, JSON.parse(body).format);
+const parseAny = (name: string, body: string) => (name === 'canopy-inputs.json' ? parseCanopyInputs(body, name) : parseInputsManifest(body, name, JSON.parse(body).format));
 
 describe('the committed data/raw/*-inputs.json manifests', () => {
   it('are the twelve this repository declares a form for (a new one needs a schema)', () => {
@@ -82,8 +82,20 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   });
 
   it('refuses an extra attribute, so a field nobody reads is never pinned', () => {
-    expect(() => parseInputsManifest(edited('neighborhoods-inputs.json', (v) => (v.created_user = 'someone')), 'neighborhoods-inputs.json', 'duluth-neighborhoods-inputs')).toThrow(/created_user/);
-    expect(() => parseInputsManifest(edited('lines-inputs.json', (v) => (v.files[1].editor = 'someone')), 'lines-inputs.json', 'duluth-lines-inputs')).toThrow(/editor/);
+    expect(() =>
+      parseInputsManifest(
+        edited('neighborhoods-inputs.json', (v) => (v.created_user = 'someone')),
+        'neighborhoods-inputs.json',
+        'duluth-neighborhoods-inputs',
+      ),
+    ).toThrow(/created_user/);
+    expect(() =>
+      parseInputsManifest(
+        edited('lines-inputs.json', (v) => (v.files[1].editor = 'someone')),
+        'lines-inputs.json',
+        'duluth-lines-inputs',
+      ),
+    ).toThrow(/editor/);
   });
 
   it('refuses a manifest of another form than the one the reader asked for', () => {
@@ -91,9 +103,27 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   });
 
   it('refuses a malformed hash, a negative size and a date that is not a date', () => {
-    expect(() => parseInputsManifest(edited('neighborhoods-inputs.json', (v) => (v.sha256 = 'abc')), 'n', 'duluth-neighborhoods-inputs')).toThrow(/sha256/);
-    expect(() => parseInputsManifest(edited('neighborhoods-inputs.json', (v) => (v.bytes = -1)), 'n', 'duluth-neighborhoods-inputs')).toThrow(/bytes/);
-    expect(() => parseInputsManifest(edited('neighborhoods-inputs.json', (v) => (v.capturedOn = '28 Nov')), 'n', 'duluth-neighborhoods-inputs')).toThrow(/capturedOn/);
+    expect(() =>
+      parseInputsManifest(
+        edited('neighborhoods-inputs.json', (v) => (v.sha256 = 'abc')),
+        'n',
+        'duluth-neighborhoods-inputs',
+      ),
+    ).toThrow(/sha256/);
+    expect(() =>
+      parseInputsManifest(
+        edited('neighborhoods-inputs.json', (v) => (v.bytes = -1)),
+        'n',
+        'duluth-neighborhoods-inputs',
+      ),
+    ).toThrow(/bytes/);
+    expect(() =>
+      parseInputsManifest(
+        edited('neighborhoods-inputs.json', (v) => (v.capturedOn = '28 Nov')),
+        'n',
+        'duluth-neighborhoods-inputs',
+      ),
+    ).toThrow(/capturedOn/);
   });
 
   it('refuses a file entry that names neither a url nor a server and a query', () => {
@@ -110,7 +140,13 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
 
   it('refuses a body that is not JSON and one with no files', () => {
     expect(() => parseInputsManifest('<html>', 'lines-inputs.json', 'duluth-lines-inputs')).toThrow(/not JSON/);
-    expect(() => parseInputsManifest(edited('lines-inputs.json', (v) => (v.files = [])), 'lines-inputs.json', 'duluth-lines-inputs')).toThrow(/files/);
+    expect(() =>
+      parseInputsManifest(
+        edited('lines-inputs.json', (v) => (v.files = [])),
+        'lines-inputs.json',
+        'duluth-lines-inputs',
+      ),
+    ).toThrow(/files/);
   });
 
   it('refuses a canopy manifest with a renamed grid field or a failed chunk of the wrong shape', () => {
@@ -123,7 +159,12 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
         'canopy-inputs.json',
       ),
     ).toThrow(/elevationSha/);
-    expect(() => parseCanopyInputs(edited('canopy-inputs.json', (v) => (v.failedChunks = [{ grid: 'inner' }])), 'canopy-inputs.json')).toThrow(/failedChunks/);
+    expect(() =>
+      parseCanopyInputs(
+        edited('canopy-inputs.json', (v) => (v.failedChunks = [{ grid: 'inner' }])),
+        'canopy-inputs.json',
+      ),
+    ).toThrow(/failedChunks/);
   });
 });
 

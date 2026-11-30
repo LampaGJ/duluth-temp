@@ -101,7 +101,7 @@ describe('the box every building is drawn from', () => {
       const u = [pb[0]! - pa[0]!, pb[1]! - pa[1]!, pb[2]! - pa[2]!];
       const v = [pc[0]! - pa[0]!, pc[1]! - pa[1]!, pc[2]! - pa[2]!];
       const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-      const s = [box.normal[(a as number)] as number, box.normal[(a as number) + 1] as number, box.normal[(a as number) + 2] as number];
+      const s = [box.normal[a as number] as number, box.normal[(a as number) + 1] as number, box.normal[(a as number) + 2] as number];
       if (!(n[0]! * s[0]! + n[1]! * s[1]! + n[2]! * s[2]! > 0)) wrong++;
     }
     expect(wrong).toBe(0);
@@ -175,7 +175,13 @@ describe('buildingAffine', () => {
   it('maps the packed grid position (1/8 pixel) to the world exactly as the terrain frame does', () => {
     const { origin, unitKm } = buildingAffine(frame);
     let off = 0;
-    for (const [px, py] of [[0, 0], [100, 80], [50.5, 40.25], [3.125, 77.875], [99.5, 0.5]] as const) {
+    for (const [px, py] of [
+      [0, 0],
+      [100, 80],
+      [50.5, 40.25],
+      [3.125, 77.875],
+      [99.5, 0.5],
+    ] as const) {
       const ll = globalPxToLonLat(meta.originPx.x + px, meta.originPx.y + py, meta.zoom);
       const w = frame.lonLatToWorld(ll.lon, ll.lat);
       const x = origin[0] + unitKm * Math.round(px * 8);

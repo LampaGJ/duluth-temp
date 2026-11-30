@@ -5,16 +5,12 @@ const base = { outerFieldStatus: 'idle' as const, outerFieldError: null, outerFi
 
 describe('outerFieldLine', () => {
   it('names the stations that corrected the model', () => {
-    expect(outerFieldLine({ ...base, outerFieldStatus: 'ready', outerFieldStations: 149 })).toBe(
-      'Outer shading: forecast model corrected by 149 stations',
-    );
+    expect(outerFieldLine({ ...base, outerFieldStatus: 'ready', outerFieldStations: 149 })).toBe('Outer shading: forecast model corrected by 149 stations');
     expect(outerFieldLine({ ...base, outerFieldStatus: 'ready', outerFieldStations: 1 })).toBe('Outer shading: forecast model corrected by 1 station');
   });
 
   it('says plainly when it is unavailable', () => {
-    expect(outerFieldLine({ ...base, outerFieldStatus: 'error', outerFieldError: 'The request failed.' })).toBe(
-      'Outer shading: unavailable (The request failed.)',
-    );
+    expect(outerFieldLine({ ...base, outerFieldStatus: 'error', outerFieldError: 'The request failed.' })).toBe('Outer shading: unavailable (The request failed.)');
   });
 
   it('says when it is loading, and nothing while the Areas layer is off', () => {

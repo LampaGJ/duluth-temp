@@ -143,9 +143,7 @@ function bake(spec, manifest, codeSha, reference) {
 function main() {
   const manifest = parseCanopyInputs(readFileSync(join(rawDir, 'canopy-inputs.json'), 'utf8'), 'data/raw/canopy-inputs.json');
   const codeSha = sha256(
-    ['scripts/build-canopy-map.mjs', 'scripts/lib/canopy-map.mjs', 'scripts/lib/canopy.mjs', 'scripts/lib/terrarium.mjs']
-      .map((f) => `${f} ${sha256(readFileSync(join(root, f)))}\n`)
-      .join(''),
+    ['scripts/build-canopy-map.mjs', 'scripts/lib/canopy-map.mjs', 'scripts/lib/canopy.mjs', 'scripts/lib/terrarium.mjs'].map((f) => `${f} ${sha256(readFileSync(join(root, f)))}\n`).join(''),
   );
   // Bake everything before writing anything, so a STOP leaves the old pair in place.
   // The inner map goes first: the outer one is blended toward its cover at its edge.

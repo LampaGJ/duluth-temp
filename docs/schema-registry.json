@@ -151,7 +151,7 @@
     {
       "id": "scripts/lib/airports.mjs#PinnedElement",
       "path": "scripts/lib/airports.mjs",
-      "line": 30,
+      "line": 33,
       "name": "PinnedElement",
       "partOf": [
         "AirportsPinnedSchema"
@@ -160,7 +160,7 @@
     {
       "id": "scripts/lib/airports.mjs#TagsSchema",
       "path": "scripts/lib/airports.mjs",
-      "line": 29,
+      "line": 32,
       "name": "TagsSchema",
       "partOf": [
         "PinnedElement"
@@ -358,7 +358,7 @@
     {
       "id": "scripts/lib/districts.mjs#Geometry",
       "path": "scripts/lib/districts.mjs",
-      "line": 102,
+      "line": 109,
       "name": "Geometry",
       "partOf": [
         "OverpassWay",
@@ -378,7 +378,7 @@
     {
       "id": "scripts/lib/districts.mjs#OverpassWay",
       "path": "scripts/lib/districts.mjs",
-      "line": 104,
+      "line": 111,
       "name": "OverpassWay",
       "partOf": [
         "OverpassStreetBody"
@@ -398,7 +398,7 @@
     {
       "id": "scripts/lib/districts.mjs#StreetWay",
       "path": "scripts/lib/districts.mjs",
-      "line": 125,
+      "line": 132,
       "name": "StreetWay",
       "partOf": [
         "StreetFile"
@@ -416,7 +416,7 @@
     {
       "id": "scripts/lib/fixtures.mjs#Day",
       "path": "scripts/lib/fixtures.mjs",
-      "line": 164,
+      "line": 165,
       "name": "Day",
       "partOf": [
         "FixtureManifestSchema"
@@ -425,7 +425,7 @@
     {
       "id": "scripts/lib/geojson.mjs#LineString",
       "path": "scripts/lib/geojson.mjs",
-      "line": 82,
+      "line": 84,
       "name": "LineString",
       "partOf": [
         "tigerCollectionSchema"
@@ -444,7 +444,7 @@
     {
       "id": "scripts/lib/geojson.mjs#MultiLineString",
       "path": "scripts/lib/geojson.mjs",
-      "line": 83,
+      "line": 85,
       "name": "MultiLineString",
       "partOf": [
         "tigerCollectionSchema"
@@ -471,7 +471,7 @@
     {
       "id": "scripts/lib/geojson.mjs#OverpassWay",
       "path": "scripts/lib/geojson.mjs",
-      "line": 152,
+      "line": 154,
       "name": "OverpassWay",
       "partOf": [
         "OverpassAnswer"
@@ -740,7 +740,7 @@
     {
       "id": "scripts/lib/lines.mjs#StreetFeature",
       "path": "scripts/lib/lines.mjs",
-      "line": 267,
+      "line": 282,
       "name": "StreetFeature",
       "partOf": [
         "StreetCollection"
@@ -749,7 +749,7 @@
     {
       "id": "scripts/lib/lines.mjs#StreetPosition",
       "path": "scripts/lib/lines.mjs",
-      "line": 266,
+      "line": 281,
       "name": "StreetPosition",
       "partOf": [
         "StreetFeature"
@@ -879,7 +879,7 @@
     {
       "id": "scripts/lib/ways.mjs#LineGeometry",
       "path": "scripts/lib/ways.mjs",
-      "line": 140,
+      "line": 147,
       "name": "LineGeometry",
       "partOf": [
         "page"
@@ -888,7 +888,7 @@
     {
       "id": "scripts/lib/ways.mjs#OverpassWay",
       "path": "scripts/lib/ways.mjs",
-      "line": 67,
+      "line": 71,
       "name": "OverpassWay",
       "partOf": [
         "OverpassAnswer"
@@ -897,7 +897,7 @@
     {
       "id": "scripts/lib/ways.mjs#Position",
       "path": "scripts/lib/ways.mjs",
-      "line": 82,
+      "line": 89,
       "name": "Position",
       "partOf": [
         "LineGeometry",
@@ -909,7 +909,7 @@
     {
       "id": "scripts/lib/ways.mjs#WayTags",
       "path": "scripts/lib/ways.mjs",
-      "line": 83,
+      "line": 90,
       "name": "WayTags",
       "partOf": [
         "PinnedWays"
@@ -2686,7 +2686,7 @@
       "name": "IemInventoryRow",
       "exported": false,
       "path": "scripts/capture-inventory.mjs",
-      "line": 111,
+      "line": 102,
       "annotated": true,
       "displayName": "IEM station row for the inventory",
       "strategicPurpose": "The inventory must hold only the id, name, network, position and air temperature of an IEM station, so the capture parses each row with the page's schema narrowed to those fields and a row that lost one of them is refused, not stored half empty.",
@@ -2709,7 +2709,7 @@
       "name": "expected",
       "exported": false,
       "path": "scripts/capture-parcels.mjs",
-      "line": 131,
+      "line": 135,
       "annotated": true,
       "displayName": "County lot expected count",
       "strategicPurpose": "A capture that writes fewer or more rows than the service lists is a truncated or duplicated copy and must not reach the cache.",
@@ -2761,7 +2761,7 @@
       "name": "AirportsPinnedSchema",
       "exported": true,
       "path": "scripts/lib/airports.mjs",
-      "line": 42,
+      "line": 45,
       "annotated": true,
       "displayName": "Pinned airport capture",
       "strategicPurpose": "The airport bake and the buildings bake read the pinned OpenStreetMap file, not the live server, and the file sits in a public repository, so it may hold only the tags the bakes read and never an editor's name or a contact tag.",
@@ -2813,7 +2813,7 @@
       "name": "OverpassAnswer",
       "exported": false,
       "path": "scripts/lib/airports.mjs",
-      "line": 27,
+      "line": 30,
       "annotated": true,
       "displayName": "Overpass airport answer",
       "strategicPurpose": "The airport capture pins OpenStreetMap data once, so an answer with no way, a node where a way was asked for or a position outside the globe must stop the capture before anything is written.",
@@ -3261,7 +3261,7 @@
       "name": "OverpassStreetBody",
       "exported": false,
       "path": "scripts/lib/districts.mjs",
-      "line": 118,
+      "line": 125,
       "annotated": true,
       "displayName": "Overpass street answer",
       "strategicPurpose": "A district ring is resolved against real street geometry, and the answer arrives with every tag of each way, so the capture must check the shape and then keep only the name and highway tags before anything is written to the public repository.",
@@ -3305,7 +3305,7 @@
       "name": "StreetFile",
       "exported": false,
       "path": "scripts/lib/districts.mjs",
-      "line": 138,
+      "line": 145,
       "annotated": true,
       "displayName": "Pinned street capture",
       "strategicPurpose": "The district ring is resolved against a pinned copy of the streets, not the live server, and the copy holds only the name and highway tags, so no other tag of a way can reach the public repository.",
@@ -3350,7 +3350,7 @@
       "name": "FixtureManifestSchema",
       "exported": false,
       "path": "scripts/lib/fixtures.mjs",
-      "line": 173,
+      "line": 174,
       "annotated": true,
       "displayName": "Fixture set manifest",
       "strategicPurpose": "The tests pin values read from the fixtures, so the set must say when it was captured and which files belong to it, and a capture that wrote a manifest of another shape must stop before anything is saved.",
@@ -3498,7 +3498,7 @@
       "name": "OverpassAnswer",
       "exported": false,
       "path": "scripts/lib/geojson.mjs",
-      "line": 166,
+      "line": 171,
       "annotated": true,
       "displayName": "Overpass bridges answer",
       "strategicPurpose": "The bridge decks come from OpenStreetMap, and a timeout or a memory error arrives as a partial answer that still parses, so the answer must hold at least one way and `parseOverpassBridges` must refuse one with a `remark`.",
@@ -3543,7 +3543,7 @@
       "name": "tigerCollectionSchema",
       "exported": false,
       "path": "scripts/lib/geojson.mjs",
-      "line": 124,
+      "line": 126,
       "annotated": true,
       "displayName": "TIGERweb road and rail answer",
       "strategicPurpose": "The highways and railroads come from the Census Bureau, and one field list drives both the request and this schema, so a field the bake does not read is never asked for and an answer that carries one anyway fails the capture.",
@@ -3818,7 +3818,7 @@
       "name": "StreetCollection",
       "exported": false,
       "path": "scripts/lib/lines.mjs",
-      "line": 284,
+      "line": 299,
       "annotated": true,
       "displayName": "TIGERweb Lake Avenue answer",
       "strategicPurpose": "Lake Avenue meets the Aerial Lift Bridge deck, so the lines bake needs this one local road from the Census Bureau, and the capture asks for two fields only, so an answer with any other attribute, another street or a truncated page must fail it.",
@@ -4089,7 +4089,7 @@
       "name": "OverpassAnswer",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 80,
+      "line": 87,
       "annotated": true,
       "displayName": "Overpass ways answer",
       "strategicPurpose": "A query that returns no way, or a node where a way was asked for, means the capture was wrong, and nothing may be pinned from it.",
@@ -4118,7 +4118,7 @@
       "name": "PinnedStreams",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 189,
+      "line": 196,
       "annotated": true,
       "displayName": "Pinned city streams",
       "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
@@ -4153,7 +4153,7 @@
       "name": "PinnedTrails",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 177,
+      "line": 184,
       "annotated": true,
       "displayName": "Pinned city trails",
       "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
@@ -4188,7 +4188,7 @@
       "name": "PinnedWays",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 91,
+      "line": 98,
       "annotated": true,
       "displayName": "Pinned OpenStreetMap ways",
       "strategicPurpose": "The bake reads only this pinned file, and the strict tag list keeps addresses, notes and editor tags out of a committed file.",
@@ -5058,7 +5058,7 @@
       "name": "ChangeRecordSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 341,
+      "line": 351,
       "annotated": true,
       "displayName": "Detected property change",
       "strategicPurpose": "Says what changed on one lot between two captures of the public records, in plain words, so the page can list it and the map can mark where.",
@@ -5087,7 +5087,7 @@
       "name": "ChangesJsonSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 374,
+      "line": 384,
       "annotated": true,
       "displayName": "Property changes file",
       "strategicPurpose": "Tells the page which lots changed status, licence, homestead, tax mark, taxpayer or value between two captures, and which dated entries the records carry for the last 90 days, without a request to the city or county.",
@@ -5117,7 +5117,7 @@
       "name": "HistoryLineSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 402,
+      "line": 412,
       "annotated": true,
       "displayName": "Property history line",
       "strategicPurpose": "Keeps every detected change for good in an append-only file, and records every comparison (also one that found nothing), so a refresh run twice never counts a change twice.",
@@ -5215,7 +5215,7 @@
       "name": "RecentRecordSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 359,
+      "line": 369,
       "annotated": true,
       "displayName": "Dated source record",
       "strategicPurpose": "Shows the dated entries the city and county records already hold for a lot (a placard, an open vacant-building result, a finished demolition, a licence issued or ended), so the page is useful before a second capture exists, and never as a detected change.",

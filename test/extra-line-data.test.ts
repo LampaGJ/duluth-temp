@@ -60,11 +60,18 @@ describe('reading a baked line file', () => {
   });
 
   it('refuses a line of fewer than two points, an odd coordinate count and a fractional coordinate', () => {
-    for (const points of [[0, 0], [0, 0, 8], [0, 0, 8.5, 9]]) {
+    for (const points of [
+      [0, 0],
+      [0, 0, 8],
+      [0, 0, 8.5, 9],
+    ]) {
       const r = WaysJsonSchema.safeParse(withCounts('duluth-ways', [{ class: 'alley', points }]));
       expect(r.success, JSON.stringify(points)).toBe(false);
       // The line's own rule (not a counts mismatch) refuses it: the issue sits on that line's points.
-      expect(issuePaths(r).some((p) => p.startsWith('lines.0.points')), JSON.stringify(points)).toBe(true);
+      expect(
+        issuePaths(r).some((p) => p.startsWith('lines.0.points')),
+        JSON.stringify(points),
+      ).toBe(true);
     }
   });
 

@@ -24,8 +24,25 @@ import { fixtureSidecar, fixtureTable } from './fixtures/property/fixture';
 // The page side of the change list (issue #56): the wording, the kind filter, the list selection, the map markers and a lot's history. All pure.
 
 const K = 'a'.repeat(64);
-const rec = (o: Partial<ChangeRecord> = {}): ChangeRecord => ({ kind: 'status', pin: '010-1000-00000', addr: '100 Example St', from: 'unknown', to: 'condemned', note: 'n', detectedOn: '2026-12-07', ...o });
-const recent = (o: Partial<RecentRecord> = {}): RecentRecord => ({ kind: 'placard', pin: '010-1000-00000', addr: '100 Example St', what: 'Condemnation Inspection CK3:1: Placard', date: '2026-11-10', source: 'City inspections', ...o });
+const rec = (o: Partial<ChangeRecord> = {}): ChangeRecord => ({
+  kind: 'status',
+  pin: '010-1000-00000',
+  addr: '100 Example St',
+  from: 'unknown',
+  to: 'condemned',
+  note: 'n',
+  detectedOn: '2026-12-07',
+  ...o,
+});
+const recent = (o: Partial<RecentRecord> = {}): RecentRecord => ({
+  kind: 'placard',
+  pin: '010-1000-00000',
+  addr: '100 Example St',
+  what: 'Condemnation Inspection CK3:1: Placard',
+  date: '2026-11-10',
+  source: 'City inspections',
+  ...o,
+});
 const none = selectRecent({ capturedOn: '2026-12-07', lots: [], inspections: [], permits: [], licences: [] });
 
 function file(history: ChangeRecord[], over: { previous?: string | null; capturedOn?: string; recent?: RecentRecord[] } = {}): ChangesJson {
@@ -36,7 +53,13 @@ function file(history: ChangeRecord[], over: { previous?: string | null; capture
 }
 
 describe('changesCompareLines', () => {
-  const cache = { maxAgeDays: 7, sources: [{ name: 'lot records', publisher: 'St. Louis County', capturedOn: '2026-11-30', expiresOn: '2026-12-07' }, { name: 'inspections', publisher: 'City of Duluth', capturedOn: '2026-11-30', expiresOn: '2026-12-07' }] };
+  const cache = {
+    maxAgeDays: 7,
+    sources: [
+      { name: 'lot records', publisher: 'St. Louis County', capturedOn: '2026-11-30', expiresOn: '2026-12-07' },
+      { name: 'inspections', publisher: 'City of Duluth', capturedOn: '2026-11-30', expiresOn: '2026-12-07' },
+    ],
+  };
   it('says what the list compares with when an earlier capture was compared', () => {
     const lines = changesCompareLines(file([rec()]), cache);
     expect(lines[0]).toBe('Compared with the capture of 2026-11-30 (this capture: 2026-12-07).');
@@ -124,7 +147,10 @@ describe('map markers', () => {
     expect(lotIndexByPin(dup).get(dup.pin[2] as string)).toBe(2);
   });
   it('marks each lot of the lists once, in order, and skips a lot number the table does not have', () => {
-    const lots = markerLots(byPin, [[{ pin: t.pin[5] as string }, { pin: 'nowhere' }, { pin: t.pin[2] as string }], [{ pin: t.pin[5] as string }, { pin: t.pin[9] as string }]]);
+    const lots = markerLots(byPin, [
+      [{ pin: t.pin[5] as string }, { pin: 'nowhere' }, { pin: t.pin[2] as string }],
+      [{ pin: t.pin[5] as string }, { pin: t.pin[9] as string }],
+    ]);
     expect(lots).toEqual([5, 2, 9]);
   });
   it('caps the markers at 500', () => {
@@ -163,8 +189,14 @@ describe('the words of the recent list', () => {
   });
   it('sums the entries per kind and says what was left out', () => {
     const j = file([], { previous: null, recent: [recent()] });
-    const withCounts: ChangesJson = { ...j, recentCounts: { placard: 1, vacant: 2, demolition: 16, 'licence-issued': 505, 'licence-ended': 0 }, recentSkipped: { noDate: 30, unplaced: 0, afterCapture: 4 } };
-    expect(recentSummaryLine(withCounts)).toBe('524 entries from 2026-09-08 to 2026-12-07: 1 placard, 2 vacant building, 16 demolition finished, 505 licence issued. 34 more records were left out: 30 have no usable date, 4 are dated after the capture.');
+    const withCounts: ChangesJson = {
+      ...j,
+      recentCounts: { placard: 1, vacant: 2, demolition: 16, 'licence-issued': 505, 'licence-ended': 0 },
+      recentSkipped: { noDate: 30, unplaced: 0, afterCapture: 4 },
+    };
+    expect(recentSummaryLine(withCounts)).toBe(
+      '524 entries from 2026-09-08 to 2026-12-07: 1 placard, 2 vacant building, 16 demolition finished, 505 licence issued. 34 more records were left out: 30 have no usable date, 4 are dated after the capture.',
+    );
   });
   it('says so when there are no entries', () => {
     expect(recentSummaryLine(file([], { previous: null }))).toBe('No dated entries from 2026-09-08 to 2026-12-07.');
@@ -182,7 +214,17 @@ describe('changesMismatch', () => {
     expect(msg).toContain(sidecar.capturedOn);
   });
   it('reads the newest capture date from the cache block when the sidecar has one', () => {
-    const s = { ...sidecar, capturedOn: '2026-11-01', cache: { maxAgeDays: 7, sources: [{ name: 'a', publisher: 'p', capturedOn: '2026-11-01', expiresOn: '2026-11-08' }, { name: 'b', publisher: 'p', capturedOn: '2026-11-30', expiresOn: '2026-12-07' }] } };
+    const s = {
+      ...sidecar,
+      capturedOn: '2026-11-01',
+      cache: {
+        maxAgeDays: 7,
+        sources: [
+          { name: 'a', publisher: 'p', capturedOn: '2026-11-01', expiresOn: '2026-11-08' },
+          { name: 'b', publisher: 'p', capturedOn: '2026-11-30', expiresOn: '2026-12-07' },
+        ],
+      },
+    };
     expect(changesMismatch(s, file([], { previous: null, capturedOn: '2026-11-30' }))).toBeNull();
   });
 });
