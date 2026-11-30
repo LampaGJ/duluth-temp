@@ -1,4 +1,4 @@
-// The unofficial districts: the authored definition (data/authored/areas-v2.json), the OpenStreetMap street capture it is resolved against
+// The unofficial districts: the authored definition (data/authored/areas-v3.json), the OpenStreetMap street capture it is resolved against
 // (data/raw/areas-streets-osm.json), and the pure geometry that turns a ring of street intersections into an outline.
 // scripts/capture-areas.mjs and scripts/build-neighborhoods.mjs use it; the bake records it by hash.
 //

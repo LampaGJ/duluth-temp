@@ -5,7 +5,7 @@
 //           all for the map box west -92.45, east -91.85, south 46.60, north 46.95, and one City of Superior and Douglas County, Wisconsin GIS
 //           response (the 9 official neighborhoods of Superior: OBJECTID and NBRHOOD only),
 //           and one more OpenStreetMap Overpass response (streets-osm): exactly the named highway ways that the district definition
-//           data/authored/areas-v2.json uses in its `cross` vertices, inside STREET_BOX, tags and geometry only
+//           data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX, tags and geometry only
 //   out:    data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the
 //           response bytes, unchanged), data/raw/areas-airport-osm.json and data/raw/areas-streets-osm.json (the answers' elements only; see below)
 //           + data/raw/areas-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence)
@@ -42,7 +42,7 @@ import { definitionStreetNames, missingStreetNames, parseDistrictDefinition, par
 
 const BOX = { west: -92.45, east: -91.85, south: 46.6, north: 46.95 };
 /** The district definition whose street names the street capture asks for. */
-const DISTRICT_FILE = 'data/authored/areas-v2.json';
+const DISTRICT_FILE = 'data/authored/areas-v3.json';
 /** Around every district, from RiverWest in the south-west to the Airpark in the north and the Medical District in the east, with a margin. */
 const STREET_BOX = { west: -92.215, east: -92.08, south: 46.7, north: 46.845 };
 const TIGER_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer';

@@ -3,10 +3,11 @@
 //   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-inputs.json),
 //           the pinned area captures data/raw/areas-airport-osm.json and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/areas-inputs.json),
 //           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/areas-inputs.json),
-//           the authored district definition data/authored/areas-v2.json (14 districts, Canal Park and Miller Hill among them, each a ring of street
+//           the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street
 //           intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is
-//           resolved against (sha256 checked against data/raw/areas-inputs.json). data/authored/areas-v1.geojson, the earlier traced outlines of Miller
-//           Hill and Canal Park, stays in the repository unedited and is no longer read,
+//           resolved against (sha256 checked against data/raw/areas-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of
+//           Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in
+//           the repository unedited and are no longer read,
 //           public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water)
 //   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each)
 //   effect: reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are
@@ -18,7 +19,7 @@
 //   node scripts/build-neighborhoods.mjs
 //
 // KINDS AND PRECEDENCE. Every area has a `kind`: `official` (the City's 31 neighborhoods), `unofficial` (inside Duluth, drawn over the official polygon
-// under it: the airport and the 14 districts of data/authored/areas-v2.json), `town-neighborhood` (a neighborhood of a town outside Duluth: the 9 of Superior, WI, which replace the single
+// under it: the airport and the 14 districts of data/authored/areas-v3.json), `town-neighborhood` (a neighborhood of a town outside Duluth: the 9 of Superior, WI, which replace the single
 // Superior area) or `town` (outside Duluth: a place or a township from the Census). KIND_PRECEDENCE below is the ONE place
 // the order is defined: a point belongs to the area of the lowest rank that holds it (rank = the index of its kind), so a more specific area wins over the
 // area it sits in. The page reads the rank from each area and never knows the order itself. A new kind is added to KIND_PRECEDENCE before the kind it
@@ -89,7 +90,7 @@ const rankOfKind = (kind) => {
 
 /**
  * The ids of the unofficial areas, by the key the source gives them. A new unofficial area needs an id here (the bake stops without one).
- * Fixed and never reused: 1001 to 1003 are the first three; 1004 and up are the districts added with data/authored/areas-v2.json, in the
+ * Fixed and never reused: 1001 to 1003 are the first three; 1004 and up are the districts added with data/authored/areas-v2.json (and kept in v3), in the
  * order the maintainer's request listed them. A new district takes the next free number at the end.
  */
 const UNOFFICIAL_IDS = new Map([
@@ -132,9 +133,9 @@ const REMAINDER_STEP_PX = 0.25;
 
 /**
  * The authored district definition in use. It is never edited: a change is a new version file, and this name moves to it.
- * data/authored/areas-v1.geojson (Miller Hill and Canal Park traced by eye) stays in the repository unedited and is no longer read.
+ * data/authored/areas-v2.json and data/authored/areas-v1.geojson (Miller Hill and Canal Park traced by eye) stay in the repository unedited and are no longer read.
  */
-const AUTHORED_FILE = 'data/authored/areas-v2.json';
+const AUTHORED_FILE = 'data/authored/areas-v3.json';
 const STREET_FILE = 'data/raw/areas-streets-osm.json';
 const AUTHORED_CREDIT = 'District outlines drawn for this map between street intersections taken from OpenStreetMap';
 

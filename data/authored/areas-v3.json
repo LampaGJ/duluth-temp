@@ -1,0 +1,225 @@
+{
+  "format": "duluth-authored-districts",
+  "version": 3,
+  "author": "claude-fable-5-2 (2026-11-30)",
+  "date": "2026-11-30",
+  "method": "OpenStreetMap holds each of these districts only as a place=neighbourhood node, with no outline. Each outline here is a ring of vertices: a `cross` vertex is where two named OpenStreetMap streets meet (resolved by the bake from the pinned street capture data/raw/areas-streets-osm.json; when a pair meets more than once, the crossing nearest `near`, else nearest the district's first node), and an `at` vertex is an explicit point used only where no named crossing exists (a shoreline, a pier end, a parking-lot edge). The ring is straight lines between vertices. Drawn so each district reads as residents would recognise it, not as a survey. Neighbouring districts share their vertices along a common edge, so they meet without overlapping. Version 3 changes four districts of version 2 and carries the other ten over exactly. Goat Hill is redrawn as the steep slope inside Lincoln Park between Piedmont Avenue and 17th Avenue West, from West 1st Street up to Skyline Parkway (version 2 drew a thin wedge between Piedmont Avenue and West 5th Street that did not match where residents place it), sharing its lower edge with the Craft District; its upper corner is an explicit point on the parkway because North 17th Avenue West stops about 230 m short of it in OpenStreetMap. Miller Creek drops two vertices (Swan Lake Road at West Morgan Street, and Yosemite Avenue at Walnut Street), which cut a lobe that ran well east and north of the homes along Miller Creek Drive. Rice's Point gets a new tip, moved north to the boat landing under the Blatnik Bridge because the version 2 tip stood in the water, and one bay-side vertex after it so the bay edge keeps clear of the south end of Garfield Avenue; its harbor side also follows the east shore of the dock slips and the broad end of the point, because the version 2 harbor vertex at -92.102 cut the docks and warehouses of the point in two. In Canal Park the lake end of the north pier moves from the version 2 point toward the pier light, as far as the page's terrain shows land. Each shoreline point that version 3 adds or moves was checked against the page's own water test (the elevation grid public/terrain/duluth.png over the lake level of public/terrain/duluth.json, land at 0.6 m or more) and, where it fell in the water, moved to the nearest land of that grid; the grid is about 52 m a pixel, so a pier or a narrow spit does not show in it. Version 2 (data/authored/areas-v2.json) and the older data/authored/areas-v1.geojson stay in the repository as they were and are no longer read by the bake.",
+  "districts": [
+    {
+      "key": "canal-park",
+      "label": "Canal Park",
+      "prep": "in",
+      "nodes": [{ "name": "Canal Park", "lat": 46.781, "lon": -92.093 }],
+      "basis": "The lakefront strip below the freeway: from Lake Avenue South at Railroad Street out to the Lake Superior shore, down the shore to the ship canal, along the canal and the harbor basin, and back up Harbor Drive to Railroad Street; the convention centre side west of the basin is left out.",
+      "ring": [
+        { "cross": ["South Lake Avenue", "Railroad Street"] },
+        { "at": [-92.0932, 46.7859], "why": "Lake Superior shore where the freeway meets the lake" },
+        { "at": [-92.0913, 46.7807], "why": "Lake Superior shore" },
+        { "at": [-92.0909, 46.7803], "why": "lake end of the ship canal north pier, at the pier light (46.7809, -92.0883) pulled back to the nearest land of the page's terrain, where the thin pier does not show" },
+        { "at": [-92.095, 46.7797], "why": "harbor end of the ship canal" },
+        { "at": [-92.0989, 46.7789], "why": "harbor basin shore" },
+        { "cross": ["Harbor Drive", "Railroad Street"] }
+      ]
+    },
+    {
+      "key": "miller-hill",
+      "label": "Miller Hill",
+      "prep": "in",
+      "nodes": [{ "name": "Miller Hill Mall", "lat": 46.8036, "lon": -92.1594 }],
+      "basis": "The mall and big-box strip on both sides of Miller Trunk Highway: from Haines Road along the highway to Maple Grove Road, along Maple Grove Road east to Robin Avenue, down Robin Avenue to Central Entrance, back along Central Entrance to the Mall Entrance and along Mall Drive round the south side of the mall, and west along Maple Grove Road to Haines Road. The mall itself has no OpenStreetMap district node; the mall is used as its centre.",
+      "ring": [
+        { "cross": ["Haines Road", "Miller Trunk Highway"], "near": [-92.1748, 46.8149] },
+        { "cross": ["Miller Trunk Highway", "Maple Grove Road"], "near": [-92.1632, 46.8076] },
+        { "cross": ["Joshua Avenue", "Maple Grove Road"] },
+        { "cross": ["Maple Grove Road", "North Robin Avenue"] },
+        { "cross": ["South Robin Avenue", "West Central Entrance"] },
+        { "cross": ["West Central Entrance", "Mall Entrance"] },
+        { "cross": ["Trinity Road", "Mall Drive"], "near": [-92.1549, 46.8017] },
+        { "at": [-92.16, 46.8005], "why": "south edge of the mall parking lots, where Mall Drive loops with no named crossing" },
+        { "cross": ["Mall Drive", "Decker Road"] },
+        { "cross": ["Burning Tree Road", "Maple Grove Road"] },
+        { "cross": ["Haines Road", "Maple Grove Road"] }
+      ]
+    },
+    {
+      "key": "craft-district",
+      "label": "Craft District",
+      "prep": "in the",
+      "nodes": [{ "name": "Lincoln Park Craft District", "lat": 46.769, "lon": -92.122 }],
+      "basis": "The West Superior Street corridor of Lincoln Park between 22nd Avenue West and Garfield Avenue, from West Michigan Street up to West 1st Street and Piedmont Avenue.",
+      "ring": [
+        { "cross": ["West Michigan Street", "Garfield Avenue"] },
+        { "cross": ["West Michigan Street", "North 22nd Avenue West"] },
+        { "cross": ["West 1st Street", "North 22nd Avenue West"] },
+        { "cross": ["West 1st Street", "Piedmont Avenue"] },
+        { "cross": ["West Superior Street", "Garfield Avenue"] }
+      ]
+    },
+    {
+      "key": "hart-district",
+      "label": "HART District",
+      "prep": "in the",
+      "nodes": [{ "name": "HART District", "lat": 46.789, "lon": -92.096 }],
+      "basis": "The Historic Arts and Theater district: Superior Street and the blocks beside it from Lake Avenue to 4th Avenue East, from Michigan Street up to East 2nd Street.",
+      "ring": [
+        { "cross": ["South Lake Avenue", "West Michigan Street"] },
+        { "cross": ["South 3rd Avenue East", "West Michigan Street"] },
+        { "cross": ["South 3rd Avenue East", "East Superior Street"] },
+        { "cross": ["East Superior Street", "North 4th Avenue East"] },
+        { "cross": ["North 4th Avenue East", "East 2nd Street"] },
+        { "cross": ["East 2nd Street", "North Lake Avenue"] }
+      ]
+    },
+    {
+      "key": "medical-district",
+      "label": "Medical District",
+      "prep": "in the",
+      "nodes": [{ "name": "Medical District", "lat": 46.794, "lon": -92.095 }],
+      "basis": "The hospital campuses east of downtown: from 4th Avenue East to 10th Avenue East, from East Superior Street up to East 4th Street.",
+      "ring": [
+        { "cross": ["East Superior Street", "North 4th Avenue East"] },
+        { "cross": ["East Superior Street", "North 10th Avenue East"] },
+        { "cross": ["North 10th Avenue East", "East 4th Street"] },
+        { "cross": ["East 4th Street", "North 4th Avenue East"] },
+        { "cross": ["North 4th Avenue East", "East 2nd Street"] }
+      ]
+    },
+    {
+      "key": "goat-hill",
+      "label": "Goat Hill",
+      "prep": "on",
+      "nodes": [{ "name": "Goat Hill", "lat": 46.772, "lon": -92.124 }],
+      "basis": "The steep slope inside Lincoln Park between Piedmont Avenue and 17th Avenue West: from West 1st Street and Piedmont Avenue along the edge of the Craft District to West Superior Street and Garfield Avenue, up to Skyline Parkway above 17th Avenue West, along the Skyline edge to West 7th Street at Piedmont Avenue, and back down Piedmont Avenue.",
+      "ring": [
+        { "cross": ["West 1st Street", "Piedmont Avenue"] },
+        { "cross": ["West Superior Street", "Garfield Avenue"] },
+        { "at": [-92.1237, 46.7743], "why": "the Skyline edge above 17th Avenue West: the point of West Skyline Parkway nearest the north end of North 17th Avenue West, which stops about 230 m short of the parkway in OpenStreetMap, so no crossing exists" },
+        { "cross": ["West 7th Street", "Piedmont Avenue"], "near": [-92.132, 46.7718] }
+      ]
+    },
+    {
+      "key": "observation-hill",
+      "label": "Observation Hill",
+      "prep": "on",
+      "nodes": [{ "name": "Observation Hill", "lat": 46.781, "lon": -92.114 }],
+      "basis": "The hill west of downtown between Mesaba Avenue and 14th Avenue West, from West 2nd Street up to Skyline Parkway.",
+      "ring": [
+        { "cross": ["West 2nd Street", "North 14th Avenue West"] },
+        { "cross": ["West 2nd Street", "Mesaba Avenue"] },
+        { "cross": ["Mesaba Avenue", "West 4th Street"] },
+        { "cross": ["West Skyline Parkway", "West 7th Street"] },
+        { "cross": ["North 10th Avenue West", "West Skyline Parkway"] },
+        { "cross": ["West 5th Street", "North 12th Avenue West"] }
+      ]
+    },
+    {
+      "key": "rices-point",
+      "label": "Rice's Point",
+      "prep": "on",
+      "nodes": [{ "name": "Rice's Point", "lat": 46.763, "lon": -92.113 }],
+      "basis": "The peninsula of rail yards and docks south of the freeway, from Garfield Avenue at West Railroad Street round the harbor and bay shores to the tip of the point under the Blatnik Bridge.",
+      "ring": [
+        { "cross": ["West Railroad Street", "Garfield Avenue"] },
+        { "at": [-92.1085, 46.7715], "why": "harbor shore east of the Garfield Avenue ramps" },
+        { "at": [-92.1043, 46.7663], "why": "harbor shore" },
+        { "at": [-92.1003, 46.7603], "why": "harbor shore at the outer ends of the dock slips" },
+        { "at": [-92.0948, 46.7552], "why": "harbor shore at the east side of the point's broad end" },
+        { "at": [-92.0968, 46.7523], "why": "harbor shore at the south-east corner of the point" },
+        { "at": [-92.1019, 46.7513], "why": "tip of the point under the Blatnik Bridge, by the boat landing (46.7517, -92.1014), pulled back to the nearest land of the page's terrain" },
+        { "at": [-92.1059, 46.7526], "why": "bay shore at the south end of Garfield Avenue" },
+        { "at": [-92.1114, 46.7574], "why": "bay shore" },
+        { "at": [-92.1214, 46.7652], "why": "bay shore" }
+      ]
+    },
+    {
+      "key": "miller-creek",
+      "label": "Miller Creek",
+      "prep": "in",
+      "nodes": [{ "name": "Miller Creek", "lat": 46.819, "lon": -92.171 }],
+      "basis": "The homes north of the mall strip: Haines Road from Miller Trunk Highway up to Arrowhead Road, Arrowhead Road east to Swan Lake Road, then straight down to Page Street at Yosemite Avenue, along Page Street to Sundby Road, and back to the highway at Maple Grove Road. Miller Creek Drive, off Sundby Road near Page Street, stands inside.",
+      "ring": [
+        { "cross": ["Haines Road", "West Arrowhead Road"] },
+        { "cross": ["West Arrowhead Road", "Swan Lake Road"], "near": [-92.158, 46.822] },
+        { "cross": ["West Page Street", "Yosemite Avenue"] },
+        { "cross": ["West Page Street", "Sundby Road"] },
+        { "cross": ["Miller Trunk Highway", "Maple Grove Road"], "near": [-92.1632, 46.8076] },
+        { "cross": ["Haines Road", "Miller Trunk Highway"], "near": [-92.1748, 46.8149] }
+      ]
+    },
+    {
+      "key": "parkwood",
+      "label": "Parkwood",
+      "prep": "in",
+      "nodes": [{ "name": "Parkwood", "lat": 46.774, "lon": -92.171 }],
+      "basis": "The Parkwood Lane subdivision south of Morris Thomas Road, between Haines Road and Hanford Avenue, down to Palisade Drive and Berkeley Road.",
+      "ring": [
+        { "cross": ["Haines Road", "Morris Thomas Road"] },
+        { "cross": ["Morris Thomas Road", "Hanford Avenue"] },
+        { "cross": ["Hanford Avenue", "Palisade Drive"] },
+        { "cross": ["Palisade Drive", "Silver Fox Circle"] },
+        { "cross": ["Berkeley Road", "Haines Road"] }
+      ]
+    },
+    {
+      "key": "harbor-highlands",
+      "label": "Harbor Highlands",
+      "prep": "in",
+      "nodes": [{ "name": "Harbor Highlands", "lat": 46.795, "lon": -92.111 }],
+      "basis": "The housing on the slope below Central Entrance: from East 13th Street along Central Entrance to Mesaba Avenue, down to 10th Street, along 10th Street and Red Rock Trail to West 12th Street, and up East 13th Street.",
+      "ring": [
+        { "cross": ["East Central Entrance", "East 13th Street"] },
+        { "cross": ["East Central Entrance", "Mesaba Avenue"] },
+        { "cross": ["Mesaba Avenue", "East 10th Street"] },
+        { "cross": ["North Lake Avenue", "West 10th Street"] },
+        { "cross": ["Red Rock Trail", "West 10th Street"] },
+        { "cross": ["Red Rock Trail", "West 12th Street"] },
+        { "cross": ["East 13th Street", "East Harbor Highlands Drive"] }
+      ]
+    },
+    {
+      "key": "airpark",
+      "label": "Airpark",
+      "prep": "in the",
+      "nodes": [{ "name": "Airpark", "lat": 46.834, "lon": -92.166 }],
+      "basis": "The business park east of the airport: Airport Road from Haines Road to Rice Lake Road, down Rice Lake Road to Krueger Road, and back along Krueger Road to Haines Road.",
+      "ring": [
+        { "cross": ["Haines Road", "Airport Road"] },
+        { "cross": ["Airport Road", "Rice Lake Road"] },
+        { "cross": ["Rice Lake Road", "Krueger Road"] },
+        { "cross": ["Krueger Road", "Haines Road"] }
+      ]
+    },
+    {
+      "key": "fremont-indian-point",
+      "label": "Fremont and Indian Point",
+      "prep": "on",
+      "nodes": [
+        { "name": "Fremont Point", "lat": 46.724, "lon": -92.18 },
+        { "name": "Indian Point", "lat": 46.722, "lon": -92.189 }
+      ],
+      "basis": "The two points into the St. Louis River below Grand Avenue: Grand Avenue from 75th Avenue West to Redruth Street, along Redruth Street to 64th Avenue West, down 63rd Avenue West to Front Street, and round the river shore past Indian Point.",
+      "ring": [
+        { "cross": ["Grand Avenue", "Redruth Street"] },
+        { "cross": ["Redruth Street", "South 64th Avenue West"] },
+        { "cross": ["Front Street", "South 63rd Avenue West"] },
+        { "at": [-92.17714, 46.71935], "why": "St. Louis River shore" },
+        { "at": [-92.18643, 46.71788], "why": "St. Louis River off Indian Point" },
+        { "at": [-92.19179, 46.71837], "why": "St. Louis River west of Indian Point" },
+        { "cross": ["Grand Avenue", "South 75th Avenue West"] }
+      ]
+    },
+    {
+      "key": "riverwest",
+      "label": "RiverWest",
+      "prep": "in",
+      "nodes": [{ "name": "RiverWest", "lat": 46.713, "lon": -92.202 }],
+      "basis": "The riverside development below Grand Avenue between Riverwest Drive and Riverside Drive, out to the St. Louis River shore.",
+      "ring": [
+        { "cross": ["Grand Avenue", "Riverwest Drive"] },
+        { "at": [-92.19821, 46.7136], "why": "St. Louis River shore" },
+        { "at": [-92.19929, 46.71152], "why": "St. Louis River shore" },
+        { "cross": ["Grand Avenue", "Riverside Drive"] }
+      ]
+    }
+  ]
+}

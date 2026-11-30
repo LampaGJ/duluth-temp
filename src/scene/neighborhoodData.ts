@@ -45,7 +45,7 @@ const PolygonSchema = z.array(FlatRingSchema).min(1, { error: 'a polygon needs a
  */
 export const AREA_KINDS = ['official', 'unofficial', 'town-neighborhood', 'town'] as const;
 export type AreaKind = (typeof AREA_KINDS)[number];
-/** The prepositions an area may ask for (the bake writes one per area; the authored districts choose theirs in data/authored/areas-v2.json). */
+/** The prepositions an area may ask for (the bake writes one per area; the authored districts choose theirs in data/authored/areas-v3.json). */
 export const AREA_PREPS = ['in', 'at the', 'in the', 'on'] as const;
 export type AreaPrep = (typeof AREA_PREPS)[number];
 /** The rank of an area baked without one (data from before the kinds existed): the rank the bake gives an official neighborhood. */

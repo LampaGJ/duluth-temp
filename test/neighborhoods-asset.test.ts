@@ -120,9 +120,9 @@ describe('baked areas', () => {
     expect(named('airport')).toMatchObject({ kind: 'unofficial', credit: 'OpenStreetMap contributors', licence: 'ODbL' });
     expect(named('towns')).toMatchObject({ kind: 'town', credit: 'US Census Bureau TIGERweb', licence: 'public domain' });
     expect(named('towns')?.inputs).toHaveLength(3);
-    expect(named('districts')).toMatchObject({ kind: 'unofficial', author: 'claude-opus-5-5 (2026-11-29)', capturedOn: '2026-11-29' });
+    expect(named('districts')).toMatchObject({ kind: 'unofficial', author: 'claude-fable-5-2 (2026-11-30)', capturedOn: '2026-11-30' });
     expect(named('districts')?.credit).toBe('District outlines drawn for this map between street intersections taken from OpenStreetMap (OpenStreetMap contributors, ODbL)');
-    expect(named('districts')?.inputs.map((i) => i.file)).toEqual(['data/authored/areas-v2.json', 'data/raw/areas-streets-osm.json']);
+    expect(named('districts')?.inputs.map((i) => i.file)).toEqual(['data/authored/areas-v3.json', 'data/raw/areas-streets-osm.json']);
     expect(named('authored')).toBeUndefined(); // data/authored/areas-v1.geojson is no longer read
   });
 
@@ -178,6 +178,7 @@ describe('files added under data/', () => {
     'data/raw/areas-superior-neighborhoods.geojson',
     'data/authored/areas-v1.geojson',
     'data/authored/areas-v2.json',
+    'data/authored/areas-v3.json',
     'data/raw/areas-streets-osm.json',
   ];
   it('carry no email address, account name or edit record', () => {
