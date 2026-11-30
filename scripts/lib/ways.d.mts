@@ -6,6 +6,17 @@ export const TRAIL_FIELDS: readonly ['Name', 'Hiking', 'MountainBiking', 'XCount
 export const STREAM_FIELDS: readonly ['STRM_NAME', 'TROUT_FLAG'];
 export function trailsUrl(): string;
 export function streamsUrl(offset: number): string;
+/** The Overpass query of the ways capture: highway ways and stream or river ways in the map box, `out tags geom;`. */
+export function waysQuery(): string;
+/** The pinned text and record count an updater `finish` function returns (scripts/lib/update/assemble.mjs). */
+export interface FinishedText {
+  text: string;
+  records: number;
+}
+/** The `finish` functions of the ways sources: the staged answers' texts in plan order to the pinned file the capture wrote. */
+export function finishWaysOsm(answers: readonly string[]): FinishedText;
+export function finishTrails(answers: readonly string[]): FinishedText;
+export function finishStreams(answers: readonly string[]): FinishedText;
 
 export type WayTagKey = 'access' | 'bicycle' | 'bridge' | 'foot' | 'footway' | 'highway' | 'name' | 'service' | 'surface' | 'tunnel' | 'waterway';
 export const WAY_TAG_KEYS: readonly WayTagKey[];

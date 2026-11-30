@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // @manipulation build-ways
 //   in:     the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache),
-//           data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth), each checked against data/raw/ways-inputs.json first;
+//           (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked
+//           against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first);
 //           data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against data/raw/neighborhoods-inputs.json: the city's outline);
 //           public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test),
 //           public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema)
@@ -41,6 +42,7 @@ import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { makeIsWater } from './lib/lines.mjs';
 import { LinesJsonSchema, StreamsJsonSchema, StreetsJsonSchema, TerrainJsonSchema, TrailsJsonSchema, WaysJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import { gridProjector, metresPerPixel, pointInRings, polylineLength } from './lib/vector.mjs';
 import {
   OVERLAP_CLASSES,
@@ -116,9 +118,9 @@ const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-function pinnedBytes(manifest, file) {
-  const entry = manifest.files.find((f) => f.file === file);
-  if (!entry) throw new Error(`${file} is not listed in the manifest`);
+/** A pinned file read and checked against its manifest entry (`entry.file`, `bytes`, `sha256`); `manifestPath` is named in the message when it does not match. */
+function pinnedBytes(entry, manifestPath) {
+  const file = entry.file;
   const path = here(file);
   if (!existsSync(path)) {
     console.error(`STOP: ${file} is missing. It is a pinned capture: run \`npm run capture:ways -- --date YYYY-MM-DD\` first.`);
@@ -126,16 +128,20 @@ function pinnedBytes(manifest, file) {
   }
   const bytes = readFileSync(path);
   if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.bytes) {
-    console.error(`STOP: ${file} does not match data/raw/ways-inputs.json (sha256 ${sha256(bytes)}, manifest ${entry.sha256}). Re-run capture:ways, or restore the file.`);
+    console.error(`STOP: ${file} does not match ${manifestPath} (sha256 ${sha256(bytes)}, manifest ${entry.sha256}). Re-run capture:ways, or restore the file.`);
     process.exit(1);
   }
   return { bytes, entry };
 }
 
+// The OpenStreetMap capture is still pinned by the old capture's manifest; the city layers are registry sources the updater pins (scripts/lib/update/pinned.mjs).
 const manifest = parseInputsManifest(readFileSync(here('data/raw/ways-inputs.json'), 'utf8'), 'data/raw/ways-inputs.json', 'duluth-ways-inputs');
-const osmIn = pinnedBytes(manifest, 'data/cache/ways-osm.json');
-const trailsIn = pinnedBytes(manifest, 'data/raw/ways-trails.json');
-const streamsIn = pinnedBytes(manifest, 'data/raw/ways-streams.json');
+const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
+const osmPin = manifest.files.find((f) => f.file === 'data/cache/ways-osm.json');
+if (!osmPin) throw new Error('data/cache/ways-osm.json is not listed in data/raw/ways-inputs.json');
+const osmIn = pinnedBytes(osmPin, 'data/raw/ways-inputs.json');
+const trailsIn = pinnedBytes(readSourcePin('trails-city', { readText }), 'data/raw/trails-city-inputs.json');
+const streamsIn = pinnedBytes(readSourcePin('streams-city', { readText }), 'data/raw/streams-city-inputs.json');
 const osm = parseWaysPinned(osmIn.bytes.toString('utf8'));
 const trails = parseTrailsPinned(trailsIn.bytes.toString('utf8'));
 const streams = parseStreamsPinned(streamsIn.bytes.toString('utf8'));
@@ -372,9 +378,9 @@ function assemble({ format, order, lines, sources, withTerrain, withRoutes = fal
   return { bytes: Buffer.from(text), header };
 }
 
-const osmEntry = manifest.files.find((f) => f.file === 'data/cache/ways-osm.json');
-const trailsEntry = manifest.files.find((f) => f.file === 'data/raw/ways-trails.json');
-const streamsEntry = manifest.files.find((f) => f.file === 'data/raw/ways-streams.json');
+const osmEntry = osmIn.entry;
+const trailsEntry = trailsIn.entry;
+const streamsEntry = streamsIn.entry;
 const outputs = [
   {
     name: 'streets',

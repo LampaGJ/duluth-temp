@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "parks-city",
+  "planSha256": "723cb92e5f8f3312694794d0d56c86049a15bc9319c4aa93696308fe93805b82",
+  "requestsSha256": "81b9d0d22f3f06071cea4fc41857f8c2522e02db5541d4ec8e33b92ad208c8e1",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/openspace-parks.geojson",
+  "batches": 2,
+  "records": 165,
+  "bytes": 434142,
+  "sha256": "133c4cd7fc7763c38ceb5dc0b96440c331b1ad3d8dbb2bf4beb2a6f544004f99",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "3b30435d71aadf962de28c146d24ff811d10cb18bac6ba6cc514e5e969d29377",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "City of Duluth, Parks and Recreation (ParkBoundaryService)"
+}

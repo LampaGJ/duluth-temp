@@ -1,0 +1,24 @@
+{
+  "note": "Shaped like the city ParkBoundaryService layer 0 answers: polygons with the four requested fields (the editor fields are not requested and not present). Page size 3. Synthetic names.",
+  "answers": {
+    "count": { "status": 200, "json": { "count": 2 } },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.1, 46.7], [-92.1, 46.71], [-92.09, 46.71], [-92.1, 46.7]]] },
+            "properties": { "ACRES": 12.5, "DISTRICT": "East", "PARK_TYPE": "Neighborhood Park", "PARK_NAME": "Example Park" }
+          },
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.2, 46.8], [-92.2, 46.81], [-92.19, 46.81], [-92.2, 46.8]]] },
+            "properties": { "ACRES": null, "DISTRICT": null, "PARK_TYPE": null, "PARK_NAME": "Sample Green" }
+          }
+        ]
+      }
+    }
+  }
+}

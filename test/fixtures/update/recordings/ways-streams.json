@@ -1,0 +1,24 @@
+{
+  "note": "Shaped like the city TrakIT layer 1 answers: pages of stream segments, the first page says there is more (the top-level flag and the copy in properties). Page size 2 in the test. Synthetic names.",
+  "answers": {
+    "streams page 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "id": 1, "geometry": { "type": "LineString", "coordinates": [[-92.30595123456, 46.689724], [-92.305927, 46.689689]] }, "properties": { "STRM_NAME": "Example Creek", "TROUT_FLAG": 1 } },
+          { "type": "Feature", "id": 2, "geometry": { "type": "LineString", "coordinates": [[-92.31, 46.69], [-92.311, 46.691]] }, "properties": { "STRM_NAME": null, "TROUT_FLAG": null } }
+        ],
+        "exceededTransferLimit": true,
+        "properties": { "exceededTransferLimit": true }
+      }
+    },
+    "streams page 2": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "id": 3, "geometry": { "type": "MultiLineString", "coordinates": [[[-92.4, 46.7], [-92.401, 46.701]]] }, "properties": { "STRM_NAME": "Sample Brook", "TROUT_FLAG": 0 } }]
+      }
+    }
+  }
+}

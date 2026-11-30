@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "streams-city",
+  "planSha256": "94e1ab8fa251f7023562ff5120471c1a0a3529445881d16a42306c0bb5954a00",
+  "requestsSha256": "784ffab2b1d0f01bdbd1f77321348b2ca657569cdfd9fec8853c55da4681a28a",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/ways-streams.json",
+  "batches": 3,
+  "records": 2387,
+  "bytes": 1683457,
+  "sha256": "2cf3b61f588f394daad723b922ffadd9504fdf20ad0f3d29e205b79c216a4c74",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "40e43394425b3dffde94b91010ccf002fb7575f6cc9cbf1d114ef056f80fa901",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "City of Duluth"
+}

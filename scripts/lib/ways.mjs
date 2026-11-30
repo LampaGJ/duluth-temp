@@ -128,6 +128,34 @@ export function serialisePinnedWays(pinned) {
   return `${head.slice(0, -1)},"elements":[\n${pinned.elements.map((e) => JSON.stringify(e)).join(',\n')}\n]}\n`;
 }
 
+/** The map box of the ways query (the box every capture of the map uses). */
+const WAYS_BOX = Object.freeze({ west: -92.45, east: -91.85, south: 46.6, north: 46.95 });
+
+/**
+ * The Overpass query of the ways capture: every highway way and every stream or river way in the map box, tags and geometry only (`out tags geom;`,
+ * never `out meta`). The one request whose answer carries the ways, the city's streams' OpenStreetMap partner and the paths.
+ */
+export function waysQuery() {
+  const bbox = `${WAYS_BOX.south},${WAYS_BOX.west},${WAYS_BOX.north},${WAYS_BOX.east}`;
+  return `[out:json][timeout:180];
+(
+  way["highway"](${bbox});
+  way["waterway"~"^(stream|river)$"](${bbox});
+);
+out tags geom;
+`;
+}
+
+/**
+ * The three `finish` functions of the ways sources (`assembly.finish` of their registry entries, scripts/lib/update/assemble.mjs): the answers of the
+ * updater's plan in, the pinned file's text and its record count out, by the same pin and serialise functions scripts/capture-ways.mjs used, so the
+ * bytes are the capture's.
+ */
+export function finishWaysOsm(answers) {
+  const pinned = pinOverpassWays(answers[0] ?? '');
+  return { text: serialisePinnedWays(pinned), records: pinned.elements.length };
+}
+
 export function parseWaysPinned(text) {
   return check(PinnedWays, readJson(text, 'data/cache/ways-osm.json'), 'data/cache/ways-osm.json');
 }
@@ -224,6 +252,16 @@ export function pinStreams(pageTexts) {
 export function serialisePinnedFeatures(pinned) {
   const head = JSON.stringify({ format: pinned.format, version: pinned.version });
   return `${head.slice(0, -1)},"features":[\n${pinned.features.map((f) => JSON.stringify(f)).join(',\n')}\n]}\n`;
+}
+
+export function finishTrails(answers) {
+  const pinned = pinTrails(answers[0] ?? '');
+  return { text: serialisePinnedFeatures(pinned), records: pinned.features.length };
+}
+
+export function finishStreams(answers) {
+  const pinned = pinStreams([...answers]);
+  return { text: serialisePinnedFeatures(pinned), records: pinned.features.length };
 }
 
 export const parseTrailsPinned = (text) => check(PinnedTrails, readJson(text, 'data/raw/ways-trails.json'), 'data/raw/ways-trails.json');

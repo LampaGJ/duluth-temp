@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // @manipulation build-openspace
 //   in:     the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson,
-//           openspace-centrelines.geojson; sha256 checked against data/raw/openspace-pins.json), the pinned TIGER road lines of the lines capture
+//           openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json,
+//           data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture
 //           (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against data/raw/lines-inputs.json), the pinned OpenStreetMap ways of
 //           the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header),
 //           and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
@@ -31,9 +32,10 @@ import { clipRingToRect } from './lib/areas.mjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseTigerLines } from './lib/geojson.mjs';
 import { parseInputsManifest } from './lib/inputs-manifest.mjs';
-import { OPEN_SPACE_LAYERS, parseOpenSpaceFile } from './lib/openspace-capture.mjs';
+import { OPEN_SPACE_LAYERS, SOURCE_OF_LAYER, parseOpenSpaceFile } from './lib/openspace-capture.mjs';
 import { PAPER_LANE_DEFAULTS, classifyRowType, findPaperLanes } from './lib/openspace.mjs';
 import { TerrainJsonSchema } from './lib/page-schemas.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import { gridProjector, metresPerPixel, simplifyRing } from './lib/vector.mjs';
 
 // page-schemas.mjs registered the hook that lets Node read the page's extensionless imports, so the schemas of the files this script writes load from src/.
@@ -89,14 +91,13 @@ const toM = (p) => {
   return [x * mPerPx, y * mPerPx];
 };
 
-const pins = parseInputsManifest(readFileSync(here('data/raw/openspace-pins.json'), 'utf8'), 'data/raw/openspace-pins.json', 'duluth-openspace-inputs');
 const sources = [];
+/** The layer's pin: its source's updater manifest (scripts/lib/update/pinned.mjs), and the layer's features, checked against it. */
 function openSpace(key) {
-  const spec = OPEN_SPACE_LAYERS[key];
-  const entry = pins.files.find((e) => e.file.endsWith(`/${spec.file}`));
-  if (!entry) throw new Error(`data/raw/openspace-pins.json has no entry for ${spec.file}`);
+  const entry = readSourcePin(SOURCE_OF_LAYER[key], { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
+  if (!entry.file.endsWith(`/${OPEN_SPACE_LAYERS[key].file}`)) throw new Error(`${entry.file} is not the file of the ${key} layer (${OPEN_SPACE_LAYERS[key].file})`);
   const features = parseOpenSpaceFile(pinned(entry.file, entry).toString('utf8'), key);
-  sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: entry.capturedOn ?? pins.capturedOn, credit: entry.credit, licence: entry.licence });
+  sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: entry.capturedOn, credit: entry.credit, licence: entry.licence });
   return features;
 }
 const parksFeatures = openSpace('parks');

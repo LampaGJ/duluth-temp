@@ -1,0 +1,49 @@
+{
+  "note": "Shaped like the county Cadastral layer 11 answers (ArcGIS f=geojson): a count answer, then pages of polygons with the server's key order (geometry before properties, the attributes in the layer's own order). Page size 3. Synthetic file numbers and shapes, no names.",
+  "answers": {
+    "count": { "status": 200, "json": { "count": 5 } },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.1, 46.7], [-92.1, 46.71], [-92.09, 46.71], [-92.1, 46.7]]] },
+            "properties": { "FILE_NUM": "S-1", "ROW_TYPE": "platted road", "ROW_STATUS": "Active", "ROAD_JURIS": "County" }
+          },
+          {
+            "type": "Feature",
+            "geometry": { "type": "MultiPolygon", "coordinates": [[[[-92.2, 46.8], [-92.2, 46.81], [-92.19, 46.81], [-92.2, 46.8]]]] },
+            "properties": { "FILE_NUM": null, "ROW_TYPE": null, "ROW_STATUS": "Active", "ROAD_JURIS": null }
+          },
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.3, 46.9], [-92.3, 46.91], [-92.29, 46.91], [-92.3, 46.9]]] },
+            "properties": { "FILE_NUM": "S-3", "ROW_TYPE": "statutory", "ROW_STATUS": "Active", "ROAD_JURIS": "Township" }
+          }
+        ],
+        "exceededTransferLimit": true,
+        "properties": { "exceededTransferLimit": true }
+      }
+    },
+    "page 2": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.4, 46.6], [-92.4, 46.61], [-92.39, 46.61], [-92.4, 46.6]]] },
+            "properties": { "FILE_NUM": "S-4", "ROW_TYPE": "platted road", "ROW_STATUS": "Active", "ROAD_JURIS": "City" }
+          },
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.15, 46.65], [-92.15, 46.66], [-92.14, 46.66], [-92.15, 46.65]]] },
+            "properties": { "FILE_NUM": "S-5", "ROW_TYPE": "statutory", "ROW_STATUS": "Active", "ROAD_JURIS": "County" }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "trails-city",
+  "planSha256": "cf2695870ae22cefd529f169bea72e1b21d4050fc32c173b325e9402aab2bea8",
+  "requestsSha256": "7079f960827580e15fc5a3961257d4f7169aaed193b8f6894ca04645fb767f38",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/ways-trails.json",
+  "batches": 1,
+  "records": 800,
+  "bytes": 3755777,
+  "sha256": "df5a02fb3ef901c0fb5a7d06c21a01a25ff79775abe760b55e896e92577fc524",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "40e43394425b3dffde94b91010ccf002fb7575f6cc9cbf1d114ef056f80fa901",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "City of Duluth"
+}

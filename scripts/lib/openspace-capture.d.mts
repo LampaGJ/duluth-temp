@@ -32,3 +32,9 @@ export function parseOpenSpacePage(text: string, key: OpenSpaceKey): { features:
 export function serialiseOpenSpace(features: readonly OpenSpaceFeature[]): Buffer;
 export function parseOpenSpaceFile(text: string, key: OpenSpaceKey): OpenSpaceFeature[];
 export function parseOpenSpaceCount(text: string, key: OpenSpaceKey): number;
+/** A pinned file over this many bytes is refused by `finishOpenSpace` (the old capture moved it to data/cache). */
+export const COMMIT_LIMIT_BYTES: number;
+/** The registry source key of each layer. */
+export const SOURCE_OF_LAYER: Readonly<Record<OpenSpaceKey, string>>;
+/** The `finish` function of the four open-space sources: the count answer and the pages' texts in plan order to the pinned FeatureCollection the capture wrote. */
+export function finishOpenSpace(answers: readonly string[], context: { source: { key: string } }): { text: string; records: number };

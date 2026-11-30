@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { STREAM_CLASSES, STREET_CLASSES, TRAIL_CLASSES, WAY_CLASSES, readExtraLines, type ExtraLayerKey } from '../src/scene/extraLineData';
 import { gridMismatch } from '../src/scene/neighborhoodData';
 
@@ -15,7 +16,10 @@ const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('he
 const read = (name: string) => readFileSync(join(root, 'public', 'property', name));
 const readText = (name: string) => readFileSync(join(root, 'public', 'property', name), 'utf8');
 const gridJson = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = parseInputsManifest(readFileSync(join(root, 'data', 'raw', 'ways-inputs.json'), 'utf8'), 'data/raw/ways-inputs.json', 'duluth-ways-inputs');
+// The OpenStreetMap capture is pinned by the old capture's manifest; the city layers by the updater manifest of their sources (scripts/lib/update/pinned.mjs).
+const osmManifest = parseInputsManifest(readFileSync(join(root, 'data', 'raw', 'ways-inputs.json'), 'utf8'), 'data/raw/ways-inputs.json', 'duluth-ways-inputs');
+const cityPins = ['trails-city', 'streams-city'].map((key) => readSourcePin(key, { readText: (rel) => readFileSync(join(root, rel), 'utf8') }));
+const manifest = { files: [...osmManifest.files.filter((f) => f.file === 'data/cache/ways-osm.json'), ...cityPins] };
 const manifestSha = (file: string) => manifest.files.find((f) => f.file === file)?.sha256;
 
 const files: { key: ExtraLayerKey; name: string; classes: readonly string[]; budget: number }[] = [

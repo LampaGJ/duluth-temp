@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "road-centrelines-county",
+  "planSha256": "ede48811096b02815ed4657ea3af8c164120de8bfb50918fbf48aa7e0c93085c",
+  "requestsSha256": "01cf609b690ba69bbad6f3fa5180dd4939021d5e892ef8c47178ae94ce1672c5",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/openspace-centrelines.geojson",
+  "batches": 6,
+  "records": 9012,
+  "bytes": 2397258,
+  "sha256": "d7d7aa5126eff7c8b70e5f3fbd4ee9885c6d936945691edf8e6f487fdb1b64aa",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "3b30435d71aadf962de28c146d24ff811d10cb18bac6ba6cc514e5e969d29377",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "St. Louis County Sheriff Office 9-1-1 Communications (Open_Data service, Road Centerlines)"
+}

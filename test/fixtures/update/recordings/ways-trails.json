@@ -1,0 +1,25 @@
+{
+  "note": "Shaped like the city TrailsDuluthService layer 14 answer: one GeoJSON document, features with an id, the line with fifteen decimals (the pin rounds to six), a multi-line, the four use fields. Synthetic names.",
+  "answers": {
+    "document 1 of 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": 1,
+            "geometry": { "type": "LineString", "coordinates": [[-92.099905123456789, 46.815229987654321], [-92.099904499999999, 46.815233000000004], [-92.0998, 46.81522]] },
+            "properties": { "Name": "Example Ridge Trail", "Hiking": "Y", "MountainBiking": "N", "XCountrySkiing": "Y" }
+          },
+          {
+            "type": "Feature",
+            "id": 2,
+            "geometry": { "type": "MultiLineString", "coordinates": [[[-92.1, 46.8], [-92.101, 46.801]], [[-92.2, 46.9], [-92.2000004, 46.9000006]]] },
+            "properties": { "Name": null, "Hiking": null, "MountainBiking": "Y", "XCountrySkiing": null }
+          }
+        ]
+      }
+    }
+  }
+}

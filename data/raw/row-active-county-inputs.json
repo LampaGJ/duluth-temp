@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "row-active-county",
+  "planSha256": "37ed22980fdd5858976dca329e4e08e1bb9b6cef2bfffc55937641c78d86ff34",
+  "requestsSha256": "32041a242675a137c2b8e97597d6db8973cb1b440ce57767625c269b2e5fea71",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/openspace-row-active.geojson",
+  "batches": 4,
+  "records": 5077,
+  "bytes": 4720565,
+  "sha256": "0413ebd17f894a438197d5b2cf0b305512367570d3acab089dc1dfc33830912d",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "3b30435d71aadf962de28c146d24ff811d10cb18bac6ba6cc514e5e969d29377",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "St. Louis County, Minnesota (Cadastral service, Road right-of-way)"
+}

@@ -1,0 +1,20 @@
+{
+  "note": "Shaped like the county Open_Data layer 18 answers: lines and multi-lines, one page that is not full, so the plan asks for no second page. Page size 3. Synthetic.",
+  "answers": {
+    "count": { "status": 200, "json": { "count": 2 } },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[-92.1, 46.7], [-92.11, 46.71]] }, "properties": { "SURF_TYPE": "Paved", "FeatureType": "Thoroughfare" } },
+          {
+            "type": "Feature",
+            "geometry": { "type": "MultiLineString", "coordinates": [[[-92.2, 46.8], [-92.21, 46.81]], [[-92.3, 46.9], [-92.31, 46.91]]] },
+            "properties": { "SURF_TYPE": null, "FeatureType": "Virtual" }
+          }
+        ]
+      }
+    }
+  }
+}

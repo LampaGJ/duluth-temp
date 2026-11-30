@@ -185,3 +185,29 @@ export function parseOpenSpaceCount(text, key) {
   if (!parsed.success) throw new Error(`${spec.label}: the count answer is not { count }: ${text.slice(0, 120)}`);
   return parsed.data.count;
 }
+
+/** A pinned file over this many bytes is not committed (the old capture moved it to the git-ignored data/cache); the updater refuses it instead. */
+export const COMMIT_LIMIT_BYTES = 5_000_000;
+
+/** The registry source of each layer: the key its updater manifest, its pin and its fetch plan are named by. */
+export const SOURCE_OF_LAYER = Object.freeze({ parks: 'parks-city', rowActive: 'row-active-county', rowVacated: 'row-vacated-county', centrelines: 'road-centrelines-county' });
+const LAYER_OF_SOURCE = Object.freeze(Object.fromEntries(Object.entries(SOURCE_OF_LAYER).map(([layerKey, sourceKey]) => [sourceKey, layerKey])));
+
+/**
+ * The pinned file of a layer, from the answers of its updater plan (`assembly.finish` of the registry entry, scripts/lib/update/assemble.mjs): the
+ * count answer, then the pages in order. The same parse, the same checks and the same bytes as scripts/capture-openspace.mjs wrote: every page is
+ * parsed with the strict schema, the pages must add up to the count, the file is `serialiseOpenSpace` of the features in the order the server gave them.
+ * A file over `COMMIT_LIMIT_BYTES` is refused (the registry declares the output committed).
+ */
+export function finishOpenSpace(answers, { source }) {
+  const key = LAYER_OF_SOURCE[source.key];
+  if (key === undefined) throw new Error(`${source.key} is not one of the open-space layers (${Object.keys(LAYER_OF_SOURCE).join(', ')})`);
+  const spec = layer(key);
+  const expected = parseOpenSpaceCount(answers[0] ?? '', key);
+  const features = answers.slice(1).flatMap((text) => parseOpenSpacePage(text, key).features);
+  if (features.length !== expected) throw new Error(`${spec.label}: the server counts ${expected} features in the box and the pages hold ${features.length}`);
+  const bytes = serialiseOpenSpace(features);
+  if (bytes.length > COMMIT_LIMIT_BYTES)
+    throw new Error(`${spec.label}: the file is ${bytes.length} bytes, over the ${COMMIT_LIMIT_BYTES} a committed file may be; declare it a cache output in the registry`);
+  return { text: bytes.toString('utf8'), records: features.length };
+}

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseInputsManifest, serialiseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { loadRegistry, sourceByKey } from '../scripts/lib/update/index.mjs';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { LANE_CLASSES, PaperLanesJsonSchema, ParksJsonSchema, type PaperLanesJson, type ParksJson } from '../src/scene/openSpaceData';
 
 // The two baked files the page loads, parsed with the page's own schemas (scripts/build-openspace.mjs wrote them), and the pins of the captures they came from.
@@ -121,33 +123,39 @@ describe('public/property/paper-lanes.json', () => {
 });
 
 describe('the pinned captures behind both files', () => {
-  const pinsText = read('data/raw/openspace-pins.json');
-  const pins = parseInputsManifest(pinsText, 'data/raw/openspace-pins.json', 'duluth-openspace-inputs');
+  // One updater manifest per layer (scripts/lib/update/pinned.mjs reads it for the bake); the request is the registry's, since a manifest no longer repeats it.
+  const registry = loadRegistry();
+  const keys = ['parks-city', 'row-active-county', 'row-vacated-county', 'road-centrelines-county'];
+  const texts = keys.map((key) => ({ key, path: `data/raw/${key}-inputs.json`, text: read(`data/raw/${key}-inputs.json`) }));
+  const pins = keys.map((key) => readSourcePin(key, { readText: (rel) => read(rel) }));
 
   it('parse with the manifest schema, and writing one back gives the committed bytes', () => {
-    expect(serialiseInputsManifest(pins, 'data/raw/openspace-pins.json')).toBe(pinsText);
+    const wrong = texts.filter((t) => serialiseInputsManifest(parseInputsManifest(t.text, t.path, 'duluth-updater-inputs'), t.path) !== t.text);
+    expect(wrong.map((t) => t.path)).toEqual([]);
   });
 
   it('pin four layers, each file matching its manifest entry, each request naming its fields and no editor field', () => {
-    expect(pins.files.map((f) => f.file.replace(/^data\/(raw|cache)\//, ''))).toEqual([
+    expect(pins.map((f) => f.file.replace(/^data\/(raw|cache)\//, ''))).toEqual([
       'openspace-parks.geojson',
       'openspace-row-active.geojson',
       'openspace-row-vacated.geojson',
       'openspace-centrelines.geojson',
     ]);
     const wrong: string[] = [];
-    for (const f of pins.files) {
+    for (const f of pins) {
       if (f.file.startsWith('data/cache/')) continue; // a local cache is not in the repository
       const bytes = readFileSync(join(root, f.file));
       if (sha(bytes) !== f.sha256 || bytes.length !== f.bytes) wrong.push(`${f.file}: does not match its manifest entry`);
       if (/created_user|last_edited_user|@/.test(new TextDecoder().decode(bytes))) wrong.push(`${f.file}: carries an editor field or an address`);
-      if (!/outFields=[A-Za-z_,]+&/.test(f.url ?? '') || /outFields=\*/.test(f.url ?? '')) wrong.push(`${f.file}: its request does not name its fields`);
+      const request = sourceByKey(registry, f.source).request;
+      const outFields = request.kind === 'counted-paged' ? request.params.find(([k]) => k === 'outFields')?.[1] : undefined;
+      if (outFields === undefined || !/^[A-Za-z_,]+$/.test(outFields)) wrong.push(`${f.file}: its request does not name its fields`);
     }
     expect(wrong).toEqual([]);
   });
 
   it('are the files the two baked files name as their sources, by hash', () => {
-    const pinned = new Map(pins.files.map((f) => [f.file, f.sha256]));
+    const pinned = new Map(pins.map((f) => [f.file, f.sha256]));
     const wrong = [...parks.sources, ...lanes.sources].filter((s) => s.file.includes('openspace-') && pinned.get(s.file) !== s.sha256).map((s) => s.file);
     expect(wrong).toEqual([]);
     expect(parks.sources.map((s) => s.file)).toEqual(['data/raw/openspace-parks.geojson']);

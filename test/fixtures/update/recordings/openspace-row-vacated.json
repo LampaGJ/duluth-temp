@@ -1,0 +1,19 @@
+{
+  "note": "Shaped like the county Cadastral layer 17 answers (vacated right-of-way, no jurisdiction field). Page size 3. Synthetic.",
+  "answers": {
+    "count": { "status": 200, "json": { "count": 1 } },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": { "type": "Polygon", "coordinates": [[[-92.117827, 46.778725], [-92.117774, 46.778766], [-92.11819, 46.779022], [-92.117827, 46.778725]]] },
+            "properties": { "FILE_NUM": "856", "ROW_TYPE": null, "ROW_STATUS": "Vacated" }
+          }
+        ]
+      }
+    }
+  }
+}

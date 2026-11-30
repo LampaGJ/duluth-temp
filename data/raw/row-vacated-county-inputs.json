@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "row-vacated-county",
+  "planSha256": "a6f5b5ca189654fb9e5f8fcb171016327538b389268acc016108662653272957",
+  "requestsSha256": "79a3e5e1c2610a7edfe7e32f333e296f6b03d478f39fba3167391b939836de14",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/openspace-row-vacated.geojson",
+  "batches": 2,
+  "records": 1919,
+  "bytes": 1099818,
+  "sha256": "6ac633de7457aa15df88a8dbe4c2539f18b73ed89656921b68771986fa09b0a9",
+  "code": {
+    "planner": "6c333fedaa57ac2214e4e9e90c4d6efe644640642896002e059ea6c84df1505c",
+    "schema": "3b30435d71aadf962de28c146d24ff811d10cb18bac6ba6cc514e5e969d29377",
+    "assembler": "3438917dd079b0362174bfba2b2ed2fbd08e5fadf24cb9358115c712cc2f4b93"
+  },
+  "credit": "St. Louis County, Minnesota (Cadastral service, Vacated Road ROW)"
+}
