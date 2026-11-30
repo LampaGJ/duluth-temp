@@ -2,7 +2,7 @@
 // @manipulation build-buildings
 //   in:     data/cache/buildings-overture.ndjson (the cached Overture Maps capture; not committed; its sha256 is checked against data/raw/buildings-inputs.json first),
 //           public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test),
-//           data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against data/raw/airports-inputs.json)
+//           data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against its updater manifest data/raw/airports-osm-inputs.json)
 //           (both manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-buildings.bin (8-byte building records, largest first) + public/terrain/duluth-buildings.json (layout, counts, percentiles, prefix table, source, code hashes;
 //           the sidecar is parsed with the page's own BuildingsJsonSchema and the records are read by the page's own decodeBuildings before either is written, and nothing is written if the page could not read them)
@@ -69,6 +69,7 @@ import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { makeIsWater } from './lib/lines.mjs';
 import { BuildingsJsonSchema, TerrainJsonSchema, decodeBuildings as pageDecodeBuildings } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import { gridProjector, metresPerPixel } from './lib/vector.mjs';
 
 const PREFIX_THRESHOLDS = [2000, 10_000, 30_000];
@@ -121,9 +122,9 @@ const project = gridProjector(grid);
 const mPerPx = metresPerPixel(grid);
 
 // The modelled airport buildings' footprints, in grid pixels: no generic box is kept under one.
-const airportsManifest = parseInputsManifest(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'), 'data/raw/airports-inputs.json', 'duluth-airports-inputs');
+const airportsManifest = readSourcePin('airports-osm', { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
 const airportsBytes = readFileSync(here(airportsManifest.file));
-if (sha256(airportsBytes) !== airportsManifest.sha256) fail(`STOP: ${airportsManifest.file} does not match data/raw/airports-inputs.json. Re-run capture:airports, or restore the file.`);
+if (sha256(airportsBytes) !== airportsManifest.sha256) fail(`STOP: ${airportsManifest.file} does not match data/raw/airports-osm-inputs.json. Re-run capture:airports, or restore the file.`);
 const modelPx = modelRings(parseAirportsPinned(airportsBytes.toString('utf8'))).map((m) => m.ring.map(([lon, lat]) => project(lon, lat)));
 
 // ---- footprints (computed once; the drop rules and the budget loop reuse them) --------------------------------------------------

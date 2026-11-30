@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // @manipulation build-airports
-//   in:     data/raw/airports-osm.json (OpenStreetMap via Overpass, pinned by scripts/capture-airports.mjs), checked against data/raw/airports-inputs.json
-//           first; public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
-//           (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
+//   in:     data/raw/airports-osm.json (OpenStreetMap via Overpass, pinned by scripts/capture-airports.mjs), checked against its updater manifest
+//           data/raw/airports-osm-inputs.json first; public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
+//           (the manifest is parsed with its schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings, in inner-grid pixel
 //           space, 1/64 pixel integers; parsed with the page's own AirportsJsonSchema before it is written, and nothing is written if the page could not read it)
 //   effect: reduces (features farther than AIRPORT_REACH_KM from Duluth International, Sky Harbor and Bong are dropped, and so are unpaved runways
@@ -25,7 +25,7 @@
 // DETERMINISM. No clock, no Math.random, no network. The same inputs give the same bytes.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   AIRPORTS,
@@ -43,8 +43,8 @@ import {
   runwayNumbers,
 } from './lib/airports.mjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { AirportsJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import { distanceToSegment, gridProjector, metresPerPixel, simplifyPolyline, simplifyRing } from './lib/vector.mjs';
 
 const SIMPLIFY_M = 1.5;
@@ -60,10 +60,10 @@ const fail = (message) => {
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = parseInputsManifest(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'), 'data/raw/airports-inputs.json', 'duluth-airports-inputs');
+const manifest = readSourcePin('airports-osm', { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
 const rawBytes = readFileSync(here(manifest.file));
 if (sha256(rawBytes) !== manifest.sha256 || rawBytes.length !== manifest.bytes) {
-  fail(`STOP: ${manifest.file} does not match data/raw/airports-inputs.json (sha256 ${sha256(rawBytes)}, manifest ${manifest.sha256}). Re-run capture:airports, or restore the file.`);
+  fail(`STOP: ${manifest.file} does not match data/raw/airports-osm-inputs.json (sha256 ${sha256(rawBytes)}, manifest ${manifest.sha256}). Re-run capture:airports, or restore the file.`);
 }
 const pinned = parseAirportsPinned(rawBytes.toString('utf8'));
 

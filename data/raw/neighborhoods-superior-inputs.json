@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "neighborhoods-superior",
+  "planSha256": "cb0239e8ebfc79fdb618fcb7c3aecf6190acbce922ca670731be85c2c8d62b49",
+  "requestsSha256": "c2427bc5b0377a9d95f46f961b9d0224491f5b241272e2a9a79584748d91e809",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/areas-superior-neighborhoods.geojson",
+  "batches": 1,
+  "records": 9,
+  "bytes": 15023,
+  "sha256": "38bbbc55df113f323f0823b5c4503147f7f9d6128096c5953d7369db925ed190",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "4e903bf704390a321711ba62d733be15a6e29a9471971f215b1325a5e053e6d0",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "City of Superior and Douglas County, Wisconsin GIS"
+}

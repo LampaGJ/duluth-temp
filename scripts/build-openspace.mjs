@@ -3,7 +3,7 @@
 //   in:     the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson,
 //           openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json,
 //           data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture
-//           (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against data/raw/lines-inputs.json), the pinned OpenStreetMap ways of
+//           (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against its updater manifest data/raw/roads-rail-tiger-inputs.json), the pinned OpenStreetMap ways of
 //           the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header),
 //           and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
 //           (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)
@@ -120,17 +120,18 @@ for (const f of centreFeatures) {
   builtBy.countyCentrelines = (builtBy.countyCentrelines ?? 0) + 1;
 }
 {
-  const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'), 'data/raw/lines-inputs.json', 'duluth-lines-inputs');
+  // The roads of the lines capture: the pin of the registry source roads-rail-tiger (its updater manifest, scripts/lib/update/pinned.mjs).
+  const pin = readSourcePin('roads-rail-tiger', { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
   for (const [file, layer, name] of [
     ['data/raw/lines-roads-primary.geojson', 2, 'tigerPrimary'],
     ['data/raw/lines-roads-secondary.geojson', 6, 'tigerSecondary'],
   ]) {
-    const entry = manifest.files.find((e) => e.file === file);
-    if (!entry) throw new Error(`data/raw/lines-inputs.json has no entry for ${file}`);
+    const entry = pin.files.find((e) => e.file === file);
+    if (!entry) throw new Error(`data/raw/roads-rail-tiger-inputs.json has no entry for ${file}`);
     const fc = parseTigerLines(pinned(file, entry).toString('utf8'), layer);
     for (const f of fc.features) for (const l of linesOf(f.geometry)) builtLines.push(l.map(toM));
     builtBy[name] = fc.features.length;
-    sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: entry.capturedOn ?? manifest.capturedOn, credit: entry.credit, licence: entry.licence });
+    sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: pin.capturedOn, credit: pin.credit, licence: pin.licence });
   }
 }
 // OpenStreetMap: every drivable way, and every service road (an alley that exists is not a paper lane). Used only when the ways capture is pinned.

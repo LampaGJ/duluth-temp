@@ -1,0 +1,28 @@
+{
+  "note": "Shaped like the aerodrome Overpass answer of the areas capture (out tags geom): a header with the database time (never pinned) and the one aerodrome way, a closed ring with bounds. Synthetic positions and name.",
+  "answers": {
+    "overpass attempt 1": {
+      "status": 200,
+      "json": {
+        "version": 0.6,
+        "generator": "Overpass API synthetic",
+        "osm3s": { "timestamp_osm_base": "2026-11-30T10:00:00Z", "copyright": "synthetic" },
+        "elements": [
+          {
+            "type": "way",
+            "id": 4001,
+            "bounds": { "minlat": 46.83, "minlon": -92.23, "maxlat": 46.85, "maxlon": -92.17 },
+            "geometry": [
+              { "lat": 46.83, "lon": -92.23 },
+              { "lat": 46.83, "lon": -92.17 },
+              { "lat": 46.85, "lon": -92.17 },
+              { "lat": 46.85, "lon": -92.23 },
+              { "lat": 46.83, "lon": -92.23 }
+            ],
+            "tags": { "aeroway": "aerodrome", "icao": "KDLH", "name": "Example International Airport" }
+          }
+        ]
+      }
+    }
+  }
+}

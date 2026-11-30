@@ -1,0 +1,40 @@
+{
+  "note": "Shaped like the district-streets Overpass answer (out tags geom) for a query that names three streets: a header with the database time (never pinned), ways out of id order with bounds and many tags (only name and highway are pinned), two ways of one name. Synthetic ids and names.",
+  "answers": {
+    "overpass attempt 1": {
+      "status": 200,
+      "json": {
+        "version": 0.6,
+        "generator": "Overpass API synthetic",
+        "osm3s": { "timestamp_osm_base": "2026-11-30T10:00:00Z", "copyright": "synthetic" },
+        "elements": [
+          {
+            "type": "way",
+            "id": 3002,
+            "bounds": { "minlat": 46.7, "minlon": -92.1, "maxlat": 46.71, "maxlon": -92.09 },
+            "geometry": [{ "lat": 46.7, "lon": -92.1 }, { "lat": 46.71, "lon": -92.09 }],
+            "tags": { "highway": "residential", "name": "Sample Road", "surface": "asphalt", "maxspeed": "25 mph" }
+          },
+          {
+            "type": "way",
+            "id": 3001,
+            "geometry": [{ "lat": 46.72, "lon": -92.12 }, { "lat": 46.73, "lon": -92.11 }, { "lat": 46.74, "lon": -92.1 }],
+            "tags": { "highway": "tertiary", "name": "Example Avenue", "oneway": "yes" }
+          },
+          {
+            "type": "way",
+            "id": 3003,
+            "geometry": [{ "lat": 46.75, "lon": -92.13 }, { "lat": 46.76, "lon": -92.12 }],
+            "tags": { "highway": "residential", "name": "Example Avenue" }
+          },
+          {
+            "type": "way",
+            "id": 3004,
+            "geometry": [{ "lat": 46.77, "lon": -92.14 }, { "lat": 46.78, "lon": -92.13 }],
+            "tags": { "highway": "unclassified", "name": "Test Street" }
+          }
+        ]
+      }
+    }
+  }
+}

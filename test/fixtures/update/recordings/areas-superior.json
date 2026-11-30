@@ -1,0 +1,15 @@
+{
+  "note": "Shaped like the City of Superior neighborhoods answer (ArcGIS f=geojson, OBJECTID and NBRHOOD only; the server repeats the id on each feature). Synthetic outlines; the names are two of the nine the bake labels.",
+  "answers": {
+    "document 1 of 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "id": 1, "geometry": { "type": "Polygon", "coordinates": [[[-92.1, 46.72], [-92.09, 46.72], [-92.09, 46.73], [-92.1, 46.73], [-92.1, 46.72]]] }, "properties": { "OBJECTID": 1, "NBRHOOD": "CBD" } },
+          { "type": "Feature", "id": 2, "geometry": { "type": "Polygon", "coordinates": [[[-92.08, 46.72], [-92.07, 46.72], [-92.07, 46.73], [-92.08, 46.73], [-92.08, 46.72]]] }, "properties": { "OBJECTID": 2, "NBRHOOD": "East End" } }
+        ]
+      }
+    }
+  }
+}

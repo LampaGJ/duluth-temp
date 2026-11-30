@@ -1,0 +1,9 @@
+{
+  "note": "Shaped like the bridges Overpass answer of the lines capture (out geom tags): a pretty-printed body with the server header and its database time, which the pinned file keeps as received. Synthetic ids and tags.",
+  "answers": {
+    "overpass attempt 1": {
+      "status": 200,
+      "text": "{\n  \"version\": 0.6,\n  \"generator\": \"Overpass API synthetic\",\n  \"osm3s\": {\n    \"timestamp_osm_base\": \"2026-11-29T01:59:11Z\",\n    \"copyright\": \"synthetic\"\n  },\n  \"elements\": [\n\n{\n  \"type\": \"way\",\n  \"id\": 8000001,\n  \"bounds\": {\n    \"minlat\": 46.74,\n    \"minlon\": -92.15,\n    \"maxlat\": 46.75,\n    \"maxlon\": -92.14\n  },\n  \"geometry\": [\n    { \"lat\": 46.74, \"lon\": -92.15 },\n    { \"lat\": 46.75, \"lon\": -92.14 }\n  ],\n  \"tags\": {\n    \"bridge\": \"yes\",\n    \"highway\": \"primary\",\n    \"name\": \"Example Bridge\"\n  }\n},\n{\n  \"type\": \"way\",\n  \"id\": 8000002,\n  \"geometry\": [\n    { \"lat\": 46.8, \"lon\": -92.2 },\n    { \"lat\": 46.81, \"lon\": -92.19 },\n    { \"lat\": 46.82, \"lon\": -92.18 }\n  ],\n  \"tags\": {\n    \"bridge\": \"viaduct\",\n    \"railway\": \"rail\"\n  }\n}\n\n  ]\n}\n"
+    }
+  }
+}

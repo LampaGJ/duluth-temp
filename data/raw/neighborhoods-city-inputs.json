@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "neighborhoods-city",
+  "planSha256": "8f4aa626d57de0933b3118398b68f914ae2dfee90ab9ce686e62d674fdc747f2",
+  "requestsSha256": "55f64d31d60cb7c9c93b38d5110b03f01bc2528f4a019e25d794011dabe8f828",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/neighborhoods.geojson",
+  "batches": 1,
+  "records": 31,
+  "bytes": 1186448,
+  "sha256": "1f4a24de27a9aa786ffdc956bc7a64ddda1f9fb622abec51316e3cefcd821de0",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "209a71ceecb78af2776b2e5aa2399de5bd70f811015c4283306fb5003922cb93",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "City of Duluth Planning Division"
+}

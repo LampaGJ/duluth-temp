@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "district-streets-osm",
+  "planSha256": "2f4db636c3f85eca38dd06d5beecafeed22b1463ccbd41e2971c9d2487c4f84d",
+  "requestsSha256": "c243947f80c98545877eef193f0856fa68e26fc692c6dda0e00d2da10cef8fd5",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/areas-streets-osm.json",
+  "batches": 1,
+  "records": 646,
+  "bytes": 291541,
+  "sha256": "52fb0c15bb9db18493449f6e78625a8051d05302e6504e0672c0d01a1dc46798",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "4e903bf704390a321711ba62d733be15a6e29a9471971f215b1325a5e053e6d0",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "OpenStreetMap contributors"
+}

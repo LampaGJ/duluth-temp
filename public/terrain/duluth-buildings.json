@@ -97,12 +97,12 @@
   },
   "airportModels": {
     "file": "data/raw/airports-osm.json",
-    "rawSha256": "040f0c4035d403bf82b39098bc3318ebef797b7503bf870298d33b35fe0e71a3",
+    "rawSha256": "1bd7b4cf68695e3b18a433e6e0a7edd8ebee7e7a755b19635c7e54bf388793e2",
     "models": 12,
     "marginM": 4
   },
   "code": {
-    "scripts/build-buildings.mjs": "05ecc514ed37758e7610d087a0631f2650b24663b935d495af1bb3d2106b0854",
+    "scripts/build-buildings.mjs": "a83a59b18690e7723e1e6fcd5bc3bf3e9c209ab700f8d10f73e9b132dfe82b03",
     "scripts/lib/buildings.mjs": "2a8d244ef2ef8ec24a5a4368a0dba24d5e3e76d083ae146eea1a0b1bc68a477b",
     "scripts/lib/vector.mjs": "f48bc8f7a68fb80e69c765ac36e04265ee182128bc28ad6cd90125c48b2b30c3",
     "scripts/lib/lines.mjs": "58816d429aa225413a7aed144b36230a2e9de16a46a50bf9ec50ee6af4d4b5f8",

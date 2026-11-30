@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // @manipulation build-lines
 //   in:     the four pinned captures data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson (US Census TIGERweb) and
-//           lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against data/raw/lines-inputs.json first; public/terrain/duluth.json and
+//           lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against the updater manifests
+//           data/raw/roads-rail-tiger-inputs.json (the four TIGERweb files) and data/raw/bridges-osm-inputs.json first; public/terrain/duluth.json and
 //           duluth.png (the inner elevation grid and its Terrarium heights, for the water test)
-//           (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; each TIGER file with the strict schema of its layer, scripts/lib/geojson.mjs;
+//           (the manifests are parsed with their schema through scripts/lib/update/pinned.mjs; each TIGER file with the strict schema of its layer, scripts/lib/geojson.mjs;
 //           the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-lines.json (interstates, US and state highways, Lake Avenue as class "street", railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers;
 //           parsed with the page's own LinesJsonSchema before it is written, and nothing is written if the page could not read it)
@@ -31,13 +32,13 @@
 // is then simplified harder first (RAIL_TOLERANCES_M, in order), and the script says which tolerance it used.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseOverpassBridges, parseTigerLines } from './lib/geojson.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { LinesJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import { STREET_REF, chainBridges, finishLine, makeIsWater, parseRoute, parseTigerStreets, pickLandmarks, railOperator } from './lib/lines.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { clipPolyline, gridProjector, mergeTouching, metresPerPixel, polylineLength } from './lib/vector.mjs';
@@ -57,17 +58,20 @@ const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'), 'data/raw/lines-inputs.json', 'duluth-lines-inputs');
+// The pins of the two registry sources the updater fetches (scripts/lib/update/pinned.mjs): each file is checked against its source's updater manifest.
+const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
+const pins = ['roads-rail-tiger', 'bridges-osm'].map((key) => readSourcePin(key, { readText }));
+const entries = pins.flatMap((pin) => pin.files.map((f) => ({ ...f, pin })));
 const rawText = {};
-for (const entry of manifest.files) {
+for (const entry of entries) {
   const bytes = readFileSync(here(entry.file));
   if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.bytes) {
-    console.error(`STOP: ${entry.file} does not match data/raw/lines-inputs.json (sha256 ${sha256(bytes)}, manifest ${entry.sha256}). Re-run capture:lines, or restore the file.`);
+    console.error(`STOP: ${entry.file} does not match data/raw/${entry.pin.source}-inputs.json (sha256 ${sha256(bytes)}, manifest ${entry.sha256}). Re-run capture:lines, or restore the file.`);
     process.exit(1);
   }
   rawText[entry.file] = bytes.toString('utf8');
 }
-const entryFor = (file) => manifest.files.find((f) => f.file === `data/raw/${file}`);
+const entryFor = (file) => entries.find((f) => f.file === `data/raw/${file}`);
 const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson'], 2);
 const secondary = parseTigerLines(rawText['data/raw/lines-roads-secondary.geojson'], 6);
 const rail = parseTigerLines(rawText['data/raw/lines-rail.geojson'], 9);
@@ -251,7 +255,7 @@ const sources = [
   ['tiger-streets-local', 'lines-streets-local.geojson', 'US Census Bureau TIGER/Line, public domain'],
 ].map(([id, file, credit]) => {
   const e = entryFor(file);
-  return { id, ...(e.url ? { url: e.url } : { query: e.query }), capturedOn: e.capturedOn ?? manifest.capturedOn, rawSha256: e.sha256, credit, licence: e.licence };
+  return { id, ...(e.query ? { query: e.query } : { url: e.url }), capturedOn: e.pin.capturedOn, rawSha256: e.sha256, credit, licence: e.pin.licence };
 });
 
 function assemble(rails, tolM) {

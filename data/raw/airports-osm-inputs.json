@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "airports-osm",
+  "planSha256": "7d4e0a785c35df7edeeaede2bc76ccaea996eb11e21d73f6b9d1b8e1ca8c0838",
+  "requestsSha256": "bbdc91ca680f969a1fb8bffac8ad20a7d08a3006330caf22c46f8e14d7b2e766",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/airports-osm.json",
+  "batches": 1,
+  "records": 401,
+  "bytes": 111302,
+  "sha256": "1bd7b4cf68695e3b18a433e6e0a7edd8ebee7e7a755b19635c7e54bf388793e2",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "3af71a77f9b8e8c89d924ba877e243c6b5f3658e9a0be2badc2584b7ca8fa924",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "OpenStreetMap contributors"
+}

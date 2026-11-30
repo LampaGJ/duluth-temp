@@ -1,0 +1,15 @@
+{
+  "note": "Shaped like the City of Duluth neighborhoods answer (ArcGIS f=geojson, outFields NAME and ID only). Synthetic names and outlines.",
+  "answers": {
+    "document 1 of 1": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "id": 1, "geometry": { "type": "Polygon", "coordinates": [[[-92.1, 46.7], [-92.09, 46.7], [-92.09, 46.71], [-92.1, 46.71], [-92.1, 46.7]]] }, "properties": { "NAME": "Example Hill", "ID": 1 } },
+          { "type": "Feature", "id": 2, "geometry": { "type": "MultiPolygon", "coordinates": [[[[-92.2, 46.8], [-92.19, 46.8], [-92.19, 46.81], [-92.2, 46.81], [-92.2, 46.8]]]] }, "properties": { "NAME": "Sample Flats", "ID": 2 } }
+        ]
+      }
+    }
+  }
+}

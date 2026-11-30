@@ -101,10 +101,11 @@ describe('the street list of the areas capture', () => {
     expect(names).not.toContain(DROPPED);
   });
 
-  it('leaves the pinned street file holding the dropped street, which the bake never resolves', () => {
+  it('holds, in the street file the updater pinned from a fresh capture, no way of the dropped street and a way for every name of the definition (the older manifest entry above is the capture before it)', () => {
     const ways = parseStreetFile(readFileSync(join(root, 'data', 'raw', 'areas-streets-osm.json'), 'utf8')).elements;
-    expect(ways.filter((w: { tags: { name: string } }) => w.tags.name === DROPPED).length).toBeGreaterThan(0);
-    const used = new Set(names);
-    expect(ways.filter((w: { tags: { name: string } }) => used.has(w.tags.name)).length).toBeGreaterThan(0);
+    const have = new Set(ways.map((w: { tags: { name: string } }) => w.tags.name));
+    expect(ways.filter((w: { tags: { name: string } }) => w.tags.name === DROPPED).length).toBe(0);
+    expect(names.filter((n) => !have.has(n))).toEqual([]);
+    expect([...have].filter((n) => !names.includes(n as string))).toEqual([]);
   });
 });

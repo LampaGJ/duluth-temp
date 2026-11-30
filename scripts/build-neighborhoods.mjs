@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // @manipulation build-neighborhoods
-//   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-inputs.json),
-//           the pinned area captures data/raw/areas-airport-osm.json and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/areas-inputs.json),
-//           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/areas-inputs.json),
+//   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-city-inputs.json),
+//           the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/areas-inputs.json, the old areas manifest: only its aerodrome entry is read now) and
+//           data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/places-census-inputs.json),
+//           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/neighborhoods-superior-inputs.json),
 //           the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street
 //           intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is
-//           resolved against (sha256 checked against data/raw/areas-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of
+//           resolved against (sha256 checked against data/raw/district-streets-osm-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of
 //           Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in
 //           the repository unedited and are no longer read,
 //           public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water)
-//           (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
+//           (the manifests are updater manifests, parsed with their schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)
 //   out:    public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each; parsed with the page's own
 //           NeighborhoodsJsonSchema before it is written, and nothing is written if the page could not read it)
 //   effect: reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are
@@ -51,7 +52,7 @@
 // DETERMINISM. No clock, no Math.random, no network. The same inputs give the same bytes. The output is refused when it passes MAX_BYTES.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { clipRingToRect, landRemainder, parseAirportFile, parseSuperiorNeighborhoods, parseTigerAreas, poleExcluding, ringWithinRing, superiorNeighborhoodLabel } from './lib/areas.mjs';
@@ -61,6 +62,7 @@ import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
 import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { NeighborhoodsJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
+import { readSourcePin } from './lib/update/pinned.mjs';
 import {
   dequantise,
   distanceToRings,
@@ -167,11 +169,11 @@ const geoPolygons = (geometry) => (geometry.type === 'Polygon' ? [geometry.coord
 
 // ---- the sources ---------------------------------------------------------------------------------------------------------
 
-/** The areas manifest, parsed with its schema every time a source reads it. */
-const readAreasManifest = () => parseInputsManifest(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
+/** The pin of a registry source the updater fetches: its updater manifest, parsed with its schema (scripts/lib/update/pinned.mjs). */
+const pinOf = (key) => readSourcePin(key, { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
 
 function officialSource() {
-  const manifest = parseInputsManifest(readFileSync(here('data/raw/neighborhoods-inputs.json'), 'utf8'), 'data/raw/neighborhoods-inputs.json', 'duluth-neighborhoods-inputs');
+  const manifest = pinOf('neighborhoods-city');
   const collection = parseNeighborhoodsGeoJson(pinned('data/raw/neighborhoods.geojson', manifest).toString('utf8'));
   const drafts = [...collection.features]
     .sort((a, b) => a.properties.ID - b.properties.ID)
@@ -194,8 +196,11 @@ function officialSource() {
   return { source, drafts };
 }
 
+// The aerodrome is the one area source still pinned by the old areas manifest: its capture through the updater found the outline moved by three nodes (the
+// Airport area is a baked neighborhood), so the pinned file and this manifest were kept and the registry entry is not flipped (see `aerodrome-osm` in
+// scripts/lib/update/registry.mjs).
 function airportSource() {
-  const manifest = readAreasManifest();
+  const manifest = parseInputsManifest(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
   const entry = manifest.files.find((e) => e.file === 'data/raw/areas-airport-osm.json');
   if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the airport file');
   const way = parseAirportFile(pinned(entry.file, entry).toString('utf8')).elements[0];
@@ -213,9 +218,8 @@ function airportSource() {
 function districtSource() {
   const bytes = readFileSync(here(AUTHORED_FILE));
   const data = parseDistrictDefinition(bytes.toString('utf8'));
-  const manifest = readAreasManifest();
-  const entry = manifest.files.find((e) => e.file === STREET_FILE);
-  if (!entry) throw new Error(`data/raw/areas-inputs.json has no entry for ${STREET_FILE}`);
+  const entry = pinOf('district-streets-osm');
+  if (entry.file !== STREET_FILE) throw new Error(`${entry.file} is not the street file ${STREET_FILE}`);
   const ways = parseStreetFile(pinned(entry.file, entry).toString('utf8')).elements;
   const drafts = data.districts.map((d) => {
     const id = UNOFFICIAL_IDS.get(d.key);
@@ -249,10 +253,10 @@ function townLabel(name) {
 }
 
 function townSource() {
-  const manifest = readAreasManifest();
+  const manifest = pinOf('places-census');
   const read = (file) => {
     const entry = manifest.files.find((e) => e.file === file);
-    if (!entry) throw new Error(`data/raw/areas-inputs.json has no entry for ${file}`);
+    if (!entry) throw new Error(`data/raw/places-census-inputs.json has no entry for ${file}`);
     return { entry, features: parseTigerAreas(pinned(file, entry).toString('utf8')).features };
   };
   const places = read('data/raw/areas-towns-places.geojson');
@@ -287,9 +291,7 @@ function townSource() {
  * not listed stops the bake). `replaces` names the town area they stand in for. The elevation grid is an input too: the decision to drop that town depends on it.
  */
 function superiorNeighborhoodSource() {
-  const manifest = readAreasManifest();
-  const entry = manifest.files.find((e) => e.file === 'data/raw/areas-superior-neighborhoods.geojson');
-  if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the Superior neighborhoods file');
+  const entry = pinOf('neighborhoods-superior');
   const collection = parseSuperiorNeighborhoods(pinned(entry.file, entry).toString('utf8'));
   const drafts = [...collection.features]
     .sort((a, b) => a.properties.OBJECTID - b.properties.OBJECTID)
@@ -312,7 +314,7 @@ function superiorNeighborhoodSource() {
       { file: entry.file, sha256: entry.sha256 },
       { file: 'public/terrain/duluth.png', sha256: sha256(readFileSync(here('public/terrain/duluth.png'))) },
     ],
-    capturedOn: entry.capturedOn ?? manifest.capturedOn,
+    capturedOn: entry.capturedOn,
     credit: entry.credit,
     licence: entry.licence,
   };

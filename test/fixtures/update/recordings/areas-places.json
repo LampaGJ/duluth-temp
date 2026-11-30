@@ -1,0 +1,29 @@
+{
+  "note": "Shaped like the three TIGERweb answers of the areas capture (incorporated places layer 4, census designated places layer 5, county subdivisions layer 1; NAME and GEOID only). Synthetic names and outlines.",
+  "answers": {
+    "document 1 of 3": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[-92.4, 46.7], [-92.39, 46.7], [-92.39, 46.71], [-92.4, 46.71], [-92.4, 46.7]]] }, "properties": { "NAME": "Example Town", "GEOID": "2700001" } }]
+      }
+    },
+    "document 2 of 3": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[-92.3, 46.8], [-92.29, 46.8], [-92.29, 46.81], [-92.3, 46.81], [-92.3, 46.8]]] }, "properties": { "NAME": "Sample Heights", "GEOID": "2700002" } }]
+      }
+    },
+    "document 3 of 3": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[-92.2, 46.9], [-92.1, 46.9], [-92.1, 46.95], [-92.2, 46.95], [-92.2, 46.9]]] }, "properties": { "NAME": "Example Township", "GEOID": "2700003" } },
+          { "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[-92.0, 46.6], [-91.9, 46.6], [-91.9, 46.65], [-92.0, 46.65], [-92.0, 46.6]]] }, "properties": { "NAME": "Sample Township", "GEOID": "5500004" } }
+        ]
+      }
+    }
+  }
+}

@@ -87,9 +87,13 @@ export function definitionStreetNames(definition) {
  * name, uid, changeset or timestamp is asked for. Names are sorted by code unit and regex characters escaped, so the query text is stable.
  */
 export function streetQuery(names, box) {
+  return `[out:json][timeout:120];\nway["highway"]["name"~"^(${streetPattern(names)})$"](${box.south},${box.west},${box.north},${box.east});\nout tags geom;\n`;
+}
+
+/** The alternatives of a street query's name pattern: the names sorted by code unit, each escaped for the regex, then for the Overpass string (a backslash is written twice), joined by `|`. */
+export function streetPattern(names) {
   const sorted = [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  // Escaped for the regex, then for the Overpass string: a backslash is written twice.
-  const pattern = sorted
+  return sorted
     .map((n) =>
       n
         .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -97,7 +101,6 @@ export function streetQuery(names, box) {
         .replace(/"/g, '\\"'),
     )
     .join('|');
-  return `[out:json][timeout:120];\nway["highway"]["name"~"^(${pattern})$"](${box.south},${box.west},${box.north},${box.east});\nout tags geom;\n`;
 }
 
 /** The names among `names` that no element of the answer carries, in the order given. */

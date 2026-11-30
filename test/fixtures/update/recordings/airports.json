@@ -1,0 +1,34 @@
+{
+  "note": "Shaped like the airports Overpass answer (out tags geom): a header with the database time (never pinned), ways out of id order with many tags (only the kept tags are pinned), a way with no kept tag (dropped). Synthetic ids and names.",
+  "answers": {
+    "overpass attempt 1": {
+      "status": 200,
+      "json": {
+        "version": 0.6,
+        "generator": "Overpass API synthetic",
+        "osm3s": { "timestamp_osm_base": "2026-11-30T10:00:00Z", "copyright": "synthetic" },
+        "elements": [
+          {
+            "type": "way",
+            "id": 900,
+            "bounds": { "minlat": 46.84, "minlon": -92.22, "maxlat": 46.85, "maxlon": -92.2 },
+            "geometry": [{ "lat": 46.84, "lon": -92.22 }, { "lat": 46.85, "lon": -92.2 }],
+            "tags": { "aeroway": "runway", "ref": "09/27", "surface": "concrete", "width": "45", "source": "synthetic", "note": "not kept" }
+          },
+          {
+            "type": "way",
+            "id": 40,
+            "geometry": [{ "lat": 46.83, "lon": -92.21 }, { "lat": 46.831, "lon": -92.209 }, { "lat": 46.832, "lon": -92.21 }, { "lat": 46.83, "lon": -92.21 }],
+            "tags": { "building": "hangar", "name": "Sample Hangar", "height": "8", "addr:street": "Example Road" }
+          },
+          {
+            "type": "way",
+            "id": 77,
+            "geometry": [{ "lat": 46.7, "lon": -92.3 }, { "lat": 46.71, "lon": -92.29 }],
+            "tags": { "source": "synthetic" }
+          }
+        ]
+      }
+    }
+  }
+}

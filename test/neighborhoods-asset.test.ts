@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { AREA_KINDS, NeighborhoodsJsonSchema, OFFICIAL_RANK, gridMismatch, neighborhoodAt, pointInPolygons, toQuantisedPx } from '../src/scene/neighborhoodData';
 
 // The committed bake (scripts/build-neighborhoods.mjs) checked against the files it was cut for.
@@ -10,15 +11,18 @@ const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('he
 const bytes = readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'));
 const data = NeighborhoodsJsonSchema.parse(JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'neighborhoods-inputs.json'), 'utf8')) as {
-  sha256: string;
-  bytes: number;
-  features: number;
-  capturedOn: string;
-  credit: string;
-  licence: string;
+// The pins the bake reads: the updater manifest of each source (scripts/lib/update/pinned.mjs), and for the aerodrome, which is still pinned by the old areas manifest
+// (its capture through the updater was not kept), that manifest's entry for it.
+const readPinText = (rel: string) => readFileSync(join(root, rel), 'utf8');
+const manifest = readSourcePin('neighborhoods-city', { readText: readPinText });
+const areasManifest = {
+  files: [
+    ...['places-census', 'neighborhoods-superior', 'district-streets-osm'].flatMap((key) => readSourcePin(key, { readText: readPinText }).files),
+    ...(JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number }[] }).files.filter(
+      (f) => f.file === 'data/raw/areas-airport-osm.json',
+    ),
+  ],
 };
-const areasManifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number }[] };
 const ofKind = (kind: string) => data.neighborhoods.filter((n) => n.kind === kind);
 const official = ofKind('official');
 

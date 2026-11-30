@@ -3,7 +3,7 @@
 //   in:     the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache),
 //           (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked
 //           against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first);
-//           data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against data/raw/neighborhoods-inputs.json: the city's outline);
+//           data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against its updater manifest data/raw/neighborhoods-city-inputs.json: the city's outline);
 //           public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test),
 //           public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema)
 //           (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs;
@@ -146,10 +146,10 @@ const osm = parseWaysPinned(osmIn.bytes.toString('utf8'));
 const trails = parseTrailsPinned(trailsIn.bytes.toString('utf8'));
 const streams = parseStreamsPinned(streamsIn.bytes.toString('utf8'));
 
-const hoodsManifest = parseInputsManifest(readFileSync(here('data/raw/neighborhoods-inputs.json'), 'utf8'), 'data/raw/neighborhoods-inputs.json', 'duluth-neighborhoods-inputs');
+const hoodsManifest = readSourcePin('neighborhoods-city', { readText });
 const hoodsBytes = readFileSync(here('data/raw/neighborhoods.geojson'));
 if (sha256(hoodsBytes) !== hoodsManifest.sha256) {
-  console.error(`STOP: data/raw/neighborhoods.geojson does not match data/raw/neighborhoods-inputs.json (sha256 ${sha256(hoodsBytes)}, manifest ${hoodsManifest.sha256}).`);
+  console.error(`STOP: data/raw/neighborhoods.geojson does not match data/raw/neighborhoods-city-inputs.json (sha256 ${sha256(hoodsBytes)}, manifest ${hoodsManifest.sha256}).`);
   process.exit(1);
 }
 const hoods = parseNeighborhoodsGeoJson(hoodsBytes.toString('utf8'));

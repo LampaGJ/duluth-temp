@@ -1,0 +1,36 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "roads-rail-tiger",
+  "planSha256": "9527ac2b9b34e9eeeb2aaa2f5602f3b795bd2ed88a92f951d0605cd595a5283d",
+  "requestsSha256": "bf9d8c848460bdcc3a4a02eff701974a6db8594f121cc148cd6fd27639de2151",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/lines-roads-primary.geojson",
+  "batches": 4,
+  "records": 703,
+  "bytes": 127544,
+  "sha256": "dc646a756459423bcec2cff650e86e5ba2e476b6e1f7d5ddd82233baecd6f803",
+  "alsoPinned": [
+    {
+      "file": "data/raw/lines-roads-secondary.geojson",
+      "bytes": 492315,
+      "sha256": "c48e27a105515ab943dc9263155f91dcc738a93c3dedc93c965db725bef4823b"
+    },
+    {
+      "file": "data/raw/lines-rail.geojson",
+      "bytes": 388906,
+      "sha256": "bd8eef736d8670fbd60f32a41ff6765db52048451d8cf4257a54cf8d525b2f88"
+    },
+    {
+      "file": "data/raw/lines-streets-local.geojson",
+      "bytes": 2392,
+      "sha256": "0429e2af4364008ac05b5c4e7d20b3712580c9ef05d0ad0373d2b8206bc70ff4"
+    }
+  ],
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "481787f5df15c170effb49392174840d51a7ff81c05be287c1c15dea874b5e09",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "US Census Bureau TIGER/Line"
+}

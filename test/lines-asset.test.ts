@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { terrariumMetres } from '../scripts/lib/terrarium.mjs';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { OLIVER_RAIL_WAY, makeIsWater } from '../scripts/lib/lines.mjs';
 import { LinesJsonSchema, waterRanges } from '../src/scene/lineData';
 import { gridMismatch } from '../src/scene/neighborhoodData';
@@ -21,9 +22,11 @@ const gridJson = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth
   waterLevelM: number;
 };
 const pngBytes = readFileSync(join(root, 'public', 'terrain', 'duluth.png'));
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'lines-inputs.json'), 'utf8')) as {
-  capturedOn: string;
-  files: { file: string; sha256: string; bytes: number; features: number; capturedOn?: string }[];
+// The pins of the two registry sources the lines bake reads (their updater manifests, scripts/lib/update/pinned.mjs): each file with the date of its own capture.
+const pins = ['roads-rail-tiger', 'bridges-osm'].map((key) => readSourcePin(key, { readText: (rel) => readFileSync(join(root, rel), 'utf8') }));
+const manifest = {
+  capturedOn: pins[0]?.capturedOn as string,
+  files: pins.flatMap((pin) => pin.files.map((f) => ({ file: f.file, sha256: f.sha256, bytes: f.bytes, capturedOn: pin.capturedOn }))),
 };
 
 const heights = (() => {
@@ -176,7 +179,7 @@ describe('baked lines', () => {
     }
     expect(byId.get('osm-bridges')?.credit).toBe('OpenStreetMap contributors, ODbL');
     expect(byId.get('osm-bridges')?.query).toMatch(/tertiary/);
-    // Each source carries the date of its own capture: a file captured on its own (`--only`) has its own `capturedOn` in the manifest.
+    // Each source carries the date of its own capture: the `capturedOn` of the manifest of the source that pinned it.
     const wrongDate = data.sources.filter((s) => {
       const entry = manifest.files.find((f) => f.sha256 === s.rawSha256);
       return entry === undefined || s.capturedOn !== (entry.capturedOn ?? manifest.capturedOn);

@@ -23,6 +23,8 @@ export interface DistrictDefinition {
 export function parseDistrictDefinition(text: string): DistrictDefinition;
 export function definitionStreetNames(definition: DistrictDefinition): string[];
 export function streetQuery(names: readonly string[], box: { south: number; west: number; north: number; east: number }): string;
+/** The name alternatives of a street query, as `streetQuery` writes them. */
+export function streetPattern(names: readonly string[]): string;
 export function missingStreetNames(names: readonly string[], elements: readonly { tags: { name: string } }[]): string[];
 
 export interface StreetWay {

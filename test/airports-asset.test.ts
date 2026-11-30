@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { AirportsJsonSchema } from '../src/scene/airportData';
 import { gridMismatch } from '../src/scene/neighborhoodData';
 
@@ -12,7 +13,7 @@ const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('he
 const text = readFileSync(join(root, 'public', 'terrain', 'duluth-airports.json'), 'utf8');
 const data = AirportsJsonSchema.parse(JSON.parse(text));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'airports-inputs.json'), 'utf8')) as { file: string; sha256: string; capturedOn: string };
+const manifest = readSourcePin('airports-osm', { readText: (rel) => readFileSync(join(root, rel), 'utf8') });
 const raw = readFileSync(join(root, manifest.file));
 
 describe('baked airports', () => {

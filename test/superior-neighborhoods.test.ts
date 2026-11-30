@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { SUPERIOR_NEIGHBORHOOD_LABELS, landRemainder, parseSuperiorNeighborhoods, superiorNeighborhoodLabel } from '../scripts/lib/areas.mjs';
 import type { Pt } from '../scripts/lib/vector.mjs';
 import { hoodTableRows, placePhrase } from '../src/scene/hoods';
@@ -83,7 +84,9 @@ const root = join(__dirname, '..');
 const text = readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8');
 const data = NeighborhoodsJsonSchema.parse(JSON.parse(text));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-const manifest = JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number; features: number; credit: string }[] };
+// The pin of the registry source neighborhoods-superior: its updater manifest (scripts/lib/update/pinned.mjs).
+const pin = readSourcePin('neighborhoods-superior', { readText: (rel) => readFileSync(join(root, rel), 'utf8') });
+const manifest = { files: [{ file: pin.file, sha256: pin.sha256, bytes: pin.bytes, features: pin.records, credit: pin.credit }] };
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const hoods = data.neighborhoods.filter((n) => n.kind === 'town-neighborhood');
 
@@ -151,7 +154,7 @@ describe('baked Superior neighborhoods', () => {
   });
   it('carries nothing personal in the raw file or the manifest', () => {
     const forbidden = /@|_user|created_|edited|uid|changeset|timestamp/;
-    const hits = ['data/raw/areas-superior-neighborhoods.geojson', 'data/raw/areas-inputs.json'].filter((f) => forbidden.test(readFileSync(join(root, f), 'utf8')));
+    const hits = ['data/raw/areas-superior-neighborhoods.geojson', 'data/raw/neighborhoods-superior-inputs.json'].filter((f) => forbidden.test(readFileSync(join(root, f), 'utf8')));
     expect(hits).toEqual([]);
   });
 });

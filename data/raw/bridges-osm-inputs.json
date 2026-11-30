@@ -1,0 +1,19 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "bridges-osm",
+  "planSha256": "e6ec65773fb1b6c0f198b3006069ebb269296d45d30d21b10cad0cb78de2b9d3",
+  "requestsSha256": "4c4160afe13cd056235e1bf07acc6f94a863ecefdbcf6c2b5352a6e9d878ee30",
+  "capturedOn": "2026-11-30",
+  "file": "data/raw/lines-bridges-osm.json",
+  "batches": 1,
+  "records": 327,
+  "bytes": 250805,
+  "sha256": "caa8a24717788f5aec1132cf96554895c50210bb105de2a3d15f7d7d2b4248d1",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "481787f5df15c170effb49392174840d51a7ff81c05be287c1c15dea874b5e09",
+    "assembler": "9bd3bb5145ace753e964122c7e2c87592d7d3e2ea591035c6751b985401f7fbe"
+  },
+  "credit": "OpenStreetMap contributors"
+}

@@ -1,0 +1,33 @@
+{
+  "note": "Shaped like the four TIGERweb answers of the lines capture (f=geojson): primary roads (layer 2, NAME RTTYP MTFCC), secondary roads (layer 6), railroads (layer 9, NAME MTFCC) and the local streets of Lake Avenue (layer 8, NAME MTFCC). Synthetic names and positions; each answer is pinned as received, so a pretty-printed one stays pretty-printed.",
+  "answers": {
+    "document 1 of 4": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [
+          { "type": "Feature", "id": 1, "geometry": { "type": "LineString", "coordinates": [[-92.1, 46.78], [-92.09, 46.79]] }, "properties": { "NAME": "Example Interstate 35", "RTTYP": "I", "MTFCC": "S1100" } },
+          { "type": "Feature", "id": 2, "geometry": { "type": "MultiLineString", "coordinates": [[[-92.2, 46.7], [-92.19, 46.71]], [[-92.19, 46.71], [-92.18, 46.72]]] }, "properties": { "NAME": "Sample Highway 61", "RTTYP": "S", "MTFCC": "S1200" } }
+        ]
+      }
+    },
+    "document 2 of 4": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "id": 7, "geometry": { "type": "LineString", "coordinates": [[-92.3, 46.8], [-92.29, 46.81]] }, "properties": { "NAME": null, "RTTYP": null, "MTFCC": "S1200" } }]
+      }
+    },
+    "document 3 of 4": {
+      "status": 200,
+      "text": "{\n  \"type\": \"FeatureCollection\",\n  \"features\": [\n    {\"type\": \"Feature\", \"id\": 9, \"geometry\": {\"type\": \"LineString\", \"coordinates\": [[-92.0, 46.75], [-91.95, 46.76]]}, \"properties\": {\"NAME\": \"Sample Railroad\", \"MTFCC\": \"R1011\"}}\n  ]\n}\n"
+    },
+    "document 4 of 4": {
+      "status": 200,
+      "json": {
+        "type": "FeatureCollection",
+        "features": [{ "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[-92.088, 46.772], [-92.087, 46.771]] }, "properties": { "NAME": "Lake Ave S", "MTFCC": "S1400" } }]
+      }
+    }
+  }
+}
