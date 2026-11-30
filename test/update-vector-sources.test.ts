@@ -214,9 +214,9 @@ describe('the seven flipped vector sources are registered as migrated, each with
     expect(sha(readRepo(pin.file) ?? '')).toBe(pin.sha256);
   });
 
-  it('keeps ways-osm on its capture: its real runs stopped on an Overpass 502, so it has the finish function ready and viaUpdater false', async () => {
+  it('has ways-osm on the engine, with its own updater manifest and the finish function, and streams-osm riding on it', async () => {
     const s = sourceByKey(real, 'ways-osm');
-    expect([s.viaUpdater, s.manifest?.path, s.fetchedWith]).toEqual([false, 'data/raw/ways-inputs.json', null]);
+    expect([s.viaUpdater, s.manifest?.path, s.fetchedWith]).toEqual([true, 'data/raw/ways-osm-inputs.json', null]);
     expect(sourceByKey(real, 'streams-osm').fetchedWith).toBe('ways-osm');
     await expect(finishOf(s)).resolves.toBeTypeOf('function');
   });

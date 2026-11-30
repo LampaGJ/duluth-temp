@@ -37,7 +37,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { USER_AGENT } from '../capture.mjs';
-import { hostOf, isStaticKind, nextStep, planStatic } from './plan.mjs';
+import { answeringRequests, hostOf, isStaticKind, nextStep, planStatic } from './plan.mjs';
 
 /** The longest `Retry-After` the engine waits for; a longer one stops the source as a refusal. */
 export const RETRY_AFTER_CAP_MS = 300_000;
@@ -301,13 +301,16 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
       const req = step.request;
       const index = responses.length;
       const line = journal[index];
-      if (!journalCut && line !== undefined && line.id === req.id) {
+      // The requests that may answer this one: itself, or (an Overpass source with `request.rotate`) the same query to each of its servers.
+      const variants = answeringRequests(source, req);
+      const stagedFor = line === undefined ? undefined : variants.find((v) => v.id === line.id);
+      if (!journalCut && stagedFor !== undefined) {
         const staged = io.read(`${dir}/${stagedName(index)}`);
         if (staged !== null && sha256(staged) === line.sha256) {
-          responses.push({ request: req, status: line.status, text: line.binary ? '' : decoder.decode(staged) });
+          responses.push({ request: stagedFor, status: line.status, text: line.binary ? '' : decoder.decode(staged) });
           batches.push({ ...line, reused: true });
           reused++;
-          onBatch({ source: source.key, index, label: req.label, reused: true, planned });
+          onBatch({ source: source.key, index, label: stagedFor.label, reused: true, planned });
           continue;
         }
       }
@@ -322,15 +325,28 @@ export function createEngine({ registry, transport, sleep, now, io, runKey, maxR
       // An engine query counts against the first host its source names (the bucket DuckDB reads from); an HTTP request, against the host that serves its address.
       const hostName = isEngine ? (source.hosts[0] ?? null) : hostOf(registry, req.url);
       if (hostName === null) return result('stopped', { code: 'unknown-host', message: `${where(index, req.label)}: no registry host serves ${req.url}` }, req.label);
-      const asked = isEngine ? await askEngine(req, source, hostName, counters) : await ask(req, hostName, registry.hosts[hostName], counters);
-      if (asked.stop) return result('stopped', { code: asked.stop.code, message: `${where(index, req.label)}: ${asked.stop.detail}` }, req.label);
+      // A rotating Overpass source moves to its next server only when a server's own tries are used up (`retries-exhausted`: any failure the host retries, a
+      // timeout among them). A refusal (403, 429), a bot check, a spent budget or any other stop ends the source, so a server that says no is never followed by another.
+      let asked;
+      let used = req;
+      const failed = [];
+      for (const [k, candidate] of (isEngine ? [req] : variants).entries()) {
+        const candidateHost = k === 0 ? hostName : hostOf(registry, candidate.url);
+        if (candidateHost === null) return result('stopped', { code: 'unknown-host', message: `${where(index, candidate.label)}: no registry host serves ${candidate.url}` }, req.label);
+        used = candidate;
+        asked = isEngine ? await askEngine(candidate, source, candidateHost, counters) : await ask(candidate, candidateHost, registry.hosts[candidateHost], counters);
+        if (!asked.stop) break;
+        failed.push(`${candidate.url.replace(/^[a-z][a-z0-9+.-]*:\/\/([^/]+).*$/i, '$1')}: ${asked.stop.detail}`);
+        if (asked.stop.code !== 'retries-exhausted') break;
+      }
+      if (asked.stop) return result('stopped', { code: asked.stop.code, message: `${where(index, req.label)}: ${failed.length > 1 ? failed.join('; then ') : asked.stop.detail}` }, req.label);
       const { body, binary, text, status } = asked.response;
-      const entry = { index, id: req.id, label: req.label, status, bytes: body.length, sha256: sha256(body), binary };
+      const entry = { index, id: used.id, label: used.label, status, bytes: body.length, sha256: sha256(body), binary };
       io.write(`${dir}/${stagedName(index)}`, body);
       io.append(`${dir}/${JOURNAL}`, `${JSON.stringify(entry)}\n`);
-      responses.push({ request: req, status, text });
+      responses.push({ request: used, status, text });
       batches.push({ ...entry, reused: false });
-      onBatch({ source: source.key, index, label: req.label, reused: false, planned });
+      onBatch({ source: source.key, index, label: used.label, reused: false, planned });
     }
   }
 

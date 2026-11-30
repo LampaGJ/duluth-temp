@@ -8,31 +8,6 @@ export interface Box {
   north: number;
 }
 
-export interface FileEntry {
-  file: string;
-  description: string;
-  url?: string;
-  server?: string;
-  query?: string;
-  box?: Box;
-  databaseSnapshot?: string;
-  capturedOn?: string;
-  bytes: number;
-  sha256: string;
-  features: number;
-  credit: string;
-  licence: string;
-}
-
-export interface FilesManifest {
-  format: 'duluth-ways-inputs';
-  version: 1;
-  capturedOn: string;
-  box: Box;
-  userAgent: string;
-  files: FileEntry[];
-}
-
 export interface ParcelsManifest {
   format: 'duluth-parcels-inputs';
   version: 1;
@@ -154,8 +129,7 @@ export interface PlacesManifest {
   licence: string;
 }
 
-export type InputsManifest =
-  FilesManifest | ParcelsManifest | RentalLicencesManifest | CityRecordsManifest | TaxForfeitManifest | LiquorLicencesManifest | PlacesManifest | UpdaterManifest | TileStoreManifest;
+export type InputsManifest = ParcelsManifest | RentalLicencesManifest | CityRecordsManifest | TaxForfeitManifest | LiquorLicencesManifest | PlacesManifest | UpdaterManifest | TileStoreManifest;
 
 /** The pin of a source that is a store of many files, the terrain tiles (scripts/lib/terrain-tiles.mjs). */
 export interface TileStoreManifest {
@@ -182,6 +156,7 @@ export interface UpdaterManifest {
   source: string;
   planSha256: string;
   requestsSha256: string;
+  answeredBy?: string[];
   capturedOn: string;
   file: string;
   batches: number;
@@ -225,7 +200,6 @@ export interface CanopyInputs {
 export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-ways-inputs'): FilesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-parcels-inputs'): ParcelsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;

@@ -133,7 +133,7 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `public/property/parcels.json`, `parcels-table.json`, `building-parcels.bin`, `changes.json`, `premises.json` | `property-table-derived` |
 | `data/raw/lines-roads-primary.geojson`, `lines-roads-secondary.geojson`, `lines-rail.geojson`, `lines-streets-local.geojson`, `data/raw/roads-rail-tiger-inputs.json`; seam node `x-tiger` | `roads-rail-tiger` |
 | `data/raw/lines-bridges-osm.json`, `data/raw/bridges-osm-inputs.json`; seam node `x-overpass` | `bridges-osm` |
-| `data/raw/ways-inputs.json` (cache `data/cache/ways-osm.json`) | `ways-osm`, `streams-osm` |
+| `data/raw/ways-osm-inputs.json` (cache `data/cache/ways-osm.json`) | `ways-osm`, `streams-osm` |
 | `data/raw/ways-trails.json`, `data/raw/trails-city-inputs.json` | `trails-city` |
 | `data/raw/ways-streams.json`, `data/raw/streams-city-inputs.json` | `streams-city` |
 | `data/raw/openspace-parks.geojson`, `data/raw/parks-city-inputs.json` | `parks-city` |

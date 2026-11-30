@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @manipulation build-ways
 //   in:     the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache),
-//           (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked
+//           (checked against its updater manifest data/raw/ways-osm-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked
 //           against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first);
 //           data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against its updater manifest data/raw/neighborhoods-city-inputs.json: the city's outline);
 //           public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test),
@@ -38,7 +38,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { makeIsWater } from './lib/lines.mjs';
 import { LinesJsonSchema, StreamsJsonSchema, StreetsJsonSchema, TerrainJsonSchema, TrailsJsonSchema, WaysJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
@@ -134,12 +133,9 @@ function pinnedBytes(entry, manifestPath) {
   return { bytes, entry };
 }
 
-// The OpenStreetMap capture is still pinned by the old capture's manifest; the city layers are registry sources the updater pins (scripts/lib/update/pinned.mjs).
-const manifest = parseInputsManifest(readFileSync(here('data/raw/ways-inputs.json'), 'utf8'), 'data/raw/ways-inputs.json', 'duluth-ways-inputs');
+// All three captures are registry sources the updater pins (scripts/lib/update/pinned.mjs): the OpenStreetMap ways and the two city layers.
 const readText = (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null);
-const osmPin = manifest.files.find((f) => f.file === 'data/cache/ways-osm.json');
-if (!osmPin) throw new Error('data/cache/ways-osm.json is not listed in data/raw/ways-inputs.json');
-const osmIn = pinnedBytes(osmPin, 'data/raw/ways-inputs.json');
+const osmIn = pinnedBytes(readSourcePin('ways-osm', { readText }), 'data/raw/ways-osm-inputs.json');
 const trailsIn = pinnedBytes(readSourcePin('trails-city', { readText }), 'data/raw/trails-city-inputs.json');
 const streamsIn = pinnedBytes(readSourcePin('streams-city', { readText }), 'data/raw/streams-city-inputs.json');
 const osm = parseWaysPinned(osmIn.bytes.toString('utf8'));
@@ -339,8 +335,9 @@ for (const p of ['scripts/build-ways.mjs', 'scripts/lib/ways.mjs', 'scripts/lib/
 
 const sourceOf = (id, entry) => ({
   id,
-  ...(entry.url ? { url: entry.url } : { query: entry.query }),
-  capturedOn: entry.capturedOn ?? manifest.capturedOn,
+  // An Overpass source records the query it sent (the pin carries both the server's address and the query: the query is what the header names).
+  ...(entry.query ? { query: entry.query } : { url: entry.url }),
+  capturedOn: entry.capturedOn,
   rawSha256: entry.sha256,
   credit: entry.credit,
   licence: entry.licence,

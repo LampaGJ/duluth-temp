@@ -15,7 +15,7 @@ const text = (name: string) => readFileSync(join(raw, name), 'utf8');
 /** A manifest file stem and the form its committed file is in now (the buildings one moved to the updater form when the updater took the source over). */
 const FORMATTED = [
   ['buildings', 'duluth-updater-inputs'],
-  ['ways', 'duluth-ways-inputs'],
+  ['ways-osm', 'duluth-updater-inputs'],
 ] as const;
 
 /** The committed manifest with one edit, as text. */
@@ -54,7 +54,7 @@ describe('the committed data/raw/*-inputs.json manifests', () => {
       'tax-forfeit-inputs.json',
       'terrain-tiles-inputs.json',
       'trails-city-inputs.json',
-      'ways-inputs.json',
+      'ways-osm-inputs.json',
     ]);
   });
 
@@ -109,9 +109,9 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
     ).toThrow(/created_user/);
     expect(() =>
       parseInputsManifest(
-        edited('ways-inputs.json', (v) => (v.files[1].editor = 'someone')),
-        'ways-inputs.json',
-        'duluth-ways-inputs',
+        edited('ways-osm-inputs.json', (v) => (v.editor = 'someone')),
+        'ways-osm-inputs.json',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/editor/);
     expect(() =>
@@ -158,7 +158,7 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   });
 
   it('refuses a manifest of another form than the one the reader asked for', () => {
-    expect(() => parseInputsManifest(text('ways-inputs.json'), 'ways-inputs.json', 'duluth-updater-inputs')).toThrow(/duluth-ways-inputs/);
+    expect(() => parseInputsManifest(text('ways-osm-inputs.json'), 'ways-osm-inputs.json', 'duluth-tile-store-inputs')).toThrow(/duluth-updater-inputs/);
   });
 
   it('refuses a malformed hash, a negative size and a date that is not a date', () => {
@@ -185,27 +185,19 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
     ).toThrow(/capturedOn/);
   });
 
-  it('refuses a file entry that names neither a url nor a server and a query', () => {
-    expect(() =>
-      parseInputsManifest(
-        edited('ways-inputs.json', (v) => {
-          delete v.files[1].url;
-        }),
-        'ways-inputs.json',
-        'duluth-ways-inputs',
-      ),
-    ).toThrow(/url|server/);
+  it('refuses a server that answered which is no address, and an empty list of servers', () => {
+    for (const answeredBy of [['not an address'], []])
+      expect(() =>
+        parseInputsManifest(
+          edited('ways-osm-inputs.json', (v) => (v.answeredBy = answeredBy)),
+          'ways-osm-inputs.json',
+          'duluth-updater-inputs',
+        ),
+      ).toThrow(/answeredBy/);
   });
 
-  it('refuses a body that is not JSON and one with no files', () => {
-    expect(() => parseInputsManifest('<html>', 'ways-inputs.json', 'duluth-ways-inputs')).toThrow(/not JSON/);
-    expect(() =>
-      parseInputsManifest(
-        edited('ways-inputs.json', (v) => (v.files = [])),
-        'ways-inputs.json',
-        'duluth-ways-inputs',
-      ),
-    ).toThrow(/files/);
+  it('refuses a body that is not JSON', () => {
+    expect(() => parseInputsManifest('<html>', 'ways-osm-inputs.json', 'duluth-updater-inputs')).toThrow(/not JSON/);
   });
 
   it('refuses a canopy manifest with a renamed grid field or a failed chunk of the wrong shape', () => {
@@ -229,10 +221,10 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
 
 describe('the writer validates before it serialises', () => {
   it('throws for a manifest that does not fit, and never returns text for it', () => {
-    const value = JSON.parse(text('ways-inputs.json'));
+    const value = JSON.parse(text('ways-osm-inputs.json'));
     delete value.capturedOn;
-    expect(() => serialiseInputsManifest(value, 'ways-inputs.json')).toThrow(/capturedOn/);
-    expect(() => serialiseInputsManifest({ format: 'duluth-ways-inputs' }, 'ways-inputs.json')).toThrow();
+    expect(() => serialiseInputsManifest(value, 'ways-osm-inputs.json')).toThrow(/capturedOn/);
+    expect(() => serialiseInputsManifest({ format: 'duluth-updater-inputs' }, 'ways-osm-inputs.json')).toThrow();
     expect(() => serialiseCanopyInputs({}, 'canopy-inputs.json')).toThrow();
   });
 });

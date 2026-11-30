@@ -1,4 +1,4 @@
-// Shared by scripts/capture-ways.mjs (the request and the pin check, until `ways-osm` moves to the engine) and scripts/lib/city-capture.mjs (the arguments).
+// Shared by the fetch engine (the User-Agent), scripts/lib/city-capture.mjs (the arguments) and the capture tests. No capture script fetches through it any more: every source is fetched by the updater.
 // Nothing here reads the clock; the capture date is the `--date` argument.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

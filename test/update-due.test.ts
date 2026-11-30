@@ -114,8 +114,8 @@ describe('diskFacts', () => {
     expect(facts.present['data/raw/lines-rail.geojson']).toBe(true);
   });
   it('gives a source captured alone (a capture with --only) the date its own file entry records', () => {
-    // The ways are the one source still pinned by a manifest of per-file entries (data/raw/ways-inputs.json): its own entry's date wins over the manifest's,
-    // and the entry of a file that is another source's is not read for it.
+    // No committed manifest lists per-file entries any more (the ways were the last, and their manifest is now the updater form); the reader still takes a
+    // manifest that does, as a synthetic one here: the entry of the source's own file gives its date, and the entry of a file that is another source's is not read for it.
     const manifest = JSON.stringify({
       capturedOn: '2026-11-01',
       files: [
@@ -123,7 +123,7 @@ describe('diskFacts', () => {
         { file: 'data/raw/ways-trails.json', capturedOn: '2026-11-02' },
       ],
     });
-    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/ways-inputs.json' ? manifest : null), exists: () => true });
+    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/ways-osm-inputs.json' ? manifest : null), exists: () => true });
     expect(facts.capturedOn['ways-osm']).toBe('2026-11-20');
   });
 });

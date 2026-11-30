@@ -9,7 +9,7 @@ import { codeHashes, type FinishFunction } from '../scripts/lib/update/assemble.
 import { createEngine, fakeClock, nodeStagingIo, type EngineTransport, type TransportRequest, type TransportResponse } from '../scripts/lib/update/engine.mjs';
 import { loadRegistry, sourceByKey, type Source } from '../scripts/lib/update/index.mjs';
 import { parseOpenSpaceCount, parseOpenSpacePage, serialiseOpenSpace, type OpenSpaceFeature, type OpenSpaceKey } from '../scripts/lib/openspace-capture.mjs';
-import { pinOverpassWays, pinStreams, pinTrails, serialisePinnedFeatures, serialisePinnedWays, streamsUrl, trailsUrl } from '../scripts/lib/ways.mjs';
+import { pinOverpassWays, pinStreams, pinTrails, serialisePinnedFeatures, serialisePinnedWays, streamsUrl, trailsUrl, waysQuery } from '../scripts/lib/ways.mjs';
 import { updateViaEngine } from '../scripts/lib/update/run.mjs';
 import { readSourcePin } from '../scripts/lib/update/pinned.mjs';
 import { exitFor, parseWrapperArgs, updaterArgs } from '../scripts/lib/update/wrapper.mjs';
@@ -215,9 +215,9 @@ function oldBytes(l: Light, rec: Recording): string {
 }
 
 describe('the sources are registered as migrated, with the one assembly option', () => {
-  it('declares viaUpdater, an updater manifest of its own and a finish function that exists, for the six sources the real runs pinned', async () => {
+  it('declares viaUpdater, an updater manifest of its own and a finish function that exists, for the seven sources the real runs pinned', async () => {
     const wrong: string[] = [];
-    for (const l of LIGHT.filter((x) => x.key !== 'ways-osm')) {
+    for (const l of LIGHT) {
       const s = sourceByKey(real, l.key);
       if (!s.viaUpdater) wrong.push(`${l.key}: viaUpdater`);
       if (s.manifest?.form !== 'duluth-updater-inputs' || s.manifest.path !== `data/raw/${l.key}-inputs.json`) wrong.push(`${l.key}: manifest ${s.manifest?.path}`);
@@ -226,15 +226,23 @@ describe('the sources are registered as migrated, with the one assembly option',
     expect(wrong).toEqual([]);
   });
 
-  it('keeps ways-osm on its capture: its real runs stopped (Overpass answered 502), so it has the finish function ready and viaUpdater false', async () => {
+  it('asks ways-osm of both Overpass servers, in turn, with the long timeout and a budget that covers the first server tries and one on the second', () => {
     const s = sourceByKey(real, 'ways-osm');
-    expect([s.viaUpdater, s.manifest?.path, s.manifest?.form]).toEqual([false, 'data/raw/ways-inputs.json', 'duluth-ways-inputs']);
-    await expect(finishOf(s)).resolves.toBeTypeOf('function');
+    expect(s.request).toMatchObject({
+      kind: 'overpass',
+      servers: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'],
+      rotate: true,
+      timeoutMs: 240_000,
+    });
+    expect(s.hosts).toEqual(['overpass-main', 'overpass-kumi']);
+    // The first server is asked twice (its host retries once after 60 s), then the second once.
+    expect(s.budget).toBe(real.hosts['overpass-main']!.retry.attempts + real.hosts['overpass-kumi']!.retry.attempts);
+    expect([s.viaUpdater, s.manifest?.path, s.manifest?.form, s.outputs.map((o) => o.path)]).toEqual([true, 'data/raw/ways-osm-inputs.json', 'duluth-updater-inputs', ['data/cache/ways-osm.json']]);
   });
 
-  it('keeps streams-osm as the entry that rides on the ways-osm answer: no request, no engine run of its own', () => {
+  it('keeps streams-osm as the entry that rides on the ways-osm answer: no request, no engine run of its own, the manifest of ways-osm', () => {
     const s = sourceByKey(real, 'streams-osm');
-    expect([s.fetchedWith, s.viaUpdater, s.manifest?.path]).toEqual(['ways-osm', false, 'data/raw/ways-inputs.json']);
+    expect([s.fetchedWith, s.viaUpdater, s.manifest?.path, s.manifest?.form]).toEqual(['ways-osm', false, 'data/raw/ways-osm-inputs.json', 'duluth-updater-inputs']);
   });
 });
 
@@ -296,6 +304,57 @@ describe('the engine path writes the same bytes as the capture scripts from the 
       file: 'data/cache/ways-osm.json',
       credit: 'OpenStreetMap contributors',
     });
+  });
+});
+
+describe('ways-osm through the two Overpass servers', () => {
+  const MAIN = 'https://overpass-api.de/api/interpreter';
+  const KUMI = 'https://overpass.kumi.systems/api/interpreter';
+  const rec = loadRecording('ways-osm');
+  // The recording holds the answer by request label: the first server is "overpass attempt 1", the second "overpass attempt 2".
+  const both: Recording = { note: rec.note, answers: { 'overpass attempt 1': rec.answers['overpass attempt 1']!, 'overpass attempt 2': rec.answers['overpass attempt 1']! } };
+  const expected = serialisePinnedWays(pinOverpassWays(answerText(rec, 'overpass attempt 1')));
+
+  /** A transport where the first server answers `first` and the second answers from the recording. */
+  const server =
+    (first: number | 'recording', log: TransportRequest[]): EngineTransport =>
+    async (req) => {
+      if (req.url === MAIN && first !== 'recording') {
+        log.push(req);
+        return { status: first, headers: {}, body: enc('bad gateway') };
+      }
+      return reader(both, log)(req);
+    };
+
+  it('pins the same bytes whichever server answered, and the manifest names that server', async () => {
+    const source = lightSource('ways-osm');
+    const finish = await finishOf(source);
+    const fromMain = await runOnce(source, server('recording', []), { finish });
+    const log: TransportRequest[] = [];
+    const fromKumi = await runOnce(source, server(502, log), { finish });
+    expect(log.map((r) => r.url)).toEqual([MAIN, MAIN, KUMI]);
+    expect([fromMain.pinned, fromKumi.pinned]).toEqual([expected, expected]);
+    expect([fromMain.outcome.outcome, fromKumi.outcome.outcome]).toEqual(['pinned', 'pinned']);
+    const m = (text: string | null) => parseInputsManifest(text ?? '', 'manifest', 'duluth-updater-inputs');
+    expect([m(fromMain.manifest).answeredBy, m(fromKumi.manifest).answeredBy]).toEqual([[MAIN], [KUMI]]);
+    expect(m(fromKumi.manifest).sha256).toBe(sha(expected));
+    // The request list the manifest hashes is the answered requests, so the two manifests differ by that hash alone (and the server line).
+    expect(m(fromKumi.manifest).requestsSha256).not.toBe(m(fromMain.manifest).requestsSha256);
+    expect(m(fromKumi.manifest).planSha256).toBe(m(fromMain.manifest).planSha256);
+  });
+
+  it('writes no answeredBy line for a source that asks one server only', async () => {
+    const run = await runOnce(lightSource('trails-city'), reader(loadRecording('ways-trails')), { finish: await finishOf(lightSource('trails-city')) });
+    expect(run.manifest).not.toMatch(/answeredBy/);
+  });
+
+  it('stops on a 429 from the first server, asks the second nothing, and pins nothing', async () => {
+    const log: TransportRequest[] = [];
+    const run = await runOnce(lightSource('ways-osm'), server(429, log), { finish: await finishOf(lightSource('ways-osm')) });
+    expect(log.map((r) => r.url)).toEqual([MAIN]);
+    expect(run.outcome.outcome).toBe('stopped');
+    expect(run.outcome.error).toMatch(/^ways-osm: batch 0 \(overpass attempt 1\): the host answered 429/);
+    expect([run.pinned, run.manifest]).toEqual([null, null]);
   });
 });
 
@@ -404,8 +463,15 @@ describe('the pin the bakes read for a migrated source', () => {
     });
   });
 
+  it('gives the OpenStreetMap ways the query as sent and the licence of the registry, so the bakes keep the header they wrote from the old manifest', () => {
+    const pin = readSourcePin('ways-osm', { readText: (rel) => (rel === 'data/raw/ways-osm-inputs.json' ? readRepo(rel) : null) });
+    expect(pin).toMatchObject({ source: 'ways-osm', file: 'data/cache/ways-osm.json', licence: 'ODbL', credit: 'OpenStreetMap contributors', query: waysQuery() });
+    expect(pin.files[0]).toMatchObject({ file: 'data/cache/ways-osm.json', query: waysQuery() });
+    expect(readRepo('data/raw/ways-osm-inputs.json')).toMatch(/"answeredBy": \[\s*"https:\/\/overpass(-api\.de|\.kumi\.systems)\/api\/interpreter"\s*\]/);
+  });
+
   it('refuses a source the updater does not pin, a missing manifest and a manifest of another source', () => {
-    expect(() => readSourcePin('ways-osm', { readText })).toThrow(/ways-osm.*not a source the updater pins/);
+    expect(() => readSourcePin('streams-osm', { readText })).toThrow(/streams-osm.*not a source the updater pins/);
     expect(() => readSourcePin('trails-city', { readText: () => null })).toThrow(/trails-city.*data\/raw\/trails-city-inputs\.json.*missing/);
     expect(() => readSourcePin('trails-city', { readText: (rel) => (rel === 'data/raw/trails-city-inputs.json' ? readRepo('data/raw/streams-city-inputs.json') : null) })).toThrow(
       /streams-city manifest/,
@@ -439,7 +505,14 @@ describe('the capture scripts are thin wrappers over the updater', () => {
         .split('\n')
         .filter((l) => !l.trimStart().startsWith('//'))
         .join('\n');
-      for (const re of [/\bresultOffset\b/, /\bMAX_PAGES\b/, /for \(let offset/, /refusals/, /openSpacePageUrl|openSpaceCountUrl|trailsUrl\(|streamsUrl\(/])
+      for (const re of [
+        /\bresultOffset\b/,
+        /\bMAX_PAGES\b/,
+        /for \(let offset/,
+        /refusals/,
+        /openSpacePageUrl|openSpaceCountUrl|trailsUrl\(|streamsUrl\(/,
+        /fetchTwice|fetchBytes|\bsleep\b|overpass-api|waysQuery|serialisePinnedWays/,
+      ])
         if (re.test(code)) offenders.push(`${script}: ${re.source}`);
     }
     expect(offenders).toEqual([]);

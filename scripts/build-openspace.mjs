@@ -4,7 +4,7 @@
 //           openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json,
 //           data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture
 //           (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against its updater manifest data/raw/roads-rail-tiger-inputs.json), the pinned OpenStreetMap ways of
-//           the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header),
+//           the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against its updater manifest data/raw/ways-osm-inputs.json and the choice goes into the output header),
 //           and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height)
 //           (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)
 //   out:    public/property/parks.json (the City's park boundaries) and public/property/paper-lanes.json (the paper lanes this script derives), both in inner-grid pixel space as
@@ -31,7 +31,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clipRingToRect } from './lib/areas.mjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseTigerLines } from './lib/geojson.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { OPEN_SPACE_LAYERS, SOURCE_OF_LAYER, parseOpenSpaceFile } from './lib/openspace-capture.mjs';
 import { PAPER_LANE_DEFAULTS, classifyRowType, findPaperLanes } from './lib/openspace.mjs';
 import { TerrainJsonSchema } from './lib/page-schemas.mjs';
@@ -152,23 +151,20 @@ const OSM_BUILT = new Set([
   'service',
 ]);
 let osmUsed = false;
-if (existsSync(here('data/cache/ways-osm.json')) && existsSync(here('data/raw/ways-inputs.json'))) {
+if (existsSync(here('data/cache/ways-osm.json')) && existsSync(here('data/raw/ways-osm-inputs.json'))) {
   const { parseWaysPinned } = await import('./lib/ways.mjs');
-  const manifest = parseInputsManifest(readFileSync(here('data/raw/ways-inputs.json'), 'utf8'), 'data/raw/ways-inputs.json', 'duluth-ways-inputs');
-  const entry = manifest.files.find((e) => e.file === 'data/cache/ways-osm.json');
-  if (entry) {
-    const ways = parseWaysPinned(pinned(entry.file, entry).toString('utf8')).elements;
-    let n = 0;
-    for (const w of ways) {
-      if (!OSM_BUILT.has(w.tags.highway ?? '')) continue;
-      if (typeof w.tags.tunnel === 'string' && w.tags.tunnel !== 'no') continue;
-      builtLines.push(w.geometry.map(toM));
-      n++;
-    }
-    builtBy.osmWays = n;
-    osmUsed = true;
-    sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: entry.capturedOn ?? manifest.capturedOn, credit: entry.credit, licence: entry.licence });
+  const entry = readSourcePin('ways-osm', { readText: (rel) => (existsSync(here(rel)) ? readFileSync(here(rel), 'utf8') : null) });
+  const ways = parseWaysPinned(pinned(entry.file, entry).toString('utf8')).elements;
+  let n = 0;
+  for (const w of ways) {
+    if (!OSM_BUILT.has(w.tags.highway ?? '')) continue;
+    if (typeof w.tags.tunnel === 'string' && w.tags.tunnel !== 'no') continue;
+    builtLines.push(w.geometry.map(toM));
+    n++;
   }
+  builtBy.osmWays = n;
+  osmUsed = true;
+  sources.push({ file: entry.file, sha256: entry.sha256, capturedOn: entry.capturedOn, credit: entry.credit, licence: entry.licence });
 }
 
 stage.tick(1, { stage: 'built roads read', lines: builtLines.length });

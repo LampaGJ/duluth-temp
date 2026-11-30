@@ -1,0 +1,22 @@
+{
+  "format": "duluth-updater-inputs",
+  "version": 1,
+  "source": "ways-osm",
+  "planSha256": "9907e0b9d49664c616f98f0f052b89f8f74dafa487751cf2a93ff3786ba98cb8",
+  "requestsSha256": "5905e3f4bf40da351406f3ce2f75dcf1d20173951004c6e15327f3266b310807",
+  "answeredBy": [
+    "https://overpass-api.de/api/interpreter"
+  ],
+  "capturedOn": "2026-11-30",
+  "file": "data/cache/ways-osm.json",
+  "batches": 1,
+  "records": 30609,
+  "bytes": 9903461,
+  "sha256": "7ad48ed5e2ab556d74054360ecf3bc0e428103f0131bc444ce55ec0ed355b820",
+  "code": {
+    "planner": "77825e351d4c008d44bec27865edd56c422101205f5a8e92fb1c1bb213ec93e5",
+    "schema": "40e43394425b3dffde94b91010ccf002fb7575f6cc9cbf1d114ef056f80fa901",
+    "assembler": "23e1d1722e63b3810f14aefb53ed02056d99aaef662feb33c2ca7a8babff74ba"
+  },
+  "credit": "OpenStreetMap contributors"
+}

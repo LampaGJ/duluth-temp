@@ -202,3 +202,124 @@ describe('fetch engine', () => {
     expect((await engine.fetchSource(s)).stop?.code).toBe('unknown-host');
   });
 });
+
+// An Overpass source with `request.rotate` asks its second server once the first server's tries are used up (issue #58, ways-osm). The two Overpass hosts are
+// the real ones of the registry; the transport is the test's own.
+describe('an Overpass source that rotates its servers', () => {
+  const MAIN = 'https://overpass-api.de/api/interpreter';
+  const KUMI = 'https://overpass.kumi.systems/api/interpreter';
+  const answer = body(JSON.stringify({ elements: [{ type: 'way', id: 1 }] }));
+  const ok = { status: 200, headers: { 'content-type': 'application/json' }, body: answer };
+  const fail = (status: number, headers: Record<string, string> = {}) => ({ status, headers, body: body('no') });
+
+  /** The bridges entry (two servers, both hosts, budget 3) with the rotation switched on or off. */
+  function overpass(rotate: boolean): Source {
+    const s = structuredClone(real.sources.find((x) => x.key === 'bridges-osm') as Source);
+    if (s.request.kind !== 'overpass') throw new Error('overpass');
+    if (rotate) s.request.rotate = true;
+    else delete s.request.rotate;
+    return s;
+  }
+
+  /** One run against a server table: the answer each server gives to each of its tries, in order (the last one repeats). */
+  async function run(rotate: boolean, table: Record<string, (ReturnType<typeof fail> | null)[]>, over: { io?: ReturnType<typeof nodeStagingIo>; runKey?: string } = {}) {
+    const urls: string[] = [];
+    const tries: Record<string, number> = {};
+    const transport: EngineTransport = async (req) => {
+      urls.push(req.url);
+      const list = table[req.url] ?? [fail(404)];
+      const i = tries[req.url] ?? 0;
+      tries[req.url] = i + 1;
+      const answered = list[Math.min(i, list.length - 1)];
+      if (answered === null || answered === undefined) throw new Error('the request timed out');
+      return answered;
+    };
+    const clock = fakeClock();
+    const engine = createEngine({ registry: real, transport, sleep: clock.sleep, now: clock.now, io: over.io ?? nodeStagingIo(tempRoot()), runKey: over.runKey ?? 'rot', maxRequests: 100 });
+    const result = await engine.fetchSource(overpass(rotate));
+    return { result, urls, clock };
+  }
+
+  it('asks the second server after the first server answered 502 on both of its tries, and pins what the second answers', async () => {
+    const { result, urls, clock } = await run(true, { [MAIN]: [fail(502)], [KUMI]: [ok] });
+    expect(urls).toEqual([MAIN, MAIN, KUMI]);
+    expect(result).toMatchObject({ status: 'complete', stop: null, requests: 3, hosts: { 'overpass-main': 2, 'overpass-kumi': 1 } });
+    expect(result.batches.map((b) => b.label)).toEqual(['overpass attempt 2']);
+    expect(result.responses.map((r) => r.request.url)).toEqual([KUMI]);
+    // The first server's own retry rule (one more try after 60 s) runs first, and the second server is not asked sooner than its own 5 s interval allows.
+    expect(clock.waits.filter((w) => w.why.startsWith('retry'))).toEqual([{ ms: 60_000, why: 'retry 1 of overpass-main (status 502)' }]);
+  });
+
+  it('moves on after a transport error (a timeout) as after a 502, and after a 504 on the first try followed by a 200 stays on the first server', async () => {
+    const timeout = await run(true, { [MAIN]: [null], [KUMI]: [ok] });
+    expect(timeout.urls).toEqual([MAIN, MAIN, KUMI]);
+    expect(timeout.result.status).toBe('complete');
+    const same = await run(true, { [MAIN]: [fail(504), ok], [KUMI]: [ok] });
+    expect(same.urls).toEqual([MAIN, MAIN]);
+    expect(same.result).toMatchObject({ status: 'complete', requests: 2 });
+    expect(same.result.batches.map((b) => b.label)).toEqual(['overpass attempt 1']);
+  });
+
+  it('ends the source on a 429 or a 403 from the first server, with no request to the second', async () => {
+    for (const status of [429, 403]) {
+      const { result, urls } = await run(true, { [MAIN]: [fail(status)], [KUMI]: [ok] });
+      expect(urls).toEqual([MAIN]);
+      expect(result).toMatchObject({ status: 'stopped', stop: { code: 'refused' }, requests: 1 });
+    }
+  });
+
+  it('ends the source on a bot check from the first server, with no request to the second', async () => {
+    const page = { status: 200, headers: {}, body: body('<html><body>captcha</body></html>') };
+    const { result, urls } = await run(true, { [MAIN]: [page], [KUMI]: [ok] });
+    expect(urls).toEqual([MAIN]);
+    expect(result).toMatchObject({ status: 'stopped', stop: { code: 'bot-check' } });
+  });
+
+  it('ends the source on a refusal from the second server, and says what each server answered when both failed', async () => {
+    const refused = await run(true, { [MAIN]: [fail(502)], [KUMI]: [fail(429)] });
+    expect(refused.urls).toEqual([MAIN, MAIN, KUMI]);
+    expect(refused.result).toMatchObject({ status: 'stopped', stop: { code: 'refused' }, requests: 3 });
+    const both = await run(true, { [MAIN]: [fail(502)], [KUMI]: [fail(504)] });
+    expect(both.result).toMatchObject({ status: 'stopped', stop: { code: 'retries-exhausted' }, requests: 3 });
+    expect(both.result.stop?.message).toMatch(/overpass-api\.de.*502.*overpass\.kumi\.systems.*504/);
+  });
+
+  it('leaves a source without the option on its first server: two 502 answers stop it, as before', async () => {
+    const { result, urls } = await run(false, { [MAIN]: [fail(502)], [KUMI]: [ok] });
+    expect(urls).toEqual([MAIN, MAIN]);
+    expect(result).toMatchObject({ status: 'stopped', stop: { code: 'retries-exhausted' }, requests: 2 });
+  });
+
+  it('resumes a run whose answer came from the second server with no request at all', async () => {
+    const io = nodeStagingIo(tempRoot());
+    const first = await run(true, { [MAIN]: [fail(502)], [KUMI]: [ok] }, { io, runKey: 'again' });
+    expect(first.result.status).toBe('complete');
+    const second = await run(true, {}, { io, runKey: 'again' });
+    expect(second.urls).toEqual([]);
+    expect(second.result).toMatchObject({ status: 'complete', requests: 0, reused: 1 });
+    expect(second.result.responses.map((r) => r.request.url)).toEqual([KUMI]);
+    expect(second.result.batches.map((b) => b.sha256)).toEqual(first.result.batches.map((b) => b.sha256));
+  });
+
+  it('stops at the source budget before it asks a server the budget does not cover', async () => {
+    const urls: string[] = [];
+    const s = overpass(true);
+    s.budget = 2;
+    const clock = fakeClock();
+    const engine = createEngine({
+      registry: real,
+      transport: async (req) => {
+        urls.push(req.url);
+        return fail(502);
+      },
+      sleep: clock.sleep,
+      now: clock.now,
+      io: nodeStagingIo(tempRoot()),
+      runKey: 'budget',
+      maxRequests: 100,
+    });
+    const result = await engine.fetchSource(s);
+    expect(urls).toEqual([MAIN, MAIN]);
+    expect(result.stop?.code).toBe('source-budget');
+  });
+});

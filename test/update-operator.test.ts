@@ -67,15 +67,22 @@ describe('--status', () => {
     expect(of('districts-authored-v3')).toMatch(/^authored/);
   });
 
-  it('marks the one source still on its old path with the reason from the registry note, and a shared source with its owner', () => {
+  it('marks a source still on its old path with the reason from the registry note, and a shared source with its owner', () => {
     const ds = decisions('2026-11-30', '2026-11-30');
     const of = (k: string) =>
       sourceStatus(
         byKey(k),
         ds.find((d) => d.key === k)!,
       );
-    expect(of('ways-osm')).toMatch(/^not migrated: /);
-    expect(of('ways-osm')).toContain(byKey('ways-osm').note ?? 'missing note');
+    // Every fetched source is on the engine now, so the mark is read from a copy of ways-osm that is not.
+    const old = { ...byKey('ways-osm'), viaUpdater: false, note: 'a reason from the registry note' };
+    expect(
+      sourceStatus(
+        old,
+        ds.find((d) => d.key === 'ways-osm')!,
+      ),
+    ).toBe('not migrated: a reason from the registry note');
+    expect(of('ways-osm')).toBe('fresh until 2027-02-28');
     expect(of('aerodrome-osm')).toBe('fresh until 2027-02-28');
     expect(of('streams-osm')).toMatch(/^with ways-osm: /);
   });
@@ -261,7 +268,7 @@ describe('the command line', () => {
     expect(out.status).toBe(0);
     expect(out.stdout.trimEnd().split('\n').length).toBe(registry.sources.length);
     expect(out.stdout).toMatch(/^weekly +county-lots /m);
-    expect(out.stdout).toMatch(/^quarterly +ways-osm .*not migrated: /m);
+    expect(out.stdout).toMatch(/^quarterly +ways-osm .*fresh until 2027-02-28/m);
   });
 
   it('--explain prints a source, exits 2 with suggestions for an unknown key, and works without a date', () => {
@@ -431,12 +438,11 @@ describe('a held source', () => {
     expect(written.exitCode).toBe(0);
   });
 
-  it('gives ways-osm a not-migrated reason from the facts, read from its own note', () => {
-    const note = byKey('ways-osm').note ?? '';
-    expect(note).toContain('HTTP 502');
-    expect(note).toContain('2026-11-30');
-    expect(note).toContain('scripts/capture-ways.mjs still fetches it');
+  it('gives a source on its old path a not-migrated reason from the facts, read from its own note, or the capture script that still fetches it', () => {
+    const note = 'the server answered HTTP 502 on 2026-11-30, so its capture script still fetches it';
+    const old = { ...byKey('ways-osm'), viaUpdater: false, note };
     const d = decisionOf('ways-osm', '2026-11-30', '2026-11-30');
-    expect(sourceStatus(byKey('ways-osm'), d)).toBe(`not migrated: ${note}`);
+    expect(sourceStatus(old, d)).toBe(`not migrated: ${note}`);
+    expect(sourceStatus({ ...old, note: null }, d)).toBe('not migrated: scripts/capture-ways.mjs still fetches it');
   });
 });

@@ -1004,7 +1004,7 @@ export const INSTANCES = [
       parse: c(`${SL}/update/assemble.mjs`, 'serialiseInputsManifest(manifest, `${source.key} manifest`)'),
       fail: c(`${SL}/inputs-manifest.mjs`, 'is not a valid inputs manifest (observed top-level keys'),
       cite: c(`${SL}/update/run.mjs`, 'pinAtomically(root, ['),
-      note: 'The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports and the rest; scripts/capture-ways.mjs still writes the ways manifest itself, and the aerodrome is pinned by the old areas manifest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.',
+      note: 'The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports, the ways and the rest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.',
       ci: c('test/inputs-manifest.test.ts', 'all parse unchanged, and writing one back gives the committed bytes'),
     }),
     co: gate('covered', 'gated', {

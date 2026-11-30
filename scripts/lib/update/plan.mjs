@@ -73,6 +73,17 @@ export function overpassRequest(source, attempt = 0) {
 }
 
 /**
+ * Every request that may answer the planned request `planned` of `source`, the planned one first. An Overpass source that declares `request.rotate` may be
+ * answered by any of its servers (`overpassRequest(source, 0..n-1)`: the engine asks the next one when a server's own tries are used up); every other
+ * request is answered by itself alone. The engine's journal and the assembler accept a staged answer whose identity is any of these.
+ */
+export function answeringRequests(source, planned) {
+  const r = source.request;
+  if (r.kind === 'overpass' && r.rotate === true && r.servers.length > 1) return r.servers.map((_, i) => overpassRequest(source, i));
+  return [planned];
+}
+
+/**
  * The full ordered request list of a static kind. `context.inventory` (the parsed src/data/inventory.json) is needed for the per-station live feeds.
  * Throws for a dynamic kind: use `nextStep`.
  */

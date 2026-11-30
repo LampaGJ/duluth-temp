@@ -35,6 +35,7 @@ export function hostOf(registry: Registry, url: string): string | null;
 export function queryUrl(url: string, pairs: [string, string][], encoding: 'search-params' | 'raw'): string;
 export function tilesFor(crop: TileCrop, tileSize: number): { z: number; x: number; y: number }[];
 export function overpassRequest(source: Source, attempt?: number): PlanRequest;
+export function answeringRequests(source: Source, planned: PlanRequest): PlanRequest[];
 export function planStatic(source: Source, options?: { date?: string | null; context?: PlanContext }): PlanRequest[];
 export function nextStep(source: Source, responses: readonly PlanResponse[], options?: { context?: PlanContext }): PlanStep;
 export function keptRecords(source: Source, responses: readonly PlanResponse[]): unknown[];
