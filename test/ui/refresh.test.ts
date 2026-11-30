@@ -3,9 +3,9 @@ import { createStore } from '../../src/ui/store';
 import { isDue, SNAPSHOT_EVERY_MS, MODEL_EVERY_MS } from '../../src/ui/refresh';
 
 describe('isDue', () => {
-  it('uses 5 minutes for stations and 15 for the model', () => {
+  it('uses 5 minutes for stations and 60 for the model (the daily point budget, see pointBudget.test.ts)', () => {
     expect(SNAPSHOT_EVERY_MS).toBe(5 * 60_000);
-    expect(MODEL_EVERY_MS).toBe(15 * 60_000);
+    expect(MODEL_EVERY_MS).toBe(60 * 60_000);
   });
 
   it('is due when never fetched', () => {

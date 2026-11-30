@@ -8,8 +8,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 describe('refresh budget', () => {
-  it('refreshes the outer grid about hourly', () => {
-    expect(OUTER_FIELD_EVERY_MS).toBe(HOUR);
+  it('refreshes the outer grid every 90 minutes', () => {
+    expect(OUTER_FIELD_EVERY_MS).toBe(90 * 60_000);
   });
 
   it('keeps the outer grid alone under 10,000 model points a day and 5,000 an hour', () => {

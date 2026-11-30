@@ -14,8 +14,18 @@ import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { bindLocateUi } from './ui/locateUi';
 import { createLocator, type GeoApi } from './ui/locate';
-import { isDue, MODEL_EVERY_MS, OUTER_FIELD_EVERY_MS, OUTER_FIELD_RETRY_MS, SNAPSHOT_EVERY_MS } from './ui/refresh';
-import { loadOuterField } from './data/outerModel';
+import {
+  BUDGET_PAUSED_NOTE,
+  createPointBudget,
+  isDue,
+  MODEL_EVERY_MS,
+  OUTER_FIELD_EVERY_MS,
+  OUTER_FIELD_RETRY_MS,
+  showPartialSnapshot,
+  SNAPSHOT_EVERY_MS,
+} from './ui/refresh';
+import { loadOuterField, OUTER_GRID_POINTS } from './data/outerModel';
+import { MODEL_GRID_POINTS } from './data/schemas';
 import { fetchAmbientOuter } from './data/sources/ambient';
 import { AMBIENT_OUTER_EVERY_MS } from './data/snapshot';
 import { bindSources } from './ui/sources';
@@ -78,6 +88,8 @@ async function main(): Promise<void> {
   let lastOuterAmbientAttempt: number | null = null;
   let lastOuterFieldAttempt: number | null = null;
   let outerFieldInFlight = false;
+  /** Model points asked for in the last 24 hours, in memory only (see `createPointBudget`). */
+  const pointBudget = createPointBudget();
 
   // ---- data refresh ---------------------------------------------------------
 
@@ -119,6 +131,11 @@ async function main(): Promise<void> {
 
   async function refreshField(): Promise<void> {
     if (fieldInFlight) return;
+    // Over the daily allowance: skip this request. An older field stays on screen with its own time, as after a failed one.
+    if (!pointBudget.request(Date.now(), MODEL_GRID_POINTS, 'model')) {
+      if (!store.get().field) store.set({ fieldStatus: 'error', fieldError: BUDGET_PAUSED_NOTE });
+      return;
+    }
     fieldInFlight = true;
     lastFieldAttempt = Date.now();
     if (!store.get().field) store.set({ fieldStatus: 'loading', fieldError: null });
@@ -133,9 +150,15 @@ async function main(): Promise<void> {
     }
   }
 
-  /** The outer model grid behind the continuous field: hourly while the Areas layer is on. A failure keeps an older grid. */
+  /** The outer model grid behind the continuous field: every OUTER_FIELD_EVERY_MS while the Areas layer is on. A failure keeps an older grid. */
   async function refreshOuterField(): Promise<void> {
     if (outerFieldInFlight) return;
+    // The outer grid goes before the Model layer's refresh; it is turned down only at the priority cap. It asks again after the retry delay.
+    if (!pointBudget.request(Date.now(), OUTER_GRID_POINTS, 'priority')) {
+      if (!store.get().outerField) store.set({ outerFieldStatus: 'error', outerFieldError: BUDGET_PAUSED_NOTE });
+      lastOuterFieldAttempt = Date.now() - OUTER_FIELD_EVERY_MS + OUTER_FIELD_RETRY_MS;
+      return;
+    }
     outerFieldInFlight = true;
     lastOuterFieldAttempt = Date.now();
     if (!store.get().outerField) store.set({ outerFieldStatus: 'loading', outerFieldError: null });
@@ -144,7 +167,7 @@ async function main(): Promise<void> {
       store.set({ outerField, outerFieldStatus: 'ready', outerFieldError: null });
     } catch (err) {
       if (!store.get().outerField) store.set({ outerFieldStatus: 'error', outerFieldError: errorText(err) });
-      // Try again after OUTER_FIELD_RETRY_MS instead of a full hour.
+      // Try again after OUTER_FIELD_RETRY_MS instead of a full interval.
       lastOuterFieldAttempt = Date.now() - OUTER_FIELD_EVERY_MS + OUTER_FIELD_RETRY_MS;
     } finally {
       outerFieldInFlight = false;
@@ -196,7 +219,9 @@ async function main(): Promise<void> {
   bindDetail({
     store,
     frame: detailFrame,
-    loadPointEstimate,
+    // A clicked point counts one point and goes before the Model layer's refresh.
+    loadPointEstimate: (lat, lon) =>
+      pointBudget.request(Date.now(), 1, 'priority') ? loadPointEstimate(lat, lon) : Promise.reject(new Error(BUDGET_PAUSED_NOTE)),
     selectStation: (key) => store.set({ selection: { kind: 'station', key } }),
     clearSelection: () => store.set({ selection: null }),
   });
