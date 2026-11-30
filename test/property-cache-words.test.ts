@@ -31,15 +31,18 @@ describe('the sidecar contract', () => {
 });
 
 describe('cacheLine: the cache in plain words', () => {
-  it('names each source, its publisher and its capture date, the interval, and that nothing is republished', () => {
+  it('names each source, its publisher and its capture date, the interval, and that the records are not stored in the repository', () => {
     expect(cacheLine(CACHE)).toBe(
-      'A cached copy of public records: lot records from St. Louis County captured 2026-11-30, rental licences from the City of Duluth captured 2026-11-30. The cache is refreshed from the source every 7 days and is not republished.',
+      "A cached copy of public records: lot records from St. Louis County captured 2026-11-30, rental licences from the City of Duluth captured 2026-11-30. The cache is refreshed from the source every 7 days. The records are not stored in this project's repository.",
     );
   });
   it('reads right with one source and with an interval of one day', () => {
     expect(cacheLine({ maxAgeDays: 1, sources: [CACHE.sources[0] as (typeof CACHE.sources)[number]] })).toBe(
-      'A cached copy of public records: lot records from St. Louis County captured 2026-11-30. The cache is refreshed from the source every day and is not republished.',
+      "A cached copy of public records: lot records from St. Louis County captured 2026-11-30. The cache is refreshed from the source every day. The records are not stored in this project's repository.",
     );
+  });
+  it('no longer says the records are not republished, because the live site shows them', () => {
+    expect(cacheLine(CACHE)).not.toMatch(/republish/i);
   });
 });
 

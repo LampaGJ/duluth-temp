@@ -8,8 +8,10 @@ reports/
 data/cache/
 .vitest/
 
-# The property records (owner names, mailing addresses, values) are a local cache of public sources, not part of this repository. The three
-# derived files below are rebuilt on each machine by `npm run refresh:property`; the raw captures are under data/cache/ above.
+# The property records (owner names, mailing addresses, values) are a cached copy of public sources, not stored in this repository. The derived
+# files below are rebuilt by `npm run refresh:property` (on a machine by hand, on the live site by the deploy workflow); the raw captures are under data/cache/ above.
 public/property/parcels.json
 public/property/parcels-table.json
 public/property/building-parcels.bin
+# The detected changes and the dated source records (issue #56) name lots by street address, so they are a cache of the same kind.
+public/property/changes.json

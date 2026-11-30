@@ -55,6 +55,8 @@ Areas beyond the 31 official neighborhoods (`npm run capture:areas`, then `npm r
 
 Buildings: the Overture Maps release 2026-11-18.0 (credited above). Only the baked records and the capture manifest (`data/raw/buildings-inputs.json`) are committed.
 
+Property records: the Property layer shows public records of St. Louis County (lot records, with owner names, mailing addresses and values, and tax records) and of the City of Duluth (rental licences, inspections and wrecking permits). The records are not stored in this repository: `data/cache/` and the baked files `public/property/parcels.json`, `parcels-table.json`, `building-parcels.bin` and `changes.json` are git-ignored. The deploy builds them. `.github/workflows/pages.yml` restores the last cached copy, runs `npm run refresh:property -- --date YYYY-MM-DD`, saves the cache, and the site build publishes the baked files. The command asks a publisher for a record set only when the cached copy is missing or more than 7 days old, one request at a time, so a copy is read again on the first run after its seventh day and most deploys make no request. The workflow runs on every push to `main` and once a day. If a refresh fails, the deploy goes on with the last copy it has, the job summary says which step failed, and the panel says when the copy is past its refresh date. For a local build, run `npm run refresh:property -- --date YYYY-MM-DD` and then `npm run dev`.
+
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0. The few icons the page uses are bundled into it as inline SVG from the `@material-symbols/svg-400` package at build time; the page loads nothing from an icon or font host.
 
 ### How readings are treated
@@ -108,6 +110,7 @@ npm run capture:buildings  -- --date YYYY-MM-DD # data/raw/buildings-inputs.json
 npm run build:buildings                        # public/terrain/duluth-buildings.bin + .json (8-byte building records, largest first)
 npm run capture:airports   -- --date YYYY-MM-DD # data/raw/airports-osm.json + airports-inputs.json (OpenStreetMap runways, taxiways, aprons and airport buildings)
 npm run build:airports                         # public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings)
+npm run refresh:property -- --date YYYY-MM-DD  # data/cache/ + public/property/parcels*.json, building-parcels.bin (public property records, only when the cache is missing or older than 7 days; git-ignored)
 ```
 
 The station list refreshes itself. `.github/workflows/inventory.yml` runs `capture:inventory` every Monday (and on demand from the Actions tab). If only the capture date changed, it stops without a commit. Otherwise `scripts/check-inventory-change.mjs` compares the new list with the committed one and refuses the change when NWS or IEM loses more than 20 percent of its stations, or a network is left with none, because a partial outage upstream must not empty the map. A refusal fails the job and commits nothing. An accepted change runs the tests, commits only `src/data/inventory.json` as `github-actions[bot]` with the counts added and removed, pushes to `main` and starts the Pages workflow.
@@ -117,7 +120,7 @@ The station list refreshes itself. `.github/workflows/inventory.yml` runs `captu
 - `src/contract.ts` is the one shared contract between the data layer and the map.
 - `src/data/` reads each feed, parses it with a [Zod](https://zod.dev/) schema at the boundary, and merges readings into stations.
 - `src/scene/` is the [three.js](https://threejs.org/) terrain, pins and labels. `src/ui/` is the panels. No UI framework.
-- `.github/workflows/pages.yml` tests, builds and deploys to GitHub Pages on every push to `main`.
+- `.github/workflows/pages.yml` tests, refreshes the property records, builds and deploys to GitHub Pages on every push to `main` and once a day.
 
 ## Read more
 

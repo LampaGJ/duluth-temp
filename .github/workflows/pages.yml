@@ -1,8 +1,14 @@
 name: Deploy to GitHub Pages
 
+# The Property layer shows public records of St. Louis County and the City of Duluth. The records are not stored in this repository: this workflow
+# builds them at deploy time (restore the last cache, refresh what is older than 7 days, bake), and the site build publishes the baked files.
+# The schedule runs every day, not every week, because the 7 day rule counts a copy as fresh through its seventh day, so a weekly run would
+# refresh every second week; a day on which nothing is due makes no request to any publisher.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '43 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +23,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Install, tests and build take a few minutes. A cold refresh reads five sources one request at a time, 1.2 to 1.5 seconds apart, and the
+    # refresh step stops itself after 20 minutes, so this limit covers a full cold refresh with room to spare.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,7 +34,113 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+      # The newest property cache. The key changes on every run and the restore takes the newest cache whose key starts with the prefix, so the
+      # latest copy always comes back and this run saves a new one (a cache with an exact key is never overwritten).
+      # The five manifests must travel with the cache: the refresh decides by each manifest's capturedOn, and a fresh checkout holds the older
+      # committed copies, which would make every deploy fetch everything again. The baked files are kept so a failed refresh can still serve the last good data.
+      - name: Restore the property cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache/
+            data/raw/parcels-inputs.json
+            data/raw/rental-licences-inputs.json
+            data/raw/inspections-inputs.json
+            data/raw/demolition-permits-inputs.json
+            data/raw/tax-forfeit-inputs.json
+            public/property/parcels.json
+            public/property/parcels-table.json
+            public/property/building-parcels.bin
+            public/property/changes.json
+          key: property-records-${{ github.run_id }}
+          restore-keys: |
+            property-records-
+
+      # Courtesy to the publishers: one refresh per deploy at most, and it asks a publisher for a record set only when the cached copy is missing
+      # or more than 7 days old, so most deploys make no request at all. The date comes from this shell, so the script itself reads no clock.
+      # A failed refresh must not take the site down. The whole output stays in this step's log (tee). If the refresh fails, this step still
+      # succeeds: the baked files the cache brought back are served as they are (the panel says by itself when they are past their refresh date),
+      # or, with none, the build goes on without them (the panel says the files are not built). The warning and the job summary name the step that failed.
+      - name: Refresh the property records
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/refresh-property.log"
+          if timeout --kill-after=60 20m npm run refresh:property -- --date "$(date -u +%F)" 2>&1 | tee "$log"; then
+            {
+              echo "### Property records: refresh finished"
+              echo
+              awk '/^[a-z ]+: (captured|no local cache)/ { print "- " $0 }' "$log"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            step="$(awk '/^== / { s = substr($0, 4) } END { print s }' "$log")"
+            first="$(awk '/^STOP: / { print substr($0, 1, 300); exit }' "$log")"
+            case "$status" in
+              124|137) why="the refresh ran past its 20 minute limit and was stopped" ;;
+              *) why="the refresh exited with status $status" ;;
+            esac
+            echo "::warning title=Property records not refreshed::Stopped at: ${step:-before the first source} ($why). The site is built with the last good copy of the records, if there is one."
+            {
+              echo "### Property records: refresh failed"
+              echo
+              echo "- Stopped at: **${step:-before the first source}**"
+              echo "- Why: $why"
+              if [ -n "$first" ]; then
+                echo "- First error line: $first"
+              fi
+              for f in parcels.json parcels-table.json building-parcels.bin; do
+                if [ -f "public/property/$f" ]; then
+                  echo "- public/property/$f: present, kept from the last good build"
+                else
+                  echo "- public/property/$f: not built, so the panel shows its not-built note"
+                fi
+              done
+              echo "- The full output is in the log of the step Refresh the property records."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Saved right after the refresh, so a failure later in the job does not lose a long refresh. A refresh that failed part way still saves what it got.
+      - name: Save the property cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/cache/
+            data/raw/parcels-inputs.json
+            data/raw/rental-licences-inputs.json
+            data/raw/inspections-inputs.json
+            data/raw/demolition-permits-inputs.json
+            data/raw/tax-forfeit-inputs.json
+            public/property/parcels.json
+            public/property/parcels-table.json
+            public/property/building-parcels.bin
+            public/property/changes.json
+          key: property-records-${{ github.run_id }}-${{ github.run_attempt }}
+
       - run: npm run build
+
+      # File names and sizes only, never contents.
+      - name: List the property files in the built site
+        shell: bash
+        run: |
+          {
+            echo "### Property files in the built site (dist/property)"
+            echo
+            echo "| file | bytes |"
+            echo "| --- | --- |"
+            for f in dist/property/*; do
+              if [ -f "$f" ]; then
+                echo "| $f | $(( $(wc -c < "$f") )) |"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in parcels.json parcels-table.json building-parcels.bin; do
+            if [ ! -f "dist/property/$f" ]; then
+              echo "::warning title=Property file missing::dist/property/$f is not in the built site"
+            fi
+          done
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -15,8 +15,10 @@
 //   node scripts/capture-demolition-permits.mjs --date YYYY-MM-DD --verify-only
 //
 // `--verify-only` does not touch the network: it parses the file already in data/cache with the same schema, checks that every record is of a demolition type with a
-// unique CaseId, and pins it in data/raw/demolition-permits-inputs.json (provenance `pinned-existing`). The file in the cache was written by an earlier probe of
-// the same request (keywords wrecking and demolition, 9 requests); a LIVE run of this script has not been compared with that file yet.
+// unique CaseId, and pins it in data/raw/demolition-permits-inputs.json (provenance `pinned-existing`). The file in the cache was first written by an earlier
+// probe of the same request (keywords wrecking and demolition, 9 requests). A live run of this script on 2026-11-30 (9 search requests) read the same 4,319 records,
+// the same CaseIds and the same type counts as that file, with identical record content: only the key order inside each record's address differs, because the
+// capture writes the parsed record.
 //
 // The date is required and goes into the manifest; this script never reads the clock. If a new capture differs from the committed manifest the script STOPS
 // before writing anything unless `--update` is passed. POLITENESS: one request at a time, 1.2 s apart, no retry, stop at once on a refusal or an odd answer.

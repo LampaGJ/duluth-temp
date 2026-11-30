@@ -3,7 +3,7 @@
   "version": 1,
   "source": "City of Duluth licence and permit portal (Tyler EnerGov self service): code and life-safety inspections",
   "baseUrl": "https://eplace.duluthmn.gov/energov_prod/selfservice/api",
-  "provenance": "pinned-existing",
+  "provenance": "capture",
   "request": "GET /energov/search/criteria for the blank search model, then POST /energov/search/search with SearchModule 1, FilterModule 4 (inspections), the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board one after the other, PageSize 500, SortBy InspectionNumber.keyword ascending, PageNumber 1..TotalPages (also inside InspectionCriteria), every type and status filter set to \"none\"; the server ignores the type filter, so the answers are de-duplicated by CaseId and the records whose CaseType the status rule reads are kept client-side",
   "keywords": [
     "condemnation",
@@ -32,8 +32,8 @@
     "LS Placard": 12,
     "LS Vacant Building": 121
   },
-  "bytes": 3791107,
-  "sha256": "59c6188850d77e75f4f6f92a3c81633b0f9a4dd583f7a84a4ea1f22dfe2c7c6f",
+  "bytes": 3503964,
+  "sha256": "ec7abb5553e0f37d110f537969c4285dbe30208e04de3d3e6ace1f902250b9d4",
   "credit": "City of Duluth, MN (licence and permit portal, inspections)",
   "licence": "not stated by the portal; public records of the city"
 }
