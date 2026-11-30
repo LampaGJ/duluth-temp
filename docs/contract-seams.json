@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "dcadbb7013e420e6deab2065cb2ec8b06fe7de6b64720b5c06fb5e08984ce5fc",
+    "hash": "9f9aed05f6f45e37660235991f9ff0d2df7a96aa795c8e7fee1b7c80f55e5635",
     "fileCount": 73,
     "files": [
       "scripts/build-airports.mjs",
@@ -1737,8 +1737,8 @@
       "citation": "scripts/build-canopy.mjs:579",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy.mjs:577",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:254",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:347",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:304",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1758,8 +1758,8 @@
       "citation": "scripts/build-canopy-map.mjs:66",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy-map.mjs:144",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:254",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:347",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:304",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1779,9 +1779,9 @@
       "citation": "scripts/capture-lines.mjs:195",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/capture-lines.mjs:192",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:201",
-      "ciBackstop": "test/inputs-manifest.test.ts:43",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:347",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:249",
+      "ciBackstop": "test/inputs-manifest.test.ts:45",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1801,8 +1801,8 @@
       "citation": "scripts/build-lines.mjs:60",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/build-lines.mjs:60",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:201",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:347",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:249",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2474,7 +2474,7 @@
       "seam": "5-ui-type-mirror",
       "status": "gap",
       "direction": "output",
-      "citation": "scripts/lib/inputs-manifest.mjs:223",
+      "citation": "scripts/lib/inputs-manifest.mjs:273",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -4195,7 +4195,7 @@
         "note": "The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.",
         "citation": "scripts/build-canopy.mjs:579",
         "parseSite": "scripts/build-canopy.mjs:577",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:347"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4203,7 +4203,7 @@
         "note": "The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.",
         "citation": "scripts/build-canopy-map.mjs:66",
         "parseSite": "scripts/build-canopy-map.mjs:144",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:347"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-canopy.png and the outer canopy PNG",
@@ -4225,8 +4225,8 @@
         "note": "All five capture scripts that write a manifest (capture-lines, capture-areas, capture-neighborhoods, capture-airports, capture-buildings) call serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
         "citation": "scripts/capture-lines.mjs:195",
         "parseSite": "scripts/capture-lines.mjs:192",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
-        "ciBackstop": "test/inputs-manifest.test.ts:43"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:347",
+        "ciBackstop": "test/inputs-manifest.test.ts:45"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4234,7 +4234,7 @@
         "note": "Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest, which also stops a reader handed another source's manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.",
         "citation": "scripts/build-lines.mjs:60",
         "parseSite": "scripts/build-lines.mjs:60",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:347"
       },
       "failure": "The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.",
       "lands": "the source credits in the baked artifact header (DOM text in the sources panel)",
@@ -5051,7 +5051,7 @@
         "state": "not covered",
         "status": "gap",
         "note": "A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.",
-        "citation": "scripts/lib/inputs-manifest.mjs:223"
+        "citation": "scripts/lib/inputs-manifest.mjs:273"
       },
       "consumer_gate": {
         "state": "not applicable",
@@ -5070,7 +5070,7 @@
         },
         "right": {
           "title": "ElevationGrid (manifest)",
-          "citation": "scripts/lib/inputs-manifest.mjs:223"
+          "citation": "scripts/lib/inputs-manifest.mjs:273"
         },
         "rows": [
           {

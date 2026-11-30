@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 107,
-    "annotated": 107,
+    "total": 118,
+    "annotated": 118,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 107,
+    "buildingBlocks": 115,
     "byKind": {
       "external response": {
         "total": 18,
@@ -24,8 +24,8 @@
         "gaps": 0
       },
       "raw capture": {
-        "total": 29,
-        "annotated": 29,
+        "total": 36,
+        "annotated": 36,
         "gaps": 0
       },
       "authored input": {
@@ -44,8 +44,8 @@
         "gaps": 0
       },
       "module contract": {
-        "total": 10,
-        "annotated": 10,
+        "total": 12,
+        "annotated": 12,
         "gaps": 0
       },
       "storage value": {
@@ -59,8 +59,8 @@
         "gaps": 0
       },
       "manipulation node": {
-        "total": 27,
-        "annotated": 27,
+        "total": 29,
+        "annotated": 29,
         "gaps": 0
       }
     }
@@ -500,7 +500,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#AirportsManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 173,
+      "line": 221,
       "name": "AirportsManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -516,7 +516,8 @@
         "BuildingsManifest",
         "FileEntry",
         "FilesManifest",
-        "ParcelsManifest"
+        "ParcelsManifest",
+        "PlacesManifest"
       ]
     },
     {
@@ -531,7 +532,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 225,
+      "line": 275,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -540,7 +541,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 221,
+      "line": 271,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -549,7 +550,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 222,
+      "line": 272,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -567,8 +568,10 @@
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -585,8 +588,10 @@
         "CityRecordsManifest",
         "FileEntry",
         "FilesManifest",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -594,7 +599,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 223,
+      "line": 273,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -607,6 +612,15 @@
       "name": "FileEntry",
       "partOf": [
         "FilesManifest"
+      ]
+    },
+    {
+      "id": "scripts/lib/inputs-manifest.mjs#LiquorLicencesManifest",
+      "path": "scripts/lib/inputs-manifest.mjs",
+      "line": 177,
+      "name": "LiquorLicencesManifest",
+      "partOf": [
+        "InputsManifestSchema"
       ]
     },
     {
@@ -630,7 +644,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 220,
+      "line": 270,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -639,10 +653,19 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 219,
+      "line": 269,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
+      ]
+    },
+    {
+      "id": "scripts/lib/inputs-manifest.mjs#PlacesManifest",
+      "path": "scripts/lib/inputs-manifest.mjs",
+      "line": 199,
+      "name": "PlacesManifest",
+      "partOf": [
+        "InputsManifestSchema"
       ]
     },
     {
@@ -655,8 +678,10 @@
         "BuildingsManifest",
         "CityRecordsManifest",
         "FileEntry",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -682,8 +707,10 @@
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -702,8 +729,10 @@
         "CityRecordsManifest",
         "ElevationGrid",
         "FileEntry",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -731,8 +760,10 @@
         "CityRecordsManifest",
         "FileEntry",
         "FilesManifest",
+        "LiquorLicencesManifest",
         "NeighborhoodsManifest",
         "ParcelsManifest",
+        "PlacesManifest",
         "RentalLicencesManifest",
         "TaxForfeitManifest"
       ]
@@ -753,6 +784,25 @@
       "name": "StreetPosition",
       "partOf": [
         "StreetFeature"
+      ]
+    },
+    {
+      "id": "scripts/lib/liquor-licences.mjs#Day",
+      "path": "scripts/lib/liquor-licences.mjs",
+      "line": 82,
+      "name": "Day",
+      "partOf": [
+        "LiquorFileSchema",
+        "MatterSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/liquor-licences.mjs#RawAttachment",
+      "path": "scripts/lib/liquor-licences.mjs",
+      "line": 141,
+      "name": "RawAttachment",
+      "partOf": [
+        "parseAttachments"
       ]
     },
     {
@@ -810,6 +860,44 @@
         "LineString",
         "LinearRing",
         "MultiLineString"
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#KeptText",
+      "path": "scripts/lib/places.mjs",
+      "line": 91,
+      "name": "KeptText",
+      "partOf": [
+        "PlaceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#Lat",
+      "path": "scripts/lib/places.mjs",
+      "line": 56,
+      "name": "Lat",
+      "partOf": [
+        "OverpassPlace",
+        "PlaceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#Lon",
+      "path": "scripts/lib/places.mjs",
+      "line": 57,
+      "name": "Lon",
+      "partOf": [
+        "OverpassPlace",
+        "PlaceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#Tags",
+      "path": "scripts/lib/places.mjs",
+      "line": 58,
+      "name": "Tags",
+      "partOf": [
+        "OverpassPlace"
       ]
     },
     {
@@ -2023,8 +2111,8 @@
       "path": "scripts/build-property.mjs",
       "line": 2,
       "annotated": true,
-      "in": "data/cache/parcels-stlouis.ndjson (the county lot capture; not committed; its sha256 is checked against data/raw/parcels-inputs.json first), data/cache/rental-licences.json (the city's rental licence roster, when present; checked against data/raw/rental-licences-inputs.json), data/cache/inspections.json, data/cache/demolition-permits.json (the city's inspection and wrecking permit records) and data/cache/tax-forfeit.json (the county's tax forfeit, delinquent and projected-forfeiture lots): all three, each checked against its data/raw/*-inputs.json, or none (then no status is made), public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar), public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema), the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS), the baked files of the previous bake (public/property/parcels.json and parcels-table.json, when present; the table's sha256 is checked against the sidecar) and data/cache/property-history.jsonl (the detected changes so far, when present; every line parsed with the contract's HistoryLineSchema)",
-      "out": "data/cache/property-history.jsonl (APPENDED, never rewritten: one `run` line and one `change` line per change when the new captures are newer than the baked files being replaced; see CHANGES below), public/property/changes.json (git-ignored: the detected changes of the newest comparison, the last 2,000 across all comparisons, and the dated source records of the 90 days before the newest capture; validated with the page's ChangesJsonSchema before it is written), public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and the day the copy stops being fresh), the two other files with bytes and sha256, input and code hashes), public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns), public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff); the sidecar and the table are parsed with the page's own schemas (src/property/contract.ts) before either is written. ALL FOUR ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names, mailing addresses and values. They are built by `npm run refresh:property`, locally or by the deploy workflow",
+      "in": "data/cache/parcels-stlouis.ndjson (the county lot capture; not committed; its sha256 is checked against data/raw/parcels-inputs.json first), data/cache/rental-licences.json (the city's rental licence roster, when present; checked against data/raw/rental-licences-inputs.json), data/cache/inspections.json, data/cache/demolition-permits.json (the city's inspection and wrecking permit records) and data/cache/tax-forfeit.json (the county's tax forfeit, delinquent and projected-forfeiture lots): all three, each checked against its data/raw/*-inputs.json, or none (then no status is made), public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar), data/cache/liquor-licences.json (the city council's yearly liquor licence list and its liquor-titled matters) and data/cache/places-osm.json (the named OpenStreetMap places that can hold a licence): both optional, each checked against its data/raw/*-inputs.json; with the liquor list absent no liquor column, premises file or liquor count is made, public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema), the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS), the baked files of the previous bake (public/property/parcels.json and parcels-table.json, when present; the table's sha256 is checked against the sidecar) and data/cache/property-history.jsonl (the detected changes so far, when present; every line parsed with the contract's HistoryLineSchema)",
+      "out": "data/cache/property-history.jsonl (APPENDED, never rewritten: one `run` line and one `change` line per change when the new captures are newer than the baked files being replaced; see CHANGES below), public/property/changes.json (git-ignored: the detected changes of the newest comparison, the last 2,000 across all comparisons, and the dated source records of the 90 days before the newest capture; validated with the page's ChangesJsonSchema before it is written), public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and the day the copy stops being fresh), the two other files with bytes and sha256, input and code hashes), public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns), public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff); public/property/premises.json (git-ignored, only with the liquor list: one record per licence of the council's list with its category, trade name, licensee, the lot it was placed on or -1, how, and the point; and in the table the optional columns liquor, liquorTypes, liquorCategories); the sidecar, the table and the premises file are parsed with the page's own schemas (src/property/contract.ts) before any is written. ALL FIVE ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names, mailing addresses and values. They are built by `npm run refresh:property`, locally or by the deploy workflow",
       "effect": "expands (every county feature becomes one table row; a lot number on several features keeps one primary row and marks the others as pieces, and every count and total is over lots; about 68,000 lots collapse into fewer owners by taxpayer name and mailing address; every building record gains the index of the lot that holds its centre, or none)",
       "effectKind": "expands",
       "reads": [
@@ -2037,6 +2125,8 @@
         "data/cache/tax-forfeit.json",
         "data/raw/*-inputs.json",
         "public/terrain/duluth-buildings.bin",
+        "data/cache/liquor-licences.json",
+        "data/cache/places-osm.json",
         "public/terrain/duluth.json",
         "scripts/lib/cache-policy.mjs",
         "public/property/parcels.json",
@@ -2048,6 +2138,7 @@
         "public/property/parcels.json",
         "public/property/parcels-table.json",
         "public/property/building-parcels.bin",
+        "public/property/premises.json",
         "src/property/contract.ts"
       ],
       "imports": [
@@ -2055,7 +2146,10 @@
         "scripts/lib/cache-policy.mjs",
         "scripts/lib/city-records.mjs",
         "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/liquor-licences.mjs",
+        "scripts/lib/liquor-match.mjs",
         "scripts/lib/page-schemas.mjs",
+        "scripts/lib/places.mjs",
         "scripts/lib/property-changes.mjs",
         "scripts/lib/property-report.mjs",
         "scripts/lib/property-status.mjs",
@@ -2483,6 +2577,39 @@
       ]
     },
     {
+      "id": "manipulation:capture-liquor-licences",
+      "kind": "manipulation node",
+      "name": "capture-liquor-licences",
+      "exported": false,
+      "path": "scripts/capture-liquor-licences.mjs",
+      "line": 2,
+      "annotated": true,
+      "in": "the City of Duluth council's public Legistar web API (https://webapi.legistar.com/v1/duluth-mn), read with GET only and asking for named fields only: 1. the matters whose title holds \"LIQUOR LICENSE RENEWALS\", newest first (the yearly renewal resolution is found by its title, never by a fixed id); 2. the attachments of that matter (the workbook is the .xlsx on the Legistar file host); 3. the workbook itself (about 18 kB: an .xlsx, read here with a small zip and XML reader, scripts/lib/liquor-licences.mjs); 4. the matters whose title holds \"LIQUOR\", introduced since 2025-01-01 (new applications, transfers, temporary licences, expansions)",
+      "out": "data/cache/liquor-licences.json (git-ignored local cache: the renewal matter, one record per licence (category, licensee, trade name, address note, sheet row) and the liquor-titled matters (id, file number, day, title, type, status)) + data/raw/liquor-licences-inputs.json (the matter's file number and day, the workbook's address, size and sha256, counts, the cache's size and sha256, credit; no licensee, trade name or address; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "effect": "reduces (the matter record is cut to six fields by the request and by a strict schema, so the staff e-mail address Legistar keeps on a matter is never read; the workbook is cut to the three columns it holds; its document properties, which name a staff member and a folder, are never read)",
+      "effectKind": "reduces",
+      "reads": [
+        "scripts/lib/liquor-licences.mjs"
+      ],
+      "writes": [
+        "data/cache/liquor-licences.json",
+        "data/raw/liquor-licences-inputs.json",
+        "scripts/lib/inputs-manifest.mjs"
+      ],
+      "imports": [
+        "scripts/lib/capture.mjs",
+        "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/liquor-licences.mjs"
+      ],
+      "producesSchemas": [],
+      "consumesSchemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#LiquorFileSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter"
+      ]
+    },
+    {
       "id": "manipulation:capture-neighborhoods",
       "kind": "manipulation node",
       "name": "capture-neighborhoods",
@@ -2576,6 +2703,38 @@
         "scripts/capture-parcels.mjs#ids",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
         "scripts/lib/property.mjs#ParcelRowSchema"
+      ]
+    },
+    {
+      "id": "manipulation:capture-places",
+      "kind": "manipulation node",
+      "name": "capture-places",
+      "exported": false,
+      "path": "scripts/capture-places.mjs",
+      "line": 2,
+      "annotated": true,
+      "in": "OpenStreetMap through Overpass, one request for the map box west -92.45, east -91.85, south 46.60, north 46.95: every named node and way that is a bar, pub, restaurant, cafe, fast food place, nightclub, biergarten, theatre, cinema, casino or social club (`amenity`), an alcohol, convenience, supermarket, wine or beverages shop (`shop`), a brewery, distillery, winery or cidery (`craft`), anything with a `club` tag, a hotel or motel (`tourism`), or a bowling alley or golf course (`leisure`) (scripts/lib/places.mjs PLACE_QUALIFIERS); `out tags center;`, never `out meta`",
+      "out": "data/cache/places-osm.json (git-ignored cache: per place the type, id, the tag that qualified it, name, alt_name, old_name, brand, addr:housenumber, addr:street and the position or centre; nodes before ways, each by id) + data/raw/places-inputs.json (the server, the query as sent, the database snapshot, counts, bytes, sha256, credit and licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "effect": "reduces (every OpenStreetMap tag outside the kept six and the qualifying one, the answer header and any meta are dropped; each element is parsed with a strict Zod 4 schema first, so an attribute nobody asked for fails the capture, and nothing is written if the answer does not fit)",
+      "effectKind": "reduces",
+      "reads": [
+        "scripts/lib/places.mjs"
+      ],
+      "writes": [
+        "data/cache/places-osm.json",
+        "data/raw/places-inputs.json",
+        "scripts/lib/inputs-manifest.mjs"
+      ],
+      "imports": [
+        "scripts/lib/capture.mjs",
+        "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/places.mjs"
+      ],
+      "producesSchemas": [],
+      "consumesSchemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/places.mjs#OverpassAnswer",
+        "scripts/lib/places.mjs#PlacesFileSchema"
       ]
     },
     {
@@ -3602,7 +3761,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 254,
+      "line": 304,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -3642,7 +3801,7 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 201,
+      "line": 249,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
@@ -3769,6 +3928,12 @@
           ]
         },
         {
+          "ref": "manipulation:capture-liquor-licences",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:capture-neighborhoods",
           "via": [
             "used in code (by import)"
@@ -3782,6 +3947,12 @@
         },
         {
           "ref": "manipulation:capture-parcels",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-places",
           "via": [
             "used in code (by import)"
           ]
@@ -3858,6 +4029,99 @@
       ]
     },
     {
+      "id": "scripts/lib/liquor-licences.mjs#LiquorFileSchema",
+      "kind": "raw capture",
+      "name": "LiquorFileSchema",
+      "exported": true,
+      "path": "scripts/lib/liquor-licences.mjs",
+      "line": 379,
+      "annotated": true,
+      "displayName": "Council liquor licence list",
+      "strategicPurpose": "The only public, machine-readable list of liquor licences in Duluth is the council's yearly renewal attachment, so the bake reads this pinned copy and never the council's site.",
+      "tacticalObjective": "Format `duluth-liquor-licences` version 1: the renewal matter (id, file number, day, title), the attachment, the category names, one record per licence (category, licensee, trade name, address note, sheet row) and the liquor-titled council matters since the fixed day.",
+      "description": "The cache file of the council liquor list: the renewal matter it came from, the licences, and the liquor-titled matters since 2025.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:capture-liquor-licences",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/liquor-licences.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/liquor-licences.mjs#MatterSchema",
+      "kind": "raw capture",
+      "name": "MatterSchema",
+      "exported": true,
+      "path": "scripts/lib/liquor-licences.mjs",
+      "line": 107,
+      "annotated": true,
+      "displayName": "Council liquor matter",
+      "strategicPurpose": "Lets the change feed list the council's liquor decisions of the last 90 days and lets a matter that names a business and a street address place that business on a lot.",
+      "tacticalObjective": "One matter: its Legistar id, file number, introduction day, title on one line, type and status.",
+      "description": "A council matter as the cache keeps it.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:capture-liquor-licences",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/liquor-licences.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        },
+        {
+          "ref": "scripts/lib/liquor-licences.mjs#LiquorFileSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/liquor-licences.mjs#RawMatter",
+      "kind": "raw capture",
+      "name": "RawMatter",
+      "exported": false,
+      "path": "scripts/lib/liquor-licences.mjs",
+      "line": 91,
+      "annotated": true,
+      "displayName": "Legistar matter answer",
+      "strategicPurpose": "The repository is public, so the capture keeps six named fields of a council matter and refuses an answer that brings another.",
+      "tacticalObjective": "Declares the six fields of one matter (id, file number, title, type, status, introduction date) with the date as the day it was introduced.",
+      "description": "One matter as the web API answers when asked for `MATTER_FIELDS` only. Strict: any other field (the council keeps a staff e-mail address on a matter) fails the capture.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:capture-liquor-licences",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/liquor-licences.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
       "id": "scripts/lib/openspace-capture.mjs#collectionSchema",
       "kind": "raw capture",
       "name": "collectionSchema",
@@ -3886,6 +4150,110 @@
         },
         {
           "ref": "scripts/lib/openspace-capture.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#OverpassAnswer",
+      "kind": "raw capture",
+      "name": "OverpassAnswer",
+      "exported": false,
+      "path": "scripts/lib/places.mjs",
+      "line": 80,
+      "annotated": true,
+      "displayName": "Overpass places answer",
+      "strategicPurpose": "An answer with no place, or a relation where nodes and ways were asked for, means the capture was wrong, and nothing may be pinned from it.",
+      "tacticalObjective": "Requires at least one element; each is a node or a way with its position or centre and its tags.",
+      "description": "The Overpass answer of the places query.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:capture-places",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/places.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#OverpassPlace",
+      "kind": "raw capture",
+      "name": "OverpassPlace",
+      "exported": false,
+      "path": "scripts/lib/places.mjs",
+      "line": 68,
+      "annotated": true,
+      "displayName": "Overpass place element",
+      "strategicPurpose": "The repository is public, so the capture refuses an answer that carries the editors' names and time stamps of OpenStreetMap contributors.",
+      "tacticalObjective": "Declares a node with its position or a way with its centre, a positive id and the tags, and nothing else.",
+      "description": "One element of the Overpass answer of `out tags center;`: a node (`lat`, `lon`) or a way (`center`), with its tags. Strict on each element, so an attribute nobody asked for (the `user`, `uid`, `changeset`, `timestamp` and `version` that `out meta;` adds) fails the capture. A relation is not accepted.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/places.mjs#OverpassAnswer",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#PlaceSchema",
+      "kind": "raw capture",
+      "name": "PlaceSchema",
+      "exported": true,
+      "path": "scripts/lib/places.mjs",
+      "line": 99,
+      "annotated": true,
+      "displayName": "Named OpenStreetMap place",
+      "strategicPurpose": "Lets the bake put a liquor licence on a lot by the name of the bar, restaurant, hotel or shop that holds it, without keeping any other tag of the contributors' map.",
+      "tacticalObjective": "One place: node or way, its id, the tag that qualified it, its name, alternative name, old name, brand, house number and street, and its position (a way's centre) in degrees.",
+      "description": "One named place as the cache keeps it.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/places.mjs#PlacesFileSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/places.mjs#PlacesFileSchema",
+      "kind": "raw capture",
+      "name": "PlacesFileSchema",
+      "exported": true,
+      "path": "scripts/lib/places.mjs",
+      "line": 122,
+      "annotated": true,
+      "displayName": "Pinned OpenStreetMap places",
+      "strategicPurpose": "The bake reads only this pinned file, and the strict place record keeps phone numbers, websites and editor tags out of a cache that is re-published.",
+      "tacticalObjective": "Format `duluth-places-osm` version 1: a non-empty list of places, nodes first, each by id.",
+      "description": "The pinned places file: the named places the bake reads, with only the kept tags.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:capture-places",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "scripts/lib/places.mjs",
           "via": [
             "uses it in code"
           ]
@@ -5058,7 +5426,7 @@
       "name": "ChangeRecordSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 351,
+      "line": 407,
       "annotated": true,
       "displayName": "Detected property change",
       "strategicPurpose": "Says what changed on one lot between two captures of the public records, in plain words, so the page can list it and the map can mark where.",
@@ -5087,7 +5455,7 @@
       "name": "ChangesJsonSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 384,
+      "line": 442,
       "annotated": true,
       "displayName": "Property changes file",
       "strategicPurpose": "Tells the page which lots changed status, licence, homestead, tax mark, taxpayer or value between two captures, and which dated entries the records carry for the last 90 days, without a request to the city or county.",
@@ -5117,7 +5485,7 @@
       "name": "HistoryLineSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 412,
+      "line": 470,
       "annotated": true,
       "displayName": "Property history line",
       "strategicPurpose": "Keeps every detected change for good in an append-only file, and records every comparison (also one that found nothing), so a refresh run twice never counts a change twice.",
@@ -5146,7 +5514,7 @@
       "name": "OwnerSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 134,
+      "line": 160,
       "annotated": true,
       "displayName": "Grouped property owner",
       "strategicPurpose": "Lets the page rank owners and light up everything one owner holds, although the public record writes the same owner in several spellings.",
@@ -5169,7 +5537,7 @@
       "name": "ParcelTableSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 158,
+      "line": 184,
       "annotated": true,
       "displayName": "Lot table",
       "strategicPurpose": "The public record of every lot in the map box in one download, so a click and the owner ranking need no request to the county.",
@@ -5192,7 +5560,7 @@
       "name": "ParcelsJsonSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 56,
+      "line": 60,
       "annotated": true,
       "displayName": "Property layer sidecar",
       "strategicPurpose": "Tells the page which lot table and building link belong together, and how the rental mark was made, so a stand-in is never shown as a licence.",
@@ -5210,16 +5578,62 @@
       ]
     },
     {
+      "id": "src/property/contract.ts#PremisesJsonSchema",
+      "kind": "module contract",
+      "name": "PremisesJsonSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 524,
+      "annotated": true,
+      "displayName": "Licensed premises file",
+      "strategicPurpose": "Gives the page every liquor licence of the council's yearly list, placed on a lot or not, so it can colour the map, list the licences and say plainly which ones could not be placed.",
+      "tacticalObjective": "Format `duluth-premises` version 1: the renewal matter (file number and day), the category names and one record per licence in the council's order.",
+      "description": null,
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "src/property/contract.ts",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "src/property/contract.ts#PremisesRecordSchema",
+      "kind": "module contract",
+      "name": "PremisesRecordSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 503,
+      "annotated": true,
+      "displayName": "Licensed premises record",
+      "strategicPurpose": "Says, for one liquor licence of the council's list, which business holds it, in what category, on which lot, and by what evidence it was put there, so the page never shows a guessed placement as a fact.",
+      "tacticalObjective": "One licence: the index of its category, the trade name and licensee as the council writes them, the lot index (-1 when not placed), the method, whether the nearest lot within 25 m was taken, and the point (1/8 pixel of the inner grid) when placed.",
+      "description": null,
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "src/property/contract.ts#PremisesJsonSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
       "id": "src/property/contract.ts#RecentRecordSchema",
       "kind": "module contract",
       "name": "RecentRecordSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 369,
+      "line": 425,
       "annotated": true,
       "displayName": "Dated source record",
       "strategicPurpose": "Shows the dated entries the city and county records already hold for a lot (a placard, an open vacant-building result, a finished demolition, a licence issued or ended), so the page is useful before a second capture exists, and never as a detected change.",
-      "tacticalObjective": "One entry: the kind, the lot, a short description, the date the record carries and the source it came from.",
+      "tacticalObjective": "One entry: the kind, the lot, a short description, the date the record carries and the source it came from. A council matter (kind `council`, issue #57) names a lot only when its title names a matched licence's trade name; otherwise its lot number and address are empty.",
       "description": null,
       "files": [],
       "producedBy": [],
