@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "7b11a57ced0cbfdc85ac087039eb5b2d6d9e8b77b49b3a0a8e358b560f094793",
+    "hash": "f4e53af6805b53a07f785d4026a09e13ad30aa7501f399e89628364dcccaf947",
     "fileCount": 73,
     "files": [
       "scripts/build-airports.mjs",
@@ -952,7 +952,7 @@
       "citation": "src/data/openMeteo.ts:122",
       "schemaName": "OpenMeteoGridSchema",
       "parseSite": "src/data/openMeteo.ts:83",
-      "failureBranch": "src/main.ts:150",
+      "failureBranch": "src/main.ts:153",
       "schemaDeclaration": "src/data/schemas.ts:332",
       "volume": {
         "observed": false,
@@ -994,7 +994,7 @@
       "citation": "src/data/outerModel.ts:79",
       "schemaName": "OpenMeteoOuterGridSchema",
       "parseSite": "src/data/outerModel.ts:57",
-      "failureBranch": "src/main.ts:172",
+      "failureBranch": "src/main.ts:175",
       "schemaDeclaration": "src/data/schemas.ts:344",
       "volume": {
         "observed": false,
@@ -1080,7 +1080,7 @@
       "citation": "src/scene/terrain.ts:83",
       "schemaName": "TerrainJsonSchema",
       "parseSite": "src/scene/terrain.ts:85",
-      "failureBranch": "src/main.ts:256",
+      "failureBranch": "src/main.ts:261",
       "schemaDeclaration": "src/scene/terrain.ts:13",
       "volume": {
         "observed": false,
@@ -1123,7 +1123,7 @@
       "citation": "src/scene/outer.ts:265",
       "schemaName": "OuterTerrainJsonSchema",
       "parseSite": "src/scene/outer.ts:265",
-      "failureBranch": "src/main.ts:413",
+      "failureBranch": "src/main.ts:427",
       "schemaDeclaration": "src/scene/terrain.ts:27",
       "volume": {
         "observed": false,
@@ -1166,7 +1166,7 @@
       "citation": "src/scene/photo.ts:60",
       "schemaName": "PhotoJsonSchema",
       "parseSite": "src/scene/photo.ts:62",
-      "failureBranch": "src/main.ts:369",
+      "failureBranch": "src/main.ts:383",
       "schemaDeclaration": "src/scene/photo.ts:13",
       "volume": {
         "observed": false,
@@ -1206,10 +1206,10 @@
       "seam": "1-artifact-contract",
       "status": "soft-gate",
       "direction": "input",
-      "citation": "src/main.ts:406",
+      "citation": "src/main.ts:420",
       "schemaName": "PhotoJsonSchema",
       "parseSite": "src/scene/photo.ts:62",
-      "failureBranch": "src/main.ts:409",
+      "failureBranch": "src/main.ts:423",
       "schemaDeclaration": "src/scene/photo.ts:13",
       "volume": {
         "observed": false,
@@ -1252,7 +1252,7 @@
       "citation": "src/scene/forest.ts:76",
       "schemaName": "CanopyMapJsonSchema",
       "parseSite": "src/scene/forest.ts:78",
-      "failureBranch": "src/main.ts:392",
+      "failureBranch": "src/main.ts:406",
       "schemaDeclaration": "src/scene/forest.ts:27",
       "volume": {
         "observed": false,
@@ -1295,7 +1295,7 @@
       "citation": "src/scene/forest.ts:76",
       "schemaName": "CanopyMapJsonSchema",
       "parseSite": "src/scene/forest.ts:78",
-      "failureBranch": "src/main.ts:392",
+      "failureBranch": "src/main.ts:406",
       "schemaDeclaration": "src/scene/forest.ts:27",
       "volume": {
         "observed": false,
@@ -1338,7 +1338,7 @@
       "citation": "src/scene/neighborhoodData.ts:134",
       "schemaName": "NeighborhoodsJsonSchema",
       "parseSite": "src/scene/neighborhoodData.ts:136",
-      "failureBranch": "src/main.ts:436",
+      "failureBranch": "src/main.ts:450",
       "schemaDeclaration": "src/scene/neighborhoodData.ts:71",
       "volume": {
         "observed": false,
@@ -1381,7 +1381,7 @@
       "citation": "src/scene/lineData.ts:134",
       "schemaName": "LinesJsonSchema",
       "parseSite": "src/scene/lineData.ts:136",
-      "failureBranch": "src/main.ts:448",
+      "failureBranch": "src/main.ts:462",
       "schemaDeclaration": "src/scene/lineData.ts:96",
       "volume": {
         "observed": false,
@@ -1424,7 +1424,7 @@
       "citation": "src/scene/buildingData.ts:174",
       "schemaName": "BuildingsJsonSchema",
       "parseSite": "src/scene/buildingData.ts:176",
-      "failureBranch": "src/main.ts:460",
+      "failureBranch": "src/main.ts:474",
       "schemaDeclaration": "src/scene/buildingData.ts:43",
       "volume": {
         "observed": false,
@@ -1467,7 +1467,7 @@
       "citation": "src/scene/airportData.ts:81",
       "schemaName": "AirportsJsonSchema",
       "parseSite": "src/scene/airportData.ts:83",
-      "failureBranch": "src/main.ts:473",
+      "failureBranch": "src/main.ts:487",
       "schemaDeclaration": "src/scene/airportData.ts:45",
       "volume": {
         "observed": false,
@@ -1737,8 +1737,8 @@
       "citation": "scripts/build-canopy.mjs:560",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy.mjs:558",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:199",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:156",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:254",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1758,8 +1758,8 @@
       "citation": "scripts/build-canopy-map.mjs:66",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy-map.mjs:144",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:199",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:156",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:254",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1779,9 +1779,9 @@
       "citation": "scripts/capture-lines.mjs:187",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/capture-lines.mjs:184",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:199",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:110",
-      "ciBackstop": "test/inputs-manifest.test.ts:30",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:201",
+      "ciBackstop": "test/inputs-manifest.test.ts:43",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1801,8 +1801,8 @@
       "citation": "scripts/build-lines.mjs:60",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/build-lines.mjs:60",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:199",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:110",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:201",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2234,7 +2234,7 @@
       "seam": "2-module-boundary",
       "status": "derived",
       "direction": "input",
-      "citation": "scripts/lib/page-schemas.mjs:37",
+      "citation": "scripts/lib/page-schemas.mjs:38",
       "derivedFrom": "src/scene/terrain.ts:13",
       "volume": {
         "observed": false,
@@ -2328,7 +2328,7 @@
       "seam": "9-config-and-environment",
       "status": "no-schema",
       "direction": "input",
-      "citation": "src/ui/state.ts:95",
+      "citation": "src/ui/state.ts:131",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2474,7 +2474,7 @@
       "seam": "5-ui-type-mirror",
       "status": "gap",
       "direction": "output",
-      "citation": "scripts/lib/inputs-manifest.mjs:125",
+      "citation": "scripts/lib/inputs-manifest.mjs:223",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -3603,7 +3603,7 @@
         "note": "The parse throws (loadModelField rethrows with a plain sentence); main.ts turns it into fieldStatus `error` with the sentence when no earlier field exists. With an earlier field the old one stays on screen with its own valid time, which is the stated design. Wind is parsed inside the same schema with `.catch(null)` (schemas.ts modelWindNumber), a deliberate soft path: a bad wind never rejects the temperature, and one bad cell makes the whole wind grid null (src/data/openMeteo.ts windGrid).",
         "citation": "src/data/openMeteo.ts:122",
         "parseSite": "src/data/openMeteo.ts:83",
-        "failureBranch": "src/main.ts:150"
+        "failureBranch": "src/main.ts:153"
       },
       "failure": "The Model layer shows an error sentence (or keeps the older field with its own time). Everything else is unaffected. The values are labelled model estimates.",
       "lands": "the model temperature field texture on the canvas and the Model legend text",
@@ -3655,7 +3655,7 @@
         "note": "The parse throws; main.ts sets outerFieldStatus `error` when no earlier grid exists and retries after a short delay. An earlier grid stays.",
         "citation": "src/data/outerModel.ts:79",
         "parseSite": "src/data/outerModel.ts:57",
-        "failureBranch": "src/main.ts:172"
+        "failureBranch": "src/main.ts:175"
       },
       "failure": "The continuous temperature field under the area fills is not drawn; the status line says why.",
       "lands": "the continuous temperature field texture on the canvas",
@@ -3716,7 +3716,7 @@
         "note": "A bad sidecar throws; main.ts shows the fallback message and the readings table. The PNG is checked for size only (terrain.ts \"terrain image is\"); its pixel values and the sidecar `outputSha256` are not checked at load.",
         "citation": "src/scene/terrain.ts:83",
         "parseSite": "src/scene/terrain.ts:85",
-        "failureBranch": "src/main.ts:256"
+        "failureBranch": "src/main.ts:261"
       },
       "failure": "No 3D map; the page shows a fallback message and the readings table.",
       "lands": "the terrain mesh on the canvas (every height on the map)",
@@ -3747,7 +3747,7 @@
         "note": "A bad outer file throws and no outer mesh is drawn. main.ts then still warns once, and also sets outerTerrainNote (src/ui/mapNotes.ts), a plain sentence with the reason that the legend (src/ui/legend.ts) and the Sources list (src/ui/sources.ts) show; test/ui/mapNotes.test.ts pins the wording. The reader is told the outer land is missing and that stations beyond the inner map are listed only in the readings table.",
         "citation": "src/scene/outer.ts:265",
         "parseSite": "src/scene/outer.ts:265",
-        "failureBranch": "src/main.ts:413"
+        "failureBranch": "src/main.ts:427"
       },
       "failure": "The outer disc is not drawn; the legend and the Sources list say so, with the reason.",
       "lands": "the outer terrain mesh on the canvas and the station heights beyond the inner map",
@@ -3778,7 +3778,7 @@
         "note": "photo.ts says \"A photo that cannot be used is never an error for the page\": one console.warn and plain colours. The JPEG is checked for size, and the sidecar `sha256` is not compared with the bytes.",
         "citation": "src/scene/photo.ts:60",
         "parseSite": "src/scene/photo.ts:62",
-        "failureBranch": "src/main.ts:369"
+        "failureBranch": "src/main.ts:383"
       },
       "failure": "one console.warn; the map keeps drawing without the layer and the reader sees nothing",
       "lands": "the aerial photo texture on the ground (canvas)",
@@ -3807,9 +3807,9 @@
         "state": "not covered",
         "status": "soft-gate",
         "note": "One console.warn, the outer terrain keeps plain colours.",
-        "citation": "src/main.ts:406",
+        "citation": "src/main.ts:420",
         "parseSite": "src/scene/photo.ts:62",
-        "failureBranch": "src/main.ts:409"
+        "failureBranch": "src/main.ts:423"
       },
       "failure": "one console.warn; the map keeps drawing without the layer and the reader sees nothing",
       "lands": "the outer photo texture (canvas)",
@@ -3840,7 +3840,7 @@
         "note": "A bad sidecar throws; main.ts sets the forest status `failed` with the reason (the tree-status line shows it) and the map draws without forest and trees. The PNG size is checked against the sidecar (forest.ts \"is ${img?.width}\"); its pixels are not.",
         "citation": "src/scene/forest.ts:76",
         "parseSite": "src/scene/forest.ts:78",
-        "failureBranch": "src/main.ts:392"
+        "failureBranch": "src/main.ts:406"
       },
       "failure": "No forest texture and no tree sprites; the status line names the reason.",
       "lands": "the forest colour and tree sprites on the canvas",
@@ -3871,7 +3871,7 @@
         "note": "A bad sidecar throws; main.ts sets the forest status `failed` with the reason (the tree-status line shows it) and the map draws without forest and trees. The PNG size is checked against the sidecar (forest.ts \"is ${img?.width}\"); its pixels are not.",
         "citation": "src/scene/forest.ts:76",
         "parseSite": "src/scene/forest.ts:78",
-        "failureBranch": "src/main.ts:392"
+        "failureBranch": "src/main.ts:406"
       },
       "failure": "No forest texture and no tree sprites; the status line names the reason.",
       "lands": "the forest colour and tree sprites on the canvas",
@@ -3902,7 +3902,7 @@
         "note": "A bad file throws; main.ts sets hoodsStatus `failed`, turns the Neighborhoods switch off with the reason (src/ui/controls.ts failLayer) and the table says the outlines did not load (src/ui/hoodsTable.ts).",
         "citation": "src/scene/neighborhoodData.ts:134",
         "parseSite": "src/scene/neighborhoodData.ts:136",
-        "failureBranch": "src/main.ts:436"
+        "failureBranch": "src/main.ts:450"
       },
       "failure": "The Neighborhoods switch is disabled with the reason; no area fills, flags or area table.",
       "lands": "area fills, flags and the area table (canvas and DOM text)",
@@ -3933,7 +3933,7 @@
         "note": "A bad file throws; main.ts sets linesStatus `failed` and turns the Roads switch off with the reason.",
         "citation": "src/scene/lineData.ts:134",
         "parseSite": "src/scene/lineData.ts:136",
-        "failureBranch": "src/main.ts:448"
+        "failureBranch": "src/main.ts:462"
       },
       "failure": "The Roads switch is disabled with the reason; no roads, rail or bridges.",
       "lands": "road and rail ribbons on the canvas",
@@ -3964,7 +3964,7 @@
         "note": "A bad sidecar, or a record file whose length disagrees with the sidecar (buildingData.ts decodeBuildings and fetchBuildingRecords), throws; main.ts turns the Buildings switch off with the reason. The record values are not range-checked and the sidecar `bin.sha256` is used only as a cache-busting URL suffix.",
         "citation": "src/scene/buildingData.ts:174",
         "parseSite": "src/scene/buildingData.ts:176",
-        "failureBranch": "src/main.ts:460"
+        "failureBranch": "src/main.ts:474"
       },
       "failure": "The Buildings switch is disabled with the reason; no buildings.",
       "lands": "instanced building boxes on the canvas",
@@ -3995,7 +3995,7 @@
         "note": "A bad file throws and no airport is drawn. main.ts sets `airportStatus` to `failed` and airportNote (src/ui/mapNotes.ts), a plain sentence with the reason that the legend (src/ui/legend.ts) and the Sources list (src/ui/sources.ts) show; a shader that does not compile sets the same note (main.ts onAirportShaderError). test/ui/mapNotes.test.ts pins the wording.",
         "citation": "src/scene/airportData.ts:81",
         "parseSite": "src/scene/airportData.ts:83",
-        "failureBranch": "src/main.ts:473"
+        "failureBranch": "src/main.ts:487"
       },
       "failure": "No runways or airport buildings; the legend and the Sources list say the airports could not be drawn, with the reason. The rest of the map is not affected.",
       "lands": "runways and airport buildings on the canvas",
@@ -4195,7 +4195,7 @@
         "note": "The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.",
         "citation": "scripts/build-canopy.mjs:560",
         "parseSite": "scripts/build-canopy.mjs:558",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:199"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4203,7 +4203,7 @@
         "note": "The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.",
         "citation": "scripts/build-canopy-map.mjs:66",
         "parseSite": "scripts/build-canopy-map.mjs:144",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:199"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-canopy.png and the outer canopy PNG",
@@ -4225,8 +4225,8 @@
         "note": "All five capture scripts that write a manifest (capture-lines, capture-areas, capture-neighborhoods, capture-airports, capture-buildings) call serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
         "citation": "scripts/capture-lines.mjs:187",
         "parseSite": "scripts/capture-lines.mjs:184",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:199",
-        "ciBackstop": "test/inputs-manifest.test.ts:30"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:297",
+        "ciBackstop": "test/inputs-manifest.test.ts:43"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4234,7 +4234,7 @@
         "note": "Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest, which also stops a reader handed another source's manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.",
         "citation": "scripts/build-lines.mjs:60",
         "parseSite": "scripts/build-lines.mjs:60",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:199"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:297"
       },
       "failure": "The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.",
       "lands": "the source credits in the baked artifact header (DOM text in the sources panel)",
@@ -4703,7 +4703,7 @@
         "state": "covered",
         "status": "derived",
         "note": "The module registers one resolve hook (node:module registerHooks) that finishes an extensionless relative import under src/ with .ts, imports seven page files and re-exports their schemas; the eight bakes (build-terrain, build-imagery, build-canopy, build-canopy-map, build-neighborhoods, build-lines, build-buildings, build-airports) parse their sidecars and their own output through these exports. There is no copy of any shape on the script side. The boundary is a dependency, not a parse: a page file that imports something plain Node cannot load would stop every bake at import time, with a plain error, never silently. test/bake-gate.test.ts (the page schemas load under plain Node) is the guard. The consumer is recorded against build-lines as a representative of the eight.",
-        "citation": "scripts/lib/page-schemas.mjs:37"
+        "citation": "scripts/lib/page-schemas.mjs:38"
       },
       "failure": "A drift cannot occur: there is one declaration; a page file Node cannot load stops the bake at import.",
       "lands": "every baked artifact (the parse of the sidecar and of the output)",
@@ -4805,7 +4805,7 @@
         "state": "not covered",
         "status": "no-schema",
         "note": "A hand-written comparison, not a schema: anything other than `C` becomes `F`. The value space is two letters, so no bad value can pass, but the project rule asks for a schema on every stored value. Still open after the gaps of issue #54 were closed (it is not among them).",
-        "citation": "src/ui/state.ts:95"
+        "citation": "src/ui/state.ts:131"
       },
       "failure": "The page opens in Fahrenheit.",
       "lands": "every temperature in DOM text and the legend",
@@ -5051,7 +5051,7 @@
         "state": "not covered",
         "status": "gap",
         "note": "A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.",
-        "citation": "scripts/lib/inputs-manifest.mjs:125"
+        "citation": "scripts/lib/inputs-manifest.mjs:223"
       },
       "consumer_gate": {
         "state": "not applicable",
@@ -5070,7 +5070,7 @@
         },
         "right": {
           "title": "ElevationGrid (manifest)",
-          "citation": "scripts/lib/inputs-manifest.mjs:125"
+          "citation": "scripts/lib/inputs-manifest.mjs:223"
         },
         "rows": [
           {
@@ -5858,7 +5858,7 @@
     {
       "rank": 7,
       "text": "One boundary crossed exactly once could be internal: `src/data/index.ts` re-exports three functions as the data layer surface and main.ts also imports the outer-area loaders directly (CLAUDE.md says so). Nominated for the principal to rule; nothing was collapsed.",
-      "citation": "src/main.ts:27",
+      "citation": "src/main.ts:30",
       "changedAnyStatus": false
     },
     {
