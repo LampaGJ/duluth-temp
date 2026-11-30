@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "f4e53af6805b53a07f785d4026a09e13ad30aa7501f399e89628364dcccaf947",
+    "hash": "765bc2ca569e6653d61cf44aa08a37be4f9f2b9e8b065e0f2737d6c269480010",
     "fileCount": 73,
     "files": [
       "scripts/build-airports.mjs",
@@ -1012,10 +1012,10 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "output",
-      "citation": "scripts/capture-inventory.mjs:127",
+      "citation": "scripts/capture-inventory.mjs:134",
       "schemaName": "InventorySchema",
-      "parseSite": "scripts/capture-inventory.mjs:126",
-      "failureBranch": "scripts/capture-inventory.mjs:126",
+      "parseSite": "scripts/capture-inventory.mjs:133",
+      "failureBranch": "scripts/capture-inventory.mjs:133",
       "schemaDeclaration": "src/data/schemas.ts:357",
       "volume": {
         "observed": false,
@@ -1059,7 +1059,7 @@
       "schemaName": "TerrainJsonSchema",
       "parseSite": "scripts/build-terrain.mjs:290",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/terrain.ts:13",
+      "schemaDeclaration": "src/scene/terrain.ts:19",
       "ciBackstop": "test/ui/outer.test.ts:412",
       "volume": {
         "observed": false,
@@ -1077,11 +1077,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/terrain.ts:83",
+      "citation": "src/scene/terrain.ts:93",
       "schemaName": "TerrainJsonSchema",
-      "parseSite": "src/scene/terrain.ts:85",
+      "parseSite": "src/scene/terrain.ts:95",
       "failureBranch": "src/main.ts:261",
-      "schemaDeclaration": "src/scene/terrain.ts:13",
+      "schemaDeclaration": "src/scene/terrain.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1102,7 +1102,7 @@
       "schemaName": "OuterTerrainJsonSchema",
       "parseSite": "scripts/build-terrain.mjs:291",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/terrain.ts:27",
+      "schemaDeclaration": "src/scene/terrain.ts:37",
       "ciBackstop": "test/ui/outer.test.ts:413",
       "volume": {
         "observed": false,
@@ -1124,7 +1124,7 @@
       "schemaName": "OuterTerrainJsonSchema",
       "parseSite": "src/scene/outer.ts:265",
       "failureBranch": "src/main.ts:427",
-      "schemaDeclaration": "src/scene/terrain.ts:27",
+      "schemaDeclaration": "src/scene/terrain.ts:37",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1145,7 +1145,7 @@
       "schemaName": "PhotoJsonSchema",
       "parseSite": "scripts/build-imagery.mjs:216",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/photo.ts:13",
+      "schemaDeclaration": "src/scene/photo.ts:19",
       "ciBackstop": "test/ui/photo.test.ts:18",
       "volume": {
         "observed": false,
@@ -1163,11 +1163,11 @@
       "seam": "1-artifact-contract",
       "status": "soft-gate",
       "direction": "input",
-      "citation": "src/scene/photo.ts:60",
+      "citation": "src/scene/photo.ts:66",
       "schemaName": "PhotoJsonSchema",
-      "parseSite": "src/scene/photo.ts:62",
+      "parseSite": "src/scene/photo.ts:68",
       "failureBranch": "src/main.ts:383",
-      "schemaDeclaration": "src/scene/photo.ts:13",
+      "schemaDeclaration": "src/scene/photo.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1188,7 +1188,7 @@
       "schemaName": "PhotoJsonSchema",
       "parseSite": "scripts/build-imagery.mjs:216",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/photo.ts:13",
+      "schemaDeclaration": "src/scene/photo.ts:19",
       "ciBackstop": "test/ui/photo.test.ts:22",
       "volume": {
         "observed": false,
@@ -1208,9 +1208,9 @@
       "direction": "input",
       "citation": "src/main.ts:420",
       "schemaName": "PhotoJsonSchema",
-      "parseSite": "src/scene/photo.ts:62",
+      "parseSite": "src/scene/photo.ts:68",
       "failureBranch": "src/main.ts:423",
-      "schemaDeclaration": "src/scene/photo.ts:13",
+      "schemaDeclaration": "src/scene/photo.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1231,7 +1231,7 @@
       "schemaName": "CanopyMapJsonSchema",
       "parseSite": "scripts/build-canopy-map.mjs:158",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/forest.ts:27",
+      "schemaDeclaration": "src/scene/forest.ts:33",
       "ciBackstop": "test/canopy-map-asset.test.ts:19",
       "volume": {
         "observed": false,
@@ -1249,11 +1249,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/forest.ts:76",
+      "citation": "src/scene/forest.ts:82",
       "schemaName": "CanopyMapJsonSchema",
-      "parseSite": "src/scene/forest.ts:78",
+      "parseSite": "src/scene/forest.ts:84",
       "failureBranch": "src/main.ts:406",
-      "schemaDeclaration": "src/scene/forest.ts:27",
+      "schemaDeclaration": "src/scene/forest.ts:33",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1274,7 +1274,7 @@
       "schemaName": "CanopyMapJsonSchema",
       "parseSite": "scripts/build-canopy-map.mjs:158",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/forest.ts:27",
+      "schemaDeclaration": "src/scene/forest.ts:33",
       "ciBackstop": "test/canopy-map-asset.test.ts:19",
       "volume": {
         "observed": false,
@@ -1292,11 +1292,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/forest.ts:76",
+      "citation": "src/scene/forest.ts:82",
       "schemaName": "CanopyMapJsonSchema",
-      "parseSite": "src/scene/forest.ts:78",
+      "parseSite": "src/scene/forest.ts:84",
       "failureBranch": "src/main.ts:406",
-      "schemaDeclaration": "src/scene/forest.ts:27",
+      "schemaDeclaration": "src/scene/forest.ts:33",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1317,7 +1317,7 @@
       "schemaName": "NeighborhoodsJsonSchema",
       "parseSite": "scripts/build-neighborhoods.mjs:558",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/neighborhoodData.ts:71",
+      "schemaDeclaration": "src/scene/neighborhoodData.ts:78",
       "ciBackstop": "test/neighborhoods-asset.test.ts:11",
       "volume": {
         "observed": false,
@@ -1335,11 +1335,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/neighborhoodData.ts:134",
+      "citation": "src/scene/neighborhoodData.ts:141",
       "schemaName": "NeighborhoodsJsonSchema",
-      "parseSite": "src/scene/neighborhoodData.ts:136",
+      "parseSite": "src/scene/neighborhoodData.ts:143",
       "failureBranch": "src/main.ts:450",
-      "schemaDeclaration": "src/scene/neighborhoodData.ts:71",
+      "schemaDeclaration": "src/scene/neighborhoodData.ts:78",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1360,7 +1360,7 @@
       "schemaName": "LinesJsonSchema",
       "parseSite": "scripts/build-lines.mjs:275",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/lineData.ts:96",
+      "schemaDeclaration": "src/scene/lineData.ts:103",
       "ciBackstop": "test/lines-asset.test.ts:15",
       "volume": {
         "observed": false,
@@ -1378,11 +1378,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/lineData.ts:134",
+      "citation": "src/scene/lineData.ts:141",
       "schemaName": "LinesJsonSchema",
-      "parseSite": "src/scene/lineData.ts:136",
+      "parseSite": "src/scene/lineData.ts:143",
       "failureBranch": "src/main.ts:462",
-      "schemaDeclaration": "src/scene/lineData.ts:96",
+      "schemaDeclaration": "src/scene/lineData.ts:103",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1403,7 +1403,7 @@
       "schemaName": "BuildingsJsonSchema",
       "parseSite": "scripts/build-buildings.mjs:220",
       "failureBranch": "scripts/build-buildings.mjs:223",
-      "schemaDeclaration": "src/scene/buildingData.ts:43",
+      "schemaDeclaration": "src/scene/buildingData.ts:47",
       "ciBackstop": "test/buildings-asset.test.ts:17",
       "volume": {
         "observed": false,
@@ -1421,11 +1421,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/buildingData.ts:174",
+      "citation": "src/scene/buildingData.ts:178",
       "schemaName": "BuildingsJsonSchema",
-      "parseSite": "src/scene/buildingData.ts:176",
+      "parseSite": "src/scene/buildingData.ts:180",
       "failureBranch": "src/main.ts:474",
-      "schemaDeclaration": "src/scene/buildingData.ts:43",
+      "schemaDeclaration": "src/scene/buildingData.ts:47",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1446,7 +1446,7 @@
       "schemaName": "AirportsJsonSchema",
       "parseSite": "scripts/build-airports.mjs:190",
       "failureBranch": "scripts/build-airports.mjs:192",
-      "schemaDeclaration": "src/scene/airportData.ts:45",
+      "schemaDeclaration": "src/scene/airportData.ts:51",
       "ciBackstop": "test/airports-asset.test.ts:13",
       "volume": {
         "observed": false,
@@ -1464,11 +1464,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/airportData.ts:81",
+      "citation": "src/scene/airportData.ts:87",
       "schemaName": "AirportsJsonSchema",
-      "parseSite": "src/scene/airportData.ts:83",
+      "parseSite": "src/scene/airportData.ts:89",
       "failureBranch": "src/main.ts:487",
-      "schemaDeclaration": "src/scene/airportData.ts:45",
+      "schemaDeclaration": "src/scene/airportData.ts:51",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1488,8 +1488,8 @@
       "citation": "scripts/capture-neighborhoods.mjs:67",
       "schemaName": "NeighborhoodCollection",
       "parseSite": "scripts/capture-neighborhoods.mjs:38",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:22",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:29",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1509,8 +1509,8 @@
       "citation": "scripts/build-neighborhoods.mjs:175",
       "schemaName": "NeighborhoodCollection",
       "parseSite": "scripts/build-neighborhoods.mjs:175",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:22",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:29",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1531,7 +1531,7 @@
       "schemaName": "AirportFile, StreetFile, TIGER areas and Superior schemas (strict)",
       "parseSite": "scripts/capture-areas.mjs:127",
       "failureBranch": "scripts/lib/areas.mjs:27",
-      "schemaDeclaration": "scripts/lib/areas.mjs:142",
+      "schemaDeclaration": "scripts/lib/areas.mjs:170",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1552,7 +1552,7 @@
       "schemaName": "parseTigerAreas, parseSuperiorNeighborhoods, parseAirportFile, parseStreetFile",
       "parseSite": "scripts/build-neighborhoods.mjs:249",
       "failureBranch": "scripts/lib/areas.mjs:27",
-      "schemaDeclaration": "scripts/lib/areas.mjs:142",
+      "schemaDeclaration": "scripts/lib/areas.mjs:170",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1572,8 +1572,8 @@
       "citation": "scripts/capture-lines.mjs:186",
       "schemaName": "the strict per-layer TIGERweb schema (tigerCollectionSchema), StreetCollection",
       "parseSite": "scripts/capture-lines.mjs:119",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:110",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:124",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1593,8 +1593,8 @@
       "citation": "scripts/build-lines.mjs:60",
       "schemaName": "the strict per-layer TIGERweb schema (tigerCollectionSchema), StreetCollection",
       "parseSite": "scripts/build-lines.mjs:71",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:110",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:124",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1612,7 +1612,7 @@
       "status": "gap",
       "direction": "output",
       "citation": "scripts/capture-lines.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:145",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:166",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1632,8 +1632,8 @@
       "citation": "scripts/build-lines.mjs:74",
       "schemaName": "OverpassAnswer",
       "parseSite": "scripts/build-lines.mjs:74",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:145",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:166",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1652,9 +1652,9 @@
       "direction": "output",
       "citation": "scripts/capture-airports.mjs:105",
       "schemaName": "AirportsPinnedSchema",
-      "parseSite": "scripts/lib/airports.mjs:67",
-      "failureBranch": "scripts/lib/airports.mjs:45",
-      "schemaDeclaration": "scripts/lib/airports.mjs:29",
+      "parseSite": "scripts/lib/airports.mjs:80",
+      "failureBranch": "scripts/lib/airports.mjs:58",
+      "schemaDeclaration": "scripts/lib/airports.mjs:42",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1674,8 +1674,8 @@
       "citation": "scripts/build-airports.mjs:63",
       "schemaName": "AirportsPinnedSchema",
       "parseSite": "scripts/build-airports.mjs:68",
-      "failureBranch": "scripts/lib/airports.mjs:45",
-      "schemaDeclaration": "scripts/lib/airports.mjs:29",
+      "failureBranch": "scripts/lib/airports.mjs:58",
+      "schemaDeclaration": "scripts/lib/airports.mjs:42",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1696,7 +1696,7 @@
       "schemaName": "BuildingRowSchema",
       "parseSite": "scripts/capture-buildings.mjs:100",
       "failureBranch": "scripts/capture-buildings.mjs:101",
-      "schemaDeclaration": "scripts/lib/buildings.mjs:49",
+      "schemaDeclaration": "scripts/lib/buildings.mjs:53",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1717,7 +1717,7 @@
       "schemaName": "BuildingRowSchema",
       "parseSite": "scripts/build-buildings.mjs:131",
       "failureBranch": "scripts/build-buildings.mjs:132",
-      "schemaDeclaration": "scripts/lib/buildings.mjs:49",
+      "schemaDeclaration": "scripts/lib/buildings.mjs:53",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1823,7 +1823,7 @@
       "schemaName": "TerrainJsonSchema",
       "parseSite": "scripts/build-terrain.mjs:290",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/terrain.ts:13",
+      "schemaDeclaration": "src/scene/terrain.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1844,7 +1844,7 @@
       "schemaName": "TerrainJsonSchema, OuterTerrainJsonSchema",
       "parseSite": "scripts/lib/bake-gate.mjs:41",
       "failureBranch": "scripts/lib/bake-gate.mjs:45",
-      "schemaDeclaration": "src/scene/terrain.ts:13",
+      "schemaDeclaration": "src/scene/terrain.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1864,8 +1864,8 @@
       "citation": "scripts/capture-fixtures.mjs:296",
       "schemaName": "the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)",
       "parseSite": "scripts/capture-fixtures.mjs:51",
-      "failureBranch": "scripts/lib/fixtures.mjs:147",
-      "schemaDeclaration": "scripts/lib/fixtures.mjs:74",
+      "failureBranch": "scripts/lib/fixtures.mjs:160",
+      "schemaDeclaration": "scripts/lib/fixtures.mjs:87",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1886,7 +1886,7 @@
       "schemaName": "the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)",
       "parseSite": "test/capture-fixtures.test.ts:25",
       "failureBranch": "test/capture-fixtures.test.ts:30",
-      "schemaDeclaration": "scripts/lib/fixtures.mjs:74",
+      "schemaDeclaration": "scripts/lib/fixtures.mjs:87",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1903,10 +1903,10 @@
       "seam": "7-inter-tool-file-handoff",
       "status": "gated",
       "direction": "output",
-      "citation": "scripts/capture-inventory.mjs:127",
+      "citation": "scripts/capture-inventory.mjs:134",
       "schemaName": "InventorySchema",
-      "parseSite": "scripts/capture-inventory.mjs:126",
-      "failureBranch": "scripts/capture-inventory.mjs:126",
+      "parseSite": "scripts/capture-inventory.mjs:133",
+      "failureBranch": "scripts/capture-inventory.mjs:133",
       "schemaDeclaration": "src/data/schemas.ts:357",
       "volume": {
         "observed": false,
@@ -1969,8 +1969,8 @@
       "citation": "scripts/capture-neighborhoods.mjs:38",
       "schemaName": "NeighborhoodCollection",
       "parseSite": "scripts/capture-neighborhoods.mjs:38",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:22",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:29",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1991,7 +1991,7 @@
       "schemaName": "parseTigerAreas, parseSuperiorNeighborhoods, parseOverpassAirport, parseOverpassStreets",
       "parseSite": "scripts/capture-areas.mjs:119",
       "failureBranch": "scripts/lib/areas.mjs:27",
-      "schemaDeclaration": "scripts/lib/areas.mjs:56",
+      "schemaDeclaration": "scripts/lib/areas.mjs:63",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2011,8 +2011,8 @@
       "citation": "scripts/capture-lines.mjs:119",
       "schemaName": "the strict per-layer TIGERweb schema (tigerCollectionSchema), OverpassAnswer, StreetCollection",
       "parseSite": "scripts/capture-lines.mjs:119",
-      "failureBranch": "scripts/lib/geojson.mjs:56",
-      "schemaDeclaration": "scripts/lib/geojson.mjs:110",
+      "failureBranch": "scripts/lib/geojson.mjs:63",
+      "schemaDeclaration": "scripts/lib/geojson.mjs:124",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2033,7 +2033,7 @@
       "schemaName": "BuildingRowSchema",
       "parseSite": "scripts/capture-buildings.mjs:100",
       "failureBranch": "scripts/capture-buildings.mjs:101",
-      "schemaDeclaration": "scripts/lib/buildings.mjs:49",
+      "schemaDeclaration": "scripts/lib/buildings.mjs:53",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2050,11 +2050,11 @@
       "seam": "3-external-source-response",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/lib/airports.mjs:58",
+      "citation": "scripts/lib/airports.mjs:71",
       "schemaName": "OverpassAnswer",
-      "parseSite": "scripts/lib/airports.mjs:58",
+      "parseSite": "scripts/lib/airports.mjs:71",
       "failureBranch": "scripts/capture-airports.mjs:65",
-      "schemaDeclaration": "scripts/lib/airports.mjs:20",
+      "schemaDeclaration": "scripts/lib/airports.mjs:27",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2074,8 +2074,8 @@
       "citation": "scripts/capture-fixtures.mjs:51",
       "schemaName": "the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)",
       "parseSite": "scripts/capture-fixtures.mjs:51",
-      "failureBranch": "scripts/lib/fixtures.mjs:147",
-      "schemaDeclaration": "scripts/lib/fixtures.mjs:74",
+      "failureBranch": "scripts/lib/fixtures.mjs:160",
+      "schemaDeclaration": "scripts/lib/fixtures.mjs:87",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2147,7 +2147,7 @@
       "schemaName": "DistrictFile (strict)",
       "parseSite": "scripts/build-neighborhoods.mjs:208",
       "failureBranch": "scripts/lib/districts.mjs:22",
-      "schemaDeclaration": "scripts/lib/districts.mjs:48",
+      "schemaDeclaration": "scripts/lib/districts.mjs:55",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2235,7 +2235,7 @@
       "status": "derived",
       "direction": "input",
       "citation": "scripts/lib/page-schemas.mjs:38",
-      "derivedFrom": "src/scene/terrain.ts:13",
+      "derivedFrom": "src/scene/terrain.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2362,7 +2362,7 @@
       "seam": "9-config-and-environment",
       "status": "not-applicable",
       "direction": "input",
-      "citation": "src/scene/terrain.ts:60",
+      "citation": "src/scene/terrain.ts:70",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2417,11 +2417,11 @@
       "seam": "5-ui-type-mirror",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/terrain.ts:43",
+      "citation": "src/scene/terrain.ts:53",
       "schemaName": "TerrainJsonSchema against TerrainMeta (a type-level equality, not a runtime parse)",
-      "parseSite": "src/scene/terrain.ts:43",
-      "failureBranch": "src/scene/terrain.ts:43",
-      "schemaDeclaration": "src/scene/terrain.ts:13",
+      "parseSite": "src/scene/terrain.ts:53",
+      "failureBranch": "src/scene/terrain.ts:53",
+      "schemaDeclaration": "src/scene/terrain.ts:19",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -3674,9 +3674,9 @@
         "state": "covered",
         "status": "gated",
         "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (inventory.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
-        "citation": "scripts/capture-inventory.mjs:127",
-        "parseSite": "scripts/capture-inventory.mjs:126",
-        "failureBranch": "scripts/capture-inventory.mjs:126"
+        "citation": "scripts/capture-inventory.mjs:134",
+        "parseSite": "scripts/capture-inventory.mjs:133",
+        "failureBranch": "scripts/capture-inventory.mjs:133"
       },
       "consumer_gate": {
         "state": "covered",
@@ -3714,8 +3714,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad sidecar throws; main.ts shows the fallback message and the readings table. The PNG is checked for size only (terrain.ts \"terrain image is\"); its pixel values and the sidecar `outputSha256` are not checked at load.",
-        "citation": "src/scene/terrain.ts:83",
-        "parseSite": "src/scene/terrain.ts:85",
+        "citation": "src/scene/terrain.ts:93",
+        "parseSite": "src/scene/terrain.ts:95",
         "failureBranch": "src/main.ts:261"
       },
       "failure": "No 3D map; the page shows a fallback message and the readings table.",
@@ -3776,8 +3776,8 @@
         "state": "not covered",
         "status": "soft-gate",
         "note": "photo.ts says \"A photo that cannot be used is never an error for the page\": one console.warn and plain colours. The JPEG is checked for size, and the sidecar `sha256` is not compared with the bytes.",
-        "citation": "src/scene/photo.ts:60",
-        "parseSite": "src/scene/photo.ts:62",
+        "citation": "src/scene/photo.ts:66",
+        "parseSite": "src/scene/photo.ts:68",
         "failureBranch": "src/main.ts:383"
       },
       "failure": "one console.warn; the map keeps drawing without the layer and the reader sees nothing",
@@ -3808,7 +3808,7 @@
         "status": "soft-gate",
         "note": "One console.warn, the outer terrain keeps plain colours.",
         "citation": "src/main.ts:420",
-        "parseSite": "src/scene/photo.ts:62",
+        "parseSite": "src/scene/photo.ts:68",
         "failureBranch": "src/main.ts:423"
       },
       "failure": "one console.warn; the map keeps drawing without the layer and the reader sees nothing",
@@ -3838,8 +3838,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad sidecar throws; main.ts sets the forest status `failed` with the reason (the tree-status line shows it) and the map draws without forest and trees. The PNG size is checked against the sidecar (forest.ts \"is ${img?.width}\"); its pixels are not.",
-        "citation": "src/scene/forest.ts:76",
-        "parseSite": "src/scene/forest.ts:78",
+        "citation": "src/scene/forest.ts:82",
+        "parseSite": "src/scene/forest.ts:84",
         "failureBranch": "src/main.ts:406"
       },
       "failure": "No forest texture and no tree sprites; the status line names the reason.",
@@ -3869,8 +3869,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad sidecar throws; main.ts sets the forest status `failed` with the reason (the tree-status line shows it) and the map draws without forest and trees. The PNG size is checked against the sidecar (forest.ts \"is ${img?.width}\"); its pixels are not.",
-        "citation": "src/scene/forest.ts:76",
-        "parseSite": "src/scene/forest.ts:78",
+        "citation": "src/scene/forest.ts:82",
+        "parseSite": "src/scene/forest.ts:84",
         "failureBranch": "src/main.ts:406"
       },
       "failure": "No forest texture and no tree sprites; the status line names the reason.",
@@ -3900,8 +3900,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad file throws; main.ts sets hoodsStatus `failed`, turns the Neighborhoods switch off with the reason (src/ui/controls.ts failLayer) and the table says the outlines did not load (src/ui/hoodsTable.ts).",
-        "citation": "src/scene/neighborhoodData.ts:134",
-        "parseSite": "src/scene/neighborhoodData.ts:136",
+        "citation": "src/scene/neighborhoodData.ts:141",
+        "parseSite": "src/scene/neighborhoodData.ts:143",
         "failureBranch": "src/main.ts:450"
       },
       "failure": "The Neighborhoods switch is disabled with the reason; no area fills, flags or area table.",
@@ -3931,8 +3931,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad file throws; main.ts sets linesStatus `failed` and turns the Roads switch off with the reason.",
-        "citation": "src/scene/lineData.ts:134",
-        "parseSite": "src/scene/lineData.ts:136",
+        "citation": "src/scene/lineData.ts:141",
+        "parseSite": "src/scene/lineData.ts:143",
         "failureBranch": "src/main.ts:462"
       },
       "failure": "The Roads switch is disabled with the reason; no roads, rail or bridges.",
@@ -3962,8 +3962,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad sidecar, or a record file whose length disagrees with the sidecar (buildingData.ts decodeBuildings and fetchBuildingRecords), throws; main.ts turns the Buildings switch off with the reason. The record values are not range-checked and the sidecar `bin.sha256` is used only as a cache-busting URL suffix.",
-        "citation": "src/scene/buildingData.ts:174",
-        "parseSite": "src/scene/buildingData.ts:176",
+        "citation": "src/scene/buildingData.ts:178",
+        "parseSite": "src/scene/buildingData.ts:180",
         "failureBranch": "src/main.ts:474"
       },
       "failure": "The Buildings switch is disabled with the reason; no buildings.",
@@ -3993,8 +3993,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad file throws and no airport is drawn. main.ts sets `airportStatus` to `failed` and airportNote (src/ui/mapNotes.ts), a plain sentence with the reason that the legend (src/ui/legend.ts) and the Sources list (src/ui/sources.ts) show; a shader that does not compile sets the same note (main.ts onAirportShaderError). test/ui/mapNotes.test.ts pins the wording.",
-        "citation": "src/scene/airportData.ts:81",
-        "parseSite": "src/scene/airportData.ts:83",
+        "citation": "src/scene/airportData.ts:87",
+        "parseSite": "src/scene/airportData.ts:89",
         "failureBranch": "src/main.ts:487"
       },
       "failure": "No runways or airport buildings; the legend and the Sources list say the airports could not be drawn, with the reason. The rest of the map is not affected.",
@@ -4017,7 +4017,7 @@
         "note": "The bytes written are the bytes parsed, and the property schema is strict (geojson.mjs \"Strict on purpose\"), so an unexpected attribute (an editor account or email) fails the capture with an uncaught throw before anything is written. The manifest is checked with serialiseInputsManifest before either file is written (capture-neighborhoods.mjs).",
         "citation": "scripts/capture-neighborhoods.mjs:67",
         "parseSite": "scripts/capture-neighborhoods.mjs:38",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4025,7 +4025,7 @@
         "note": "The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked against it (STOP and process.exit(1)), then the file is parsed (a throw).",
         "citation": "scripts/build-neighborhoods.mjs:175",
         "parseSite": "scripts/build-neighborhoods.mjs:175",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-neighborhoods.json (a committed file, then the deployed page)",
@@ -4077,7 +4077,7 @@
         "note": "The capture asks TIGERweb for exactly the fields the bake reads (tigerLinesUrl: outFields NAME,RTTYP,MTFCC for roads and NAME,MTFCC for railroads, from TIGER_LINE_LAYERS in geojson.mjs), and the response schema is built from the same list as a strict object, so an unexpected attribute fails the capture with an uncaught throw before any file is written. The committed roads and rail files, re-captured 2026-11-30, carry only those fields (read from the files for this survey). The local-streets file uses its own strict schema (lines.mjs StreetFeature). The manifest is checked with serialiseInputsManifest before any file is written. The Overpass bridges file is the next entry (hand-raw-bridges).",
         "citation": "scripts/capture-lines.mjs:186",
         "parseSite": "scripts/capture-lines.mjs:119",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4085,7 +4085,7 @@
         "note": "The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked (STOP and process.exit(1)), then each TIGER file is parsed with the strict schema of its layer (the layer number is passed in: 2, 6, 9) and the local streets with their own (a throw).",
         "citation": "scripts/build-lines.mjs:60",
         "parseSite": "scripts/build-lines.mjs:71",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "the committed raw files in a public repository (emitter side); public/terrain/duluth-lines.json (consumer side)",
@@ -4113,7 +4113,7 @@
         "note": "Read after the manifest sha256 check, like the other raw files; a wrong shape, an empty answer or a partial answer (a `remark`) is an uncaught throw.",
         "citation": "scripts/build-lines.mjs:74",
         "parseSite": "scripts/build-lines.mjs:74",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "failure": "The capture writes more tags than the bake reads (emitter side); the bake stops with a plain message and writes nothing (consumer side).",
       "lands": "the committed raw file in a public repository",
@@ -4134,8 +4134,8 @@
         "status": "gated",
         "note": "pinAirportAnswer builds the pinned elements from an allow-list of tags and parses the result with a strict schema before the write, so a key the bake does not read cannot be in the file. The call is capture-airports.mjs `pinAirportAnswer(bytes...)`.",
         "citation": "scripts/capture-airports.mjs:105",
-        "parseSite": "scripts/lib/airports.mjs:67",
-        "failureBranch": "scripts/lib/airports.mjs:45"
+        "parseSite": "scripts/lib/airports.mjs:80",
+        "failureBranch": "scripts/lib/airports.mjs:58"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4143,7 +4143,7 @@
         "note": "The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked (fail and process.exit(1)), then the strict parse (a throw). capture-airports.mjs checks the manifest with serialiseInputsManifest before either file is written. build-buildings.mjs reads the same file the same way (sha256 check at its `airportsManifest` line, then parseAirportsPinned).",
         "citation": "scripts/build-airports.mjs:63",
         "parseSite": "scripts/build-airports.mjs:68",
-        "failureBranch": "scripts/lib/airports.mjs:45"
+        "failureBranch": "scripts/lib/airports.mjs:58"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-airports.json and the building bake",
@@ -4286,7 +4286,7 @@
         "note": "Each trimmed response is parsed with the page's own raw schema for its feed the moment it is made, and nothing is written until every fixture and the manifest have passed, so a response the page could not read stops the run with a message that names the fixture, the path and the keys that arrived. The check is stricter than the page: every record must parse and there must be at least one. A name with no schema is refused, so a new fixture cannot be saved unchecked. The Ambient allow-list `pick` is still the privacy gate: the committed Ambient fixtures hold only the allow-listed keys (checked 2026-11-30).",
         "citation": "scripts/capture-fixtures.mjs:296",
         "parseSite": "scripts/capture-fixtures.mjs:51",
-        "failureBranch": "scripts/lib/fixtures.mjs:147"
+        "failureBranch": "scripts/lib/fixtures.mjs:160"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4314,9 +4314,9 @@
         "state": "covered",
         "status": "gated",
         "note": "As the page seam: the schema runs before the write.",
-        "citation": "scripts/capture-inventory.mjs:127",
-        "parseSite": "scripts/capture-inventory.mjs:126",
-        "failureBranch": "scripts/capture-inventory.mjs:126"
+        "citation": "scripts/capture-inventory.mjs:134",
+        "parseSite": "scripts/capture-inventory.mjs:133",
+        "failureBranch": "scripts/capture-inventory.mjs:133"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4377,7 +4377,7 @@
         "note": "Strict properties: the layer carries editor fields and an email, and only `NAME` and `ID` may arrive (geojson.mjs \"Strict on purpose\"). A breach is an uncaught throw.",
         "citation": "scripts/capture-neighborhoods.mjs:38",
         "parseSite": "scripts/capture-neighborhoods.mjs:38",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "failure": "The script stops with a plain message and writes nothing.",
       "lands": "a committed file in a public repository",
@@ -4429,7 +4429,7 @@
         "note": "The parse throws on a wrong shape, a truncated answer, a partial Overpass answer and, for the TIGERweb layers, an attribute the request did not ask for (the schema is strict and built from the same field list as the request). The Overpass tags are free-form and not narrowed (see hand-raw-bridges).",
         "citation": "scripts/capture-lines.mjs:119",
         "parseSite": "scripts/capture-lines.mjs:119",
-        "failureBranch": "scripts/lib/geojson.mjs:56"
+        "failureBranch": "scripts/lib/geojson.mjs:63"
       },
       "failure": "The script stops with a plain message and writes nothing.",
       "lands": "a committed file in a public repository",
@@ -4479,8 +4479,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A partial answer is refused and a wrong shape throws; after three failed attempts the capture stops with process.exit(1) (capture-airports.mjs STOP).",
-        "citation": "scripts/lib/airports.mjs:58",
-        "parseSite": "scripts/lib/airports.mjs:58",
+        "citation": "scripts/lib/airports.mjs:71",
+        "parseSite": "scripts/lib/airports.mjs:71",
         "failureBranch": "scripts/capture-airports.mjs:65"
       },
       "failure": "The script stops with a plain message and writes nothing.",
@@ -4507,7 +4507,7 @@
         "note": "The HTTP status is checked, then the trimmed response is parsed with the page schema of its feed before anything is written; a renamed upstream key now stops the capture with a message naming the fixture, the path and the keys that arrived.",
         "citation": "scripts/capture-fixtures.mjs:51",
         "parseSite": "scripts/capture-fixtures.mjs:51",
-        "failureBranch": "scripts/lib/fixtures.mjs:147"
+        "failureBranch": "scripts/lib/fixtures.mjs:160"
       },
       "failure": "The script stops with a plain message and writes nothing.",
       "lands": "a committed file in a public repository",
@@ -4853,7 +4853,7 @@
         "state": "not applicable",
         "status": "not-applicable",
         "note": "Fixed at build time from vite.config.ts (`base: './'`), not read from a user, a URL or a file at run time. Not a foreign value.",
-        "citation": "src/scene/terrain.ts:60"
+        "citation": "src/scene/terrain.ts:70"
       },
       "failure": "A wrong base would make every asset URL fail; each loader then reports its own failure.",
       "lands": "the prefix of every asset URL",
@@ -4904,9 +4904,9 @@
         "state": "covered",
         "status": "gated",
         "note": "Not derived: two declarations remain. The closest status the taxonomy has is gated, with this meaning: `terrainJsonMatchesGeo` is typed `Same<Pick<TerrainJson, keyof TerrainMeta>, TerrainMeta> = true`, an equality of the two types in both directions, so a field renamed, retyped or dropped on either side stops compiling, and `tsc --noEmit` is the first half of `npm run build`, which pages.yml runs before every deploy. The check covers types, not value ranges: the schema is stricter (zoom 1 to 22 as an integer, width and height positive integers) than the interface (plain numbers), which is the safe direction. A field the schema adds beyond the keys of TerrainMeta is allowed (the elevation range, the encoding, the attribution). This survey read the check and did not break it to watch it fail.",
-        "citation": "src/scene/terrain.ts:43",
-        "parseSite": "src/scene/terrain.ts:43",
-        "failureBranch": "src/scene/terrain.ts:43"
+        "citation": "src/scene/terrain.ts:53",
+        "parseSite": "src/scene/terrain.ts:53",
+        "failureBranch": "src/scene/terrain.ts:53"
       },
       "failure": "A drift on a shared field fails the build; the two declarations still have to be kept by hand until the interface is deleted.",
       "lands": "terrain frame maths (every map position)",
@@ -4921,7 +4921,7 @@
         },
         "right": {
           "title": "TerrainJsonSchema",
-          "citation": "src/scene/terrain.ts:13"
+          "citation": "src/scene/terrain.ts:19"
         },
         "rows": [
           {
@@ -5001,7 +5001,7 @@
         },
         "right": {
           "title": "the importing page files",
-          "citation": "src/scene/terrain.ts:13"
+          "citation": "src/scene/terrain.ts:19"
         },
         "copies": [
           "src/scene/airportData.ts:11",
@@ -5138,7 +5138,7 @@
         },
         "right": {
           "title": "scripts/lib/areas.mjs",
-          "citation": "scripts/lib/areas.mjs:48"
+          "citation": "scripts/lib/areas.mjs:55"
         },
         "rows": [
           {

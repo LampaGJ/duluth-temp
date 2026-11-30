@@ -9,7 +9,13 @@ import { createTerrainFrame, type TerrainFrame, type TerrainMeta } from '../geo'
 import { chooseStep, gridIndices } from './grid';
 import { GridSchema } from './gridSchema';
 
-/** The sidecar of a baked terrain PNG, parsed at the boundary. Unknown keys (tile hashes and so on) are dropped. */
+/**
+ * The sidecar of a baked terrain PNG, parsed at the boundary. Unknown keys (tile hashes and so on) are dropped.
+ *
+ * @displayName Baked inner elevation sidecar
+ * @strategicPurpose Every other baked file (photo, canopy, areas, lines, buildings, airports) is cut to this elevation grid, so the page and every bake read the grid from one parse and a sidecar with a wrong or missing field stops the load.
+ * @tacticalObjective Reads `public/terrain/duluth.json`: the grid identity, the geographic bounds, the water level, the Terrarium encoding, the elevation range and the attribution; drops tile hashes and other keys.
+ */
 export const TerrainJsonSchema = GridSchema.extend({
   bounds: z.object({ west: z.number(), east: z.number(), south: z.number(), north: z.number() }),
   waterLevelM: z.number().nullable(),
@@ -23,6 +29,10 @@ export const TerrainJsonSchema = GridSchema.extend({
 /**
  * The outer pair adds the disc radius, in widths of the inner map (set once, in scripts/build-terrain.mjs),
  * and the record of the despike step that removed stray pits and spikes from the source tiles.
+ *
+ * @displayName Baked outer elevation sidecar
+ * @strategicPurpose The wide terrain disc around the inner map is read through the same grid identity as the inner map, so its sidecar extends the inner one and adds only what the outer pair needs: the disc size and the record of the despike step.
+ * @tacticalObjective Reads `public/terrain/duluth-outer.json`: everything the inner sidecar carries, plus `discRadiusInnerWidths` and the `despike` window, threshold and replaced count.
  */
 export const OuterTerrainJsonSchema = TerrainJsonSchema.extend({
   discRadiusInnerWidths: z.number().positive(),

@@ -38,6 +38,13 @@ const TigerAreaFeature = z.object({
   geometry: z.discriminatedUnion('type', [Polygon, MultiPolygon]),
 });
 
+/**
+ * The TIGERweb answer for places, county subdivisions or census-designated places: Polygon and MultiPolygon features with a `NAME` and a `GEOID` only.
+ *
+ * @displayName TIGERweb town areas answer
+ * @strategicPurpose The towns and townships round Duluth come from the Census Bureau, and the capture asks for two fields only, so an answer with another attribute, no area, or a truncated page must fail the capture instead of reaching this public repository or drawing a half map.
+ * @tacticalObjective Reads a TIGERweb `f=geojson` answer: a FeatureCollection of at least one Polygon or MultiPolygon feature whose properties are exactly `NAME` and a 7 to 10 digit `GEOID`; `parseTigerAreas` also refuses an answer that hit the transfer limit.
+ */
 const TigerAreaCollection = z.object({
   type: z.literal('FeatureCollection'),
   exceededTransferLimit: z.boolean().optional(),
@@ -64,6 +71,13 @@ const SuperiorNeighborhoodFeature = z.strictObject({
   }),
   geometry: z.discriminatedUnion('type', [Polygon, MultiPolygon]),
 });
+/**
+ * The City of Superior and Douglas County GIS layer of neighborhoods, as ArcGIS `f=geojson` sends it.
+ *
+ * @displayName Superior neighborhoods answer
+ * @strategicPurpose The map names the 9 official neighborhoods of Superior, Wisconsin, and the capture asks for an id and a name only, so an answer with any other attribute, no area or a truncated page must fail the capture loudly.
+ * @tacticalObjective Reads a FeatureCollection of at least one Polygon or MultiPolygon feature whose properties are exactly `OBJECTID` and a non-empty `NBRHOOD`; `parseSuperiorNeighborhoods` also refuses a truncated answer and a repeated OBJECTID.
+ */
 const SuperiorNeighborhoodCollection = z.object({
   type: z.literal('FeatureCollection'),
   exceededTransferLimit: z.boolean().optional(),
@@ -133,12 +147,26 @@ const AirportWay = z.strictObject({
   tags: AirportTags,
 });
 const AirportElements = z.array(AirportWay).length(1, { error: 'expected exactly one aerodrome way' });
+/**
+ * The Overpass answer for the Duluth International aerodrome way, with the server header.
+ *
+ * @displayName Overpass aerodrome answer
+ * @strategicPurpose The unofficial Airport area is drawn from the one OpenStreetMap aerodrome way of Duluth International Airport, and the file sits in a public repository, so the answer must hold exactly one closed way with only the tags named here and no editor field (`user`, `uid`, `changeset`, `timestamp`).
+ * @tacticalObjective Reads the answer header (`version`, `generator`, `osm3s` snapshot time) and `elements`, which must be exactly one aerodrome way with a closed ring of at least four nodes; `parseOverpassAirport` returns the elements and the database snapshot time.
+ */
 const AirportBody = z.object({
   version: z.number(),
   generator: z.string(),
   osm3s: z.strictObject({ timestamp_osm_base: z.string(), copyright: z.string() }),
   elements: AirportElements,
 });
+/**
+ * The committed airport capture: the elements of the Overpass answer, without its header.
+ *
+ * @displayName Pinned aerodrome capture
+ * @strategicPurpose The neighborhoods bake reads the aerodrome outline from a pinned file, and the header's database time is kept out of it (it goes in the manifest), so the same map data always pins to the same bytes.
+ * @tacticalObjective Reads `data/raw/areas-airport-osm.json`: exactly one strict aerodrome way and nothing else; `parseAirportFile` parses it on the way back in.
+ */
 const AirportFile = z.strictObject({ elements: AirportElements });
 
 /** An Overpass answer (`out tags geom`) holding the one aerodrome way. Returns its elements and the database snapshot time of the header. */
@@ -171,6 +199,13 @@ const AuthoredFeature = z.strictObject({
   }),
   geometry: Polygon,
 });
+/**
+ * An authored-areas file: named polygons a model drew, each with the note on how its edges were chosen, the author and the date.
+ *
+ * @displayName Authored areas file
+ * @strategicPurpose An unofficial area has no source feed, so a person or a model draws it once and the file records who drew it and why, and the bake must refuse a file with no author, no date, a repeated key or an edge note that says nothing.
+ * @tacticalObjective Reads `data/authored/areas-v1.geojson`: the `duluth-authored-areas` format, a positive version, the author and date, and at least one Polygon feature with a lower-case hyphenated `key`, a `name` and a `note` of at least 20 characters; `parseAuthoredAreas` also refuses a repeated key.
+ */
 const AuthoredFile = z.strictObject({
   type: z.literal('FeatureCollection'),
   format: z.literal('duluth-authored-areas'),

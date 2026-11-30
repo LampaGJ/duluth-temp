@@ -93,6 +93,13 @@ export const SourceSchema = z
 
 const pointCount = (lines: readonly { points: readonly number[] }[]) => lines.reduce((s, l) => s + l.points.length / 2, 0);
 
+/**
+ * The baked line file, parsed at the boundary: interstates, highways, railroads and bridges in pixels of the inner elevation grid.
+ *
+ * @displayName Baked roads, rails and bridges file
+ * @strategicPurpose The map draws its highways, railroads and bridge decks from one baked file, and a file for another grid, with water spans outside their line or counts that disagree with its lists, would draw ribbons in the wrong place without any error.
+ * @tacticalObjective Reads `public/terrain/duluth-lines.json`: the grid identity, the 1/8-pixel quantum, the terrain it was tested against, the tolerances, the sources, and the road, rail and bridge lists with their water spans; refuses a file whose counts do not match its lists.
+ */
 export const LinesJsonSchema = z
   .object({
     format: z.literal('duluth-lines', { error: 'this is not a duluth-lines file' }),

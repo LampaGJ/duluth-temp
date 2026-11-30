@@ -45,6 +45,10 @@ const MultiPolygon = z.object({ type: z.literal('MultiPolygon'), coordinates: z.
 /**
  * One line of the cached NDJSON. Strict on purpose: the query selects exactly these columns and nothing else (never `names`, source
  * details or any free-text field), and a row with another key fails the capture loudly instead of reaching this public repo.
+ *
+ * @displayName Overture building row
+ * @strategicPurpose The building footprints come from the Overture Maps buildings theme, 98,000 rows cached outside the repository, and the capture and the bake must both refuse a row that carries any column the query did not ask for, such as a name or a free-text source field.
+ * @tacticalObjective Reads one NDJSON line of `data/cache/buildings-overture.ndjson`: the `id`, the nullable `height`, `num_floors`, `subtype`, `class` and `primary_source`, and a Polygon or MultiPolygon `geometry`; `capture-buildings.mjs` and `build-buildings.mjs` parse every line with it.
  */
 export const BuildingRowSchema = z.strictObject({
   id: z.string({ error: 'a building needs an id' }).min(1, { error: 'a building id is empty' }),

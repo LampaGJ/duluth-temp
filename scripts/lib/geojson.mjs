@@ -19,6 +19,13 @@ const NeighborhoodFeature = z.object({
   geometry: z.discriminatedUnion('type', [Polygon, MultiPolygon]),
 });
 
+/**
+ * The City of Duluth neighborhoods layer, as ArcGIS `f=geojson` sends it.
+ *
+ * @displayName Duluth neighborhoods answer
+ * @strategicPurpose The 31 official neighborhoods come from the City's GIS layer, whose edit-tracking attributes hold account names and an email address, so the capture asks for two fields and an answer that carries any other attribute must fail before it reaches this public repository.
+ * @tacticalObjective Reads a FeatureCollection of at least one Polygon or MultiPolygon feature whose properties are exactly an integer `ID` and a non-empty `NAME`; `parseNeighborhoodsGeoJson` also refuses a repeated name or ID.
+ */
 const NeighborhoodCollection = z.object({
   type: z.literal('FeatureCollection'),
   features: z.array(NeighborhoodFeature).min(1, { error: 'the answer holds no neighborhood' }),
@@ -107,6 +114,13 @@ const TIGER_FIELD_SCHEMAS = {
   MTFCC: z.string({ error: 'a TIGER line needs an MTFCC code' }),
 };
 
+/**
+ * The schema of one TIGERweb Transportation layer answer, built from the field list the capture requested.
+ *
+ * @displayName TIGERweb road and rail answer
+ * @strategicPurpose The highways and railroads come from the Census Bureau, and one field list drives both the request and this schema, so a field the bake does not read is never asked for and an answer that carries one anyway fails the capture.
+ * @tacticalObjective Builds a strict FeatureCollection schema of at least one LineString or MultiLineString feature whose properties are exactly `fields` (`NAME`, `RTTYP`, `MTFCC` as they apply); `parseTigerLines` checks every layer answer with it.
+ */
 function tigerCollectionSchema(fields) {
   const feature = z.strictObject({
     type: z.literal('Feature'),
@@ -142,6 +156,13 @@ const OverpassWay = z.object({
   tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
 });
 
+/**
+ * The Overpass answer for the bridges: ways with their node positions and free-form tags.
+ *
+ * @displayName Overpass bridges answer
+ * @strategicPurpose The bridge decks come from OpenStreetMap, and a timeout or a memory error arrives as a partial answer that still parses, so the answer must hold at least one way and `parseOverpassBridges` must refuse one with a `remark`.
+ * @tacticalObjective Reads the `elements` of an Overpass `out geom tags` answer: ways only, each with an integer `id`, at least two lat/lon nodes and a string-to-string `tags` record (empty when absent).
+ */
 const OverpassAnswer = z.object({
   elements: z.array(OverpassWay).min(1, { error: 'the answer holds no way' }),
 });

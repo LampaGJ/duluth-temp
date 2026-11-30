@@ -126,6 +126,7 @@ The station list refreshes itself. `.github/workflows/inventory.yml` runs `captu
 - [The Claude Code setup behind it](docs/public/claude-code-setup.md)
 - [Datasets index](docs/datasets.md): every dataset the project gathers, who publishes it, what it is for, its fields, counts, joins, freshness and terms
 - [Data-seams map](docs/contract-seams.html): every place outside data enters the project and whether it is checked there. At its first run it lists 86 crossings: 35 are checked so that a failure stops the data and shows, 17 are checked but a failure only warns or skips a record, and the rest are open gaps, ranked in the file. `node scripts/build-contract-seams.mjs` regenerates it, and a test fails when it is stale
+- [Schema and artifact registry](docs/schema-registry.md): every data file, feed response and capture or bake script, with why it exists, what it does, and who writes and reads it. `node scripts/build-schema-registry.mjs` regenerates it from the TSDoc tags in the source, and a test fails when it is stale
 
 ## Licence
 

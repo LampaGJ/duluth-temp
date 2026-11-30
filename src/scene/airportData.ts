@@ -41,7 +41,13 @@ const ModelSchema = z.object({ kind: z.enum(MODEL_KINDS), way: Way, name: z.stri
 
 const pointCount = (lists: readonly (readonly number[])[]) => lists.reduce((s, l) => s + l.length / 2, 0);
 
-/** The baked airport file, parsed at the boundary. Unknown header keys (the bake's parameters, drop counts) are dropped. */
+/**
+ * The baked airport file, parsed at the boundary. Unknown header keys (the bake's parameters, drop counts) are dropped.
+ *
+ * @displayName Baked airports file
+ * @strategicPurpose The map draws runways, taxiways, aprons and the modelled Duluth International buildings from one baked file, and a file cut for another grid or with counts that disagree with its lists would draw them in the wrong place without any error.
+ * @tacticalObjective Reads `public/terrain/duluth-airports.json`: the grid identity, the 1/64-pixel quantum, the sources, and the runway, taxiway, apron and model lists; refuses a file whose counts do not match its lists or its geometry.
+ */
 export const AirportsJsonSchema = z
   .object({
     format: z.literal('duluth-airports', { error: 'this is not a duluth-airports file' }),

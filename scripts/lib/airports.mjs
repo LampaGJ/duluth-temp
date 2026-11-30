@@ -17,6 +17,13 @@ const OverpassWay = z.object({
   geometry: z.array(z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })).min(2, { error: 'a way needs at least two nodes' }),
   tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
 });
+/**
+ * The Overpass answer to the airport query, as it arrives: ways with their node positions and free-form tags.
+ *
+ * @displayName Overpass airport answer
+ * @strategicPurpose The airport capture pins OpenStreetMap data once, so an answer with no way, a node where a way was asked for or a position outside the globe must stop the capture before anything is written.
+ * @tacticalObjective Reads the `elements` of an Overpass `out tags geom` answer: ways only, each with a positive `id`, at least two latitude and longitude nodes and a string-to-string `tags` record; `pinAirportAnswer` then keeps only the tags in `AIRPORT_TAG_KEYS`.
+ */
 const OverpassAnswer = z.object({ elements: z.array(OverpassWay).min(1, { error: 'the answer holds no way' }) });
 
 const TagsSchema = z.strictObject(Object.fromEntries(AIRPORT_TAG_KEYS.map((k) => [k, z.string().min(1).optional()])));
@@ -25,7 +32,13 @@ const PinnedElement = z.strictObject({
   tags: TagsSchema,
   geometry: z.array(z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)])).min(2),
 });
-/** The committed raw file `data/raw/airports-osm.json`. Strict at every level: no key the bake does not read can be in it. */
+/**
+ * The committed raw file `data/raw/airports-osm.json`. Strict at every level: no key the bake does not read can be in it.
+ *
+ * @displayName Pinned airport capture
+ * @strategicPurpose The airport bake and the buildings bake read the pinned OpenStreetMap file, not the live server, and the file sits in a public repository, so it may hold only the tags the bakes read and never an editor's name or a contact tag.
+ * @tacticalObjective Reads `data/raw/airports-osm.json`: the format and version literals and, per way, a positive `id`, the kept tags (strict, so any other key fails) and the `[lon, lat]` node positions; the airport and buildings bakes parse it before anything is computed.
+ */
 export const AirportsPinnedSchema = z.strictObject({
   format: z.literal('duluth-airports-osm'),
   version: z.literal(1),

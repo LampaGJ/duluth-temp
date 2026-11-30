@@ -21,6 +21,8 @@
     "build:buildings": "node scripts/build-buildings.mjs",
     "build:airports": "node scripts/build-airports.mjs",
     "build:openspace": "node scripts/build-openspace.mjs",
+    "build:schema-registry": "node scripts/build-schema-registry.mjs",
+    "check:schema-registry": "node scripts/build-schema-registry.mjs --check",
     "capture:inventory": "node scripts/capture-inventory.mjs",
     "capture:fixtures": "node scripts/capture-fixtures.mjs",
     "capture:neighborhoods": "node scripts/capture-neighborhoods.mjs",

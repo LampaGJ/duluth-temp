@@ -39,6 +39,10 @@ const count = () => z.int().min(0);
  * The sidecar of the baked building file, parsed at the boundary. Unknown keys (the bake's parameters, the percentiles, the code
  * hashes) are dropped: the page needs the layout, the counts, the grid the positions refer to, the prefix table and the credit.
  * The encoding constants are literals, so a file baked with other constants fails here rather than drawing wrong sizes.
+ *
+ * @displayName Baked buildings sidecar
+ * @strategicPurpose The building boxes are decoded from an 8-byte record file whose meaning lives in this sidecar, and a sidecar baked with other encoding constants would draw every box at the wrong size or place without any error.
+ * @tacticalObjective Reads `public/terrain/duluth-buildings.json`: the record layout and encoding constants (as literals), the grid the positions refer to, the counts, the level-of-detail prefix table and the credit; drops the percentiles, parameters and code hashes.
  */
 export const BuildingsJsonSchema = z
   .object({

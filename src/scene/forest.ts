@@ -23,7 +23,13 @@ import { assetUrl } from './terrain';
 
 export const CANOPY_MAP_VERSION = 1;
 
-/** The sidecar of a baked canopy map, parsed at the boundary. Unknown keys (input hashes, statistics) are dropped. */
+/**
+ * The sidecar of a baked canopy map, parsed at the boundary. Unknown keys (input hashes, statistics) are dropped.
+ *
+ * @displayName Baked canopy map sidecar
+ * @strategicPurpose The forest is drawn inside the terrain shader from a small PNG of lidar canopy cover and height, and the sidecar says which grid and which PNG it describes, so a map cut for another grid or a stale PNG is refused instead of drawing forest in the wrong place.
+ * @tacticalObjective Reads `public/terrain/duluth-canopy.json` and `duluth-outer-canopy.json`: the format and version, the grid identity, the channel encoding (cover levels, height step and maximum) and the PNG file name, byte count and sha256.
+ */
 export const CanopyMapJsonSchema = z.object({
   format: z.literal('duluth-canopy-map', { error: 'the canopy map format must be duluth-canopy-map' }),
   version: z.literal(CANOPY_MAP_VERSION, { error: `the canopy map version must be ${CANOPY_MAP_VERSION}` }),
