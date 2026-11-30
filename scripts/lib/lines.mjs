@@ -274,6 +274,13 @@ const StreetFeature = z.strictObject({
     z.strictObject({ type: z.literal('MultiLineString'), coordinates: z.array(z.array(StreetPosition).min(2)).min(1) }),
   ]),
 });
+/**
+ * The TIGERweb local-roads answer for Lake Avenue.
+ *
+ * @displayName TIGERweb Lake Avenue answer
+ * @strategicPurpose Lake Avenue meets the Aerial Lift Bridge deck, so the lines bake needs this one local road from the Census Bureau, and the capture asks for two fields only, so an answer with any other attribute, another street or a truncated page must fail it.
+ * @tacticalObjective Reads a FeatureCollection of at least one LineString or MultiLineString feature whose properties are exactly a `NAME` from `STREET_NAMES` and an `MTFCC` of the form S followed by four digits; `parseTigerStreets` refuses anything else.
+ */
 const StreetCollection = z.object({
   type: z.literal('FeatureCollection'),
   exceededTransferLimit: z.literal(false).optional(),

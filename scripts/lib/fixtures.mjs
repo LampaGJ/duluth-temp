@@ -23,9 +23,22 @@ import {
   UsgsTimeSeriesSchema,
 } from '../../src/data/schemas.ts';
 
-/** The wind a wind fixture must carry: the page reads a missing or malformed one as "no wind" (`.catch(null)`), which would hide a feed that lost it. A gust may be absent. */
+/**
+ * The wind a wind fixture must carry: the page reads a missing or malformed one as "no wind" (`.catch(null)`), which would hide a feed that lost it. A gust may be absent.
+ *
+ * @displayName Open-Meteo wind presence check
+ * @strategicPurpose The page treats a missing or malformed Open-Meteo wind as "no wind", so a wind fixture saved without it would test nothing and would hide a feed that stopped sending wind.
+ * @tacticalObjective Requires `current.wind_speed_10m` and `current.wind_direction_10m` to be numbers in a response before it is saved as an Open-Meteo wind fixture.
+ */
 const OpenMeteoWindPresentSchema = z.object({ current: z.object({ wind_speed_10m: z.number(), wind_direction_10m: z.number() }) });
 
+/**
+ * A `{ id: body }` record of observations, as in the `observations` of the NWS fixtures.
+ *
+ * @displayName Non-empty observation record check
+ * @strategicPurpose A fixture whose record of observations is empty tests nothing, so the capture refuses it instead of saving it.
+ * @tacticalObjective Accepts a record of string keys and, in `eachEntry`, requires at least one entry before each entry is parsed with the page's schema for that feed.
+ */
 const NonEmptyRecord = z.record(z.string(), z.unknown());
 
 const observedKeys = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? `[${Object.keys(value).join(', ')}]` : Array.isArray(value) ? `an array of ${value.length}` : typeof value);
@@ -149,6 +162,14 @@ export function assertFixtureReadable(name, value) {
 }
 
 const Day = z.iso.date();
+
+/**
+ * The record of the fixture set: when the temperature and the wind fixtures were captured and which files make up the set.
+ *
+ * @displayName Fixture set manifest
+ * @strategicPurpose The tests pin values read from the fixtures, so the set must say when it was captured and which files belong to it, and a capture that wrote a manifest of another shape must stop before anything is saved.
+ * @tacticalObjective Requires the `capturedOn` and `windCapturedOn` dates, a note and a non-empty list of plain `.json` file names for `test/fixtures/manifest.json`, checked before it is written and again when an `--only-wind` run reads it back.
+ */
 const FixtureManifestSchema = z.strictObject({
   capturedOn: Day,
   windCapturedOn: Day,

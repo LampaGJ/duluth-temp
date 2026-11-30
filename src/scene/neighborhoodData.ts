@@ -68,6 +68,13 @@ const NeighborhoodSchema = z.object({
   widthKm: z.number().positive(),
 });
 
+/**
+ * The baked areas file, parsed at the boundary: the official neighborhoods, the unofficial districts and the towns, as polygons in pixels of the inner grid.
+ *
+ * @displayName Baked neighborhoods file
+ * @strategicPurpose The map names every place under the pointer and prints the area labels from one baked file, and a file whose ranks disagree with its precedence list or that was cut for another grid would give a point to the wrong area without any error.
+ * @tacticalObjective Reads `public/terrain/duluth-neighborhoods.json`: the grid identity, the 1/8-pixel quantum, the kind precedence, the sources with their input hashes, and each area's id, name, label, kind, rank, polygons, anchor and label axis; refuses duplicate ids and a rank that does not match its kind.
+ */
 export const NeighborhoodsJsonSchema = z
   .object({
     format: z.literal('duluth-neighborhoods', { error: 'this is not a duluth-neighborhoods file' }),

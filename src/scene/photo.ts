@@ -9,7 +9,13 @@ import { GridSchema, type GridIdentity } from './gridSchema';
 import type { PhotoPixels } from './shade';
 import { assetUrl } from './terrain';
 
-/** The sidecar of a baked photo, parsed at the boundary. */
+/**
+ * The sidecar of a baked photo, parsed at the boundary.
+ *
+ * @displayName Baked aerial photo sidecar
+ * @strategicPurpose The aerial photo is draped on the land pixel for pixel, so the sidecar must say which grid the JPEG was cut to match, and a photo for another grid or of another size is refused instead of being stretched onto the wrong ground.
+ * @tacticalObjective Reads `public/terrain/duluth-photo.json` and `duluth-outer-photo.json`: the source and request URL, the pixel size, the Web Mercator box, the grid identity, the JPEG's sha256 and byte count, the capture date, the licence and the attribution.
+ */
 export const PhotoJsonSchema = z.object({
   source: z.string(),
   requestUrl: z.string(),

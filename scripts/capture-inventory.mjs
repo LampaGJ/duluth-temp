@@ -101,6 +101,13 @@ async function captureNws() {
   return [...kept.values()].sort(byIdThenNetwork);
 }
 
+/**
+ * The six IEM row fields the station inventory keeps, taken from the page's own row schema.
+ *
+ * @displayName IEM station row for the inventory
+ * @strategicPurpose The inventory must hold only the id, name, network, position and air temperature of an IEM station, so the capture parses each row with the page's schema narrowed to those fields and a row that lost one of them is refused, not stored half empty.
+ * @tacticalObjective Picks `station`, `name`, `network`, `lat`, `lon` and `tmpf` from `IemRowSchema`; `captureIem` parses every row of an IEM currents answer with it before the row is filtered by position.
+ */
 const IemInventoryRow = IemRowSchema.pick({ station: true, name: true, network: true, lat: true, lon: true, tmpf: true });
 
 async function captureIem() {

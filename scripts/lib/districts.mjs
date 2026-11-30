@@ -45,6 +45,13 @@ const District = z.strictObject({
   basis: z.string().min(20, { error: 'say in plain words what bounds the district' }),
   ring: z.array(Vertex).min(3),
 });
+/**
+ * An authored district definition: per district its key, label, preposition, place nodes, the plain-words basis and a ring of street crossings.
+ *
+ * @displayName Authored districts file
+ * @strategicPurpose OpenStreetMap holds each unofficial district only as a `place=neighbourhood` node with no outline, so a person or a model writes each outline once as a ring of street crossings, and the file must name its author, its date and its method and say in plain words what bounds each district.
+ * @tacticalObjective Reads `data/authored/areas-v2.json` and `areas-v3.json`: the `duluth-authored-districts` format, the version, author, date and method, and one or more districts each with a key, label, preposition, nodes, basis and a ring of at least three vertices (a crossing of two street names, or an explicit point with its reason); `parseDistrictDefinition` also refuses a repeated key or label.
+ */
 const DistrictFile = z.strictObject({
   format: z.literal('duluth-authored-districts'),
   version: z.int().positive(),
@@ -101,6 +108,13 @@ const OverpassWay = z.strictObject({
   geometry: Geometry,
   tags: z.object({ name: StreetName, highway: z.string().min(1) }).catchall(z.string()),
 });
+/**
+ * The Overpass answer for the named streets that bound the districts, with the server header.
+ *
+ * @displayName Overpass street answer
+ * @strategicPurpose A district ring is resolved against real street geometry, and the answer arrives with every tag of each way, so the capture must check the shape and then keep only the name and highway tags before anything is written to the public repository.
+ * @tacticalObjective Reads the answer header (`version`, `generator`, `osm3s` snapshot time) and at least one way with a name, a highway tag and at least two lat/lon nodes; `parseOverpassStreets` returns the elements and the database snapshot time.
+ */
 const OverpassStreetBody = z.object({
   version: z.number(),
   generator: z.string(),
@@ -114,6 +128,13 @@ const StreetWay = z.strictObject({
   tags: z.strictObject({ name: StreetName, highway: z.string().min(1) }),
   geometry: Geometry,
 });
+/**
+ * The committed street capture: per way its id, its name and highway tags and its geometry, no header.
+ *
+ * @displayName Pinned street capture
+ * @strategicPurpose The district ring is resolved against a pinned copy of the streets, not the live server, and the copy holds only the name and highway tags, so no other tag of a way can reach the public repository.
+ * @tacticalObjective Reads `data/raw/areas-streets-osm.json`: strict ways with a type, an id, exactly a `name` and a `highway` tag and at least two nodes; the capture and the bake parse it on the way back in.
+ */
 const StreetFile = z.strictObject({ elements: z.array(StreetWay).min(1) });
 
 /** An Overpass answer (`out tags geom`) of named highway ways. Returns its elements and the database snapshot time of the header. */
