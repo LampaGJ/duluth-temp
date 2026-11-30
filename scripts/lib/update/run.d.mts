@@ -16,6 +16,8 @@ export interface SourceOutcome {
   sha256: string | null;
   previousSha256: string | null;
   guard: GuardVerdict | null;
+  /** One-line facts the source's finish function reported, printed beside the source in the run report (absent when it reported none). */
+  notes?: string[];
 }
 
 export function updateViaEngine(options: {

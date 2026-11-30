@@ -103,6 +103,8 @@ export function summaryText(report) {
       );
     if (s.guard) facts.push(`guard ${s.guard.accept ? 'accepted' : `refused: ${s.guard.reasons.join('; ')}`}`);
     lines.push(`- ${s.key}: ${facts.join(', ')}`);
+    // One-line facts the source's finish function reported (for example the rows of unlisted networks a state answer held and the capture dropped).
+    for (const note of s.notes ?? []) lines.push(`  ${note}`);
     if (s.stop)
       lines.push(`  stopped (${s.stop.code}): ${s.stop.message}${s.stop.remaining ? `; remaining: ${s.stop.remaining.batches ?? 'unknown number of'} batches, next ${s.stop.remaining.next}` : ''}`);
     if (s.error && !s.stop) lines.push(`  ${s.error}`);

@@ -347,7 +347,7 @@
     {
       "id": "scripts/lib/city-records.mjs#Address",
       "path": "scripts/lib/city-records.mjs",
-      "line": 27,
+      "line": 28,
       "name": "Address",
       "partOf": [
         "InspectionRecord",
@@ -357,7 +357,7 @@
     {
       "id": "scripts/lib/city-records.mjs#Str",
       "path": "scripts/lib/city-records.mjs",
-      "line": 12,
+      "line": 13,
       "name": "Str",
       "partOf": [
         "Address",
@@ -540,8 +540,6 @@
       "line": 17,
       "name": "Box",
       "partOf": [
-        "FileEntry",
-        "FilesManifest",
         "ParcelsManifest",
         "PlacesManifest"
       ]
@@ -549,7 +547,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 267,
+      "line": 237,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -558,7 +556,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 263,
+      "line": 233,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -567,7 +565,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 264,
+      "line": 234,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -582,7 +580,6 @@
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
-        "FileEntry",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -600,8 +597,6 @@
       "partOf": [
         "CanopyInputsSchema",
         "CityRecordsManifest",
-        "FileEntry",
-        "FilesManifest",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -614,25 +609,16 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 265,
+      "line": 235,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
       ]
     },
     {
-      "id": "scripts/lib/inputs-manifest.mjs#FileEntry",
-      "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 21,
-      "name": "FileEntry",
-      "partOf": [
-        "FilesManifest"
-      ]
-    },
-    {
       "id": "scripts/lib/inputs-manifest.mjs#LiquorLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 146,
+      "line": 115,
       "name": "LiquorLicencesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -641,7 +627,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ParcelsManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 52,
+      "line": 21,
       "name": "ParcelsManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -650,7 +636,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 262,
+      "line": 232,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -659,7 +645,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 261,
+      "line": 231,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -668,7 +654,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PlacesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 168,
+      "line": 137,
       "name": "PlacesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -681,7 +667,6 @@
       "name": "RawPath",
       "partOf": [
         "CityRecordsManifest",
-        "FileEntry",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -693,7 +678,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#RentalLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 74,
+      "line": 43,
       "name": "RentalLicencesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -708,7 +693,6 @@
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
-        "FileEntry",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -729,7 +713,6 @@
         "ChunkBox",
         "CityRecordsManifest",
         "ElevationGrid",
-        "FileEntry",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -742,7 +725,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TaxForfeitManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 120,
+      "line": 89,
       "name": "TaxForfeitManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -758,8 +741,6 @@
         "CanopyInputsSchema",
         "ChunkRecord",
         "CityRecordsManifest",
-        "FileEntry",
-        "FilesManifest",
         "LiquorLicencesManifest",
         "ParcelsManifest",
         "PlacesManifest",
@@ -772,7 +753,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TileStoreManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 220,
+      "line": 191,
       "name": "TileStoreManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -781,7 +762,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#UpdaterManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 191,
+      "line": 160,
       "name": "UpdaterManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -967,7 +948,7 @@
     {
       "id": "scripts/lib/rental-roster.mjs#Str",
       "path": "scripts/lib/rental-roster.mjs",
-      "line": 23,
+      "line": 24,
       "name": "Str",
       "partOf": [
         "RosterRecordSchema"
@@ -1014,7 +995,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Assembly",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 186,
+      "line": 188,
       "name": "Assembly",
       "partOf": [
         "SourceSchema"
@@ -1023,7 +1004,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#AuthoredRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 153,
+      "line": 155,
       "name": "AuthoredRequest",
       "partOf": [
         "Request"
@@ -1032,16 +1013,25 @@
     {
       "id": "scripts/lib/update/schema.mjs#BrowserLiveRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 124,
+      "line": 126,
       "name": "BrowserLiveRequest",
       "partOf": [
         "Request"
       ]
     },
     {
+      "id": "scripts/lib/update/schema.mjs#BulkRoute",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 227,
+      "name": "BulkRoute",
+      "partOf": [
+        "SourceSchema"
+      ]
+    },
+    {
       "id": "scripts/lib/update/schema.mjs#ChainedRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 143,
+      "line": 145,
       "name": "ChainedRequest",
       "partOf": [
         "Request"
@@ -1059,7 +1049,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#DerivedRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 152,
+      "line": 154,
       "name": "DerivedRequest",
       "partOf": [
         "Request"
@@ -1077,7 +1067,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#EngineRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 116,
+      "line": 118,
       "name": "EngineRequest",
       "partOf": [
         "Request"
@@ -1086,7 +1076,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Freshness",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 169,
+      "line": 171,
       "name": "Freshness",
       "partOf": [
         "SourceSchema"
@@ -1095,7 +1085,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Guard",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 212,
+      "line": 214,
       "name": "Guard",
       "partOf": [
         "SourceSchema"
@@ -1163,7 +1153,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Request",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 155,
+      "line": 157,
       "name": "Request",
       "partOf": [
         "SourceSchema"
@@ -1178,6 +1168,7 @@
         "ArcgisQuery",
         "Assembly",
         "BrowserLiveRequest",
+        "BulkRoute",
         "CountedPagedRequest",
         "DerivedRequest",
         "EngineRequest",
@@ -1192,7 +1183,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#TilesRequest",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 109,
+      "line": 111,
       "name": "TilesRequest",
       "partOf": [
         "Request"
@@ -2459,7 +2450,7 @@
       "path": "scripts/build-openspace.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against its updater manifest data/raw/roads-rail-tiger-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
+      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against its updater manifest data/raw/roads-rail-tiger-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against its updater manifest data/raw/ways-osm-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
       "out": "public/property/parks.json (the City's park boundaries) and public/property/paper-lanes.json (the paper lanes this script derives), both in inner-grid pixel space as integers of 1/16 pixel (parks) and 1/64 pixel (lanes); each is parsed with the page's own schema (src/scene/openSpaceData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces for the parks (clip to the grid, Douglas-Peucker at 3 m, then rounding; rings under 3 points dropped); reduces for the lanes: about 5,000 active right-of-way parts become the few hundred that have no built road (the rule and its verdicts: scripts/lib/openspace.mjs; the counts of every verdict go into the header)",
       "effectKind": "reduces",
@@ -2473,7 +2464,7 @@
         "data/raw/lines-roads-primary.geojson",
         "data/raw/roads-rail-tiger-inputs.json",
         "data/cache/ways-osm.json",
-        "data/raw/ways-inputs.json",
+        "data/raw/ways-osm-inputs.json",
         "public/terrain/duluth.json",
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/openspace-capture.mjs"
@@ -2487,7 +2478,6 @@
         "scripts/lib/areas.mjs",
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/openspace-capture.mjs",
         "scripts/lib/openspace.mjs",
         "scripts/lib/page-schemas.mjs",
@@ -2647,13 +2637,13 @@
       "path": "scripts/build-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first); data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against its updater manifest data/raw/neighborhoods-city-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), (checked against its updater manifest data/raw/ways-osm-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first); data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against its updater manifest data/raw/neighborhoods-city-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/property/streets.json (every ordinary street: residential, unclassified, tertiary, secondary, primary and trunk, links folded in), public/property/ways.json (alleys, service roads, pedestrian and living streets, tracks, footways, paths, steps and cycleways), public/property/trails.json (the city's official trails by main use), public/property/streams.json (the city's streams, and OpenStreetMap's outside the city), each in inner-grid pixel space as 1/8 pixel integers, the record format of duluth-lines.json; each parsed with the page's own schema (src/scene/extraLineData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces (streets: a motorway is dropped (the lines layer draws the interstates), a tunnel is dropped, and a trunk, primary or secondary way is dropped when 70% of the points sampled every 30 m along it lie within 20 m of a baked highway route, or has the stretch along a route cut out when 30% to under 70% do (scripts/lib/ways.mjs, `isAlreadyDrawn`, `partsAwayFromRoutes`); links fold into their base class; ways: every road class from motorway to residential is dropped as drawn elsewhere (by the streets layer or the lines layer); sidewalks, crossings, tunnels, parking aisles, drive-throughs and driveways are dropped; streams: culverts and tunnels are dropped, OpenStreetMap streams inside the city are dropped, and every stream is cut where it runs over water; all lines are clipped to the grid, joined where exactly two meet end to end, simplified with Douglas-Peucker at TOLERANCES_M and rounded to 1/8 pixel). The kept and dropped counts are printed and stored in the header.",
       "effectKind": "reduces",
       "reads": [
         "data/cache/ways-osm.json",
-        "data/raw/ways-inputs.json",
+        "data/raw/ways-osm-inputs.json",
         "data/raw/ways-trails.json",
         "data/raw/ways-streams.json",
         "data/raw/trails-city-inputs.json",
@@ -2676,7 +2666,6 @@
       "imports": [
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/lines.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
@@ -2813,7 +2802,7 @@
       "path": "scripts/capture-demolition-permits.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its permit search (FilterModule 2), read by the keywords wrecking and demolition, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records whose permit type names a wrecking or a demolition are kept",
+      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its permit search (FilterModule 2), read by the keywords wrecking and demolition, 1,000 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records whose permit type names a wrecking or a demolition are kept",
       "out": "data/cache/demolition-permits.json (an array of the portal's permit records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/demolition-permits-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-demolition-permits-inputs` form, with the records per type and provenance `pinned-existing`)",
       "effect": "reduces (the keyword answers include permits of other types; every kept record is written as the portal returned it and parsed with the schema in scripts/lib/city-records.mjs first, and each keyword's record count must equal the portal's own TotalFound)",
       "effectKind": "reduces",
@@ -2879,7 +2868,7 @@
       "path": "scripts/capture-inspections.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its inspection search (FilterModule 4), read by the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records of the nine inspection types the status rule reads are kept",
+      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its inspection search (FilterModule 4), read by the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 1,000 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records of the nine inspection types the status rule reads are kept",
       "out": "data/cache/inspections.json (an array of the portal's inspection records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/inspections-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-inspections-inputs` form, with the records per type and provenance `pinned-existing`)",
       "effect": "reduces (the keyword answers are many more records than the nine kept types; every kept record is written as the portal returned it and parsed with the schema in scripts/lib/city-records.mjs first, and each keyword's record count must equal the portal's own TotalFound)",
       "effectKind": "reduces",
@@ -3120,7 +3109,7 @@
       "path": "scripts/capture-rental-licences.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 500 a page, read with the portal's own search request (see scripts/lib/rental-roster.mjs) through the fetch engine of the data updater, scripts/update.mjs; the rental licences (CaseType starting with \"Rental License\") are kept",
+      "in": "the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 1,000 a page, read with the portal's own search request (see scripts/lib/rental-roster.mjs) through the fetch engine of the data updater, scripts/update.mjs; the rental licences (CaseType starting with \"Rental License\") are kept",
       "out": "data/cache/rental-licences.json (an array of the portal's licence records as returned, in the order returned; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/rental-licences-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-rental-licences-inputs` form, with provenance `pinned-existing`)",
       "effect": "preserves (a record is written as the portal returned it; every record is parsed with the schema in scripts/lib/rental-roster.mjs first, the unique CaseId count over ALL answers must equal the portal's own TotalFound, and nothing is kept if it does not)",
       "effectKind": "preserves",
@@ -3209,35 +3198,27 @@
       "path": "scripts/capture-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95: 1. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs), fetched through the fetch engine of the data updater (scripts/update.mjs, registry source trails-city); 2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS), fetched through the engine (registry source streams-city); 3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`), still fetched by this script (registry source ways-osm, `viaUpdater` false: its three real runs through the engine on 2026-11-30 each stopped on an Overpass 502)",
-      "out": "data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals), each with its `duluth-updater-inputs` manifest (data/raw/trails-city-inputs.json, data/raw/streams-city-inputs.json), written by the updater; data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id) + data/raw/ways-inputs.json (the pin of that file: server and query, bytes, sha256, way count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
+      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95, all fetched through the fetch engine of the data updater (scripts/update.mjs): 1. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs) (registry source trails-city); 2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS) (registry source streams-city); 3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`), asked of the public map server first and, when both of its tries fail, of a second server (registry source ways-osm; streams-osm rides on the same answer)",
+      "out": "data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals), data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id), each with its `duluth-updater-inputs` manifest (data/raw/trails-city-inputs.json, data/raw/streams-city-inputs.json, data/raw/ways-osm-inputs.json, which also names the server that answered), written by the updater",
       "effect": "reduces (every OpenStreetMap tag outside WAY_TAG_KEYS, the answer header and any meta are dropped; positions of the city layers are rounded to six decimals; each answer is parsed with a strict Zod 4 schema first, so an attribute nobody reads fails the capture, and nothing is written if any answer does not fit)",
       "effectKind": "reduces",
       "reads": [
-        "scripts/lib/ways.mjs",
-        "scripts/update.mjs"
+        "scripts/update.mjs",
+        "scripts/lib/ways.mjs"
       ],
       "writes": [
         "data/raw/ways-trails.json",
         "data/raw/ways-streams.json",
+        "data/cache/ways-osm.json",
         "data/raw/trails-city-inputs.json",
         "data/raw/streams-city-inputs.json",
-        "data/cache/ways-osm.json",
-        "data/raw/ways-inputs.json",
-        "scripts/lib/inputs-manifest.mjs"
+        "data/raw/ways-osm-inputs.json"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/update/wrapper.mjs",
-        "scripts/lib/ways.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/ways.mjs#OverpassAnswer",
-        "scripts/lib/ways.mjs#PinnedWays"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "scripts/lib/airports.mjs#AirportsPinnedSchema",
@@ -3650,7 +3631,7 @@
       "name": "CityPageSchema",
       "exported": true,
       "path": "scripts/lib/city-records.mjs",
-      "line": 98,
+      "line": 99,
       "annotated": true,
       "displayName": "City portal search page",
       "strategicPurpose": "The capture walks the portal page by page, and a page with no record list or no page count must stop the walk instead of looking like the last page.",
@@ -3673,7 +3654,7 @@
       "name": "InspectionRecord",
       "exported": false,
       "path": "scripts/lib/city-records.mjs",
-      "line": 35,
+      "line": 36,
       "annotated": true,
       "displayName": "City inspection record",
       "strategicPurpose": "The property status reads a placard or an open vacant-building result from these records, so a record without its key must fail the capture and not be skipped.",
@@ -3756,7 +3737,7 @@
       "name": "PermitRecord",
       "exported": false,
       "path": "scripts/lib/city-records.mjs",
-      "line": 53,
+      "line": 54,
       "annotated": true,
       "displayName": "City wrecking permit record",
       "strategicPurpose": "The property status marks a lot demolished only from a finished whole-building permit, so the fields that say what the permit is and how it ended must be present and checked.",
@@ -4226,7 +4207,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 296,
+      "line": 266,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -4266,11 +4247,11 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 245,
+      "line": 216,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
-      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/ways-inputs.json (the one source still captured by its own script), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.",
+      "tacticalObjective": "Declares, per `format`, the strict shape of every updater manifest (file, bytes, sha256, source, credit, and for a source that rotates its servers the server that answered), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.",
       "description": "Every data/raw manifest that carries a `format`: the pins of the captures.",
       "files": [
         "data/raw/aerodrome-osm-inputs.json",
@@ -4393,12 +4374,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/inputs-manifest.mjs",
           "via": [
             "uses it in code"
@@ -4412,7 +4387,7 @@
       "name": "IemInventoryRow",
       "exported": false,
       "path": "scripts/lib/inventory-capture.mjs",
-      "line": 80,
+      "line": 93,
       "annotated": true,
       "displayName": "IEM station row for the inventory",
       "strategicPurpose": "The inventory must hold only the id, name, network, position and air temperature of an IEM station, so the capture parses each row with the page's schema narrowed to those fields and a row that lost one of them is refused, not stored half empty.",
@@ -4788,7 +4763,7 @@
       "name": "RosterPageSchema",
       "exported": true,
       "path": "scripts/lib/rental-roster.mjs",
-      "line": 51,
+      "line": 52,
       "annotated": true,
       "displayName": "City rental licence search page",
       "strategicPurpose": "The capture pages through the roster, and a page with no record list or no page count must stop the walk so a short roster is never mistaken for the whole one.",
@@ -4811,7 +4786,7 @@
       "name": "RosterRecordSchema",
       "exported": true,
       "path": "scripts/lib/rental-roster.mjs",
-      "line": 32,
+      "line": 33,
       "annotated": true,
       "displayName": "City rental licence record",
       "strategicPurpose": "The rental mark on the map comes from this roster, so a record that lacks the keys the bake reads must fail the capture and not become a lot with no licence.",
@@ -5060,7 +5035,7 @@
       "name": "RegistrySchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 282,
+      "line": 300,
       "annotated": true,
       "displayName": "Updater source registry",
       "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
@@ -5143,7 +5118,7 @@
       "name": "SourceSchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 225,
+      "line": 241,
       "annotated": true,
       "displayName": "Updater source declaration",
       "strategicPurpose": "A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.",
@@ -5175,12 +5150,6 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/ways.mjs",
           "via": [
@@ -5264,12 +5233,6 @@
       "consumedBy": [
         {
           "ref": "manipulation:build-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-ways",
           "via": [
             "used in code (by import)"
           ]

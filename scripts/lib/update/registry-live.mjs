@@ -37,6 +37,9 @@ export const LIVE_LIMITS = Object.freeze({
   ambientOuterEveryMs: 15 * MIN,
 });
 
+/** The bulk-route probe's result for a live feed (issue #59; `BulkRoute` in ./schema.mjs): the day of the probe, the route found, the decision, why. */
+const route = (decision, found, reason) => ({ probedOn: '2026-11-30', found, decision, reason });
+
 const weather = (over) => ({
   publisher: '',
   kind: 'browser-live',
@@ -58,6 +61,11 @@ const weather = (over) => ({
 export const LIVE_SOURCES = Object.freeze([
   weather({
     key: 'weather-nws',
+    bulkRoute: route(
+      'none-found',
+      'none: the zone route returns a time series, not the latest reading of each station, so no batch route replaces the one request per station (28 a refresh)',
+      'the page could skip the 17 stations IEM also serves, but it keeps every reading and shows the NWS reading first, so dropping it changes what a visitor sees',
+    ),
     title: 'National Weather Service stations',
     publisher: 'National Weather Service (NOAA)',
     hosts: ['nws'],
@@ -83,6 +91,11 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'weather-iem',
+    bulkRoute: route(
+      'not-probed',
+      'none needed: the page already asks for every inventory station in one request (the registry was read, the probe did not query this call)',
+      'one request for many stations is the bulk route',
+    ),
     title: 'Iowa Environmental Mesonet',
     publisher: 'Iowa Environmental Mesonet (mesonet.agron.iastate.edu)',
     hosts: ['iem'],
@@ -108,6 +121,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'weather-ambient',
+    bulkRoute: route('none-found', 'none needed: one call already returns many stations', 'nothing to batch'),
     title: 'Ambient Weather Network',
     publisher: 'Ambient Weather Network (stations owned by private individuals)',
     hosts: ['ambient'],
@@ -148,6 +162,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'weather-coops',
+    bulkRoute: route('none-found', 'none: the data API takes one product and one station in each call', 'the 3 requests stay'),
     title: 'NOAA CO-OPS harbor gauge',
     publisher: 'NOAA, Center for Operational Oceanographic Products and Services (CO-OPS)',
     hosts: ['coops'],
@@ -177,6 +192,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'weather-usgs',
+    bulkRoute: route('none-found', 'none needed: one call already returns many stations', 'nothing to batch'),
     title: 'USGS water services',
     publisher: 'US Geological Survey, Water Services (National Water Information System)',
     hosts: ['usgs-water'],
@@ -210,6 +226,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'openmeteo-grid',
+    bulkRoute: route('none-found', 'none needed: one call already returns many grid points', 'nothing to batch'),
     title: 'Open-Meteo model grid (inner)',
     publisher: 'Open-Meteo',
     cadence: 'hourly',
@@ -237,6 +254,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'openmeteo-point',
+    bulkRoute: route('none-found', 'none needed: a click asks for one point, in one call', 'nothing to batch'),
     title: 'Open-Meteo point estimate',
     publisher: 'Open-Meteo',
     freshness: { unit: 'minutes', value: 0 },
@@ -261,6 +279,7 @@ export const LIVE_SOURCES = Object.freeze([
   }),
   weather({
     key: 'openmeteo-outer',
+    bulkRoute: route('none-found', 'none needed: one call already returns many grid points', 'nothing to batch'),
     title: 'Open-Meteo outer grid',
     publisher: 'Open-Meteo',
     cadence: 'hourly',

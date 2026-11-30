@@ -64,7 +64,7 @@ export async function updateViaEngine({ engine, source, io, runKey, date, record
   const files = assembled.files ?? null;
   const previous = files === null && existsSync(join(root, out)) ? new Uint8Array(readFileSync(join(root, out))) : null;
   const previousSha256 = files === null ? (previous === null ? null : sha256(previous)) : previousStoreSha256(root, source);
-  const facts = { records: assembled.records, bytes: assembled.manifest.bytes, sha256: assembled.manifest.sha256, previousSha256 };
+  const facts = { records: assembled.records, bytes: assembled.manifest.bytes, sha256: assembled.manifest.sha256, previousSha256, ...(assembled.notes ? { notes: assembled.notes } : {}) };
   // A source with several outputs (assembly `finish` returning `files`): `sha256` is the digest of every output's sha256 in registry order, `previousSha256`
   // the same digest of what is pinned now (null while any output is missing, a first capture), and `differing` names each output whose bytes would change.
   const extra = assembled.extraFiles ?? [];

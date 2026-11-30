@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { parseCanopyInputs, parseInputsManifest } from '../inputs-manifest.mjs';
 import { readPropertyPin } from '../property-manifests.mjs';
+import { planHash } from './assemble.mjs';
 import { dayMs, dayText } from './due.mjs';
 import { bakesFor } from './graph.mjs';
 import { hostOf, isStaticKind, nextStep, planStatic } from './plan.mjs';
@@ -135,6 +136,7 @@ export function lastCapture(source, readText, registry) {
       const pin = readPropertyPin(text, source.key, { registry, what: path });
       return {
         form: pin.form,
+        planSha256: pin.form === 'updater' ? (JSON.parse(text).planSha256 ?? null) : null,
         capturedOn: pin.capturedOn,
         batches: pin.form === 'updater' ? (JSON.parse(text).batches ?? null) : null,
         records: pin.records,
@@ -160,6 +162,7 @@ export function lastCapture(source, readText, registry) {
     if (m.format === 'duluth-updater-inputs')
       return {
         form: m.format,
+        planSha256: m.planSha256,
         capturedOn: m.capturedOn,
         batches: m.batches,
         records: m.records,
@@ -269,6 +272,7 @@ export function explainLines({ registry, graph, source: s, decision, last, date 
   const first = firstRequestText(s, date);
   lines.push(first === null ? 'first request: none' : `first request: ${first}`);
   lines.push(`completeness: ${completenessWords(s)}`);
+  lines.push(`bulk route: probed ${s.bulkRoute.probedOn}, ${s.bulkRoute.decision}: ${s.bulkRoute.found}; ${s.bulkRoute.reason}`);
   const fields = s.assembly?.fields ?? s.fieldsKept;
   lines.push(`fields kept: ${fields.length === 0 ? 'none listed' : shorten(fields.join(', '), 300)}`);
   lines.push(
@@ -295,6 +299,11 @@ export function explainLines({ registry, graph, source: s, decision, last, date 
     ];
     lines.push(`last capture: ${facts.filter((f) => f !== null).join(', ')}`);
     if (last.files.length > 0) for (const f of last.files) lines.push(`  ${f.path}: ${f.bytes} bytes, sha256 ${f.sha256}`);
+    // A pin written under an earlier request plan (for example the portal's page of 500 before its page of 1,000) is still a valid pin: freshness reads the date only.
+    if (typeof last.planSha256 === 'string' && last.planSha256 !== planHash(s))
+      lines.push(
+        'request plan: this pin was captured under an earlier request plan than the registry declares now; it stays valid and fresh until its interval ends, and the next fetch uses the current plan',
+      );
   }
   lines.push(
     decision === null

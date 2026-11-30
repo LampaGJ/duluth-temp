@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import { dirname, join } from 'node:path';
 import { serialiseInputsManifest } from '../inputs-manifest.mjs';
 import { pngSize, storeListing, tileLabel, tilePath, tilesFor } from '../terrain-tiles.mjs';
-import { completeness, keptRecords, nextStep } from './plan.mjs';
+import { answeringRequests, completeness, keptRecords, nextStep } from './plan.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const decoder = new TextDecoder();
@@ -155,14 +155,16 @@ export function assemble(source, batches, { date, recordSchema, code, context = 
   const responses = [];
   for (const b of batches) {
     const step = nextStep(source, responses, { context });
-    if (step.type !== 'request' || step.request.id !== b.id)
+    // An Overpass source that rotates its servers is answered by the planned request or by the same query to another of its servers (`answeringRequests`).
+    const answered = step.type === 'request' ? answeringRequests(source, step.request).find((r) => r.id === b.id) : undefined;
+    if (step.type !== 'request' || answered === undefined)
       throw new AssemblyError(
         source.key,
         b,
         'request',
         step.type === 'request' ? `the staged answer is not the request the plan asks here (${step.request.label})` : `the plan had ended (${step.type})`,
       );
-    responses.push({ request: step.request, status: b.status, text: b.binary ? '' : decoder.decode(b.body) });
+    responses.push({ request: answered, status: b.status, text: b.binary ? '' : decoder.decode(b.body) });
   }
   const last = batches[batches.length - 1];
   const done = completeness(source, responses, { context });
@@ -232,6 +234,8 @@ function pinText(source, batches, text, count, { date, code, extra = [] }) {
     source: source.key,
     planSha256: planHash(source),
     requestsSha256: sha256(batches.map((b) => b.id).join('\n')),
+    // A source that rotates its servers says which one answered each batch; every other source has no such line.
+    ...(source.request.kind === 'overpass' && source.request.rotate === true ? { answeredBy: batches.map((b) => answeringRequests(source, null).find((r) => r.id === b.id)?.url ?? null) } : {}),
     capturedOn: date,
     file: source.outputs[0].path,
     batches: batches.length,
@@ -278,7 +282,11 @@ function finished(source, batches, responses, { date, code, finish }) {
       '(answers)',
       `${ref.name} must return files for exactly the further outputs ${wanted.length === 0 ? '(none)' : wanted.join(', ')}, each with a non-empty text`,
     );
-  return pinText(source, batches, out.text, out.records, { date, code, extra: given });
+  // `notes` (optional): one-line facts the run report prints beside the source (a count of what the function dropped); never part of the pinned bytes or the manifest.
+  if (out.notes !== undefined && (!Array.isArray(out.notes) || !out.notes.every((n) => typeof n === 'string' && n !== '' && !n.includes('\n'))))
+    throw new AssemblyError(source.key, last, '(answers)', `${ref.name} returned notes that are not a list of one-line texts`);
+  const pinned = pinText(source, batches, out.text, out.records, { date, code, extra: given });
+  return out.notes !== undefined && out.notes.length > 0 ? { ...pinned, notes: out.notes } : pinned;
 }
 
 /**

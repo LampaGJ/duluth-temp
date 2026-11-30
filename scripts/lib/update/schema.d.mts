@@ -65,7 +65,7 @@ export type SourceRequest =
       pageSize: number;
       maxPagesPerKeyword: number;
     }
-  | { kind: 'overpass'; servers: string[]; query: string; queryFrom: 'script' | 'lib' | 'authored'; timeoutMs: number }
+  | { kind: 'overpass'; servers: string[]; query: string; queryFrom: 'script' | 'lib' | 'authored'; timeoutMs: number; rotate?: boolean }
   | { kind: 'tiles'; urlTemplate: string; tileSize: number; crops: TileCrop[] }
   | { kind: 'engine-query'; engine: 'duckdb' | 'pdal'; text: string; output?: string | null }
   | {
@@ -108,6 +108,8 @@ export interface Source {
   terms: string;
   credit: string;
   note: string | null;
+  /** The bulk-route probe's result for this source: the route found, the decision and why. */
+  bulkRoute: BulkRoute;
   /** True once the fetch engine fetches it; false: scripts/update.mjs delegates to `capture`. */
   viaUpdater: boolean;
   assembly: Assembly | null;
@@ -117,6 +119,15 @@ export interface Source {
   manual?: ManualRun | null;
   /** A source on hold for the maintainer's decision: never fetched by any run; null for every other source. */
   hold?: { reason: string } | null;
+}
+
+export interface BulkRoute {
+  /** The day the probe ran (or, for `not-probed`, the day the registry was read), YYYY-MM-DD. */
+  probedOn: string;
+  /** The route in one sentence, or "none". */
+  found: string;
+  decision: 'adopted' | 'not-adopted' | 'none-found' | 'not-probed';
+  reason: string;
 }
 
 export interface ManualRun {

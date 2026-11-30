@@ -427,6 +427,7 @@ for (const s of engineSources) {
     changed: out.changed,
     changes: out.guard ? out.guard.collections : null,
     guard: out.guard ? { accept: out.guard.accept, reasons: out.guard.reasons } : null,
+    ...(out.notes ? { notes: out.notes } : {}),
     stop: out.fetch.stop ? { ...out.fetch.stop, remaining: out.fetch.remaining } : null,
     error: out.error,
   });

@@ -119,17 +119,11 @@ export function readCapture(source, readText) {
   const text = readText(source.manifest.path);
   if (text === null) return null;
   const m = JSON.parse(text);
-  const first = source.outputs[0]?.path ?? null;
   switch (m.format) {
     case 'duluth-updater-inputs':
       return { capturedOn: m.capturedOn, records: m.records, bytes: m.bytes, sha256: m.sha256, recordWord: 'records' };
     case 'duluth-tile-store-inputs':
       return { capturedOn: m.capturedOn, records: m.tiles.length, bytes: m.bytes, sha256: m.sha256, recordWord: 'tiles' };
-    case 'duluth-ways-inputs': {
-      const f = m.files.find((x) => x.file === first);
-      if (f === undefined) return { capturedOn: m.capturedOn, records: null, bytes: null, sha256: null, recordWord: 'records' };
-      return { capturedOn: m.capturedOn, records: f.features ?? null, bytes: f.bytes ?? null, sha256: f.sha256 ?? null, recordWord: 'features' };
-    }
     default:
       if (typeof m.totalPointsRead === 'number') return { capturedOn: m.capturedOn, records: m.totalPointsRead, bytes: null, sha256: null, recordWord: 'points', chunks: m.chunkCount };
       return { capturedOn: m.capturedOn ?? null, records: null, bytes: null, sha256: null, recordWord: 'records' };
@@ -183,9 +177,15 @@ function sourceHead(source) {
     .concat(params);
 }
 
+/** The bulk-route probe's result as one clause (issue #59): the day, the decision, what was found and why; every source has one. */
+function bulkRouteClause(source) {
+  const b = source.bulkRoute;
+  return `bulk route probed ${b.probedOn}, ${b.decision}: ${b.found}; ${b.reason}`;
+}
+
 function accessHead(source, registry) {
   const r = source.request;
-  if (r.kind === 'derived' || r.kind === 'authored') return '';
+  if (r.kind === 'derived' || r.kind === 'authored') return bulkRouteClause(source);
   const parts = [];
   const mode = 'mode' in r ? ` (${r.mode})` : '';
   parts.push(`Kind ${code(r.kind)}${mode}`);
@@ -208,6 +208,7 @@ function accessHead(source, registry) {
     if (source.budget > 0) parts.push(`at most ${num(source.budget)} ${source.hosts.length > 0 ? registry.hosts[source.hosts[0]].budgetUnit : 'requests'} in a full run`);
   }
   parts.push('no key or account');
+  parts.push(bulkRouteClause(source));
   return `${parts.join('; ')}`;
 }
 

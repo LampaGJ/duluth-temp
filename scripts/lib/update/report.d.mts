@@ -21,6 +21,8 @@ export interface ReportSource {
   changed: boolean;
   changes: Record<string, { added: number; removed: number; changed: number }> | null;
   guard: { accept: boolean; reasons: string[] } | null;
+  /** One-line facts the source's finish function reported (absent when none). */
+  notes?: string[];
   stop: { code: string; message: string; remaining: { batches: number | null; next: string } | null } | null;
   error: string | null;
   delegated: { script: string; args: string[]; exit: number | null } | null;

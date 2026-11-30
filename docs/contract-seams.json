@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "2ca1d046873fd1fe701c0bbb9a85291e9d95ac27e8f9712e838c81f55812582e",
+    "hash": "681fb5a5d05c9fe95979a25e5f8db7a5911d9def085f24e2964235eae46694f4",
     "fileCount": 86,
     "files": [
       "scripts/build-airports.mjs",
@@ -1021,8 +1021,8 @@
       "direction": "output",
       "citation": "scripts/lib/update/run.mjs:104",
       "schemaName": "InventorySchema",
-      "parseSite": "scripts/lib/inventory-capture.mjs:110",
-      "failureBranch": "scripts/lib/inventory-capture.mjs:110",
+      "parseSite": "scripts/lib/inventory-capture.mjs:152",
+      "failureBranch": "scripts/lib/inventory-capture.mjs:152",
       "schemaDeclaration": "src/data/schemas.ts:359",
       "volume": {
         "observed": false,
@@ -1744,8 +1744,8 @@
       "citation": "scripts/build-canopy.mjs:580",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy.mjs:578",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:296",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:309",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:266",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1765,8 +1765,8 @@
       "citation": "scripts/build-canopy-map.mjs:66",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy-map.mjs:144",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:296",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:309",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:266",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1785,15 +1785,15 @@
       "direction": "output",
       "citation": "scripts/lib/update/run.mjs:104",
       "schemaName": "InputsManifestSchema",
-      "parseSite": "scripts/lib/update/assemble.mjs:247",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
+      "parseSite": "scripts/lib/update/assemble.mjs:251",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:309",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:216",
       "ciBackstop": "test/inputs-manifest.test.ts:61",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
       },
-      "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports and the rest; scripts/capture-ways.mjs still writes the ways manifest itself, and the aerodrome is pinned by the old areas manifest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
+      "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports, the ways and the rest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
       "instance": "hand-manifests",
       "side": "emitter",
       "owner": "m-capture-lines"
@@ -1808,8 +1808,8 @@
       "citation": "scripts/lib/update/pinned.mjs:21",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/build-lines.mjs:63",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:309",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:216",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1912,8 +1912,8 @@
       "direction": "output",
       "citation": "scripts/lib/update/run.mjs:104",
       "schemaName": "InventorySchema",
-      "parseSite": "scripts/lib/inventory-capture.mjs:110",
-      "failureBranch": "scripts/lib/inventory-capture.mjs:110",
+      "parseSite": "scripts/lib/inventory-capture.mjs:152",
+      "failureBranch": "scripts/lib/inventory-capture.mjs:152",
       "schemaDeclaration": "src/data/schemas.ts:359",
       "volume": {
         "observed": false,
@@ -1952,10 +1952,10 @@
       "seam": "3-external-source-response",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/lib/inventory-capture.mjs:52",
+      "citation": "scripts/lib/inventory-capture.mjs:65",
       "schemaName": "NwsStationsPageSchema, NwsStationFeatureSchema, IemCurrentsSchema, IemRowSchema",
-      "parseSite": "scripts/lib/inventory-capture.mjs:52",
-      "failureBranch": "scripts/lib/inventory-capture.mjs:52",
+      "parseSite": "scripts/lib/inventory-capture.mjs:65",
+      "failureBranch": "scripts/lib/inventory-capture.mjs:65",
       "schemaDeclaration": "src/data/schemas.ts:51",
       "volume": {
         "observed": false,
@@ -2103,7 +2103,7 @@
       "schemaName": "TileStoreManifest (duluth-tile-store-inputs: every tile z/x/y, bytes and sha256, strict)",
       "parseSite": "scripts/build-terrain.mjs:93",
       "failureBranch": "scripts/lib/terrain-tiles.mjs:124",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:221",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:192",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2489,7 +2489,7 @@
       "seam": "5-ui-type-mirror",
       "status": "gap",
       "direction": "output",
-      "citation": "scripts/lib/inputs-manifest.mjs:265",
+      "citation": "scripts/lib/inputs-manifest.mjs:235",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -3684,8 +3684,8 @@
         "status": "gated",
         "note": "The inventory is parsed with the page schema before it is written; a parse failure is an uncaught throw (non-zero exit) and the weekly workflow fails the job, so nothing is committed (update.yml comment \"A network or schema failure fails the job\"). The empty-inventory refusal is a second throw.",
         "citation": "scripts/lib/update/run.mjs:104",
-        "parseSite": "scripts/lib/inventory-capture.mjs:110",
-        "failureBranch": "scripts/lib/inventory-capture.mjs:110"
+        "parseSite": "scripts/lib/inventory-capture.mjs:152",
+        "failureBranch": "scripts/lib/inventory-capture.mjs:152"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4204,7 +4204,7 @@
         "note": "The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.",
         "citation": "scripts/build-canopy.mjs:580",
         "parseSite": "scripts/build-canopy.mjs:578",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:309"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4212,7 +4212,7 @@
         "note": "The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.",
         "citation": "scripts/build-canopy-map.mjs:66",
         "parseSite": "scripts/build-canopy-map.mjs:144",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:309"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-canopy.png and the outer canopy PNG",
@@ -4231,10 +4231,10 @@
       "emitter_gate": {
         "state": "covered",
         "status": "gated",
-        "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports and the rest; scripts/capture-ways.mjs still writes the ways manifest itself, and the aerodrome is pinned by the old areas manifest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
+        "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports, the ways and the rest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
         "citation": "scripts/lib/update/run.mjs:104",
-        "parseSite": "scripts/lib/update/assemble.mjs:247",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
+        "parseSite": "scripts/lib/update/assemble.mjs:251",
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:309",
         "ciBackstop": "test/inputs-manifest.test.ts:61"
       },
       "consumer_gate": {
@@ -4243,7 +4243,7 @@
         "note": "Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest (the updater manifests through readSourcePin), which also stops a reader handed another source's manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.",
         "citation": "scripts/lib/update/pinned.mjs:21",
         "parseSite": "scripts/build-lines.mjs:63",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:309"
       },
       "failure": "The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.",
       "lands": "the source credits in the baked artifact header (DOM text in the sources panel)",
@@ -4324,8 +4324,8 @@
         "status": "gated",
         "note": "As the page seam: the schema runs before the write.",
         "citation": "scripts/lib/update/run.mjs:104",
-        "parseSite": "scripts/lib/inventory-capture.mjs:110",
-        "failureBranch": "scripts/lib/inventory-capture.mjs:110"
+        "parseSite": "scripts/lib/inventory-capture.mjs:152",
+        "failureBranch": "scripts/lib/inventory-capture.mjs:152"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4358,9 +4358,9 @@
         "state": "covered",
         "status": "gated",
         "note": "Each page and each feature is parsed with `.parse` (a throw). The updater reports the throw as an invalid source and writes nothing, and an empty result is refused. IEM is read the same way (inventory-capture.mjs `IemCurrentsSchema.parse`).",
-        "citation": "scripts/lib/inventory-capture.mjs:52",
-        "parseSite": "scripts/lib/inventory-capture.mjs:52",
-        "failureBranch": "scripts/lib/inventory-capture.mjs:52"
+        "citation": "scripts/lib/inventory-capture.mjs:65",
+        "parseSite": "scripts/lib/inventory-capture.mjs:65",
+        "failureBranch": "scripts/lib/inventory-capture.mjs:65"
       },
       "failure": "The script stops with a plain message and writes nothing.",
       "lands": "a committed file in a public repository",
@@ -5064,7 +5064,7 @@
         "state": "not covered",
         "status": "gap",
         "note": "A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.",
-        "citation": "scripts/lib/inputs-manifest.mjs:265"
+        "citation": "scripts/lib/inputs-manifest.mjs:235"
       },
       "consumer_gate": {
         "state": "not applicable",
@@ -5083,7 +5083,7 @@
         },
         "right": {
           "title": "ElevationGrid (manifest)",
-          "citation": "scripts/lib/inputs-manifest.mjs:265"
+          "citation": "scripts/lib/inputs-manifest.mjs:235"
         },
         "rows": [
           {

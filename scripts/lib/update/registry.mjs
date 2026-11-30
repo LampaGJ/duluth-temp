@@ -123,6 +123,31 @@ const source = (over) => ({
   ...over,
 });
 
+/** The day of the bulk-route probe (issue #59); the day the registry was read for a source the probe did not query. Every `bulkRoute` of this file carries it. */
+const PROBED_ON = '2026-11-30';
+const bulk = (decision, found, reason) => ({ probedOn: PROBED_ON, found, decision, reason });
+/** The probe's finding for every OpenStreetMap query (Overpass): one answer for all of them. */
+const OSM_BULK = () =>
+  bulk(
+    'not-adopted',
+    'a regional OpenStreetMap extract exists (two state files, about 587 MB, rebuilt daily); a union query over all the sources is possible, but its answer would need re-filtering for each of them',
+    'a few small answers a quarter are kinder to the publisher than 587 MB of files, and the re-filtering would be a second place to get a source wrong',
+  );
+const PORTAL_BULK = (requests) =>
+  bulk(
+    'adopted',
+    'the search call takes a larger page (2,000 rows a page was tested on the rental roster and returned all of it in 4 pages; the export of the portal uses 1,000); type filters are still ignored, so the keyword fan-out stays',
+    `a page of 1,000, the size the export of the portal uses; one real run on 2026-11-30 read the same records, byte for byte, in ${requests}`,
+  );
+/** The probe's finding for the county layers (the right-of-way layers have no hub file; the centrelines have one, over a year old). */
+const OPEN_SPACE_BULK = {
+  parks: () => bulk('none-found', 'none: the city service lists no downloadable dataset and its page limit is 1,000 rows', 'the one paged read stays'),
+  rowActive: () => bulk('none-found', 'none: the county open-data hub has no file for this layer', 'the paged read stays'),
+  rowVacated: () => bulk('none-found', 'none: the county open-data hub has no file for this layer', 'the paged read stays'),
+  centrelines: () =>
+    bulk('not-adopted', 'the county open-data hub serves a file of the whole county, dated 2025-11-06', 'the file is over a year old, against the 7-day rule of this project, so the paged read stays'),
+};
+
 const openSpace = (key, layer, publisher, bakes, readBy) => {
   const spec = OPEN_SPACE_LAYERS[layer];
   const base = rawQuery(openSpaceBaseUrl(layer));
@@ -156,6 +181,7 @@ const openSpace = (key, layer, publisher, bakes, readBy) => {
     readBy,
     terms: 'public data published by the agency named in the credit; no licence text is stated by the service',
     credit: spec.credit,
+    bulkRoute: OPEN_SPACE_BULK[layer](),
     note: 'fetched through the engine; a file over 5,000,000 bytes (COMMIT_LIMIT_BYTES) is refused by finishOpenSpace, where the old capture moved it to data/cache; none is that large today',
     viaUpdater: true,
     // The pinned file keeps the capture's own bytes (one FeatureCollection in server order, each feature as the strict schema returns it), so
@@ -180,7 +206,7 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
     cadence: 'weekly',
     freshness: days(INTERVAL_DAYS.property),
     hosts: ['duluth-portal'],
-    budget: Math.min(40, 1 + CITY_SOURCES[citySource].keywords.length * 20), // the page cap of one keyword (maxPagesPerKeyword) plus the criteria request; a real permits run needed more than 7
+    budget: Math.min(40, 1 + CITY_SOURCES[citySource].keywords.length * 10), // the page cap of one keyword (maxPagesPerKeyword) plus the criteria request; a real permits run needed more than 7 pages of 500
     request: {
       kind: 'keyword-fanout',
       url: ROSTER_BASE_URL,
@@ -190,7 +216,7 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
       filterModule: CITY_SOURCES[citySource].filterModule,
       keywords: [...CITY_SOURCES[citySource].keywords],
       pageSize: CITY_PAGE_SIZE,
-      maxPagesPerKeyword: 20,
+      maxPagesPerKeyword: 10, // 10,000 records a keyword, the ceiling of the former 20 pages of 500
     },
     schemas: [{ name: 'CityPageSchema', path: 'scripts/lib/city-records.mjs' }],
     fieldsKept: ['CaseId', 'CaseType', 'MainParcel', 'AddressDisplay', 'records as returned'],
@@ -202,6 +228,7 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
     refreshKey,
     terms: 'not stated by the portal; public records of the city',
     credit,
+    bulkRoute: PORTAL_BULK(citySource === 'inspections' ? '10 requests instead of 12' : '6 requests instead of 10'),
     note: 'the portal ignores type filters: every keyword answer is read and the kept types are chosen after reading (CITY_SOURCES keep rule)',
     viaUpdater: true,
     // One pinned cache file, as the capture wrote it: `finishCityRecords` of the city lib parses every page, de-duplicates by CaseId, keeps the source's types, parses
@@ -219,6 +246,11 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
 const CAPTURED_SOURCES = () => [
   source({
     key: 'county-lots',
+    bulkRoute: bulk(
+      'not-adopted',
+      'the county open-data hub serves one GeoJSON file of the whole county (62.7 MB, 186,378 rows); the service itself caps a page at 2,000 rows and has no Extract',
+      'the hub file was 26 days old on the day of the probe, against the 7-day rule; a fresh one needs a regeneration job that pages the same service',
+    ),
     title: 'County lots with owner and value',
     publisher: 'St. Louis County, Minnesota, Enterprise GIS (Open Data service)',
     kind: 'counted-paged',
@@ -263,13 +295,18 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'rental-licences-city',
+    bulkRoute: bulk(
+      'adopted',
+      'the search call accepts a larger page: 2,000 rows a page returned all 7,856 licences in 4 pages, and the export of the portal itself uses 1,000; there is no export file and no OData route',
+      'a page of 1,000, the size the export of the portal uses; one real run on 2026-11-30 read the same 7,632 records, byte for byte, in 9 requests instead of 17 (8 pages instead of 16)',
+    ),
     title: 'City rental licences',
     publisher: 'City of Duluth, Life Safety division of the Fire Department, through the licence and permit portal',
     kind: 'counted-paged',
     cadence: 'weekly',
     freshness: days(INTERVAL_DAYS.property),
     hosts: ['duluth-portal'],
-    budget: 20,
+    budget: 16, // the criteria request and the page cap (maxPages); the roster of 7,856 takes 9 requests at 1,000 a page
     request: {
       kind: 'counted-paged',
       mode: 'portal',
@@ -279,7 +316,7 @@ const CAPTURED_SOURCES = () => [
       encoding: 'raw',
       idField: 'CaseId',
       pageSize: ROSTER_PAGE_SIZE,
-      maxPages: 30,
+      maxPages: 15, // 15,000 licences, the ceiling of the former 30 pages of 500
       portal: { criteriaPath: '/energov/search/criteria', searchPath: '/energov/search/search', body: 'rental-roster', keep: 'rental' },
     },
     schemas: [
@@ -332,6 +369,11 @@ const CAPTURED_SOURCES = () => [
   ),
   source({
     key: 'tax-forfeit-county',
+    bulkRoute: bulk(
+      'not-adopted',
+      'the county open-data hub serves a CSV of the whole county tax table (19.3 MB, 26 days old on the day of the probe)',
+      'the filtered read is 3 pages and about 250 kB today, and the hub file is older than the 7-day rule of this project',
+    ),
     title: 'County tax-forfeit lots',
     publisher: 'St. Louis County, Minnesota, Enterprise GIS (Open Data service)',
     kind: 'paged',
@@ -380,6 +422,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'liquor-council-list',
+    bulkRoute: bulk('none-found', 'none: the Legistar web API (OData v3) caps $top at 1,000 and a matter cannot expand its attachments', 'the 4 requests of the chain stay'),
     title: 'City council liquor licence list',
     publisher: 'City of Duluth, city council, through its Legistar system',
     kind: 'chained',
@@ -416,6 +459,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'places-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap named places',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
@@ -452,6 +496,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'property-table-derived',
+    bulkRoute: bulk('not-probed', 'none: a derived block, it makes no request', 'it is baked from the county lots, the city records and the buildings; the probe covers those sources'),
     title: 'Derived property table and building link',
     publisher: 'not applicable: derived by this project; each source keeps its publisher and credit',
     kind: 'derived',
@@ -477,6 +522,11 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'roads-rail-tiger',
+    bulkRoute: bulk(
+      'not-adopted',
+      'TIGER/Line 2026 files exist (7 files, about 63 MB; the rail file covers the whole country)',
+      'the files carry more bytes for the same box and are an annual vintage, where the service answers for the box in a few small requests',
+    ),
     title: 'TIGERweb roads and railroads',
     publisher: 'US Census Bureau, TIGER/Line, through the TIGERweb service',
     kind: 'document',
@@ -511,6 +561,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'bridges-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap bridges',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
@@ -542,35 +593,35 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'ways-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap ways: streets, alleys and paths',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
     cadence: 'quarterly',
     freshness: days(INTERVAL_DAYS.ways),
-    hosts: ['overpass-main'],
-    budget: 2,
-    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000 },
+    hosts: ['overpass-main', 'overpass-kumi'],
+    // Two tries on the first server (its host retries once after 60 s), then one on the second.
+    budget: 3,
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000, rotate: true },
     schemas: [
       { name: 'OverpassAnswer', path: 'scripts/lib/ways.mjs' },
       { name: 'PinnedWays', path: 'scripts/lib/ways.mjs' },
     ],
     fieldsKept: [...WAY_TAG_KEYS],
     outputs: [{ path: 'data/cache/ways-osm.json', store: 'cache' }],
-    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    manifest: { path: 'data/raw/ways-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-ways.mjs',
     bakes: ['scripts/build-ways.mjs', 'scripts/build-openspace.mjs'],
     readBy: ['src/scene/extraLineData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
-    note: 'the public map server answered HTTP 502 on both attempts in each of three engine runs on 2026-11-30, so scripts/capture-ways.mjs still fetches it (one answer carries the streams-osm ways as well)',
-    // NOT MIGRATED YET. Three real runs through the engine on 2026-11-30 (the first wave's, a second at the end of the vector-sources wave, a third in the
-    // last wave of the updater build) stopped: Overpass (overpass-api.de) answered 502 twice each time, the host's declared single retry after 60 s included,
-    // so nothing was written and the pinned file and manifest are the ones captured earlier that day. The rule is no fourth try today, so this stays `false`, with the manifest of the old capture
-    // (scripts/capture-ways.mjs still fetches this one answer itself). The assembly below, its `finishWaysOsm` and the recording test
-    // (test/update-light-sources.test.ts) are ready: to migrate, make one real run (`node scripts/update.mjs --date <day> --only ways-osm --force --no-bake`),
-    // compare its sha256 with the pinned file, set this to `true`, and give the entry and streams-osm the manifest `data/raw/ways-osm-inputs.json` (form
-    // `duluth-updater-inputs`), then move build-ways and build-openspace to it and make scripts/capture-ways.mjs a pure wrapper.
-    viaUpdater: false,
+    note: 'one request of about 10 MB, asked of the public map server first and, when both of its tries fail, once of the second server; a refusal (403, 429) or a bot check ends the source without a second server; the manifest names the server that answered (answeredBy); one answer carries the streams-osm ways as well',
+    // Two servers because three engine runs on 2026-11-30 each got HTTP 502 twice from overpass-api.de (the host's one repeat after 60 s included) for this one
+    // query, while the same server answered a small query at once. `rotate` is the engine's opt-in to move on to the next server once a server's own tries are
+    // used up (scripts/lib/update/engine.mjs); the other Overpass entries list two servers too but ask the first only. 403, 429 and a bot check never move on.
+    // The one real run (2026-11-30, 96 s): overpass-api.de took two requests (the first try failed, the repeat after 60 s answered 200), the second server
+    // was not asked, and the 30,609 ways came back as the byte-identical file already pinned (sha256 7ad48ed5...). The second server has only been exercised by recordings.
+    viaUpdater: true,
     // `finishWaysOsm` of the capture's lib writes the file: only the kept tags, positions as [lon, lat], ways sorted by id, a header line, one way per line.
     assembly: {
       records: 'overpass-elements',
@@ -583,6 +634,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'trails-city',
+    bulkRoute: bulk('none-found', 'none: the city service lists no downloadable dataset and its page limit is 1,000 rows', 'the one request stays'),
     title: 'City trails',
     publisher: 'City of Duluth, Parks and Recreation',
     kind: 'document',
@@ -616,6 +668,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'streams-city',
+    bulkRoute: bulk('none-found', 'none: the city service lists no downloadable dataset and its page limit is 1,000 rows', 'the 3 requests stay'),
     title: 'City streams',
     publisher: 'City of Duluth (the TrakIT service)',
     kind: 'paged',
@@ -655,17 +708,18 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'streams-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap streams and rivers outside the city',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
     cadence: 'quarterly',
     freshness: days(INTERVAL_DAYS.ways),
-    hosts: ['overpass-main'],
+    hosts: ['overpass-main', 'overpass-kumi'],
     budget: 0,
-    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000 },
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: WAYS_QUERY, queryFrom: 'lib', timeoutMs: 240_000, rotate: true },
     schemas: [{ name: 'PinnedWays', path: 'scripts/lib/ways.mjs' }],
     fieldsKept: [...WAY_TAG_KEYS],
-    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    manifest: { path: 'data/raw/ways-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-ways.mjs',
     bakes: ['scripts/build-ways.mjs'],
     readBy: ['src/scene/extraLineData.ts'],
@@ -680,6 +734,7 @@ const CAPTURED_SOURCES = () => [
   openSpace('road-centrelines-county', 'centrelines', 'St. Louis County Sheriff Office 9-1-1 Communications (Open Data service)', ['scripts/build-openspace.mjs'], []),
   source({
     key: 'paper-lanes-derived',
+    bulkRoute: bulk('not-probed', 'none: a derived block, it makes no request', 'it is baked from the county right-of-way and centreline layers; the probe covers those sources'),
     title: 'Paper lanes (derived)',
     publisher: 'not applicable: derived by this project',
     kind: 'derived',
@@ -695,6 +750,11 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'buildings-overture',
+    bulkRoute: bulk(
+      'not-probed',
+      'none known: the registry was read only, and one DuckDB query already reads the whole box from the release Parquet files in a single request',
+      'nothing cheaper than one query, so the probe did not query the publisher',
+    ),
     title: 'Overture building footprints',
     publisher: 'Overture Maps Foundation, with OpenStreetMap contributors and Microsoft',
     kind: 'engine-query',
@@ -726,6 +786,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'airports-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap airports',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
@@ -760,6 +821,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'neighborhoods-city',
+    bulkRoute: bulk('not-probed', 'unknown: the probe did not query this publisher', 'one small request for the boundary file; the probe of 2026-11-30 covered the other publishers of this project'),
     title: 'City neighborhoods',
     publisher: 'City of Duluth, Planning Division, through ArcGIS Online',
     kind: 'document',
@@ -800,6 +862,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'neighborhoods-superior',
+    bulkRoute: bulk('not-probed', 'unknown: the probe did not query this publisher', 'a single document read; the probe of 2026-11-30 covered the other publishers of this project'),
     title: 'Superior neighborhoods',
     publisher: 'City of Superior and Douglas County, Wisconsin GIS',
     kind: 'document',
@@ -840,6 +903,11 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'places-census',
+    bulkRoute: bulk(
+      'not-adopted',
+      'TIGER/Line 2026 files exist (about 63 MB for the 7 files of the roads, rail and places)',
+      'the files carry more bytes for the same box and are an annual vintage, where the service answers for the box in a few small requests',
+    ),
     title: 'Census places, county subdivisions and census designated places',
     publisher: 'US Census Bureau, through the TIGERweb service (Places_CouSub_ConCity_SubMCD)',
     kind: 'document',
@@ -871,6 +939,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'districts-authored-v3',
+    bulkRoute: bulk('not-probed', 'none: an authored file, it makes no request', 'written once by a person or a model under data/authored/ and never edited'),
     title: 'Authored districts, version 3',
     publisher: 'not applicable: authored for this project',
     kind: 'authored',
@@ -887,6 +956,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'district-streets-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap streets used for district outlines',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
@@ -921,6 +991,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'aerodrome-osm',
+    bulkRoute: OSM_BULK(),
     title: 'OpenStreetMap aerodrome boundary',
     publisher: 'OpenStreetMap contributors, read through the Overpass API',
     kind: 'overpass',
@@ -962,6 +1033,11 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'elevation-terrarium',
+    bulkRoute: bulk(
+      'not-probed',
+      'none known: the registry was read only; the probe notes that USGS 3DEP could serve a crop in one request',
+      'that is a different product and would need a re-bake of the terrain, so it is not a bulk route to the same data',
+    ),
     title: 'Elevation tiles',
     publisher: 'Mapzen/Tilezen terrain tiles hosted on AWS Open Data (elevation from USGS 3DEP and other public sources)',
     kind: 'tiles',
@@ -999,6 +1075,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'canopy-lidar',
+    bulkRoute: bulk('not-probed', 'unknown: a manual capture, the probe did not query the publisher', 'run by hand and never by a routine refresh, so the number of requests is not a recurring cost'),
     title: 'USGS 3DEP lidar canopy',
     publisher: 'US Geological Survey, 3D Elevation Program (3DEP), Entwine Point Tiles in the usgs-lidar-public bucket',
     kind: 'engine-query',
@@ -1036,6 +1113,7 @@ const CAPTURED_SOURCES = () => [
   }),
   source({
     key: 'imagery-naip',
+    bulkRoute: bulk('not-probed', 'unknown: a manual capture, the probe did not query the publisher', 'run by hand and never by a routine refresh, so the number of requests is not a recurring cost'),
     title: 'NAIP aerial photo',
     publisher: 'US Geological Survey, National Agriculture Imagery Program (NAIP), USGS NAIPPlus image service',
     kind: 'document',
@@ -1064,6 +1142,11 @@ const CAPTURED_SOURCES = () => [
   ...LIVE_SOURCES,
   source({
     key: 'station-inventory',
+    bulkRoute: bulk(
+      'not-adopted',
+      'one call per state returns every network in it (the MN and WI answers held all 8 listed networks and the unlisted SCAN and USCRN), so 2 IEM calls replace 8',
+      'one real run on 2026-11-30 gave 1 more IEM station than the per-network list of the day before (PATW3, a WI_COOP station that carried an air temperature that day) and 1 NWS provider change (PKBW3); the rule is to adopt only an identical list, so the 8 calls stay',
+    ),
     title: 'Station inventory capture',
     publisher: 'National Weather Service (the station list) and Iowa Environmental Mesonet (its networks), assembled by this project',
     kind: 'paged',
@@ -1088,6 +1171,8 @@ const CAPTURED_SOURCES = () => [
           paging: 'next-link',
           pagingAt: null,
         },
+        // One query a network. The bulk route of issue #59 (one query a state, `['state', 'MN']`, which scripts/lib/inventory-capture.mjs reads too) was measured
+        // on 2026-11-30 and NOT adopted: it gave the stations of the per-network capture plus one more (see `bulkRoute`).
         ...['MN_ASOS', 'MN_RWIS', 'MN_DCP', 'MN_COOP', 'WI_ASOS', 'WI_RWIS', 'WI_DCP', 'WI_COOP'].map((network) => ({
           name: network,
           url: 'https://mesonet.agron.iastate.edu/api/1/currents.json',

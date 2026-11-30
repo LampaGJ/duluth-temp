@@ -14,6 +14,8 @@ export function nearestKeys(keys: readonly string[], text: string): string[];
 /** The last capture of a source as its manifest records it: counts, sizes, dates and hashes only. */
 export interface LastCapture {
   form: string;
+  /** The hash of the request plan the pin was captured under (updater-form manifests); null or absent for an older form. */
+  planSha256?: string | null;
   capturedOn: string | null;
   /** The number of batches (requests) of the last run, or null where the manifest form does not record it. */
   batches: number | null;

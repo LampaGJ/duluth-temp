@@ -104,6 +104,8 @@ const OverpassRequest = z.strictObject({
   /** Where the query text lives today: a literal in the capture script, a lib builder, or built from an authored file. */
   queryFrom: z.enum(['script', 'lib', 'authored']),
   timeoutMs: z.int().positive(),
+  /** When true the engine asks the next server once a server's own tries failed (never after a refusal or a bot check); absent: the first server only. */
+  rotate: z.boolean().optional(),
 });
 
 const TilesRequest = z.strictObject({
@@ -216,6 +218,20 @@ const Guard = z.strictObject({
 });
 
 /**
+ * What the bulk-route probe found for one source and what was decided. The probe asks, before any capture is written, whether the publisher serves the
+ * data in fewer, larger requests (a bulk file, a larger page, a query by state instead of by network). `found` is the route in one sentence ("none" when
+ * there is none); `reason` is why it is or is not used. `adopted`: the source's request uses the route (a test checks that it really does);
+ * `not-adopted`: a route exists and the request does not use it; `none-found`: the probe looked and there is none; `not-probed`: the probe did not query this
+ * source (derived, authored, manual, or read from the registry only), and `probedOn` is then the day the registry was read.
+ */
+const BulkRoute = z.strictObject({
+  probedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'a day, YYYY-MM-DD' }),
+  found: Text,
+  decision: z.enum(['adopted', 'not-adopted', 'none-found', 'not-probed']),
+  reason: Text,
+});
+
+/**
  * One data source: everything the updater, the tests and the index need to know about it, declared once.
  *
  * @displayName Updater source declaration
@@ -252,6 +268,8 @@ export const SourceSchema = z.strictObject({
   terms: Text,
   credit: Text,
   note: z.string().nullable(),
+  /** The result of the bulk-route probe for this source (see `BulkRoute`); required, so a new source cannot be written before the probe is run. */
+  bulkRoute: BulkRoute,
   /** True once the source is fetched through the fetch engine (scripts/update.mjs); false: the updater delegates to `capture` as a child process. */
   viaUpdater: z.boolean().default(false),
   /** The assembly rule; required for a source with `viaUpdater` true. */

@@ -116,7 +116,7 @@ const NOTES = {
       source:
         " (`data/raw/rental-licences-inputs.json`, `baseUrl`). The portal's own public search API: `GET /energov/search/criteria` for the blank search model, then `POST /energov/search/search` (`scripts/lib/rental-roster.mjs`).",
       access:
-        '. Captured by `scripts/capture-rental-licences.mjs`. The search is read without a keyword, `SearchModule` 1, `FilterModule` 10, 500 per page (`ROSTER_PAGE_SIZE`, `scripts/lib/rental-roster.mjs:10`), sorted by `LicenseNumber.keyword`, 16 requests (from the 2026-11-30 inventory). The server ignores the licence-type filter, so the script keeps the records whose `CaseType` starts with "Rental License" (`isRental`, `scripts/lib/rental-roster.mjs:65`). No session.',
+        '. Captured by `scripts/capture-rental-licences.mjs`. The search is read without a keyword, `SearchModule` 1, `FilterModule` 10, 1,000 per page (`ROSTER_PAGE_SIZE`, `scripts/lib/rental-roster.mjs:11`), sorted by `LicenseNumber.keyword`, 9 requests since the page of 1,000 (the criteria call and 8 pages; 17 at 500 a page on 2026-11-30, with the same 7,632 records, byte for byte). The server ignores the licence-type filter, so the script keeps the records whose `CaseType` starts with "Rental License" (`isRental`, `scripts/lib/rental-roster.mjs:78`). No session.',
       count:
         ', all with a unique `CaseId`. The portal holds 7,854 licence records of all types (from the 2026-11-30 inventory). Two records whose `MainParcel` holds the text TEST are dropped by the bake, leaving 7,628 (`public/property/parcels.json`, `licencesTotal`). 3,903 are in force (`licencesActive`). Types, counted from `data/cache/rental-licences.json`: Rental License - Single Family 4,624; Rental License - Duplex 1,828; Rental License - Multi Dwelling (3+ Units) 1,178.',
       fieldsKept:
@@ -342,13 +342,15 @@ const NOTES = {
     limits:
       'No street names in the baked files, no one-way or speed data, no ownership (public, county, city or private roads are not distinguished). An alley in OpenStreetMap is an alley in use, not a right-of-way on record.',
     additions: {
-      source: ', the query `way["highway"]` in the map box (with the stream and river ways of `streams-osm` in the same answer) with `out tags geom;` (`data/raw/ways-inputs.json`).',
-      access: '. Captured by `scripts/capture-ways.mjs`; one Overpass request; a refused request (HTTP 429, 502, 504 or any non-2xx) is tried once more after 60 s.',
+      source: ', the query `way["highway"]` in the map box (with the stream and river ways of `streams-osm` in the same answer) with `out tags geom;` (`data/raw/ways-osm-inputs.json`).',
+      access:
+        '. Fetched through the updater (`scripts/capture-ways.mjs` is a wrapper over it); one Overpass request, asked of the first server and, when that fails (HTTP 502, 504, a timeout or any other answer that is not 200), once more after 60 s, then once of the second server; a 403 or a 429 ends it with no request to the second server. The manifest names the server that answered.',
       count:
-        ': 28,035 `highway` ways in the box (counted from `data/cache/ways-osm.json`) and 2,574 waterway ways in the same answer. Database snapshot 2026-11-30T15:42:51Z. Baked (`public/property/streets.json`, `public/property/ways.json`): 3,569 street lines and 7,219 way lines.',
+        ': 28,035 `highway` ways in the box (counted from `data/cache/ways-osm.json`) and 2,574 waterway ways in the same answer. Baked (`public/property/streets.json`, `public/property/ways.json`): 3,569 street lines and 7,219 way lines.',
       fieldsKept:
         '. In detail: The cache keeps per way the `id`, the tags in `WAY_TAG_KEYS` only (`access`, `bicycle`, `bridge`, `foot`, `footway`, `highway`, `name`, `service`, `surface`, `tunnel`, `waterway`; `scripts/lib/ways.mjs:69`) and the node positions. Baked: `class`, `points` (a street or way has no `name` in these files).',
-      freshness: '. Database snapshot 2026-11-30T15:42:51Z. OpenStreetMap is edited continuously.',
+      freshness:
+        '. OpenStreetMap is edited continuously. The pinned file drops the answer header, so no database time is recorded; the engine run of 2026-11-30 gave the same bytes as the earlier capture of that day, whose database time was 2026-11-30T15:42:51Z.',
       terms: '. Page credit: "Streets, alleys, footpaths, tracks, cycleways and streams outside the city: © OpenStreetMap contributors (ODbL)." (`src/ui/sources.ts`, `EXTRA_LINES_CREDIT`).',
       inThisRepo: '; rules `scripts/lib/ways.mjs`; `npm run build:ways` runs the ways bake.',
     },
@@ -394,12 +396,12 @@ const NOTES = {
     coverage: 'The map box outside the City of Duluth boundary (the 31 official neighborhoods, `neighborhoods-city`).',
     limits: 'Contributor-mapped; no trout designation. The boundary between the two stream sources is the city outline, so a stream crossing it is two layers.',
     additions: {
-      source: ', the query `way["waterway"~"^(stream|river)$"]` in the map box, in the same answer as `ways-osm` (`data/raw/ways-inputs.json`).',
-      access: '. As `ways-osm` (one request, `scripts/capture-ways.mjs`).',
+      source: ', the query `way["waterway"~"^(stream|river)$"]` in the map box, in the same answer as `ways-osm` (`data/raw/ways-osm-inputs.json`).',
+      access: '. As `ways-osm` (one request through the updater, with its second server; `scripts/capture-ways.mjs` is a wrapper over it).',
       count:
         "2,574 waterway ways captured 2026-11-30 (river 274, stream 2,300; counted from `data/cache/ways-osm.json`). Baked: counted together with `streams-city` in 1,549 lines. For the whole streams file the bake's dropped counts are 614 `inside-city-or-over-water` and 609 `tunnel` (`public/property/streams.json`, `counts.dropped`).",
       fieldsKept: '. In detail: The tags `waterway`, `name`, `tunnel`, `bridge` and the others in `WAY_TAG_KEYS` (see `ways-osm`). Baked: `class` (`stream`), `name`, `points`.',
-      freshness: '. Database snapshot 2026-11-30T15:42:51Z.',
+      freshness: '. As `ways-osm` (no database time is recorded).',
       inThisRepo: '; its pinned raw file is `data/cache/ways-osm.json` (git-ignored cache), the one of `ways-osm`.',
     },
   },

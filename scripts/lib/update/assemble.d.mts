@@ -26,7 +26,12 @@ export type RecordSchema = z.ZodType | Record<string, z.ZodType> | null;
 export type FinishFunction = (
   answers: readonly string[],
   context: { source: Source; date: string; /** The staged bytes of each answer, in the same order (a binary answer has an empty text). */ bodies?: readonly Uint8Array[] },
-) => { text: string; records: number; /** A source with several outputs: the further outputs' texts, in the registry's order. */ files?: { path: string; text: string }[] };
+) => {
+  text: string;
+  records: number;
+  /** A source with several outputs: the further outputs' texts, in the registry's order. */ files?: { path: string; text: string }[];
+  /** One-line facts for the run report (counts of what the function dropped); not part of the pinned bytes. */ notes?: string[];
+};
 
 export function assemble(
   source: Source,
@@ -39,6 +44,7 @@ export function assemble(
   manifest: UpdaterManifest | TileStoreManifest;
   manifestText: string | null;
   records: number;
+  notes?: string[];
 };
 
 export function pinAtomically(root: string, files: { path: string; bytes: Uint8Array | string }[]): void;
