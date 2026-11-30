@@ -1,0 +1,143 @@
+{
+  "note": "Shaped like demolition-permits-city (two keywords, the answers overlap, the portal ignores the type filter): five synthetic permits, four of a kept type. Every parcel number and address is invented.",
+  "answers": {
+    "criteria": {
+      "status": 200,
+      "fixture": "portal-criteria.json"
+    },
+    "\"wrecking\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "PermitNumber": "DEMO-2099-0001",
+              "CaseId": "pm-case-0001",
+              "CaseNumber": "DEMO-2099-0001",
+              "CaseType": "Wrecking/Demolish Building (Dwelling) - 1 & 2 Family Dwelling",
+              "CaseStatus": "Finaled",
+              "ApplyDate": "2099-03-02T00:00:00",
+              "IssueDate": "2099-03-02T00:00:00",
+              "FinalDate": "2099-04-02T00:00:00",
+              "MainParcel": "010-3001-00010",
+              "AddressDisplay": "301 Test Rd",
+              "Address": {
+                "AddressLine1": "191 Example St",
+                "FullAddress": "191 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            },
+            {
+              "PermitNumber": "DEMO-2099-0002",
+              "CaseId": "pm-case-0002",
+              "CaseNumber": "DEMO-2099-0002",
+              "CaseType": "C Wrecking - C Wrecking",
+              "CaseStatus": "Finaled",
+              "ApplyDate": "2099-03-03T00:00:00",
+              "IssueDate": "2099-03-03T00:00:00",
+              "FinalDate": null,
+              "MainParcel": "010-3002-00010",
+              "AddressDisplay": "302 Test Rd",
+              "Address": {
+                "AddressLine1": "192 Example St",
+                "FullAddress": "192 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            },
+            {
+              "PermitNumber": "DEMO-2099-0004",
+              "CaseId": "pm-case-0004",
+              "CaseNumber": "DEMO-2099-0004",
+              "CaseType": "Building Permit - Deck",
+              "CaseStatus": "Finaled",
+              "ApplyDate": "2099-03-05T00:00:00",
+              "IssueDate": "2099-03-05T00:00:00",
+              "FinalDate": null,
+              "MainParcel": "010-3004-00010",
+              "AddressDisplay": "304 Test Rd",
+              "Address": {
+                "AddressLine1": "194 Example St",
+                "FullAddress": "194 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 3,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"demolition\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "PermitNumber": "DEMO-2099-0003",
+              "CaseId": "pm-case-0003",
+              "CaseNumber": "DEMO-2099-0003",
+              "CaseType": "Partial Demolition - 1 and 2 Family Dwelling",
+              "CaseStatus": "Issued",
+              "ApplyDate": "2099-03-04T00:00:00",
+              "IssueDate": "2099-03-04T00:00:00",
+              "FinalDate": "2099-04-04T00:00:00",
+              "MainParcel": "010-3003-00010",
+              "AddressDisplay": "303 Test Rd",
+              "Address": {
+                "AddressLine1": "193 Example St",
+                "FullAddress": "193 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            },
+            {
+              "PermitNumber": "DEMO-2099-0001",
+              "CaseId": "pm-case-0001",
+              "CaseNumber": "DEMO-2099-0001",
+              "CaseType": "Wrecking/Demolish Building (Dwelling) - 1 & 2 Family Dwelling",
+              "CaseStatus": "Finaled",
+              "ApplyDate": "2099-03-02T00:00:00",
+              "IssueDate": "2099-03-02T00:00:00",
+              "FinalDate": "2099-04-02T00:00:00",
+              "MainParcel": "010-3001-00010",
+              "AddressDisplay": "301 Test Rd",
+              "Address": {
+                "AddressLine1": "191 Example St",
+                "FullAddress": "191 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            },
+            {
+              "PermitNumber": "DEMO-2099-0005",
+              "CaseId": "pm-case-0005",
+              "CaseNumber": "DEMO-2099-0005",
+              "CaseType": "Wrecking/Demolish Building - Commercial & 3+ Multi-Family",
+              "CaseStatus": "Finaled",
+              "ApplyDate": "2099-03-06T00:00:00",
+              "IssueDate": "2099-03-06T00:00:00",
+              "FinalDate": "2099-04-06T00:00:00",
+              "MainParcel": "010-3005-00010",
+              "AddressDisplay": "305 Test Rd",
+              "Address": {
+                "AddressLine1": "195 Example St",
+                "FullAddress": "195 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Description": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 3,
+          "PageSize": 500
+        }
+      }
+    }
+  }
+}

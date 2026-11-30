@@ -26,3 +26,5 @@ export function searchBody(criteria: Record<string, any>, pageNumber: number): R
 export function isRental(rec: { CaseType: string | null }): boolean;
 export function parseRosterFile(raw: unknown): RosterRecord[];
 export function uniqueCaseIds(records: { CaseId: string }[]): number;
+/** The finish function of the `rental-licences-city` registry source: the rental licences as one compact JSON array (the pinned text) and their count. */
+export const finishRentalLicences: import('./update/assemble.mjs').FinishFunction;

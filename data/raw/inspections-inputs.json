@@ -1,39 +1,19 @@
 {
-  "format": "duluth-inspections-inputs",
+  "format": "duluth-updater-inputs",
   "version": 1,
-  "source": "City of Duluth licence and permit portal (Tyler EnerGov self service): code and life-safety inspections",
-  "baseUrl": "https://eplace.duluthmn.gov/energov_prod/selfservice/api",
-  "provenance": "capture",
-  "request": "GET /energov/search/criteria for the blank search model, then POST /energov/search/search with SearchModule 1, FilterModule 4 (inspections), the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board one after the other, PageSize 500, SortBy InspectionNumber.keyword ascending, PageNumber 1..TotalPages (also inside InspectionCriteria), every type and status filter set to \"none\"; the server ignores the type filter, so the answers are de-duplicated by CaseId and the records whose CaseType the status rule reads are kept client-side",
-  "keywords": [
-    "condemnation",
-    "vacant",
-    "placard",
-    "secured",
-    "occupancy",
-    "demo",
-    "dilapidated",
-    "board"
-  ],
-  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "source": "inspections-city",
+  "planSha256": "210da7956d10ac264bd3ec4ad82ae74d72d3a66890d5d72356debf329ab2090c",
+  "requestsSha256": "514f3dad15759e84b849c0dd97014d185c2fdc5229ba1a9b2b538adf7c27956e",
   "capturedOn": "2026-11-30",
   "file": "data/cache/inspections.json",
-  "committed": false,
-  "rows": 2176,
-  "uniqueCaseIds": 2176,
-  "types": {
-    "CS Demo Process Inspection": 113,
-    "LS Board Up Reinspection": 45,
-    "LS Check Occupancy": 193,
-    "LS Condemnation Inspection": 1405,
-    "LS Condemnation Reinspection": 151,
-    "LS Dilapidated Bldg": 84,
-    "LS Dilapidated Bldg Reinspection": 52,
-    "LS Placard": 12,
-    "LS Vacant Building": 121
-  },
+  "batches": 12,
+  "records": 2176,
   "bytes": 3503964,
-  "sha256": "ec7abb5553e0f37d110f537969c4285dbe30208e04de3d3e6ace1f902250b9d4",
-  "credit": "City of Duluth, MN (licence and permit portal, inspections)",
-  "licence": "not stated by the portal; public records of the city"
+  "sha256": "23db22a635ab5c8ca51c754f3b435fcc82b644fb92d37555f939595c592cccfd",
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "6b742a00a6aa16563f597ebdc230a9e69990d1fc5794154bcf3703fec8492fd3",
+    "assembler": "9d5bc43e7ead82024a467d44772048f1d8f6c7a3f1add913a5bd7cd72bbc28b0"
+  },
+  "credit": "City of Duluth, MN (licence and permit portal, inspections)"
 }

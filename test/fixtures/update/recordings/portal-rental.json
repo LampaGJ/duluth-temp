@@ -1,0 +1,197 @@
+{
+  "note": "Shaped like rental-licences-city (the licence module of the city portal, which ignores the type filter): nine synthetic licences on three pages, six of them rental. Every holder, parcel number and address is invented; keys are in the order the portal sends them, which is not the schema order.",
+  "answers": {
+    "criteria": {
+      "status": 200,
+      "fixture": "portal-criteria.json"
+    },
+    "page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "LicenseNumber": "RL-2099-0001",
+              "CaseId": "rl-case-0001",
+              "CaseType": "Rental License - Long Term",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-02T00:00:00",
+              "MainParcel": "010-1001-00010",
+              "AddressDisplay": "101 Example St",
+              "Address": {
+                "AddressLine1": "101 Example St",
+                "FullAddress": "101 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 1",
+              "HolderCompanyName": null,
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0002",
+              "CaseId": "rl-case-0002",
+              "CaseType": "Contractor License",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-03T00:00:00",
+              "MainParcel": "010-1002-00010",
+              "AddressDisplay": "102 Example St",
+              "Address": {
+                "AddressLine1": "102 Example St",
+                "FullAddress": "102 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 2",
+              "HolderCompanyName": "SYNTHETIC HOLDER 2",
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0003",
+              "CaseId": "rl-case-0003",
+              "CaseType": "Rental License - Short Term",
+              "CaseStatus": "Expired",
+              "IssueDate": "2099-01-04T00:00:00",
+              "MainParcel": "010-1003-00010",
+              "AddressDisplay": "103 Example St",
+              "Address": {
+                "AddressLine1": "103 Example St",
+                "FullAddress": "103 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 3",
+              "HolderCompanyName": null,
+              "ExpireDate": "2100-01-01T00:00:00"
+            }
+          ],
+          "TotalPages": 3,
+          "TotalFound": 9,
+          "PageSize": 500
+        }
+      }
+    },
+    "page 2": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "LicenseNumber": "RL-2099-0004",
+              "CaseId": "rl-case-0004",
+              "CaseType": "Rental License - Long Term",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-05T00:00:00",
+              "MainParcel": null,
+              "AddressDisplay": "104 Example St",
+              "Address": {
+                "AddressLine1": "104 Example St",
+                "FullAddress": "104 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 4",
+              "HolderCompanyName": "SYNTHETIC HOLDER 4",
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0005",
+              "CaseId": "rl-case-0005",
+              "CaseType": "Liquor License",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-06T00:00:00",
+              "MainParcel": "010-1005-00010",
+              "AddressDisplay": null,
+              "Address": null,
+              "CompanyName": "SYNTHETIC HOLDER 5",
+              "HolderCompanyName": null,
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0006",
+              "CaseId": "rl-case-0006",
+              "CaseType": "Rental License - Long Term",
+              "CaseStatus": "Pending",
+              "IssueDate": "2099-01-07T00:00:00",
+              "MainParcel": "010-1006-00010",
+              "AddressDisplay": "106 Example St",
+              "Address": {
+                "AddressLine1": "106 Example St",
+                "FullAddress": "106 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 6",
+              "HolderCompanyName": "SYNTHETIC HOLDER 6",
+              "ExpireDate": "2100-01-01T00:00:00"
+            }
+          ],
+          "TotalPages": 3,
+          "TotalFound": 9,
+          "PageSize": 500
+        }
+      }
+    },
+    "page 3": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "LicenseNumber": "RL-2099-0007",
+              "CaseId": "rl-case-0007",
+              "CaseType": "Rental License - Long Term",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-08T00:00:00",
+              "MainParcel": "010-1007-00010",
+              "AddressDisplay": "107 Example St",
+              "Address": {
+                "AddressLine1": "107 Example St",
+                "FullAddress": "107 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 7",
+              "HolderCompanyName": null,
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0008",
+              "CaseId": "rl-case-0008",
+              "CaseType": "Contractor License",
+              "CaseStatus": "Expired",
+              "IssueDate": "2099-01-09T00:00:00",
+              "MainParcel": null,
+              "AddressDisplay": "108 Example St",
+              "Address": {
+                "AddressLine1": "108 Example St",
+                "FullAddress": "108 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 8",
+              "HolderCompanyName": "SYNTHETIC HOLDER 8",
+              "ExpireDate": "2100-01-01T00:00:00"
+            },
+            {
+              "LicenseNumber": "RL-2099-0009",
+              "CaseId": "rl-case-0009",
+              "CaseType": "Rental License - Short Term",
+              "CaseStatus": "Active",
+              "IssueDate": "2099-01-10T00:00:00",
+              "MainParcel": "010-1009-00010",
+              "AddressDisplay": "109 Example St",
+              "Address": {
+                "AddressLine1": "109 Example St",
+                "FullAddress": "109 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "CompanyName": "SYNTHETIC HOLDER 9",
+              "HolderCompanyName": null,
+              "ExpireDate": "2100-01-01T00:00:00"
+            }
+          ],
+          "TotalPages": 3,
+          "TotalFound": 9,
+          "PageSize": 500
+        }
+      }
+    }
+  }
+}

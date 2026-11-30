@@ -1,0 +1,381 @@
+{
+  "note": "Shaped like inspections-city (eight keywords, the answers overlap and the portal ignores the type filter): eleven synthetic inspections, nine of a kept type, the keyword vacant on two pages. Every parcel number and address is invented.",
+  "answers": {
+    "criteria": {
+      "status": 200,
+      "fixture": "portal-criteria.json"
+    },
+    "\"condemnation\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0001",
+              "CaseId": "in-case-0001",
+              "CaseNumber": "INSP-2099-0001",
+              "CaseType": "LS Condemnation Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-02T00:00:00",
+              "ScheduleDate": "2099-02-02T00:00:00",
+              "MainParcel": "010-2001-00010",
+              "AddressDisplay": "201 Sample Ave",
+              "Address": {
+                "AddressLine1": "151 Example St",
+                "FullAddress": "151 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0010",
+              "CaseId": "in-case-0010",
+              "CaseNumber": "INSP-2099-0010",
+              "CaseType": "LS Condemnation Reinspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-11T00:00:00",
+              "ScheduleDate": "2099-02-11T00:00:00",
+              "MainParcel": "010-2010-00010",
+              "AddressDisplay": "210 Sample Ave",
+              "Address": {
+                "AddressLine1": "160 Example St",
+                "FullAddress": "160 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"vacant\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0002",
+              "CaseId": "in-case-0002",
+              "CaseNumber": "INSP-2099-0002",
+              "CaseType": "LS Vacant Building",
+              "CaseStatus": "Open",
+              "RequestDate": "2099-02-03T00:00:00",
+              "ScheduleDate": "2099-02-03T00:00:00",
+              "MainParcel": "010-2002-00010",
+              "AddressDisplay": "202 Sample Ave",
+              "Address": {
+                "AddressLine1": "152 Example St",
+                "FullAddress": "152 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0004",
+              "CaseId": "in-case-0004",
+              "CaseNumber": "INSP-2099-0004",
+              "CaseType": "Pool Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-05T00:00:00",
+              "ScheduleDate": "2099-02-05T00:00:00",
+              "MainParcel": "010-2004-00010",
+              "AddressDisplay": "204 Sample Ave",
+              "Address": {
+                "AddressLine1": "154 Example St",
+                "FullAddress": "154 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 2,
+          "TotalFound": 3,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"vacant\" page 2": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0001",
+              "CaseId": "in-case-0001",
+              "CaseNumber": "INSP-2099-0001",
+              "CaseType": "LS Condemnation Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-02T00:00:00",
+              "ScheduleDate": "2099-02-02T00:00:00",
+              "MainParcel": "010-2001-00010",
+              "AddressDisplay": "201 Sample Ave",
+              "Address": {
+                "AddressLine1": "151 Example St",
+                "FullAddress": "151 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 2,
+          "TotalFound": 3,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"placard\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0003",
+              "CaseId": "in-case-0003",
+              "CaseNumber": "INSP-2099-0003",
+              "CaseType": "LS Placard",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-04T00:00:00",
+              "ScheduleDate": null,
+              "MainParcel": "010-2003-00010",
+              "AddressDisplay": "203 Sample Ave",
+              "Address": {
+                "AddressLine1": "153 Example St",
+                "FullAddress": "153 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 1,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"secured\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0004",
+              "CaseId": "in-case-0004",
+              "CaseNumber": "INSP-2099-0004",
+              "CaseType": "Pool Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-05T00:00:00",
+              "ScheduleDate": "2099-02-05T00:00:00",
+              "MainParcel": "010-2004-00010",
+              "AddressDisplay": "204 Sample Ave",
+              "Address": {
+                "AddressLine1": "154 Example St",
+                "FullAddress": "154 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0008",
+              "CaseId": "in-case-0008",
+              "CaseNumber": "INSP-2099-0008",
+              "CaseType": "Rental Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-09T00:00:00",
+              "ScheduleDate": "2099-02-09T00:00:00",
+              "MainParcel": "010-2008-00010",
+              "AddressDisplay": "208 Sample Ave",
+              "Address": {
+                "AddressLine1": "158 Example St",
+                "FullAddress": "158 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"occupancy\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0005",
+              "CaseId": "in-case-0005",
+              "CaseNumber": "INSP-2099-0005",
+              "CaseType": "LS Check Occupancy",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-06T00:00:00",
+              "ScheduleDate": "2099-02-06T00:00:00",
+              "MainParcel": "010-2005-00010",
+              "AddressDisplay": "205 Sample Ave",
+              "Address": {
+                "AddressLine1": "155 Example St",
+                "FullAddress": "155 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0002",
+              "CaseId": "in-case-0002",
+              "CaseNumber": "INSP-2099-0002",
+              "CaseType": "LS Vacant Building",
+              "CaseStatus": "Open",
+              "RequestDate": "2099-02-03T00:00:00",
+              "ScheduleDate": "2099-02-03T00:00:00",
+              "MainParcel": "010-2002-00010",
+              "AddressDisplay": "202 Sample Ave",
+              "Address": {
+                "AddressLine1": "152 Example St",
+                "FullAddress": "152 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"demo\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0006",
+              "CaseId": "in-case-0006",
+              "CaseNumber": "INSP-2099-0006",
+              "CaseType": "CS Demo Process Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-07T00:00:00",
+              "ScheduleDate": null,
+              "MainParcel": "010-2006-00010",
+              "AddressDisplay": "206 Sample Ave",
+              "Address": {
+                "AddressLine1": "156 Example St",
+                "FullAddress": "156 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 1,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"dilapidated\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0007",
+              "CaseId": "in-case-0007",
+              "CaseNumber": "INSP-2099-0007",
+              "CaseType": "LS Dilapidated Bldg",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-08T00:00:00",
+              "ScheduleDate": "2099-02-08T00:00:00",
+              "MainParcel": "010-2007-00010",
+              "AddressDisplay": "207 Sample Ave",
+              "Address": {
+                "AddressLine1": "157 Example St",
+                "FullAddress": "157 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0011",
+              "CaseId": "in-case-0011",
+              "CaseNumber": "INSP-2099-0011",
+              "CaseType": "LS Dilapidated Bldg Reinspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-12T00:00:00",
+              "ScheduleDate": "2099-02-12T00:00:00",
+              "MainParcel": "010-2011-00010",
+              "AddressDisplay": "211 Sample Ave",
+              "Address": {
+                "AddressLine1": "161 Example St",
+                "FullAddress": "161 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2,
+          "PageSize": 500
+        }
+      }
+    },
+    "\"board\" page 1": {
+      "status": 200,
+      "json": {
+        "Success": true,
+        "Result": {
+          "EntityResults": [
+            {
+              "InspectionNumber": "INSP-2099-0009",
+              "CaseId": "in-case-0009",
+              "CaseNumber": "INSP-2099-0009",
+              "CaseType": "LS Board Up Reinspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-10T00:00:00",
+              "ScheduleDate": null,
+              "MainParcel": "010-2009-00010",
+              "AddressDisplay": "209 Sample Ave",
+              "Address": {
+                "AddressLine1": "159 Example St",
+                "FullAddress": "159 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            },
+            {
+              "InspectionNumber": "INSP-2099-0008",
+              "CaseId": "in-case-0008",
+              "CaseNumber": "INSP-2099-0008",
+              "CaseType": "Rental Inspection",
+              "CaseStatus": "Completed",
+              "RequestDate": "2099-02-09T00:00:00",
+              "ScheduleDate": "2099-02-09T00:00:00",
+              "MainParcel": "010-2008-00010",
+              "AddressDisplay": "208 Sample Ave",
+              "Address": {
+                "AddressLine1": "158 Example St",
+                "FullAddress": "158 Example St, Exampleville, XX 00000",
+                "AddressLine2": null
+              },
+              "Notes": null
+            }
+          ],
+          "TotalPages": 1,
+          "TotalFound": 2,
+          "PageSize": 500
+        }
+      }
+    }
+  }
+}

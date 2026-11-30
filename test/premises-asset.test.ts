@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LIQUOR_PLACED_METHODS, parseParcelTable, parseParcelsJson, parsePremisesJson, type ParcelTable, type ParcelsJson, type PremisesJson } from '../src/property/contract';
-import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { readPropertyPin } from '../scripts/lib/property-manifests.mjs';
 import { premisesMismatch } from '../src/property/propertyData';
 
 // The liquor part of the derived property files (issue #57): public/property/premises.json and the liquor columns of the lot table, read the way the page reads them.
@@ -46,9 +46,13 @@ describe.skipIf(!present)(title, () => {
 
   it('comes from the council list the manifest pins: the matter, the licence count, and no name in the manifest', () => {
     const text = textOf('data/raw/liquor-licences-inputs.json');
-    const manifest = parseInputsManifest(text, 'data/raw/liquor-licences-inputs.json', 'duluth-liquor-licences-inputs');
-    expect(premises.matter).toEqual({ file: manifest.matter.file, date: manifest.matter.date });
-    expect(premises.licences.length).toBe(manifest.licences);
+    // The manifest (either form) pins the cache file, its hash and its licence count; the matter is read from the pinned file the hash vouches for.
+    const manifest = readPropertyPin(text, 'liquor-council-list');
+    const pinned = textOf(manifest.file);
+    expect(sha(manifest.file)).toBe(manifest.sha256);
+    const matter = (JSON.parse(pinned) as { matter: { file: string; date: string } }).matter;
+    expect(premises.matter).toEqual({ file: matter.file, date: matter.date });
+    expect(premises.licences.length).toBe(manifest.records);
     expect(sidecar.liquor?.matter).toEqual(premises.matter);
     expect(sidecar.inputs?.[manifest.file]).toBe(manifest.sha256);
     const named = premises.licences.filter((l) => (l.trade !== '' && text.includes(l.trade)) || text.includes(l.licensee)).length;

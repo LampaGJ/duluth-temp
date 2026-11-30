@@ -70,3 +70,10 @@ export interface LiquorFile {
 export const LiquorFileSchema: z.ZodType<LiquorFile>;
 export function serialiseLiquorFile(file: LiquorFile): string;
 export function parseLiquorFile(text: string): LiquorFile;
+
+export const MIN_LICENCES: 50;
+/** The chain of a liquor plan's answers: the renewal matter and its workbook attachment, and where the workbook's and the liquor matters' answers are. */
+export function readRenewalChain(answers: readonly string[], maxTried: number): { matter: Matter; attachment: Attachment; workbookAt: number; mattersAt: number };
+/** The finish function of the `liquor-council-list` registry source, with `minLicences` as its floor. */
+export function makeFinishLiquor(options: { minLicences: number }): import('./update/assemble.mjs').FinishFunction;
+export const finishLiquor: import('./update/assemble.mjs').FinishFunction;

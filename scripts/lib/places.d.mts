@@ -39,3 +39,5 @@ export const PlacesFileSchema: z.ZodType<PlacesFile>;
 export function pinOverpassPlaces(text: string): PlacesFile;
 export function serialisePlaces(file: PlacesFile): string;
 export function parsePlacesFile(text: string): PlacesFile;
+/** The finish function of the `places-osm` registry source. */
+export const finishPlaces: import('./update/assemble.mjs').FinishFunction;

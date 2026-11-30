@@ -1,27 +1,19 @@
 {
-  "format": "duluth-liquor-licences-inputs",
+  "format": "duluth-updater-inputs",
   "version": 1,
-  "source": "City of Duluth city council, Legistar web API: the yearly liquor licence renewal resolution, its attached list of licences, and the council's liquor-titled matters",
-  "baseUrl": "https://webapi.legistar.com/v1/duluth-mn",
-  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "source": "liquor-council-list",
+  "planSha256": "f0cd80d876fc30d985db928930efa01fc9887a78ff4d6e99dd98ed175ed460a2",
+  "requestsSha256": "59720c3f0109ebbc7e1c268dddd8dbc097405441a9328ff331494e8f313814be",
   "capturedOn": "2026-11-30",
   "file": "data/cache/liquor-licences.json",
-  "committed": false,
-  "matter": {
-    "id": 13045,
-    "file": "26-0541R",
-    "date": "2026-06-05"
-  },
-  "workbook": {
-    "url": "https://duluth-mn.legistar1.com/duluth-mn/attachments/38c86b4f-994f-4bc5-b7b0-cc4ee9e33d7c.xlsx",
-    "bytes": 17603,
-    "sha256": "24dfcbc51029d32196dd54b66e46d70676bf8a86cc52d0fc55e7d1abeb8b03f0"
-  },
-  "licences": 176,
-  "matters": 62,
-  "mattersSince": "2025-01-01",
+  "batches": 4,
+  "records": 176,
   "bytes": 36663,
   "sha256": "d2891cf42bce0687b86b5cc4d6773364c1d4bc0765ab2224a31e52a769c90fec",
-  "credit": "City of Duluth city council (Legistar)",
-  "licence": "public record published by the city council; no licence text is stated by the service"
+  "code": {
+    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
+    "schema": "7272fc42e9980d5a648de45fcd36c0464b8c7910f230fc5497b2ba4f6b349677",
+    "assembler": "9d5bc43e7ead82024a467d44772048f1d8f6c7a3f1add913a5bd7cd72bbc28b0"
+  },
+  "credit": "City of Duluth city council (Legistar)"
 }

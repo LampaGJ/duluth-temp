@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NO_PARCEL, RENTAL_LICENSED, RENTAL_STAND_IN, parcelAt, parseParcelTable, parseParcelsJson, type ParcelTable, type ParcelsJson } from '../src/property/contract';
 import { PROPERTY_CACHE_MAX_AGE_DAYS, expiresOn } from '../scripts/lib/cache-policy.mjs';
-import { parseInputsManifest } from '../scripts/lib/inputs-manifest.mjs';
+import { readPropertyPin } from '../scripts/lib/property-manifests.mjs';
 
 // The three derived files of scripts/build-property.mjs, read the way the page reads them (the contract's own schemas). They are a git-ignored local
 // cache of public records (.gitignore), built by `npm run refresh:property`: a clean checkout and CI do not have them, and then this suite is skipped
@@ -155,20 +155,21 @@ describe.skipIf(!cachePresent)(title, () => {
   });
 
   it('record the capture the bake read, and say the Wisconsin side is not covered', () => {
-    const manifest = parseInputsManifest(textOf('data/raw/parcels-inputs.json'), 'data/raw/parcels-inputs.json', 'duluth-parcels-inputs');
+    const manifest = readPropertyPin(textOf('data/raw/parcels-inputs.json'), 'county-lots');
     expect(sidecar.inputs?.[manifest.file]).toBe(manifest.sha256);
     expect(sidecar.capturedOn).toBe(manifest.capturedOn);
     expect(sidecar.credits.some((c) => c.includes('Superior'))).toBe(true);
   });
 
   it('say they are a cache: the policy interval, and for each source the manifest capture date and the day it stops being fresh', () => {
-    const lots = parseInputsManifest(textOf('data/raw/parcels-inputs.json'), 'data/raw/parcels-inputs.json', 'duluth-parcels-inputs');
-    const licences = parseInputsManifest(textOf('data/raw/rental-licences-inputs.json'), 'data/raw/rental-licences-inputs.json', 'duluth-rental-licences-inputs');
-    const inspections = parseInputsManifest(textOf('data/raw/inspections-inputs.json'), 'data/raw/inspections-inputs.json', 'duluth-inspections-inputs');
-    const permits = parseInputsManifest(textOf('data/raw/demolition-permits-inputs.json'), 'data/raw/demolition-permits-inputs.json', 'duluth-demolition-permits-inputs');
-    const tax = parseInputsManifest(textOf('data/raw/tax-forfeit-inputs.json'), 'data/raw/tax-forfeit-inputs.json', 'duluth-tax-forfeit-inputs');
-    const liquor = parseInputsManifest(textOf('data/raw/liquor-licences-inputs.json'), 'data/raw/liquor-licences-inputs.json', 'duluth-liquor-licences-inputs');
-    const places = parseInputsManifest(textOf('data/raw/places-inputs.json'), 'data/raw/places-inputs.json', 'duluth-places-inputs');
+    // Each manifest is read in whichever form it has on disk (the old per-capture form or the updater's), through the one reader the bake uses.
+    const lots = readPropertyPin(textOf('data/raw/parcels-inputs.json'), 'county-lots');
+    const licences = readPropertyPin(textOf('data/raw/rental-licences-inputs.json'), 'rental-licences-city');
+    const inspections = readPropertyPin(textOf('data/raw/inspections-inputs.json'), 'inspections-city');
+    const permits = readPropertyPin(textOf('data/raw/demolition-permits-inputs.json'), 'demolition-permits-city');
+    const tax = readPropertyPin(textOf('data/raw/tax-forfeit-inputs.json'), 'tax-forfeit-county');
+    const liquor = readPropertyPin(textOf('data/raw/liquor-licences-inputs.json'), 'liquor-council-list');
+    const places = readPropertyPin(textOf('data/raw/places-inputs.json'), 'places-osm');
     expect(sidecar.cache?.maxAgeDays).toBe(PROPERTY_CACHE_MAX_AGE_DAYS);
     const entry = (name: string, publisher: string, capturedOn: string) => ({ name, publisher, capturedOn, expiresOn: expiresOn(capturedOn, PROPERTY_CACHE_MAX_AGE_DAYS) });
     const expected = [

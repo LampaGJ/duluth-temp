@@ -7,32 +7,67 @@
 // clock, the disk or the network. "Today" is always an argument.
 //
 // The day rule itself lives in scripts/lib/update/due.mjs (the data updater's freshness policy, issue #58): this file keeps its exports and calls it.
+//
+// How many days a cached copy of the public property records is kept before it is fetched again (PROPERTY_CACHE_MAX_AGE_DAYS, 7): declared in
+// ./property-cache-age.mjs and re-exported here. That export MUST stay the first import of this file: scripts/lib/update/registry.mjs reads the value
+// while it loads, and this file loads the registry (through ./property-manifests.mjs).
+export { PROPERTY_CACHE_MAX_AGE_DAYS } from './property-cache-age.mjs';
+import { PROPERTY_OLD_FORMS, propertySources } from './property-manifests.mjs';
 import { cacheAgeDays, checkAge, decideAge, expiresOn, isCacheExpired } from './update/due.mjs';
 
 export { cacheAgeDays, expiresOn, isCacheExpired };
 
-/**
- * How many days a cached copy of the public property records is kept before it is fetched again from its source.
- *
- * A courtesy interval: fresh enough that the records are still right, slow enough that this project does not lean on the publishers' servers.
- * Change it here and nowhere else; the refresh command, the sidecar and the page all read this value.
- */
-export const PROPERTY_CACHE_MAX_AGE_DAYS = 7;
+/** The name the plain lines print for each property source, by its registry `refreshKey`: the one thing the registry does not declare. */
+const REFRESH_LABELS = Object.freeze({
+  parcels: 'lot records',
+  roster: 'rental licences',
+  inspections: 'inspections',
+  permits: 'demolition permits',
+  tax: 'tax records',
+  liquor: 'liquor licences',
+  places: 'named places',
+});
+
+function deriveRefreshSources() {
+  return propertySources().map((s) => {
+    const label = REFRESH_LABELS[s.refreshKey];
+    if (label === undefined) throw new Error(`the registry source ${s.key} has refreshKey ${s.refreshKey}, which has no label in scripts/lib/cache-policy.mjs`);
+    return Object.freeze({ key: s.refreshKey, label, manifest: s.manifest.path, format: PROPERTY_OLD_FORMS[s.key], script: s.capture });
+  });
+}
 
 /**
  * The captured sources, in the order a refresh reads them (`scripts/refresh-property.mjs` runs the `script` of each source the plan says to fetch, with
- * `--date` and `--update`, then the bake). `manifest` and `format` name the data/raw manifest that pins the source's cache file; `label` is the name the
- * plain lines print. One list, so the refresh command and its tests cannot disagree about which sources exist.
+ * `--date` and `--update`, then the bake). `manifest` and `format` name the data/raw manifest that pins the source's cache file (`format` is its OLD
+ * form; scripts/lib/property-manifests.mjs reads either form); `label` is the name the plain lines print.
+ *
+ * Derived from the registry (the entries with a `refreshKey`, scripts/lib/update/registry.mjs), so the refresh command and the updater cannot disagree
+ * about which sources exist. The derivation runs on first use, not when this file loads: registry.mjs imports PROPERTY_CACHE_MAX_AGE_DAYS from this
+ * file, so reading the registry here at load time would run before one of the two files has finished loading. The value is a plain array of frozen
+ * entries as soon as anything reads it.
  */
-export const REFRESH_SOURCES = [
-  { key: 'parcels', label: 'lot records', manifest: 'data/raw/parcels-inputs.json', format: 'duluth-parcels-inputs', script: 'scripts/capture-parcels.mjs' },
-  { key: 'roster', label: 'rental licences', manifest: 'data/raw/rental-licences-inputs.json', format: 'duluth-rental-licences-inputs', script: 'scripts/capture-rental-licences.mjs' },
-  { key: 'inspections', label: 'inspections', manifest: 'data/raw/inspections-inputs.json', format: 'duluth-inspections-inputs', script: 'scripts/capture-inspections.mjs' },
-  { key: 'permits', label: 'demolition permits', manifest: 'data/raw/demolition-permits-inputs.json', format: 'duluth-demolition-permits-inputs', script: 'scripts/capture-demolition-permits.mjs' },
-  { key: 'tax', label: 'tax records', manifest: 'data/raw/tax-forfeit-inputs.json', format: 'duluth-tax-forfeit-inputs', script: 'scripts/capture-tax-forfeit.mjs' },
-  { key: 'liquor', label: 'liquor licences', manifest: 'data/raw/liquor-licences-inputs.json', format: 'duluth-liquor-licences-inputs', script: 'scripts/capture-liquor-licences.mjs' },
-  { key: 'places', label: 'named places', manifest: 'data/raw/places-inputs.json', format: 'duluth-places-inputs', script: 'scripts/capture-places.mjs' },
-];
+const refreshTarget = [];
+let refreshDerived = false;
+const ensureRefresh = () => {
+  if (!refreshDerived) {
+    refreshTarget.push(...deriveRefreshSources());
+    Object.freeze(refreshTarget);
+    refreshDerived = true;
+  }
+  return refreshTarget;
+};
+export const REFRESH_SOURCES = new Proxy(refreshTarget, {
+  get: (_t, p) => Reflect.get(ensureRefresh(), p),
+  has: (_t, p) => Reflect.has(ensureRefresh(), p),
+  ownKeys: () => Reflect.ownKeys(ensureRefresh()),
+  getOwnPropertyDescriptor: (_t, p) => Reflect.getOwnPropertyDescriptor(ensureRefresh(), p),
+  getPrototypeOf: () => Reflect.getPrototypeOf(ensureRefresh()),
+  isExtensible: () => Reflect.isExtensible(ensureRefresh()),
+  preventExtensions: () => Reflect.preventExtensions(ensureRefresh()),
+  set: () => false,
+  defineProperty: () => false,
+  deleteProperty: () => false,
+});
 
 /**
  * Decide what a refresh run does, from facts only (so a test can say, for given dates and file presence, which steps run, and no network is

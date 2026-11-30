@@ -31,3 +31,10 @@ export interface ParsedTaxForfeit {
 }
 export function parseTaxForfeitFile(raw: unknown): ParsedTaxForfeit;
 export function taxRecords(parsed: ParsedTaxForfeit): { pin: string; delinquent: boolean; projectedYear: number }[];
+
+export const MIN_FORFEITED: 500;
+export function parseTaxPage<T extends object>(text: string, schema: z.ZodType<{ attributes: T }>, label: string): { attributes: T[]; count: number; more: boolean };
+export function serialiseTaxForfeit(file: { forfeited: ForfeitAttributes[]; tax: TaxAttributes[] }): string;
+/** The finish function of the `tax-forfeit-county` registry source, with `minForfeited` as its floor. */
+export function makeFinishTaxForfeit(options: { minForfeited: number }): import('./update/assemble.mjs').FinishFunction;
+export const finishTaxForfeit: import('./update/assemble.mjs').FinishFunction;

@@ -92,6 +92,85 @@ export const ParcelRowSchema = z.strictObject({
   geometry: z.strictObject({ rings: z.array(Ring).min(1) }).nullable(),
 });
 
+// ---- the capture's pure steps (scripts/capture-parcels.mjs, now a wrapper over the updater; `finishParcels` is the registry's assembly) ----
+
+/** Fewer lots than this for the map rectangle means a truncated or filtered answer: nothing is pinned. */
+export const PARCEL_MIN_ROWS = 50_000;
+
+/**
+ * The county service's list of feature ids inside the map rectangle.
+ *
+ * @displayName County lot id list
+ * @strategicPurpose The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.
+ * @tacticalObjective Parses the answer of the id-only query as `{ objectIds: positive integers }`; any other shape stops the capture.
+ */
+const ParcelIdListSchema = z.object({ objectIds: z.array(z.int().positive()) });
+
+/** The answer of the id-only query: the feature ids, ascending. */
+export function parseParcelIdList(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`the id list is not JSON (${err instanceof Error ? err.message : String(err)})`);
+  }
+  const parsed = ParcelIdListSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`the id list is not { objectIds }:\n${z.prettifyError(parsed.error)}`);
+  return parsed.data.objectIds.slice().sort((a, b) => a - b);
+}
+
+/**
+ * One page of the layer's query operation: every feature parsed with the strict row schema, in the order served. The envelope's other keys
+ * (`fieldAliases`, `fields`) are not kept. An error body, a missing features list and a row that does not fit throw with `label` in the message.
+ */
+export function parseParcelPage(text, label) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`${label} is not JSON (${err instanceof Error ? err.message : String(err)})`);
+  }
+  if (raw !== null && typeof raw === 'object' && raw.error) throw new Error(`${label}: the service answered with an error: ${JSON.stringify(raw.error).slice(0, 200)}`);
+  if (raw === null || typeof raw !== 'object' || !Array.isArray(raw.features))
+    throw new Error(`${label} has no features array (keys: ${raw !== null && typeof raw === 'object' ? Object.keys(raw).join(', ') : typeof raw})`);
+  return raw.features.map((f, i) => {
+    const parsed = ParcelRowSchema.safeParse(f);
+    if (!parsed.success) throw new Error(`${label} feature ${i + 1} (OBJECTID ${f?.attributes?.OBJECTID}) is not a parcel row:\n${z.prettifyError(parsed.error)}`);
+    return parsed.data;
+  });
+}
+
+/** The pinned file's text: one county feature per line in OBJECTID order, a newline after the last. */
+export const serialiseParcels = (rows) => `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`;
+
+/**
+ * The finish function of the registry source `county-lots` with its floor of rows: the first answer is the id list, the rest are the pages in order. Every
+ * feature is parsed with the strict row schema, the OBJECTIDs must be strictly increasing and equal the service's own id list, and the file is written
+ * as the capture wrote it. `minRows` is a parameter so a test with a small recording can lower the floor.
+ */
+export function makeFinishParcels({ minRows }) {
+  return (answers) => {
+    const ids = parseParcelIdList(answers[0] ?? '');
+    const rows = [];
+    let previous = 0;
+    for (let n = 1; n < answers.length; n++) {
+      for (const row of parseParcelPage(answers[n] ?? '', `page ${n}`)) {
+        const id = row.attributes.OBJECTID;
+        if (!(id > previous)) throw new Error(`OBJECTID ${id} does not come after ${previous}: the rows are not ordered, or an id repeats`);
+        previous = id;
+        rows.push(row);
+      }
+    }
+    if (rows.length !== ids.length) throw new Error(`${rows.length} lots came back, the service listed ${ids.length} ids. The data changed while it was read, or a page was cut short`);
+    if (!rows.every((row, i) => row.attributes.OBJECTID === ids[i])) throw new Error('the OBJECTIDs that came back are not the ones the service listed');
+    if (rows.length < minRows) throw new Error(`only ${rows.length} rows came back; expected at least ${minRows} for this rectangle`);
+    return { text: serialiseParcels(rows), records: rows.length };
+  };
+}
+
+/** The registry's `finish` for `county-lots`. */
+export const finishParcels = makeFinishParcels({ minRows: PARCEL_MIN_ROWS });
+
 // ---- the site address ------------------------------------------------------------------------------------------------------------
 
 const collapse = (s) => (s ?? '').replace(/\s+/g, ' ').trim();

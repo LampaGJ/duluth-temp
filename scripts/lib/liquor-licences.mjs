@@ -418,3 +418,66 @@ export function serialiseLiquorFile(file) {
 export function parseLiquorFile(fileText) {
   return check(LiquorFileSchema, readJson(fileText, 'data/cache/liquor-licences.json'), 'data/cache/liquor-licences.json');
 }
+
+// ---- the capture's pure steps (scripts/capture-liquor-licences.mjs, now a wrapper over the updater; `finishLiquor` is the registry's assembly) ----
+
+/** Fewer licences than this means the workbook's layout or the matter changed: nothing is pinned. */
+export const MIN_LICENCES = 50;
+
+/**
+ * Where the pieces are among the answers of the chained plan (the renewal search, the attachments of each matter tried, the workbook, the liquor
+ * matters): the newest renewal resolution that has a workbook, trying at most `maxTried` matters, as the capture and the plan both walk it. Returns the
+ * matter, the workbook's attachment and the positions of the workbook's and the liquor matters' answers. Throws when no matter qualifies.
+ */
+export function readRenewalChain(answers, maxTried) {
+  const remaining = parseMatters(answers[0] ?? '');
+  let at = 1;
+  let matter = null;
+  let attachment = null;
+  for (let tried = 0; tried < maxTried; tried++) {
+    matter = pickRenewalMatter(remaining);
+    if (matter === null) break;
+    remaining.splice(remaining.indexOf(matter), 1);
+    attachment = pickWorkbook(parseAttachments(answers[at] ?? ''));
+    at++;
+    if (attachment !== null) break;
+  }
+  if (matter === null || attachment === null) throw new Error('no liquor licence renewal resolution with a workbook was found');
+  return { matter, attachment, workbookAt: at, mattersAt: at + 1 };
+}
+
+/**
+ * The finish function of the registry source `liquor-council-list` with its floor of licences: it walks the chain of answers, reads the workbook from the
+ * STAGED BYTES of its answer (`bodies`: an .xlsx is binary, so its text is empty), reads the liquor matters and writes the cache file the capture wrote.
+ * `minLicences` is a parameter so a test with a small workbook can lower the floor.
+ */
+export function makeFinishLiquor({ minLicences }) {
+  return (answers, { source, bodies }) => {
+    const chain = readRenewalChain(answers, source.request.maxTried);
+    const bytes = bodies?.[chain.workbookAt];
+    if (bytes === undefined) throw new Error('the workbook answer was not staged');
+    let parsed;
+    try {
+      parsed = parseWorkbook(bytes);
+    } catch (err) {
+      throw new Error(`the workbook could not be read: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (parsed.licences.length < minLicences) throw new Error(`only ${parsed.licences.length} licences were read from the workbook; expected at least ${minLicences}`);
+    const matters = parseMatters(answers[chain.mattersAt] ?? '');
+    if (matters.length >= source.request.listLimit) throw new Error(`the service answered ${matters.length} matters, its limit; the list may be cut short`);
+    const text = serialiseLiquorFile({
+      format: LIQUOR_FORMAT,
+      version: 1,
+      matter: { id: chain.matter.id, file: chain.matter.file, date: chain.matter.date, title: chain.matter.title },
+      attachment: { id: chain.attachment.id, name: chain.attachment.name },
+      categories: parsed.categories,
+      licences: parsed.licences,
+      mattersSince: MATTERS_SINCE,
+      matters,
+    });
+    return { text, records: parsed.licences.length };
+  };
+}
+
+/** The registry's `finish` for `liquor-council-list`. */
+export const finishLiquor = makeFinishLiquor({ minLicences: MIN_LICENCES });

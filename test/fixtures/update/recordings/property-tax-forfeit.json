@@ -1,0 +1,46 @@
+{
+  "note": "Synthetic answers in the shape of the county Parcels layer's query operation (two queries, two pages each at a page size of 2). The lot numbers and values are invented; the envelope keys (fields, aliases) are the ones the service sends and the capture does not keep.",
+  "answers": {
+    "forfeited page 1": {
+      "status": 200,
+      "json": {
+        "displayFieldName": "PRCL_NBR",
+        "fieldAliases": { "PRCL_NBR": "PRCL_NBR", "Ownership": "Ownership" },
+        "fields": [{ "name": "PRCL_NBR", "type": "esriFieldTypeString", "alias": "PRCL_NBR", "length": 20 }],
+        "features": [{ "attributes": { "PRCL_NBR": "010-0001-00010", "Ownership": "Tax Forfeit" } }, { "attributes": { "PRCL_NBR": "010-0002-00020", "Ownership": "Tax Forfeit" } }],
+        "exceededTransferLimit": true
+      }
+    },
+    "forfeited page 2": {
+      "status": 200,
+      "json": {
+        "displayFieldName": "PRCL_NBR",
+        "fieldAliases": { "PRCL_NBR": "PRCL_NBR", "Ownership": "Ownership" },
+        "fields": [],
+        "features": [{ "attributes": { "PRCL_NBR": "010-0003-00030", "Ownership": "Tax Forfeit" } }]
+      }
+    },
+    "tax page 1": {
+      "status": 200,
+      "json": {
+        "displayFieldName": "PRCL_NBR",
+        "fieldAliases": {},
+        "fields": [],
+        "features": [
+          { "attributes": { "PRCL_NBR": "010-0004-00040", "DELINQUENT": "Y", "PRJ_FORF_YR": null } },
+          { "attributes": { "PRCL_NBR": "010-0005-00050", "DELINQUENT": null, "PRJ_FORF_YR": 2028 } }
+        ],
+        "exceededTransferLimit": true
+      }
+    },
+    "tax page 2": {
+      "status": 200,
+      "json": {
+        "displayFieldName": "PRCL_NBR",
+        "fieldAliases": {},
+        "fields": [],
+        "features": [{ "attributes": { "PRCL_NBR": "010-0006-00060", "DELINQUENT": "Y", "PRJ_FORF_YR": 3000 } }]
+      }
+    }
+  }
+}

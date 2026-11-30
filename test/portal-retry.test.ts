@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { afterAnswer, MAX_ATTEMPTS, RETRY_WAIT_MS, TRANSIENT_STATUSES } from '../scripts/lib/portal-retry.mjs';
+import { loadRegistry } from '../scripts/lib/update/index.mjs';
 
 const root = join(__dirname, '..');
 
@@ -40,10 +41,10 @@ describe('the city portal answer policy', () => {
     expect(source).not.toMatch(/Math\.random|Date\.now/);
   });
 
-  it('is the policy both portal captures use', () => {
-    const roster = readFileSync(join(root, 'scripts', 'capture-rental-licences.mjs'), 'utf8');
-    const city = readFileSync(join(root, 'scripts', 'lib', 'city-capture.mjs'), 'utf8');
-    expect(roster).toMatch(/afterAnswer\(res\.status, attempt\)/);
-    expect(city).toMatch(/afterAnswer\(res\.status, attempt\)/);
+  it('is the policy of the duluth-portal host entry the three portal captures go through (they keep no retry rule of their own)', () => {
+    const portal = loadRegistry().hosts['duluth-portal'];
+    expect([portal?.transientStatuses, portal?.retry]).toEqual([TRANSIENT_STATUSES, { attempts: MAX_ATTEMPTS, waitMs: RETRY_WAIT_MS }]);
+    for (const file of ['scripts/capture-rental-licences.mjs', 'scripts/capture-inspections.mjs', 'scripts/capture-demolition-permits.mjs', 'scripts/lib/city-capture.mjs'])
+      expect(readFileSync(join(root, file), 'utf8'), file).not.toMatch(/afterAnswer\(/);
   });
 });

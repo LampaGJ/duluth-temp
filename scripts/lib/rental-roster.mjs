@@ -85,3 +85,33 @@ export function parseRosterFile(raw) {
 
 /** The number of distinct CaseIds in a list of records. */
 export const uniqueCaseIds = (records) => new Set(records.map((r) => r.CaseId)).size;
+
+// ---- the capture's pure steps (scripts/capture-rental-licences.mjs, now a wrapper over the updater; `finishRentalLicences` is the registry's assembly) ----
+
+/**
+ * The registry's `finish` for `rental-licences-city`: it takes the answers of the plan in order (the criteria, then the search pages), parses every page with
+ * `RosterPageSchema` (the records are loose on purpose: the portal's other keys are kept as they came, and the page's own other keys are dropped), checks that
+ * the unique CaseIds over ALL the pages equal the total the portal reported, keeps the rental licences in the order served and writes them as one compact JSON
+ * array: the bytes scripts/capture-rental-licences.mjs wrote. The plan has already stopped on a page that is missing or whose total changed.
+ */
+export function finishRentalLicences(answers) {
+  const all = [];
+  let totalFound = null;
+  for (let page = 1; page < answers.length; page++) {
+    let raw;
+    try {
+      raw = JSON.parse(answers[page]);
+    } catch (err) {
+      throw new Error(`page ${page} is not JSON (${err instanceof Error ? err.message : String(err)})`);
+    }
+    const parsed = RosterPageSchema.safeParse(raw);
+    if (!parsed.success) throw new Error(`page ${page} does not fit the roster schema:\n${z.prettifyError(parsed.error)}`);
+    totalFound = parsed.data.Result.TotalFound;
+    all.push(...parsed.data.Result.EntityResults);
+  }
+  if (totalFound === null) throw new Error('no search page was answered');
+  if (uniqueCaseIds(all) !== totalFound) throw new Error(`${uniqueCaseIds(all)} unique CaseIds came back, the portal reports ${totalFound} found`);
+  const rows = all.filter(isRental);
+  if (rows.length === 0) throw new Error('no rental licence came back');
+  return { text: JSON.stringify(rows), records: rows.length };
+}

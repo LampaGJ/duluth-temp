@@ -89,7 +89,7 @@ import { gzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { PROPERTY_CACHE_MAX_AGE_DAYS, expiresOn } from './lib/cache-policy.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
+import { readPropertyPin } from './lib/property-manifests.mjs';
 import { parseCityFile } from './lib/city-records.mjs';
 import {
   buildChangesJson,
@@ -182,7 +182,9 @@ const LOT_INDEX_CELL_PX = 2;
 
 // ---- inputs ------------------------------------------------------------------------------------------------------------------
 
-const parcelsManifest = parseInputsManifest(readFileSync(here('data/raw/parcels-inputs.json'), 'utf8'), 'data/raw/parcels-inputs.json', 'duluth-parcels-inputs');
+// Each of the seven source manifests is read through readPropertyPin (scripts/lib/property-manifests.mjs): the old per-capture form or the updater form,
+// one view, so the same cache bakes to the same files whichever form pins it.
+const parcelsManifest = readPropertyPin(readFileSync(here('data/raw/parcels-inputs.json'), 'utf8'), 'parcels', { what: 'data/raw/parcels-inputs.json' });
 if (!existsSync(here(parcelsManifest.file))) fail(`${parcelsManifest.file} is missing. Run: npm run capture:parcels -- --date YYYY-MM-DD`);
 const parcelBytes = readFileSync(here(parcelsManifest.file));
 if (sha256(parcelBytes) !== parcelsManifest.sha256 || parcelBytes.length !== parcelsManifest.bytes) {
@@ -212,7 +214,7 @@ let rosterRaw = [];
 if (existsSync(here('data/cache/rental-licences.json'))) {
   if (!existsSync(here('data/raw/rental-licences-inputs.json')))
     fail('data/cache/rental-licences.json exists but data/raw/rental-licences-inputs.json does not. Run: node scripts/capture-rental-licences.mjs --date YYYY-MM-DD --verify-only');
-  rosterManifest = parseInputsManifest(readFileSync(here('data/raw/rental-licences-inputs.json'), 'utf8'), 'data/raw/rental-licences-inputs.json', 'duluth-rental-licences-inputs');
+  rosterManifest = readPropertyPin(readFileSync(here('data/raw/rental-licences-inputs.json'), 'utf8'), 'roster', { what: 'data/raw/rental-licences-inputs.json' });
   const rosterBytes = readFileSync(here(rosterManifest.file));
   if (sha256(rosterBytes) !== rosterManifest.sha256) fail(`STOP: ${rosterManifest.file} does not match data/raw/rental-licences-inputs.json. Re-run the roster capture, or restore the file.`);
   rosterRaw = JSON.parse(rosterBytes.toString('utf8'));
@@ -221,18 +223,18 @@ if (existsSync(here('data/cache/rental-licences.json'))) {
 const basis = roster === null ? 'stand-in' : 'roster';
 
 /** One pinned cache: its manifest parsed and its bytes checked against the manifest's sha256; null when the manifest or the cache file is absent. */
-function readPinned(manifestRel, format) {
+function readPinned(manifestRel, sourceKey) {
   if (!existsSync(here(manifestRel))) return null;
-  const manifest = parseInputsManifest(readFileSync(here(manifestRel), 'utf8'), manifestRel, format);
+  const manifest = readPropertyPin(readFileSync(here(manifestRel), 'utf8'), sourceKey, { what: manifestRel });
   if (!existsSync(here(manifest.file))) return null;
   const bytes = readFileSync(here(manifest.file));
   if (sha256(bytes) !== manifest.sha256)
     fail(`STOP: ${manifest.file} does not match ${manifestRel} (sha256 ${sha256(bytes)}, manifest ${manifest.sha256}). Run its capture again, or restore the file.`);
   return { manifest, bytes };
 }
-const inspectionsPinned = readPinned('data/raw/inspections-inputs.json', 'duluth-inspections-inputs');
-const permitsPinned = readPinned('data/raw/demolition-permits-inputs.json', 'duluth-demolition-permits-inputs');
-const taxPinned = readPinned('data/raw/tax-forfeit-inputs.json', 'duluth-tax-forfeit-inputs');
+const inspectionsPinned = readPinned('data/raw/inspections-inputs.json', 'inspections');
+const permitsPinned = readPinned('data/raw/demolition-permits-inputs.json', 'permits');
+const taxPinned = readPinned('data/raw/tax-forfeit-inputs.json', 'tax');
 // The status needs all three sources: a status made from some of them would call a lot "unknown" that the missing source could have decided.
 const haveStatus = inspectionsPinned !== null && permitsPinned !== null && taxPinned !== null;
 if (!haveStatus) console.warn('the status sources are not all present (inspections, demolition permits, tax forfeit): no status columns are made. Run: npm run refresh:property -- --date YYYY-MM-DD');
@@ -240,7 +242,7 @@ if (!haveStatus) console.warn('the status sources are not all present (inspectio
 // ---- lots --------------------------------------------------------------------------------------------------------------------
 
 const rows = parcelBytes.toString('utf8').trimEnd().split('\n');
-if (rows.length !== parcelsManifest.rows) fail(`the cache holds ${rows.length} rows, the manifest says ${parcelsManifest.rows}`);
+if (rows.length !== parcelsManifest.records) fail(`the cache holds ${rows.length} rows, the manifest says ${parcelsManifest.records}`);
 
 const lots = [];
 rows.forEach((line, i) => {
@@ -349,8 +351,8 @@ p.tick(2, { step: 'rental mark and status' });
 
 // The lot outlines in a uniform grid: the liquor placing here and the buildings below both read it (the smaller lot wins where outlines overlap).
 const index = buildLotIndex(lots, LOT_INDEX_CELL_PX);
-const liquorPinned = readPinned('data/raw/liquor-licences-inputs.json', 'duluth-liquor-licences-inputs');
-const placesPinned = readPinned('data/raw/places-inputs.json', 'duluth-places-inputs');
+const liquorPinned = readPinned('data/raw/liquor-licences-inputs.json', 'liquor');
+const placesPinned = readPinned('data/raw/places-inputs.json', 'places');
 let liquor = null;
 if (liquorPinned === null) {
   console.warn("the council's liquor licence list is not in the cache: no liquor columns and no premises file are made. Run: npm run refresh:property -- --date YYYY-MM-DD");

@@ -73,14 +73,19 @@ const optionFor = (format: string) => {
 const ALLOWED_FREE_TEXT = ['credit', 'licence', 'outFields', 'query', 'request', 'source', 'userAgent'];
 
 describe('the two property manifests hold no personal free text', () => {
+  // Both manifests are the updater's form since their real runs of 2026-11-30.
   const cases = [
-    ['data/raw/parcels-inputs.json', 'duluth-parcels-inputs'],
-    ['data/raw/rental-licences-inputs.json', 'duluth-rental-licences-inputs'],
+    ['data/raw/parcels-inputs.json', 'duluth-updater-inputs'],
+    ['data/raw/rental-licences-inputs.json', 'duluth-updater-inputs'],
   ] as const;
+  // Every form a property source manifest may have, for the schema-level check (the old lot form stays readable).
+  const formats = ['duluth-parcels-inputs', 'duluth-updater-inputs', 'duluth-rental-licences-inputs'] as const;
 
   it.each(cases)('%s parses with its strict schema and is marked as an uncommitted cache', (file, format) => {
-    const manifest = parseInputsManifest(textOf(file), file, format) as unknown as { committed: boolean; file: string };
-    expect(manifest.committed).toBe(false);
+    const manifest = parseInputsManifest(textOf(file), file, format) as unknown as { committed?: boolean; file: string };
+    // The old form says `committed: false`; the updater form has no such field, so the pinned file's folder must be ignored instead.
+    if (format === 'duluth-updater-inputs') expect(ignored(manifest.file)).toBe(true);
+    else expect(manifest.committed).toBe(false);
     expect(manifest.file.startsWith('data/cache/')).toBe(true);
   });
 
@@ -89,11 +94,11 @@ describe('the two property manifests hold no personal free text', () => {
     expect(() => parseInputsManifest(JSON.stringify(extra), file, format)).toThrow();
   });
 
-  it.each(cases)('the %s schema declares no free-text field beyond the allowed list', (_file, format) => {
+  it.each(formats)('the %s schema declares no free-text field beyond the allowed list', (format) => {
     const fields = freeTextFields(optionFor(format));
     expect(fields.filter((f) => !ALLOWED_FREE_TEXT.includes(f))).toEqual([]);
     // The probe must find something, or the check proves nothing (a zero from a broken instrument).
     expect(fields).toContain('credit');
-    expect(fields).toContain(format === 'duluth-parcels-inputs' ? 'query' : 'request');
+    if (format !== 'duluth-updater-inputs') expect(fields).toContain(format === 'duluth-parcels-inputs' ? 'query' : 'request');
   });
 });

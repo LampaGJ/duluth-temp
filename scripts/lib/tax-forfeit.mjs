@@ -75,6 +75,76 @@ export function parseTaxForfeitFile(raw) {
   return { forfeited: parsed.data.forfeited.map((a) => ({ pin: a.PRCL_NBR })), tax: parsed.data.tax };
 }
 
+// ---- the capture's pure steps (scripts/capture-tax-forfeit.mjs, now a wrapper over the updater; `finishTaxForfeit` is the registry's assembly) ----
+
+/** Fewer forfeited lots than this means the query lost its filter or the service changed: nothing is pinned. */
+export const MIN_FORFEITED = 500;
+
+/**
+ * One answer page of one query: parsed as a feature page, each feature with that query's strict schema. Returns the attributes in the order served,
+ * the number of features, and whether the service says more follow. An error body, a missing features list and a feature that does not fit all throw
+ * with `label` (the query and the page) in the message.
+ */
+export function parseTaxPage(text, schema, label) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`${label}: the answer is not JSON (${err instanceof Error ? err.message : String(err)})`);
+  }
+  if (raw !== null && typeof raw === 'object' && raw.error) throw new Error(`${label}: the service answered with an error: ${JSON.stringify(raw.error).slice(0, 200)}`);
+  const page = FeaturePageSchema.safeParse(raw);
+  if (!page.success) throw new Error(`${label} is not a feature page:\n${z.prettifyError(page.error)}`);
+  const attributes = [];
+  for (const [i, f] of page.data.features.entries()) {
+    const parsed = schema.safeParse(f);
+    if (!parsed.success) throw new Error(`${label} feature ${i + 1} does not fit its strict schema:\n${z.prettifyError(parsed.error)}`);
+    attributes.push(parsed.data.attributes);
+  }
+  return { attributes, count: page.data.features.length, more: page.data.exceededTransferLimit === true };
+}
+
+/** The cache file's text: one compact JSON object `{ forfeited, tax }`, each list in service order, checked against its schema before it is returned. */
+export function serialiseTaxForfeit({ forfeited, tax }) {
+  const body = JSON.stringify({ forfeited, tax });
+  parseTaxForfeitFile(JSON.parse(body));
+  return body;
+}
+
+const QUERY_SCHEMAS = { forfeited: ForfeitFeatureSchema, tax: TaxFeatureSchema };
+
+/**
+ * The finish function of the registry source `tax-forfeit-county` with its floor of forfeited lots: it takes the answers of the plan in order (the
+ * forfeited pages, then the tax pages), cuts them into the two queries by the same short-page rule the plan walks, parses every feature with its strict
+ * schema and writes the file the capture script wrote. `minForfeited` is a parameter so a test with a small recording can lower the floor.
+ */
+export function makeFinishTaxForfeit({ minForfeited }) {
+  return (answers, { source }) => {
+    const { queries, pageSize } = source.request;
+    const groups = {};
+    let at = 0;
+    for (const q of queries) {
+      const schema = QUERY_SCHEMAS[q.name];
+      if (schema === undefined) throw new Error(`${source.key} has a query named ${q.name}, which this finish function does not know (${Object.keys(QUERY_SCHEMAS).join(', ')})`);
+      groups[q.name] = [];
+      for (let page = 1; ; page++) {
+        const text = answers[at++];
+        if (text === undefined) throw new Error(`${q.name} page ${page} is missing from the answers`);
+        const read = parseTaxPage(text, schema, `${q.name} page ${page}`);
+        groups[q.name].push(...read.attributes);
+        if (read.count === 0 || (read.count < pageSize && !read.more)) break;
+      }
+    }
+    if (at !== answers.length) throw new Error(`${answers.length - at} answers are left over after the last page of the last query`);
+    const { forfeited, tax } = groups;
+    if (forfeited.length < minForfeited) throw new Error(`only ${forfeited.length} tax forfeit lots came back; expected at least ${minForfeited}`);
+    return { text: serialiseTaxForfeit({ forfeited, tax }), records: forfeited.length + tax.length };
+  };
+}
+
+/** The registry's `finish` for `tax-forfeit-county`. */
+export const finishTaxForfeit = makeFinishTaxForfeit({ minForfeited: MIN_FORFEITED });
+
 /** The county writes 3000 on one lot as a placeholder: a projected year is read only between these years, else it counts as none. */
 const PROJECTED_YEAR_RANGE = [2000, 2100];
 const projectedYear = (y) => (y !== null && y >= PROJECTED_YEAR_RANGE[0] && y <= PROJECTED_YEAR_RANGE[1] ? y : 0);

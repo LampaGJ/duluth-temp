@@ -35,3 +35,5 @@ export function keepRecord(source: CitySource, rec: { CaseType: string | null })
 export function parseCityFile(source: CitySource, raw: unknown): CityRecord[];
 export function uniqueCaseIds(records: { CaseId: string }[]): number;
 export function recordCounts(records: { CaseType: string | null }[]): Record<string, number>;
+/** The finish function of the `inspections-city` and `demolition-permits-city` registry sources (the city source is `source.request.citySource`). */
+export const finishCityRecords: import('./update/assemble.mjs').FinishFunction;

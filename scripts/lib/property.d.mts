@@ -40,6 +40,16 @@ export interface ParcelRow {
 }
 export const ParcelRowSchema: z.ZodType<ParcelRow>;
 
+export const PARCEL_MIN_ROWS: 50000;
+/** The feature ids of an id-only answer, ascending. */
+export function parseParcelIdList(text: string): number[];
+/** The features of one page, each parsed with the strict row schema, in the order served. */
+export function parseParcelPage(text: string, label: string): ParcelRow[];
+export function serialiseParcels(rows: readonly ParcelRow[]): string;
+/** The finish function of the `county-lots` registry source, with `minRows` as its floor. */
+export function makeFinishParcels(options: { minRows: number }): import('./update/assemble.mjs').FinishFunction;
+export const finishParcels: import('./update/assemble.mjs').FinishFunction;
+
 export function siteAddress(a: Partial<ParcelAttributes>): string;
 export function normaliseName(raw: string | null | undefined): string;
 export function normaliseMail(lines: (string | null | undefined)[]): string;

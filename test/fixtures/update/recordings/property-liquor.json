@@ -1,0 +1,77 @@
+{
+  "note": "Synthetic answers in the shape of the council's Legistar web API: the renewal search (the newest resolution has no workbook, the one before it has), the attachments of both, and the liquor-titled matters since the fixed day. The workbook is built in the test by test/helpers/xlsx.ts. Every title, number and file name is invented.",
+  "answers": {
+    "the renewal search": {
+      "status": 200,
+      "json": [
+        {
+          "MatterId": 9902,
+          "MatterFile": "99-0902R",
+          "MatterTitle": "RESOLUTION GRANTING LIQUOR LICENSE RENEWALS FOR 2099-2100",
+          "MatterTypeName": "Resolution",
+          "MatterStatusName": "Passed",
+          "MatterIntroDate": "2099-05-20T00:00:00"
+        },
+        {
+          "MatterId": 9903,
+          "MatterFile": "99-0903",
+          "MatterTitle": "LIQUOR LICENSE RENEWALS 2099 (agenda item)",
+          "MatterTypeName": "Agenda Item",
+          "MatterStatusName": "Filed",
+          "MatterIntroDate": "2099-05-20T00:00:00"
+        },
+        {
+          "MatterId": 9901,
+          "MatterFile": "98-0901R",
+          "MatterTitle": "RESOLUTION GRANTING LIQUOR LICENSE\nRENEWALS FOR 2098-2099",
+          "MatterTypeName": "Resolution",
+          "MatterStatusName": "Passed",
+          "MatterIntroDate": "2098-05-21T00:00:00"
+        }
+      ]
+    },
+    "the attachments of matter 9902": {
+      "status": 200,
+      "json": [
+        {
+          "MatterAttachmentId": 501,
+          "MatterAttachmentName": "Cover memo.pdf",
+          "MatterAttachmentHyperlink": "https://duluth-mn.legistar1.com/duluth-mn/attachments/00000000-0000-0000-0000-000000000501.pdf",
+          "MatterAttachmentIsHyperlink": false
+        }
+      ]
+    },
+    "the attachments of matter 9901": {
+      "status": 200,
+      "json": [
+        {
+          "MatterAttachmentId": 502,
+          "MatterAttachmentName": "Renewal list.xlsx",
+          "MatterAttachmentHyperlink": "https://duluth-mn.legistar1.com/duluth-mn/attachments/00000000-0000-0000-0000-000000000502.xlsx",
+          "MatterAttachmentIsHyperlink": false
+        }
+      ]
+    },
+    "the liquor matters": {
+      "status": 200,
+      "json": [
+        {
+          "MatterId": 9910,
+          "MatterFile": "99-0910",
+          "MatterTitle": "TEMPORARY LIQUOR LICENSE\n  FOR AN EXAMPLE EVENT",
+          "MatterTypeName": "Resolution",
+          "MatterStatusName": "Passed",
+          "MatterIntroDate": "2099-06-10T00:00:00"
+        },
+        {
+          "MatterId": 9911,
+          "MatterFile": null,
+          "MatterTitle": "LIQUOR LICENSE TRANSFER (EXAMPLE)",
+          "MatterTypeName": null,
+          "MatterStatusName": null,
+          "MatterIntroDate": "2099-04-02T00:00:00"
+        }
+      ]
+    }
+  }
+}

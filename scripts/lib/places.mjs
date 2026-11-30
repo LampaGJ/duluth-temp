@@ -170,3 +170,12 @@ export function serialisePlaces(file) {
 export function parsePlacesFile(text) {
   return check(PlacesFileSchema, readJson(text, 'data/cache/places-osm.json'), 'data/cache/places-osm.json');
 }
+
+/**
+ * The registry's `finish` for `places-osm` (scripts/capture-places.mjs is now a wrapper over the updater): the one Overpass answer pinned with
+ * `pinOverpassPlaces` and written with `serialisePlaces`, so the bytes are the capture's. The answer header (its database timestamp) is never copied.
+ */
+export function finishPlaces(answers) {
+  const pinned = pinOverpassPlaces(answers[0] ?? '');
+  return { text: serialisePlaces(pinned), records: pinned.places.length };
+}
