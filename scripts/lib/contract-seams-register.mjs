@@ -15,11 +15,11 @@
 export const DESCRIBES = {
   project: 'duluth-temp',
   root: '.',
-  commit: '39e4250',
+  commit: 'the working tree that follows 3b344c0',
   date: '2026-11-30',
   generatedAt: '2026-11-30T00:00:00Z',
   workingTreeNote:
-    'The survey was taken on 2026-11-30 against the source tree committed as 39e4250. Which authored version each script reads is taken from the code by the generator (see the authored-files family). A file in a git-ignored folder is never read from disk, so the manifest is the same on every checkout.',
+    'The survey was refreshed on 2026-11-30, the same day, after the gaps of issue #54 were closed. It describes that working tree: the code at that commit plus the uncommitted changes that closed those gaps. Which authored version each script reads is taken from the code by the generator (see the authored-files family). A file in a git-ignored folder is never read from disk, so the manifest is the same on every checkout.',
 };
 
 /** Cite: [path, anchor, nth]. `nth` picks the nth line holding the anchor (default the first). */
@@ -75,6 +75,7 @@ export const NODES = [
   mod('p-ui', 'src/ui (storage, device position, theme)', 'src/ui'),
   mod('p-map', 'MapScene and the UI panels (consumers of src/contract.ts)', 'src/scene'),
   mod('p-geo', 'src/geo.ts (TerrainMeta)', 'src/scene'),
+  mod('p-page-schemas', 'src/scene page schemas (read by the bakes through scripts/lib/page-schemas.mjs)', 'src/scene'),
   mod('n-tests', 'test/ (Vitest, run by pages.yml before every deploy)', 'CI and tests'),
   mod('n-check-inventory', 'scripts/check-inventory-change.mjs (not a manipulation: it writes nothing)', 'CI and tests'),
 
@@ -104,95 +105,95 @@ export const NODES = [
       'Not kept. The file carries `capturedOn` and its bounds, but no input hash, code hash or output hash; the input is a live service. The weekly workflow (.github/workflows/inventory.yml) re-captures and diffs.',
   }),
   man('m-capture-fixtures', 'scripts/capture-fixtures.mjs', '// @manipulation capture-fixtures', 'scripts/capture-*', {
-    inSchema: 'none (a response is trimmed with an allow-list `pick`; only InventorySchema is parsed, for the inventory)',
-    outSchema: 'none (trimmed fixtures are read by the tests through the same parsers as the live code)',
+    inSchema: 'the page raw schemas of the seven feeds (src/data/schemas.ts, through scripts/lib/fixtures.mjs): every record of a trimmed response must parse; InventorySchema for the inventory',
+    outSchema: 'FixtureManifestSchema (scripts/lib/fixtures.mjs) for test/fixtures/manifest.json; each fixture is parsed with its feed schema before any file is written',
     effect: 'reduces',
     captureFetch: true,
-    replayKept: 'Not kept. test/fixtures/manifest.json carries the capture date; there is no input hash, code hash or output hash.',
+    replayKept: 'Not kept. test/fixtures/manifest.json carries the capture date (and is now parsed with its schema); there is no input hash, code hash or output hash.',
   }),
   man('m-capture-neighborhoods', 'scripts/capture-neighborhoods.mjs', '// @manipulation capture-neighborhoods', 'scripts/capture-*', {
     inSchema: 'NeighborhoodCollection (strict properties; scripts/lib/geojson.mjs)',
-    outSchema: 'NeighborhoodCollection (the parsed bytes are written unchanged)',
+    outSchema: 'NeighborhoodCollection (the parsed bytes are written unchanged); InputsManifestSchema (scripts/lib/inputs-manifest.mjs) for neighborhoods-inputs.json, checked before either file is written',
     effect: 'preserves',
     captureFetch: true,
     replayKept: 'data/raw/neighborhoods-inputs.json records url, date, bytes, sha256 of the pinned file. No code hash. comparePinned (scripts/lib/capture.mjs) stops a changed answer.',
   }),
   man('m-capture-areas', 'scripts/capture-areas.mjs', '// @manipulation capture-areas', 'scripts/capture-*', {
     inSchema: 'parseTigerAreas, parseSuperiorNeighborhoods, parseOverpassAirport, parseOverpassStreets, parseDistrictDefinition (scripts/lib/areas.mjs, districts.mjs; strict)',
-    outSchema: 'AirportFile, StreetFile (strict, read back after reduction); TIGERweb and Superior files are the parsed bytes unchanged',
+    outSchema: 'AirportFile, StreetFile (strict, read back after reduction); TIGERweb and Superior files are the parsed bytes unchanged; InputsManifestSchema for areas-inputs.json, checked before any file is written',
     effect: 'reduces',
     effectDeclared: 'preserves for the TIGERweb and Superior files; reduces for the airport and street files (header, scripts/capture-areas.mjs:11-13)',
     captureFetch: true,
     replayKept: 'data/raw/areas-inputs.json records url or query, date, bytes, sha256 per file. No code hash. comparePinned stops a changed answer.',
   }),
   man('m-capture-lines', 'scripts/capture-lines.mjs', '// @manipulation capture-lines', 'scripts/capture-*', {
-    inSchema: 'TigerCollection, OverpassAnswer (scripts/lib/geojson.mjs; NOT strict), StreetCollection (scripts/lib/lines.mjs; strict)',
-    outSchema: 'the same schemas applied to bytes written unchanged',
+    inSchema: 'the strict per-layer TIGERweb schema built from TIGER_LINE_LAYERS (scripts/lib/geojson.mjs), OverpassAnswer (scripts/lib/geojson.mjs; NOT strict: the tags are free-form), StreetCollection (scripts/lib/lines.mjs; strict)',
+    outSchema: 'the same schemas applied to bytes written unchanged; InputsManifestSchema for lines-inputs.json, checked before any file is written',
     effect: 'preserves',
     captureFetch: true,
     replayKept: 'data/raw/lines-inputs.json records url or query, date, bytes, sha256 per file. No code hash. comparePinned stops a changed answer.',
   }),
   man('m-capture-buildings', 'scripts/capture-buildings.mjs', '// @manipulation capture-buildings', 'scripts/capture-*', {
     inSchema: 'BuildingRowSchema (strict; scripts/lib/buildings.mjs)',
-    outSchema: 'BuildingRowSchema per line (rows are written as returned)',
+    outSchema: 'BuildingRowSchema per line (rows are written as returned); InputsManifestSchema for buildings-inputs.json, checked before the cache is moved into place',
     effect: 'preserves',
     captureFetch: true,
     replayKept: 'data/raw/buildings-inputs.json records the release, exact SQL, DuckDB version, row count, bytes, sha256. No code hash.',
   }),
   man('m-capture-airports', 'scripts/capture-airports.mjs', '// @manipulation capture-airports', 'scripts/capture-*', {
     inSchema: 'OverpassAnswer (scripts/lib/airports.mjs)',
-    outSchema: 'AirportsPinnedSchema (strict; scripts/lib/airports.mjs)',
+    outSchema: 'AirportsPinnedSchema (strict; scripts/lib/airports.mjs); InputsManifestSchema for airports-inputs.json, checked before either file is written',
     effect: 'reduces',
     captureFetch: true,
     replayKept: 'data/raw/airports-inputs.json records query, server, date, bytes and sha256 of the answer and of the pinned file. No code hash.',
   }),
-  man('m-build-terrain', 'scripts/build-terrain.mjs', 'DESPIKE (outer terrain only)', 'scripts/build-*', {
+  man('m-build-terrain', 'scripts/build-terrain.mjs', '// @manipulation build-terrain', 'scripts/build-*', {
     inSchema: 'none (Terrarium tile PNGs are decoded and their size checked; there is no pinned input)',
-    outSchema: 'TerrainJsonSchema, OuterTerrainJsonSchema (src/scene/terrain.ts); not applied at write',
+    outSchema: 'TerrainJsonSchema, OuterTerrainJsonSchema (src/scene/terrain.ts); applied at write through assertPageCanRead (scripts/lib/bake-gate.mjs). Not re-run since the gate was added: the bake downloads',
     effect: 'reduces',
-    effectDeclared: 'The script has no @manipulation header. Its prose says the despike step "REDUCES and CHANGES data" (scripts/build-terrain.mjs, the DESPIKE paragraph).',
+    effectDeclared: 'reduces, in the script header (scripts/build-terrain.mjs): the crop drops the pixels outside it, and on the outer crop only the despike step replaces spikes with the 3x3 median.',
     replayKept:
       'Partly. The sidecar records each source tile sha256 and `outputSha256` of the PNG. No code hash, no commit. The input is fetched live, so a replay needs the network.',
   }),
   man('m-build-imagery', 'scripts/build-imagery.mjs', '// @manipulation build-imagery', 'scripts/build-*', {
-    inSchema: 'none (the JPEG header size is checked; there is no pinned input)',
-    outSchema: 'PhotoJsonSchema (src/scene/photo.ts); not applied at write',
+    inSchema: 'TerrainJsonSchema, OuterTerrainJsonSchema (the elevation sidecars, through parseTerrainSidecar, scripts/lib/bake-gate.mjs); the JPEG header size is checked; there is no pinned input for the photo',
+    outSchema: 'PhotoJsonSchema (src/scene/photo.ts); applied at write through assertPageCanRead for both sidecars before either photo is written. Not re-run since the gate was added: the bake downloads',
     effect: 'preserves',
     replayKept: 'The sidecar records the sha256 and byte count of the JPEG. No code hash. A changed answer stops the script (build-imagery.mjs STOP) unless --update.',
   }),
   man('m-build-canopy', 'scripts/build-canopy.mjs', '// @manipulation build-canopy', 'scripts/build-*', {
-    inSchema: 'none (the PDAL raster header and byte count are checked; the footprint index is JSON.parse with a resource lookup)',
-    outSchema: 'none (data/raw/canopy-inputs.json and the PNGs have no schema)',
+    inSchema: 'TerrainJsonSchema, OuterTerrainJsonSchema (the elevation sidecars, through parseTerrainSidecar). The PDAL raster header and byte count are checked; the footprint index is a bare JSON.parse with a resource lookup and the PDAL point count is read as stats?.count ?? 0 (no schema)',
+    outSchema: 'CanopyInputsSchema (scripts/lib/inputs-manifest.mjs) for data/raw/canopy-inputs.json, checked by serialiseCanopyInputs before any file is written; the two PNGs have no schema (their size and sha256 are pinned in the manifest). Not re-run since the gate was added: the bake downloads',
     effect: 'reduces',
     replayKept: 'data/raw/canopy-inputs.json records sha256 and bytes per output and the footprint index sha256. No code hash found. A changed bake stops the script.',
   }),
   man('m-build-canopy-map', 'scripts/build-canopy-map.mjs', '// @manipulation build-canopy-map', 'scripts/build-*', {
-    inSchema: 'none (sha256 and size checks against data/raw/canopy-inputs.json and the elevation sidecar)',
-    outSchema: 'CanopyMapJsonSchema (src/scene/forest.ts); not applied at write',
+    inSchema: 'CanopyInputsSchema (parseCanopyInputs) for data/raw/canopy-inputs.json; TerrainJsonSchema, OuterTerrainJsonSchema (parseTerrainSidecar) for the elevation sidecars; sha256 and size checks of the PNGs',
+    outSchema: 'CanopyMapJsonSchema (src/scene/forest.ts); applied at write through assertPageCanRead, for both maps before either is written',
     effect: 'reduces',
     replayKept: 'The sidecar carries `inputHash` and `codeSha256` (scripts/build-canopy-map.mjs) and the PNG sha256 and byte count. No commit.',
   }),
   man('m-build-neighborhoods', 'scripts/build-neighborhoods.mjs', '// @manipulation build-neighborhoods', 'scripts/build-*', {
-    inSchema: 'NeighborhoodCollection, parseTigerAreas, parseSuperiorNeighborhoods, parseAirportFile, parseStreetFile, parseDistrictDefinition (all strict except the first two)',
-    outSchema: 'NeighborhoodsJsonSchema (src/scene/neighborhoodData.ts); not applied at write',
+    inSchema: 'NeighborhoodCollection, parseTigerAreas, parseSuperiorNeighborhoods, parseAirportFile, parseStreetFile, parseDistrictDefinition (all strict except the first two); InputsManifestSchema for both manifests; TerrainJsonSchema for the elevation sidecar',
+    outSchema: 'NeighborhoodsJsonSchema (src/scene/neighborhoodData.ts); applied at write through assertPageCanRead',
     effect: 'reduces',
     replayKept: 'The output header lists each input file and sha256 and a `code` map of file sha256s (scripts/build-neighborhoods.mjs). No output hash inside the file; no commit.',
   }),
   man('m-build-lines', 'scripts/build-lines.mjs', '// @manipulation build-lines', 'scripts/build-*', {
-    inSchema: 'TigerCollection, OverpassAnswer, StreetCollection (scripts/lib/geojson.mjs, lines.mjs)',
-    outSchema: 'LinesJsonSchema (src/scene/lineData.ts); not applied at write',
+    inSchema: 'the strict per-layer TIGERweb schema (scripts/lib/geojson.mjs), OverpassAnswer, StreetCollection (scripts/lib/lines.mjs); InputsManifestSchema; TerrainJsonSchema for the elevation sidecar',
+    outSchema: 'LinesJsonSchema (src/scene/lineData.ts); applied at write through assertPageCanRead',
     effect: 'reduces',
     replayKept: 'The output header lists each source rawSha256 and a `code` map of file sha256s (scripts/build-lines.mjs). No output hash inside the file; no commit.',
   }),
   man('m-build-buildings', 'scripts/build-buildings.mjs', '// @manipulation build-buildings', 'scripts/build-*', {
-    inSchema: 'BuildingRowSchema (strict) per cached row; AirportsPinnedSchema (via parseAirportsPinned)',
-    outSchema: 'BuildingsJsonSchema (src/scene/buildingData.ts) and the 8-byte record layout; not applied at write',
+    inSchema: 'BuildingRowSchema (strict) per cached row; AirportsPinnedSchema (via parseAirportsPinned); InputsManifestSchema for both manifests; TerrainJsonSchema for the elevation sidecar',
+    outSchema: 'BuildingsJsonSchema (src/scene/buildingData.ts) applied at write through assertPageCanRead, and the 8-byte record layout read back with the page decodeBuildings, both before either file is written',
     effect: 'reduces',
     replayKept: 'The sidecar header carries `source.rawSha256`, `airportModels.rawSha256`, `bin.sha256` and a `code` map (scripts/build-buildings.mjs). No commit.',
   }),
   man('m-build-airports', 'scripts/build-airports.mjs', '// @manipulation build-airports', 'scripts/build-*', {
-    inSchema: 'AirportsPinnedSchema (strict; via parseAirportsPinned)',
-    outSchema: 'AirportsJsonSchema (src/scene/airportData.ts); not applied at write',
+    inSchema: 'AirportsPinnedSchema (strict; via parseAirportsPinned); InputsManifestSchema; TerrainJsonSchema for the elevation sidecar',
+    outSchema: 'AirportsJsonSchema (src/scene/airportData.ts); applied at write through assertPageCanRead',
     effect: 'reduces',
     replayKept: 'The output header lists `rawSha256` and a `code` map of file sha256s (scripts/build-airports.mjs). No output hash inside the file; no commit.',
   }),
@@ -207,9 +208,15 @@ export const NODES = [
 const EXT = { state: 'not applicable', status: 'not-applicable', note: 'The emitter is an external service or device: nothing in this repository can gate it.' };
 const FEED_FAIL =
   'loadSnapshot never rejects (src/data/snapshot.ts): a failed feed becomes a SourceReport with status `error` and one sentence, which the sources panel shows; the other feeds still draw. A bad record is counted in SourceCounts and left out.';
+const REFUSED_RULE =
+  'Since the gaps of issue #54 were closed, the record parse is counted by one shared rule (gateRefusals, src/data/sources/common.ts): when every record that arrived is refused the report is status `error` with one plain sentence that names how many were refused and the first problem; when only some are, the source stays ok and the Sources panel line shows "N refused (unexpected shape)" (src/ui/summary.ts sourceCountsLine). The total break is gated; the partial break is a visible count on an ok source, so this entry stays a soft-gate by the rule at the top of this register.';
 const LAND_PINS = 'a station pin on the canvas, the station table and detail text (DOM text), the sources panel counts';
 const WARN_ONLY = 'one console.warn; the map keeps drawing without the layer and the reader sees nothing';
 
+const BAKE_GATE =
+  'The bake parses the text it is about to write with the page\'s own schema (assertPageCanRead, scripts/lib/bake-gate.mjs) before any file is written. A parse failure throws, or in build-airports and build-buildings is caught and sent to fail(), which prints the message and calls process.exit(1), so a file the page would refuse is never written and the script ends non-zero. The page schemas drop unknown keys, so the bake writes its own bytes and the parse only proves the page can read them. The CI parse of the committed file stays as a second check.';
+const NOT_RERUN = ' This bake downloads its input, so it was not re-run after the gate was added: the gate is read from the code, and test/bake-gate.test.ts runs the same function against every committed artifact.';
+const BAKE_FAIL = { path: 'scripts/lib/bake-gate.mjs', anchor: 'the page could not read it (observed top-level keys', nth: 1 };
 const gate = (state, status, o) => ({ state, status, ...o });
 
 export const INSTANCES = [
@@ -220,10 +227,10 @@ export const INSTANCES = [
     co: gate('not covered', 'soft-gate', {
       schema: 'NwsObservationSchema', schemaCite: c(`${SD}/schemas.ts`, 'export const NwsObservationSchema'),
       parse: c(`${SD}/sources/nws.ts`, 'NwsObservationSchema.safeParse(outcome.json)'),
-      fail: c(`${SD}/sources/nws.ts`, 'firstProblem ??= describeError(parsed.error);'),
+      fail: c(`${SD}/sources/nws.ts`, 'counts.unreachable += 1;', 3),
       cite: c(`${SD}/sources/nws.ts`, 'NwsObservationSchema.safeParse(outcome.json)'),
-      note: 'A station whose body fails the parse is counted `unreachable` and skipped (the failure branch only counts). The source becomes status `error` only when no station answered (src/data/sources/nws.ts, the `answered === 0` branch). A partial break, such as a renamed field that fails 40 of 41 stations, still reads as an ok source.',
-      escalation: c(`${SD}/sources/nws.ts`, "return errorReport('nws', now, firstProblem"),
+      note: `A station whose body fails the parse is tallied as refused (tallyRecord) and counted \`unreachable\`, and the failure branch then only counts. A 404 or a failed request is not a record and is not tallied as refused. ${REFUSED_RULE} A renamed field that fails 40 of 41 stations therefore still reads as an ok source, with "40 refused" on its line.`,
+      escalation: c(`${SD}/sources/nws.ts`, 'if (broken) return broken;'),
     }),
     failure: FEED_FAIL, lands: LAND_PINS,
   },
@@ -257,10 +264,10 @@ export const INSTANCES = [
     co: gate('not covered', 'soft-gate', {
       schema: 'IemRowSchema', schemaCite: c(`${SD}/schemas.ts`, 'export const IemRowSchema'),
       parse: c(`${SD}/sources/iem.ts`, 'IemRowSchema.safeParse(raw)'),
-      fail: c(`${SD}/sources/iem.ts`, 'badRows += 1;'),
+      fail: c(`${SD}/sources/iem.ts`, 'if (!parsed.success) continue;'),
       cite: c(`${SD}/sources/iem.ts`, 'IemRowSchema.safeParse(raw)'),
-      note: 'A bad row is counted and skipped. The source is an error only when no inventory station answered, and the message then names the first shape problem (src/data/sources/iem.ts, the `answered.size === 0` branch). A partial break is counted as stations `unreachable`.',
-      escalation: c(`${SD}/sources/iem.ts`, "return errorReport('iem', now, why, inventory.length);"),
+      note: `A bad row is tallied as refused and skipped. A station with no valid row is counted \`unreachable\`. ${REFUSED_RULE}`,
+      escalation: c(`${SD}/sources/iem.ts`, 'if (broken) return broken;'),
     }),
     failure: FEED_FAIL, lands: LAND_PINS,
   },
@@ -291,7 +298,7 @@ export const INSTANCES = [
           parse: c(`${SD}/sources/ambient.ts`, 'AmbientResponseSchema.safeParse(json)'),
           fail: c(`${SD}/sources/ambient.ts`, "if (!envelope.success) return errorReport('ambient'"),
           cite: crossing,
-          note: `The ${label} request runs the same parseAmbient. A response that is not a \`data\` list returns a report with status \`error\`.${outer ? ' A failed outer report is dropped and the inner map never depends on it (src/data/snapshot.ts combineAmbient).' : ''}`,
+          note: `The ${label} request runs the same parseAmbient. A response that is not a \`data\` list returns a report with status \`error\`.${outer ? ' A failed outer report is dropped, the inner map never depends on it (src/data/snapshot.ts combineAmbient), and main.ts sets a plain-words note for the Sources list (outerAmbientNote, src/ui/mapNotes.ts) so the failure is no longer silent.' : ''}`,
         }),
         failure: FEED_FAIL, lands: LAND_PINS,
       },
@@ -303,9 +310,10 @@ export const INSTANCES = [
           parse: c(`${SD}/sources/ambient.ts`, 'AmbientDeviceSchema.safeParse(raw)'),
           fail: c(`${SD}/sources/ambient.ts`, 'counts.unreachable += 1;'),
           cite: crossing,
-          note: 'A device of the wrong shape is counted unreachable and skipped. There is no escalation: if every device fails, parseAmbient still returns okReport with zero readings (src/data/sources/ambient.ts, the final `return okReport`). That is the "zero from a broken instrument" shape. The allow-list parse also strips the MAC and street address, which is the privacy gate.',
+          escalation: c(`${SD}/sources/ambient.ts`, 'if (broken) return broken;'),
+          note: `A device of the wrong shape is tallied as refused, counted unreachable and skipped. If every device is refused, parseAmbient now returns an error report instead of an ok report with zero readings (the "zero from a broken instrument" shape is closed). ${REFUSED_RULE} The allow-list parse also strips the MAC and street address, which is the privacy gate.`,
         }),
-        failure: 'Citizen stations vanish from the map and the table; the sources panel shows them as unreachable, status stays ok.', lands: LAND_PINS,
+        failure: 'When every device is refused the Ambient row of the sources panel shows an error sentence. When some are, citizen stations vanish from the map and the table, and the panel line shows how many were refused; status stays ok.', lands: LAND_PINS,
       },
       {
         id: `feed-ambient-${box}-wind`, kind: '3-external-source-response', title: `Ambient Weather device wind (${label})`,
@@ -329,8 +337,8 @@ export const INSTANCES = [
       parse: c(`${SD}/sources/coops.ts`, 'CoopsResponseSchema.safeParse(outcome.json)'),
       fail: c(`${SD}/sources/coops.ts`, 'firstFailure ??= describeError(parsed.error);'),
       cite: c(`${SD}/sources/coops.ts`, 'CoopsResponseSchema.safeParse(outcome.json)'),
-      note: 'A product that fails the parse records the first failure and moves on. The source is an error only when no product answered (src/data/sources/coops.ts, `!anyAnswered`). One gauge today, so a partial break is a break of one of two products.',
-      escalation: c(`${SD}/sources/coops.ts`, "return errorReport('coops', now, firstFailure"),
+      note: `A product answer that fails the parse is tallied as refused, records the first failure and moves on; a failed request or an API error envelope is not a refusal. ${REFUSED_RULE} One gauge today, so a partial break is a break of one of two products.`,
+      escalation: c(`${SD}/sources/coops.ts`, 'if (broken) return broken;'),
     }),
     failure: FEED_FAIL, lands: 'the harbor gauge pin, station table and detail text',
   },
@@ -366,9 +374,10 @@ export const INSTANCES = [
       parse: c(`${SD}/sources/usgs.ts`, 'UsgsTimeSeriesSchema.safeParse(raw)'),
       fail: c(`${SD}/sources/usgs.ts`, 'counts.unreachable += 1;'),
       cite: c(`${SD}/sources/usgs.ts`, 'UsgsTimeSeriesSchema.safeParse(raw)'),
-      note: 'A series of the wrong shape is counted unreachable and skipped. There is no escalation: if every series fails, parseUsgs returns okReport with zero readings, and `stationsInArea` (set from the sites that parsed) stays at 0, so the counts do not show the break.',
+      escalation: c(`${SD}/sources/usgs.ts`, 'if (broken) return broken;'),
+      note: `A series of the wrong shape is tallied as refused, counted unreachable and skipped. If every series is refused, parseUsgs now returns an error report instead of an ok report with zero readings and \`stationsInArea\` at 0; an empty \`timeSeries\` list stays a real answer. ${REFUSED_RULE}`,
     }),
-    failure: 'Water and air gauges vanish; the sources panel may show nothing wrong because the failed series are not counted as stations.', lands: LAND_PINS,
+    failure: 'When every series is refused the USGS row shows an error sentence. When some are, those gauges vanish and the panel line shows the refused count.', lands: LAND_PINS,
   },
   {
     id: 'feed-openmeteo-grid', kind: '3-external-source-response', title: 'Open-Meteo model grid (143 points: temperature and wind)',
@@ -431,10 +440,12 @@ export const INSTANCES = [
   {
     id: 'art-terrain', kind: '1-artifact-contract', title: 'public/terrain/duluth.json + duluth.png (inner elevation grid)',
     emitter: 'm-build-terrain', carrier: 'f-terrain', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'TerrainJsonSchema', schemaCite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema'),
+      parse: c(`${SC}/build-terrain.mjs`, 'assertPageCanRead(TerrainJsonSchema, innerText'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-terrain.mjs`, "writeFileSync(join(outDir, 'duluth.json')"),
-      note: 'scripts/build-terrain.mjs writes the sidecar and PNG with no parse against the page schema. CI backstop: test/ui/outer.test.ts parses the committed sidecar with TerrainJsonSchema before every deploy.',
+      note: BAKE_GATE + NOT_RERUN + ' The PNG pixels are not parsed.',
       ci: c('test/ui/outer.test.ts', 'TerrainJsonSchema.parse(innerJson)'),
     }),
     co: gate('covered', 'gated', {
@@ -449,28 +460,32 @@ export const INSTANCES = [
   {
     id: 'art-terrain-outer', kind: '1-artifact-contract', title: 'public/terrain/duluth-outer.json + .png (outer disc grid)',
     emitter: 'm-build-terrain', carrier: 'f-terrain', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'OuterTerrainJsonSchema', schemaCite: c(`${SS}/terrain.ts`, 'export const OuterTerrainJsonSchema'),
+      parse: c(`${SC}/build-terrain.mjs`, 'assertPageCanRead(OuterTerrainJsonSchema, outerText'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-terrain.mjs`, "writeFileSync(join(outDir, 'duluth-outer.json')"),
-      note: 'No parse at write. CI backstop: test/ui/outer.test.ts parses the committed outer sidecar.',
+      note: BAKE_GATE + NOT_RERUN,
       ci: c('test/ui/outer.test.ts', 'OuterTerrainJsonSchema.parse(outerJson)'),
     }),
-    co: gate('not covered', 'soft-gate', {
+    co: gate('covered', 'gated', {
       schema: 'OuterTerrainJsonSchema', schemaCite: c(`${SS}/terrain.ts`, 'export const OuterTerrainJsonSchema'),
       parse: c(`${SS}/outer.ts`, "const grid = await loadBakedGrid('duluth-outer', OuterTerrainJsonSchema);"),
-      fail: c('src/main.ts', 'The outer terrain could not be added'),
+      fail: c('src/main.ts', 'store.set({ outerTerrainNote: outerTerrainNote(errorText(err)) });'),
       cite: c(`${SS}/outer.ts`, "const grid = await loadBakedGrid('duluth-outer', OuterTerrainJsonSchema);"),
-      note: 'The failure ends in one console.warn and the veil is released; no switch, status line or message tells the reader the outer disc is missing.',
+      note: 'A bad outer file throws and no outer mesh is drawn. main.ts then still warns once, and also sets outerTerrainNote (src/ui/mapNotes.ts), a plain sentence with the reason that the legend (src/ui/legend.ts) and the Sources list (src/ui/sources.ts) show; test/ui/mapNotes.test.ts pins the wording. The reader is told the outer land is missing and that stations beyond the inner map are listed only in the readings table.',
     }),
-    failure: WARN_ONLY, lands: 'the outer terrain mesh on the canvas and the station heights beyond the inner map',
+    failure: 'The outer disc is not drawn; the legend and the Sources list say so, with the reason.', lands: 'the outer terrain mesh on the canvas and the station heights beyond the inner map',
   },
   {
     id: 'art-photo-inner', kind: '1-artifact-contract', title: 'public/terrain/duluth-photo.json + .jpg (aerial photo, inner)',
     emitter: 'm-build-imagery', carrier: 'f-photo', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'PhotoJsonSchema', schemaCite: c(`${SS}/photo.ts`, 'export const PhotoJsonSchema'),
-      cite: c(`${SC}/build-imagery.mjs`, 'writeFileSync(p.jsonPath, JSON.stringify(meta, null, 2)'),
-      note: 'No parse of the sidecar at write; the JPEG header size is checked (build-imagery.mjs "the JPEG is"). CI backstop: test/ui/photo.test.ts parses the committed sidecars.',
+      parse: c(`${SC}/build-imagery.mjs`, 'assertPageCanRead(PhotoJsonSchema, metaText'),
+      fail: BAKE_FAIL,
+      cite: c(`${SC}/build-imagery.mjs`, 'writeFileSync(p.jsonPath, metaText);'),
+      note: BAKE_GATE + ' Both sidecars are parsed before either photo is written. The JPEG header size is also checked (build-imagery.mjs "the JPEG is").' + NOT_RERUN,
       ci: c('test/ui/photo.test.ts', "PhotoJsonSchema.parse(baked('duluth-photo'))"),
     }),
     co: gate('not covered', 'soft-gate', {
@@ -485,10 +500,12 @@ export const INSTANCES = [
   {
     id: 'art-photo-outer', kind: '1-artifact-contract', title: 'public/terrain/duluth-outer-photo.json + .jpg (aerial photo, outer)',
     emitter: 'm-build-imagery', carrier: 'f-photo', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'PhotoJsonSchema', schemaCite: c(`${SS}/photo.ts`, 'export const PhotoJsonSchema'),
+      parse: c(`${SC}/build-imagery.mjs`, 'assertPageCanRead(PhotoJsonSchema, metaText'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-imagery.mjs`, 'writeFileSync(p.jpgPath, p.bytes);'),
-      note: 'As the inner photo. CI backstop: test/ui/photo.test.ts.',
+      note: 'As the inner photo (one call covers both sidecars).' + NOT_RERUN,
       ci: c('test/ui/photo.test.ts', "PhotoJsonSchema.parse(baked('duluth-outer-photo'))"),
     }),
     co: gate('not covered', 'soft-gate', {
@@ -503,10 +520,12 @@ export const INSTANCES = [
   ...[['inner', 'duluth-canopy', 'f-canopy-map'], ['outer', 'duluth-outer-canopy', 'f-canopy-map']].map(([which, name, carrier]) => ({
     id: `art-canopy-${which}`, kind: '1-artifact-contract', title: `public/terrain/${name}.json + .png (canopy map, ${which})`,
     emitter: 'm-build-canopy-map', carrier, consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'CanopyMapJsonSchema', schemaCite: c(`${SS}/forest.ts`, 'export const CanopyMapJsonSchema'),
+      parse: c(`${SC}/build-canopy-map.mjs`, 'assertPageCanRead(CanopyMapJsonSchema, baked.json'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-canopy-map.mjs`, 'writeFileSync(jsonPath, json);'),
-      note: 'The bake checks its pinned inputs by sha256 and its output by byte budget; it does not parse its sidecar with the page schema. CI backstop: test/canopy-map-asset.test.ts.',
+      note: BAKE_GATE + ' Both maps are baked and parsed before either file is written. The bake also checks its pinned inputs by sha256 and its PNG by byte budget; the PNG pixels are not parsed. The gate is read from the code; test/bake-gate.test.ts runs the same function against every committed artifact.',
       ci: c('test/canopy-map-asset.test.ts', 'CanopyMapJsonSchema.parse('),
     }),
     co: gate('covered', 'gated', {
@@ -521,10 +540,12 @@ export const INSTANCES = [
   {
     id: 'art-neighborhoods', kind: '1-artifact-contract', title: 'public/terrain/duluth-neighborhoods.json (areas in inner-grid pixels)',
     emitter: 'm-build-neighborhoods', carrier: 'f-hoods', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'NeighborhoodsJsonSchema', schemaCite: c(`${SS}/neighborhoodData.ts`, 'export const NeighborhoodsJsonSchema'),
+      parse: c(`${SC}/build-neighborhoods.mjs`, 'assertPageCanRead(NeighborhoodsJsonSchema, text'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-neighborhoods.mjs`, "writeFileSync(here('public/terrain/duluth-neighborhoods.json'), bytes);"),
-      note: 'The bake throws on its own invariants (duplicate ids, a crossing outline, an anchor outside its polygon) but does not run the page schema on its output. CI backstop: test/neighborhoods-asset.test.ts and test/districts-asset.test.ts.',
+      note: BAKE_GATE + ' The bake also throws on its own invariants (duplicate ids, a crossing outline, an anchor outside its polygon).',
       ci: c('test/neighborhoods-asset.test.ts', 'NeighborhoodsJsonSchema.parse('),
     }),
     co: gate('covered', 'gated', {
@@ -539,10 +560,12 @@ export const INSTANCES = [
   {
     id: 'art-lines', kind: '1-artifact-contract', title: 'public/terrain/duluth-lines.json (roads, rail, bridges)',
     emitter: 'm-build-lines', carrier: 'f-lines', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'LinesJsonSchema', schemaCite: c(`${SS}/lineData.ts`, 'export const LinesJsonSchema'),
+      parse: c(`${SC}/build-lines.mjs`, 'assertPageCanRead(LinesJsonSchema, used.bytes'),
+      fail: BAKE_FAIL,
       cite: c(`${SC}/build-lines.mjs`, "writeFileSync(here('public/terrain/duluth-lines.json'), used.bytes);"),
-      note: 'No parse at write. CI backstop: test/lines-asset.test.ts.',
+      note: BAKE_GATE,
       ci: c('test/lines-asset.test.ts', 'LinesJsonSchema.parse('),
     }),
     co: gate('covered', 'gated', {
@@ -557,10 +580,12 @@ export const INSTANCES = [
   {
     id: 'art-buildings', kind: '1-artifact-contract', title: 'public/terrain/duluth-buildings.json + .bin (8-byte building records)',
     emitter: 'm-build-buildings', carrier: 'f-buildings', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'BuildingsJsonSchema', schemaCite: c(`${SS}/buildingData.ts`, 'export const BuildingsJsonSchema'),
+      parse: c(`${SC}/build-buildings.mjs`, 'assertPageCanRead(BuildingsJsonSchema, jsonBytes'),
+      fail: c(`${SC}/build-buildings.mjs`, 'fail(err instanceof Error ? err.message : String(err));'),
       cite: c(`${SC}/build-buildings.mjs`, "writeFileSync(here('public/terrain/duluth-buildings.json'), jsonBytes);"),
-      note: 'No parse of the sidecar at write; the record layout is written by the bake itself. CI backstop: test/buildings-asset.test.ts.',
+      note: BAKE_GATE + ' The record file is also read back with the page decodeBuildings (pageDecodeBuildings in the same try), which refuses a length that is not count times 8 bytes. The record values are not range-checked.',
       ci: c('test/buildings-asset.test.ts', 'BuildingsJsonSchema.parse(rawHeader)'),
     }),
     co: gate('covered', 'gated', {
@@ -575,20 +600,22 @@ export const INSTANCES = [
   {
     id: 'art-airports', kind: '1-artifact-contract', title: 'public/terrain/duluth-airports.json (runways, taxiways, aprons, modelled buildings)',
     emitter: 'm-build-airports', carrier: 'f-airports', consumer: 'p-scene',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'AirportsJsonSchema', schemaCite: c(`${SS}/airportData.ts`, 'export const AirportsJsonSchema'),
+      parse: c(`${SC}/build-airports.mjs`, 'assertPageCanRead(AirportsJsonSchema, bytes'),
+      fail: c(`${SC}/build-airports.mjs`, 'fail(err instanceof Error ? err.message : String(err));'),
       cite: c(`${SC}/build-airports.mjs`, "writeFileSync(here('public/terrain/duluth-airports.json'), bytes);"),
-      note: 'No parse at write. CI backstop: test/airports-asset.test.ts.',
+      note: BAKE_GATE,
       ci: c('test/airports-asset.test.ts', 'AirportsJsonSchema.parse('),
     }),
-    co: gate('not covered', 'soft-gate', {
+    co: gate('covered', 'gated', {
       schema: 'AirportsJsonSchema', schemaCite: c(`${SS}/airportData.ts`, 'export const AirportsJsonSchema'),
       parse: c(`${SS}/airportData.ts`, 'AirportsJsonSchema.safeParse(await res.json())'),
-      fail: c('src/main.ts', 'The airports could not be added'),
+      fail: c('src/main.ts', "store.set({ airportStatus: 'failed', airportNote: airportNote(errorText(err)) });"),
       cite: c(`${SS}/airportData.ts`, "const res = await fetch(assetUrl('terrain/duluth-airports.json')"),
-      note: 'The failure sets `airportStatus` to `failed` and warns once. A search for readers of `airportStatus` outside main.ts and state.ts found none (see nullSearches), so no switch, legend line or message shows it.',
+      note: 'A bad file throws and no airport is drawn. main.ts sets `airportStatus` to `failed` and airportNote (src/ui/mapNotes.ts), a plain sentence with the reason that the legend (src/ui/legend.ts) and the Sources list (src/ui/sources.ts) show; a shader that does not compile sets the same note (main.ts onAirportShaderError). test/ui/mapNotes.test.ts pins the wording.',
     }),
-    failure: WARN_ONLY, lands: 'runways and airport buildings on the canvas',
+    failure: 'No runways or airport buildings; the legend and the Sources list say the airports could not be drawn, with the reason. The rest of the map is not affected.', lands: 'runways and airport buildings on the canvas',
   },
 
   // ===== Seam 7: inter-tool file handoffs ================================================================================
@@ -598,16 +625,16 @@ export const INSTANCES = [
     em: gate('covered', 'gated', {
       schema: 'NeighborhoodCollection', schemaCite: c(`${SL}/geojson.mjs`, 'const NeighborhoodCollection = z.object({'),
       parse: c(`${SC}/capture-neighborhoods.mjs`, 'const parsed = parseNeighborhoodsGeoJson(bytes.toString'),
-      fail: c(`${SL}/geojson.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
+      fail: c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'),
       cite: c(`${SC}/capture-neighborhoods.mjs`, 'writeFileSync(rawPath, bytes);'),
-      note: 'The bytes written are the bytes parsed, and the property schema is strict (geojson.mjs "Strict on purpose"), so an unexpected attribute (an editor account or email) fails the capture with an uncaught throw before anything is written.',
+      note: 'The bytes written are the bytes parsed, and the property schema is strict (geojson.mjs "Strict on purpose"), so an unexpected attribute (an editor account or email) fails the capture with an uncaught throw before anything is written. The manifest is checked with serialiseInputsManifest before either file is written (capture-neighborhoods.mjs).',
     }),
     co: gate('covered', 'gated', {
       schema: 'NeighborhoodCollection', schemaCite: c(`${SL}/geojson.mjs`, 'const NeighborhoodCollection = z.object({'),
       parse: c(`${SC}/build-neighborhoods.mjs`, 'const collection = parseNeighborhoodsGeoJson(pinned('),
-      fail: c(`${SL}/geojson.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
+      fail: c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'),
       cite: c(`${SC}/build-neighborhoods.mjs`, "pinned('data/raw/neighborhoods.geojson', manifest)"),
-      note: 'sha256 and byte count are checked against the manifest first (STOP and process.exit(1)), then the file is parsed (a throw).',
+      note: 'The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked against it (STOP and process.exit(1)), then the file is parsed (a throw).',
     }),
     failure: 'The bake stops with a plain message and writes nothing.', lands: 'public/terrain/duluth-neighborhoods.json (a committed file, then the deployed page)',
   },
@@ -625,28 +652,46 @@ export const INSTANCES = [
       schema: 'parseTigerAreas, parseSuperiorNeighborhoods, parseAirportFile, parseStreetFile', schemaCite: c(`${SL}/areas.mjs`, 'const AirportFile = z.strictObject({'),
       parse: c(`${SC}/build-neighborhoods.mjs`, 'features: parseTigerAreas(pinned(file, entry)'),
       fail: c(`${SL}/areas.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
-      cite: c(`${SC}/build-neighborhoods.mjs`, "const manifest = JSON.parse(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'));"),
-      note: 'sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw).',
+      cite: c(`${SC}/build-neighborhoods.mjs`, "const readAreasManifest = () => parseInputsManifest(readFileSync(here('data/raw/areas-inputs.json')"),
+      note: 'The manifest is parsed with its schema every time a source reads it (readAreasManifest), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw). capture-areas.mjs checks the manifest with serialiseInputsManifest before any file is written.',
     }),
     failure: 'The bake stops with a plain message and writes nothing.', lands: 'public/terrain/duluth-neighborhoods.json',
   },
   {
     id: 'hand-raw-lines', kind: '7-inter-tool-file-handoff', title: 'capture-lines to build-lines (data/raw/lines-*)',
     emitter: 'm-capture-lines', carrier: 'f-raw-lines', consumer: 'm-build-lines',
-    em: gate('not covered', 'gap', {
-      schema: 'TigerCollection, OverpassAnswer', schemaCite: c(`${SL}/geojson.mjs`, 'const TigerCollection = z.object({'),
+    em: gate('covered', 'gated', {
+      schema: 'the strict per-layer TIGERweb schema (tigerCollectionSchema), StreetCollection', schemaCite: c(`${SL}/geojson.mjs`, 'function tigerCollectionSchema(fields) {'),
       parse: c(`${SC}/capture-lines.mjs`, 'const parsed = parseTigerLines(bytes.toString'),
+      fail: c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'),
       cite: c(`${SC}/capture-lines.mjs`, 'for (const f of files) writeFileSync(rawPath(f.name), f.bytes);'),
-      note: 'The capture parses the answer but writes the bytes unchanged, and the TIGERweb and Overpass schemas are not strict (geojson.mjs TigerFeature and OverpassWay are `z.object`, which strips an unknown key from the parsed copy and leaves it in the bytes). The query asks `outFields=*` (capture-lines.mjs tigerUrl), and the committed roads files carry 18 properties although the bake reads 3 (NAME, RTTYP, MTFCC). The project rule says request only the fields the bake reads and make the schema strict so an unexpected attribute fails the capture. Today the extra fields are Census attributes, not personal data, but nothing would stop an editor field or an OpenStreetMap user or uid from being committed. The local-streets file does use a strict schema (lines.mjs StreetFeature).',
+      note: 'The capture asks TIGERweb for exactly the fields the bake reads (tigerLinesUrl: outFields NAME,RTTYP,MTFCC for roads and NAME,MTFCC for railroads, from TIGER_LINE_LAYERS in geojson.mjs), and the response schema is built from the same list as a strict object, so an unexpected attribute fails the capture with an uncaught throw before any file is written. The committed roads and rail files, re-captured 2026-11-30, carry only those fields (read from the files for this survey). The local-streets file uses its own strict schema (lines.mjs StreetFeature). The manifest is checked with serialiseInputsManifest before any file is written. The Overpass bridges file is the next entry (hand-raw-bridges).',
     }),
     co: gate('covered', 'gated', {
-      schema: 'TigerCollection, OverpassAnswer, StreetCollection', schemaCite: c(`${SL}/geojson.mjs`, 'const TigerCollection = z.object({'),
-      parse: c(`${SC}/build-lines.mjs`, "const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson']);"),
-      fail: c(`${SL}/geojson.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
-      cite: c(`${SC}/build-lines.mjs`, "const manifest = JSON.parse(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'));"),
-      note: 'sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw).',
+      schema: 'the strict per-layer TIGERweb schema (tigerCollectionSchema), StreetCollection', schemaCite: c(`${SL}/geojson.mjs`, 'function tigerCollectionSchema(fields) {'),
+      parse: c(`${SC}/build-lines.mjs`, "const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson']"),
+      fail: c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'),
+      cite: c(`${SC}/build-lines.mjs`, "const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json')"),
+      note: 'The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked (STOP and process.exit(1)), then each TIGER file is parsed with the strict schema of its layer (the layer number is passed in: 2, 6, 9) and the local streets with their own (a throw).',
     }),
     failure: 'The bake stops with a plain message and writes nothing.', lands: 'the committed raw files in a public repository (emitter side); public/terrain/duluth-lines.json (consumer side)',
+  },
+  {
+    id: 'hand-raw-bridges', kind: '7-inter-tool-file-handoff', title: 'capture-lines to build-lines (data/raw/lines-bridges-osm.json, the OpenStreetMap bridge ways)',
+    emitter: 'm-capture-lines', carrier: 'f-raw-lines', consumer: 'm-build-lines',
+    em: gate('not covered', 'gap', {
+      schema: 'OverpassAnswer', schemaCite: c(`${SL}/geojson.mjs`, 'const OverpassAnswer = z.object({'),
+      cite: c(`${SC}/capture-lines.mjs`, 'out geom tags;'),
+      note: 'Open. The query ends `out geom tags;` (never `out meta`, so no user, uid, changeset or timestamp is requested) and the response schema keeps `tags` as a free record of strings (geojson.mjs OverpassWay), so every tag of every bridge way is pinned. The committed file holds 327 ways with 108 distinct tag keys; the bake reads four (highway, bridge, bridge:name and name, scripts/lib/lines.mjs). No key names a person or an account, but free-text tags such as `note` and `fixme` are there and nothing would stop one from naming someone. The project rule asks for a minimal capture and a strict schema; an Overpass answer cannot be narrowed by the query, so the fix is an allow-list of tags in the schema, as capture-airports does (AIRPORT_TAG_KEYS, scripts/lib/airports.mjs).',
+    }),
+    co: gate('covered', 'gated', {
+      schema: 'OverpassAnswer', schemaCite: c(`${SL}/geojson.mjs`, 'const OverpassAnswer = z.object({'),
+      parse: c(`${SC}/build-lines.mjs`, "const osm = parseOverpassBridges(rawText['data/raw/lines-bridges-osm.json']);"),
+      fail: c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'),
+      cite: c(`${SC}/build-lines.mjs`, "const osm = parseOverpassBridges(rawText['data/raw/lines-bridges-osm.json']);"),
+      note: 'Read after the manifest sha256 check, like the other raw files; a wrong shape, an empty answer or a partial answer (a `remark`) is an uncaught throw.',
+    }),
+    failure: 'The capture writes more tags than the bake reads (emitter side); the bake stops with a plain message and writes nothing (consumer side).', lands: 'the committed raw file in a public repository',
   },
   {
     id: 'hand-raw-airports', kind: '7-inter-tool-file-handoff', title: 'capture-airports to build-airports and build-buildings (data/raw/airports-osm.json)',
@@ -662,8 +707,8 @@ export const INSTANCES = [
       schema: 'AirportsPinnedSchema', schemaCite: c(`${SL}/airports.mjs`, 'export const AirportsPinnedSchema = z.strictObject({'),
       parse: c(`${SC}/build-airports.mjs`, 'const pinned = parseAirportsPinned(rawBytes.toString'),
       fail: c(`${SL}/airports.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
-      cite: c(`${SC}/build-airports.mjs`, "const manifest = JSON.parse(readFileSync(here('data/raw/airports-inputs.json'), 'utf8'));"),
-      note: 'sha256 and byte count are checked first (fail and process.exit(1)), then the strict parse (a throw). build-buildings.mjs reads the same file the same way (sha256 check at its `airportsManifest` line, then parseAirportsPinned).',
+      cite: c(`${SC}/build-airports.mjs`, "const manifest = parseInputsManifest(readFileSync(here('data/raw/airports-inputs.json')"),
+      note: 'The manifest is parsed with its schema (parseInputsManifest), sha256 and byte count are checked (fail and process.exit(1)), then the strict parse (a throw). capture-airports.mjs checks the manifest with serialiseInputsManifest before either file is written. build-buildings.mjs reads the same file the same way (sha256 check at its `airportsManifest` line, then parseAirportsPinned).',
     }),
     failure: 'The bake stops with a plain message and writes nothing.', lands: 'public/terrain/duluth-airports.json and the building bake',
   },
@@ -681,63 +726,87 @@ export const INSTANCES = [
       schema: 'BuildingRowSchema', schemaCite: c(`${SL}/buildings.mjs`, 'export const BuildingRowSchema = z.strictObject({'),
       parse: c(`${SC}/build-buildings.mjs`, 'const parsed = BuildingRowSchema.safeParse(JSON.parse(lines[i]));'),
       fail: c(`${SC}/build-buildings.mjs`, 'if (!parsed.success) fail(`${manifest.file} line'),
-      cite: c(`${SC}/build-buildings.mjs`, "const manifest = JSON.parse(readFileSync(here('data/raw/buildings-inputs.json'), 'utf8'));"),
-      note: 'The cache is not committed (.gitignore data/cache/); the bake checks its sha256 and byte count against the committed manifest, then re-parses every row. A fresh checkout has no cache, so the bake cannot run without re-running the capture.',
+      cite: c(`${SC}/build-buildings.mjs`, "const manifest = parseInputsManifest(readFileSync(here('data/raw/buildings-inputs.json')"),
+      note: 'The cache is not committed (.gitignore data/cache/); the bake parses the committed manifest with its schema, checks the cache sha256 and byte count against it, then re-parses every row. A fresh checkout has no cache, so the bake cannot run without re-running the capture.',
     }),
     failure: 'The bake stops with a plain message and writes nothing.', lands: 'public/terrain/duluth-buildings.json and .bin',
   },
   {
     id: 'hand-raw-canopy', kind: '7-inter-tool-file-handoff', title: 'build-canopy to build-canopy-map (data/raw/canopy-*.png + canopy-inputs.json)',
     emitter: 'm-build-canopy', carrier: 'f-raw-canopy', consumer: 'm-build-canopy-map',
-    em: gate('not covered', 'no-schema', {
-      cite: c(`${SC}/build-canopy.mjs`, "writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');"),
-      note: 'The manifest and the PNGs are written with no schema. A changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical.',
+    em: gate('covered', 'gated', {
+      schema: 'CanopyInputsSchema', schemaCite: c(`${SL}/inputs-manifest.mjs`, 'export const CanopyInputsSchema = z.strictObject({'),
+      parse: c(`${SC}/build-canopy.mjs`, "const manifestText = serialiseCanopyInputs(manifest, 'data/raw/canopy-inputs.json');"),
+      fail: c(`${SL}/inputs-manifest.mjs`, 'is not a valid inputs manifest (observed top-level keys'),
+      cite: c(`${SC}/build-canopy.mjs`, 'writeFileSync(manifestPath, manifestText);'),
+      note: 'The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.',
     }),
-    co: gate('not covered', 'no-schema', {
+    co: gate('covered', 'gated', {
+      schema: 'CanopyInputsSchema', schemaCite: c(`${SL}/inputs-manifest.mjs`, 'export const CanopyInputsSchema = z.strictObject({'),
+      parse: c(`${SC}/build-canopy-map.mjs`, "const manifest = parseCanopyInputs(readFileSync(join(rawDir, 'canopy-inputs.json')"),
+      fail: c(`${SL}/inputs-manifest.mjs`, 'is not a valid inputs manifest (observed top-level keys'),
       cite: c(`${SC}/build-canopy-map.mjs`, 'if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.bytes) {'),
-      note: 'The manifest is read with JSON.parse and used by field name (`entry.sha256`, `entry.elevationSha256`). A renamed field makes the comparison fail, so it fails closed, but no schema names the contract. The PNG is decoded and its size checked.',
+      note: 'The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.',
     }),
-    failure: 'The bake stops with a STOP message.', lands: 'public/terrain/duluth-canopy.png and the outer canopy PNG',
+    failure: 'The bake stops with a plain message and writes nothing.', lands: 'public/terrain/duluth-canopy.png and the outer canopy PNG',
   },
   {
     id: 'hand-manifests', kind: '7-inter-tool-file-handoff', title: 'the sha256 manifests data/raw/*-inputs.json (capture writes, build reads)',
     emitter: 'm-capture-lines', carrier: 'f-raw-lines', consumer: 'm-build-lines',
-    em: gate('not covered', 'no-schema', {
-      cite: c(`${SC}/capture-lines.mjs`, 'writeFileSync(manifestPath,'),
-      note: 'Every capture writes its `*-inputs.json` from an object literal, with no schema. The same holds for capture-areas, capture-neighborhoods, capture-airports and capture-buildings.',
+    em: gate('covered', 'gated', {
+      schema: 'InputsManifestSchema', schemaCite: c(`${SL}/inputs-manifest.mjs`, 'export const InputsManifestSchema = z.discriminatedUnion'),
+      parse: c(`${SC}/capture-lines.mjs`, "const manifestText = serialiseInputsManifest(manifest, 'data/raw/lines-inputs.json');"),
+      fail: c(`${SL}/inputs-manifest.mjs`, 'is not a valid inputs manifest (observed top-level keys'),
+      cite: c(`${SC}/capture-lines.mjs`, 'writeFileSync(manifestPath, manifestText);'),
+      note: 'All five capture scripts that write a manifest (capture-lines, capture-areas, capture-neighborhoods, capture-airports, capture-buildings) call serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.',
+      ci: c('test/inputs-manifest.test.ts', 'all parse unchanged, and writing one back gives the committed bytes'),
     }),
-    co: gate('not covered', 'no-schema', {
-      cite: c(`${SC}/build-lines.mjs`, "const manifest = JSON.parse(readFileSync(here('data/raw/lines-inputs.json'), 'utf8'));"),
-      note: 'Every bake reads the manifest with JSON.parse and compares by field name (`entry.sha256`, `entry.bytes`). A renamed field fails closed (the comparison is false and the bake STOPs), so the risk is a missing explanation, not a silent pass. The credit, licence and capturedOn fields are copied into the baked header and so reach the page.',
+    co: gate('covered', 'gated', {
+      schema: 'InputsManifestSchema', schemaCite: c(`${SL}/inputs-manifest.mjs`, 'export const InputsManifestSchema = z.discriminatedUnion'),
+      parse: c(`${SC}/build-lines.mjs`, "const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json')"),
+      fail: c(`${SL}/inputs-manifest.mjs`, 'is not a valid inputs manifest (observed top-level keys'),
+      cite: c(`${SC}/build-lines.mjs`, "const manifest = parseInputsManifest(readFileSync(here('data/raw/lines-inputs.json')"),
+      note: 'Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest, which also stops a reader handed another source\'s manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.',
     }),
-    failure: 'The bake stops, or copies an undefined credit or licence into the header.', lands: 'the source credits in the baked artifact header (DOM text in the sources panel)',
+    failure: 'The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.', lands: 'the source credits in the baked artifact header (DOM text in the sources panel)',
   },
   {
     id: 'hand-terrain-grid', kind: '7-inter-tool-file-handoff', title: 'build-terrain to every later bake (public/terrain/duluth.json + duluth.png as the shared grid)',
     emitter: 'm-build-terrain', carrier: 'f-terrain', consumer: 'm-build-lines',
-    em: gate('not covered', 'gap', {
+    em: gate('covered', 'gated', {
       schema: 'TerrainJsonSchema', schemaCite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema'),
+      parse: c(`${SC}/build-terrain.mjs`, 'assertPageCanRead(TerrainJsonSchema, innerText'),
+      fail: c(`${SL}/bake-gate.mjs`, 'the page could not read it (observed top-level keys'),
       cite: c(`${SC}/build-terrain.mjs`, "writeFileSync(join(outDir, 'duluth.png'), inner.pngBytes);"),
-      note: 'No parse at write (as for the page seam).',
+      note: 'As the page seam: the sidecar is parsed with the page schema before any file is written (the bake downloads, and was not re-run after the gate was added).',
     }),
-    co: gate('not covered', 'no-schema', {
-      cite: c(`${SC}/build-lines.mjs`, "const gridJson = JSON.parse(readFileSync(here('public/terrain/duluth.json'), 'utf8'));"),
-      note: 'build-airports, build-buildings, build-lines, build-neighborhoods, build-imagery, build-canopy and build-canopy-map all read the sidecar with JSON.parse and use its fields by name; none imports TerrainJsonSchema. Several compare the PNG sha256 with the sidecar `outputSha256` (build-buildings.mjs, build-canopy-map.mjs, build-canopy.mjs) and check its size (build-lines.mjs "is ${png.width}"), so a stale pair fails closed.',
+    co: gate('covered', 'gated', {
+      schema: 'TerrainJsonSchema, OuterTerrainJsonSchema', schemaCite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema'),
+      parse: c(`${SL}/bake-gate.mjs`, 'const parsed = schema.safeParse(value);', 2),
+      fail: c(`${SL}/bake-gate.mjs`, "does not fit the page's terrain schema (observed top-level keys"),
+      cite: c(`${SC}/build-lines.mjs`, "const gridJson = parseTerrainSidecar(TerrainJsonSchema, readFileSync(here('public/terrain/duluth.json')"),
+      note: 'The seven bakes that read the elevation sidecar (build-airports, build-buildings, build-lines, build-neighborhoods, build-imagery, build-canopy, build-canopy-map) all call parseTerrainSidecar, which parses it with the page\'s own TerrainJsonSchema (OuterTerrainJsonSchema for the outer pair), imported through scripts/lib/page-schemas.mjs, and reads the PNG sha256 beside it (the page schema drops it). A failure is an uncaught throw. Several bakes also compare the PNG sha256 with the sidecar `outputSha256` and check its size, so a stale pair fails closed. build-imagery, build-canopy and build-terrain were not re-run after the change: they download.',
     }),
-    failure: 'A bake stops, or a missing field becomes `undefined` inside the bake.', lands: 'every baked artifact (grid pixel positions)',
+    failure: 'A bake stops with a message that names the file and the keys that arrived.', lands: 'every baked artifact (grid pixel positions)',
   },
   {
     id: 'hand-fixtures', kind: '7-inter-tool-file-handoff', title: 'capture-fixtures to the tests (test/fixtures/*.json)',
     emitter: 'm-capture-fixtures', carrier: 'f-fixtures', consumer: 'n-tests',
-    em: gate('not covered', 'no-schema', {
+    em: gate('covered', 'gated', {
+      schema: 'the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)', schemaCite: c(`${SL}/fixtures.mjs`, 'const CHECKS = {'),
+      parse: c(`${SC}/capture-fixtures.mjs`, 'assertFixtureReadable(name, value);'),
+      fail: c(`${SL}/fixtures.mjs`, 'would not be read by the page (observed top-level keys'),
       cite: c(`${SC}/capture-fixtures.mjs`, 'writeFileSync(fileURLToPath(new URL(name, FIXTURES))'),
-      note: 'Fixtures are trimmed with an allow-list `pick`; no schema runs on a response or on a fixture. A renamed upstream field makes `pick` leave the key out and the fixture silently weaker. The Ambient allow-list is the privacy gate: the committed Ambient fixtures hold only the allow-listed keys (checked 2026-11-30).',
+      note: 'Each trimmed response is parsed with the page\'s own raw schema for its feed the moment it is made, and nothing is written until every fixture and the manifest have passed, so a response the page could not read stops the run with a message that names the fixture, the path and the keys that arrived. The check is stricter than the page: every record must parse and there must be at least one. A name with no schema is refused, so a new fixture cannot be saved unchecked. The Ambient allow-list `pick` is still the privacy gate: the committed Ambient fixtures hold only the allow-listed keys (checked 2026-11-30).',
     }),
-    co: gate('not covered', 'gap', {
-      cite: c('test/data/schemas.test.ts', 'NwsStationsPageSchema.parse(nwsStations)'),
-      note: 'Some fixtures are parsed with their schemas in test/data/schemas.test.ts (the NWS station page, IEM currents and Ambient devices at its parse calls); other tests feed fixtures to the parse functions of the live code. Not every fixture file was shown to be parsed with its schema (the wind variants, USGS and CO-OPS were not traced), so this side is recorded as a gap, not as covered.',
+    co: gate('covered', 'gated', {
+      schema: 'the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)', schemaCite: c(`${SL}/fixtures.mjs`, 'const CHECKS = {'),
+      parse: c('test/capture-fixtures.test.ts', 'assertFixtureReadable(name, read(name));'),
+      fail: c('test/capture-fixtures.test.ts', 'expect(refused).toEqual([]);'),
+      cite: c('test/capture-fixtures.test.ts', "it('every one parses with the page schema for its feed'"),
+      note: 'The test suite parses every committed fixture with the schema of its feed, and a test checks that the fixtures on disk are exactly the files the capture has a schema for. A failing test fails `npm test`, which pages.yml runs before every deploy. The same tests also feed fixtures to the parse functions of the live code (test/data/schemas.test.ts and the source tests).',
     }),
-    failure: 'A test passes against a weaker fixture than the live feed.', lands: 'the test suite only (no reader sees it)',
+    failure: 'The capture stops before it saves a fixture the page could not read; a committed fixture that no longer parses fails the test run.', lands: 'the test suite only (no reader sees it)',
   },
   {
     id: 'hand-inventory-diff', kind: '7-inter-tool-file-handoff', title: 'old and new inventory.json to check-inventory-change (scheduled workflow)',
@@ -762,15 +831,15 @@ export const INSTANCES = [
   // ===== Seam 3 (script side): external responses read by capture and bake scripts ========================================
   ...[
     ['cap-inventory', 'x-nws', 'm-capture-inventory', 'NWS station list and IEM currents, read by capture-inventory', 'gated', 'NwsStationsPageSchema, NwsStationFeatureSchema, IemCurrentsSchema, IemRowSchema', c(`${SD}/schemas.ts`, 'export const NwsStationsPageSchema'), c(`${SC}/capture-inventory.mjs`, 'const page = NwsStationsPageSchema.parse(await getJson(url));'), c(`${SC}/capture-inventory.mjs`, 'const page = NwsStationsPageSchema.parse(await getJson(url));'), 'Each page and each feature is parsed with `.parse` (a throw). An uncaught throw is a non-zero exit, and an empty result is refused. IEM is read the same way (capture-inventory.mjs `IemCurrentsSchema.parse`).'],
-    ['cap-hoods', 'x-duluthgis', 'm-capture-neighborhoods', 'City of Duluth ArcGIS neighborhoods, read by capture-neighborhoods', 'gated', 'NeighborhoodCollection', c(`${SL}/geojson.mjs`, 'const NeighborhoodCollection = z.object({'), c(`${SC}/capture-neighborhoods.mjs`, 'const parsed = parseNeighborhoodsGeoJson(bytes.toString'), c(`${SL}/geojson.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'), 'Strict properties: the layer carries editor fields and an email, and only `NAME` and `ID` may arrive (geojson.mjs "Strict on purpose"). A breach is an uncaught throw.'],
+    ['cap-hoods', 'x-duluthgis', 'm-capture-neighborhoods', 'City of Duluth ArcGIS neighborhoods, read by capture-neighborhoods', 'gated', 'NeighborhoodCollection', c(`${SL}/geojson.mjs`, 'const NeighborhoodCollection = z.object({'), c(`${SC}/capture-neighborhoods.mjs`, 'const parsed = parseNeighborhoodsGeoJson(bytes.toString'), c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'), 'Strict properties: the layer carries editor fields and an email, and only `NAME` and `ID` may arrive (geojson.mjs "Strict on purpose"). A breach is an uncaught throw.'],
     ['cap-areas', 'x-tiger', 'm-capture-areas', 'TIGERweb areas, Superior GIS and Overpass answers, read by capture-areas', 'gated', 'parseTigerAreas, parseSuperiorNeighborhoods, parseOverpassAirport, parseOverpassStreets', c(`${SL}/areas.mjs`, 'const SuperiorNeighborhoodFeature = z.strictObject({'), c(`${SC}/capture-areas.mjs`, 'const parsed = parseTigerAreas(bytes.toString'), c(`${SL}/areas.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'), 'Strict schemas (properties and tags), a truncated TIGERweb answer is refused (areas.mjs "transfer limit"), a partial Overpass answer is refused (areas.mjs "partial answer"). A breach is an uncaught throw.'],
-    ['cap-lines', 'x-tiger', 'm-capture-lines', 'TIGERweb roads, rail and Overpass bridges, read by capture-lines', 'gated', 'TigerCollection, OverpassAnswer, StreetCollection', c(`${SL}/geojson.mjs`, 'const TigerCollection = z.object({'), c(`${SC}/capture-lines.mjs`, 'const parsed = parseTigerLines(bytes.toString'), c(`${SL}/geojson.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'), 'The parse throws on a wrong shape, a truncated answer or a partial Overpass answer. It does not fail on an extra attribute (see the lines handoff gap).'],
+    ['cap-lines', 'x-tiger', 'm-capture-lines', 'TIGERweb roads, rail and Overpass bridges, read by capture-lines', 'gated', 'the strict per-layer TIGERweb schema (tigerCollectionSchema), OverpassAnswer, StreetCollection', c(`${SL}/geojson.mjs`, 'function tigerCollectionSchema(fields) {'), c(`${SC}/capture-lines.mjs`, 'const parsed = parseTigerLines(bytes.toString'), c(`${SL}/geojson.mjs`, 'is not what the script expects (observed top-level keys'), 'The parse throws on a wrong shape, a truncated answer, a partial Overpass answer and, for the TIGERweb layers, an attribute the request did not ask for (the schema is strict and built from the same field list as the request). The Overpass tags are free-form and not narrowed (see hand-raw-bridges).'],
     ['cap-buildings', 'x-overture', 'm-capture-buildings', 'Overture Maps rows read through DuckDB by capture-buildings', 'gated', 'BuildingRowSchema', c(`${SL}/buildings.mjs`, 'export const BuildingRowSchema = z.strictObject({'), c(`${SC}/capture-buildings.mjs`, 'const parsed = BuildingRowSchema.safeParse(raw);'), c(`${SC}/capture-buildings.mjs`, 'throw new Error(`line ${i + 1} is not a building row'), 'Strict per-row schema, order check and a minimum row count; a breach is an uncaught throw. A DuckDB failure also throws (capture-buildings.mjs "duckdb exited with status").'],
     ['cap-airports', 'x-overpass', 'm-capture-airports', 'Overpass aeroway and building ways, read by capture-airports', 'gated', 'OverpassAnswer', c(`${SL}/airports.mjs`, 'const OverpassAnswer = z.object({'), c(`${SL}/airports.mjs`, "const answer = check(OverpassAnswer, raw, 'the Overpass answer');"), c(`${SC}/capture-airports.mjs`, 'process.exit(1);'), 'A partial answer is refused and a wrong shape throws; after three failed attempts the capture stops with process.exit(1) (capture-airports.mjs STOP).'],
-    ['cap-fixtures', 'x-nws', 'm-capture-fixtures', 'All seven feeds, read by capture-fixtures', 'no-schema', null, null, c(`${SC}/capture-fixtures.mjs`, 'if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);'), null, 'Only the HTTP status is checked; a response is trimmed with `pick` and no schema is applied. A renamed upstream key leaves the fixture without that key and raises nothing.'],
+    ['cap-fixtures', 'x-nws', 'm-capture-fixtures', 'All seven feeds, read by capture-fixtures', 'gated', 'the page raw schemas of the seven feeds (CHECKS in scripts/lib/fixtures.mjs)', c(`${SL}/fixtures.mjs`, 'const CHECKS = {'), c(`${SC}/capture-fixtures.mjs`, 'assertFixtureReadable(name, value);'), c(`${SL}/fixtures.mjs`, 'would not be read by the page (observed top-level keys'), 'The HTTP status is checked, then the trimmed response is parsed with the page schema of its feed before anything is written; a renamed upstream key now stops the capture with a message naming the fixture, the path and the keys that arrived.'],
     ['cap-terrain', 'x-terrarium', 'm-build-terrain', 'Terrarium PNG tiles, read by build-terrain', 'no-schema', null, null, c(`${SC}/build-terrain.mjs`, "if (png.width !== TILE || png.height !== TILE) throw new Error(`unexpected tile size"), null, 'A tile is decoded and its size checked; the elevation values are not checked. The tile sha256 is recorded in the sidecar but there is no pinned expected hash, so the bake reads live data on every run.'],
     ['cap-imagery', 'x-naip', 'm-build-imagery', 'NAIPPlus JPEG, read by build-imagery', 'no-schema', null, null, c(`${SC}/build-imagery.mjs`, "if (size.width !== width || size.height !== height) throw new Error(`the JPEG is"), null, 'The JPEG header is read for its size; the pixels are not checked. A different answer than the committed file stops the bake (build-imagery.mjs STOP) unless --update.'],
-    ['cap-canopy', 'x-lidar', 'm-build-canopy', 'USGS lidar (EPT, through PDAL) and the footprint index, read by build-canopy', 'no-schema', null, null, c(`${SC}/build-canopy.mjs`, 'const index = JSON.parse(bytes.toString'), null, 'The footprint index is read with JSON.parse and a resource lookup that throws if a name is missing; the PDAL raster is checked for its header and byte count (build-canopy.mjs "unexpected raster header"). No schema.'],
+    ['cap-canopy', 'x-lidar', 'm-build-canopy', 'USGS lidar (EPT, through PDAL) and the footprint index, read by build-canopy', 'no-schema', null, null, c(`${SC}/build-canopy.mjs`, 'const index = JSON.parse(bytes.toString'), null, 'Open. The footprint index is read with a bare JSON.parse and a resource lookup that throws if a name is missing, and the PDAL statistics are read as `stats?.count ?? 0` (build-canopy.mjs, the pointsRead line), so a PDAL answer without the statistic reads as zero points without an error. The PDAL raster is checked for its header and byte count (build-canopy.mjs "unexpected raster header"). No schema.'],
   ].map(([id, from, to, title, status, schema, schemaCite, parseOrCite, failOrCite, note]) => {
     const covered = status === 'gated';
     return {
@@ -824,6 +893,45 @@ export const INSTANCES = [
     }),
     failure: 'A drift cannot occur: there is one declaration.', lands: 'the inventory file',
   },
+  {
+    id: 'mod-fixture-schemas', kind: '2-module-boundary', title: 'the fixture capture imports the page raw feed schemas (src/data/schemas.ts) instead of restating them',
+    emitter: 'p-data', consumer: 'm-capture-fixtures',
+    em: gate('not applicable', 'not-applicable', {
+      note: 'The emitter side is the canonical declaration itself (the raw schemas of the seven feeds in src/data/schemas.ts), so there is nothing to derive on this side.',
+    }),
+    co: gate('covered', 'derived', {
+      cite: c(`${SL}/fixtures.mjs`, "} from '../../src/data/schemas.ts';"),
+      note: 'scripts/lib/fixtures.mjs imports sixteen schemas by name and declares none of them; the only shapes it declares itself are the fixture manifest and the wind-present check, which the page does not carry. Node reads the TypeScript file directly (schemas.ts imports only zod, as its header says).',
+      derivedFrom: c(`${SD}/schemas.ts`, 'export const NwsObservationSchema'),
+    }),
+    failure: 'A drift cannot occur: there is one declaration.', lands: 'the fixture files, then the tests',
+  },
+  {
+    id: 'mod-page-schemas', kind: '2-module-boundary', title: 'the bakes import the page schemas (src/scene) through one resolve hook, scripts/lib/page-schemas.mjs',
+    emitter: 'p-page-schemas', consumer: 'm-build-lines',
+    em: gate('not applicable', 'not-applicable', {
+      note: 'The emitter side is the canonical declarations themselves (TerrainJsonSchema, PhotoJsonSchema, CanopyMapJsonSchema, NeighborhoodsJsonSchema, LinesJsonSchema, BuildingsJsonSchema, AirportsJsonSchema), so there is nothing to derive on this side.',
+    }),
+    co: gate('covered', 'derived', {
+      cite: c(`${SL}/page-schemas.mjs`, 'export const { TerrainJsonSchema, OuterTerrainJsonSchema } = terrain;'),
+      note: 'The module registers one resolve hook (node:module registerHooks) that finishes an extensionless relative import under src/ with .ts, imports seven page files and re-exports their schemas; the eight bakes (build-terrain, build-imagery, build-canopy, build-canopy-map, build-neighborhoods, build-lines, build-buildings, build-airports) parse their sidecars and their own output through these exports. There is no copy of any shape on the script side. The boundary is a dependency, not a parse: a page file that imports something plain Node cannot load would stop every bake at import time, with a plain error, never silently. test/bake-gate.test.ts (the page schemas load under plain Node) is the guard. The consumer is recorded against build-lines as a representative of the eight.',
+      derivedFrom: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema'),
+    }),
+    failure: 'A drift cannot occur: there is one declaration; a page file Node cannot load stops the bake at import.', lands: 'every baked artifact (the parse of the sidecar and of the output)',
+  },
+  {
+    id: 'mod-refused-count', kind: '2-module-boundary', title: 'SourceCounts.refused: the count of records a feed refused, from the feed parsers to the Sources panel (src/contract.ts)',
+    emitter: 'p-data', consumer: 'p-map',
+    em: gate('not applicable', 'not-applicable', {
+      cite: c(`${SD}/sources/common.ts`, 'export function gateRefusals('),
+      note: 'Emitter-gate out taken, recorded here: the count is derived from already-parsed records (tallyRecord counts the result of each safeParse) and handed over in process to code in the same bundle with one owner.',
+    }),
+    co: gate('not covered', 'no-schema', {
+      cite: c('src/ui/summary.ts', 'return c.refused ? '),
+      note: 'The field is an optional number in src/contract.ts (SourceCounts), checked by `tsc --noEmit`; combineAmbient adds the inner and outer counts (src/data/snapshot.ts) and test/data/refused.test.ts pins the sum and the Sources panel line. No runtime parse at this boundary, by design: same process, same owner, no trust line crosses. Nothing here is foreign data.',
+    }),
+    failure: 'A shape drift is a compile error, not a runtime one. A feed that refuses some records shows the count on its line; one that refuses all of them shows an error.', lands: 'the counts line of a feed in the Sources panel (DOM text)',
+  },
 
   // ===== Seam 9: configuration, environment, storage, device ===============================================================
   {
@@ -855,7 +963,7 @@ export const INSTANCES = [
     emitter: 'x-storage', consumer: 'p-ui', em: EXT,
     co: gate('not covered', 'no-schema', {
       cite: c('src/ui/state.ts', "return localStorage.getItem(UNIT_KEY) === 'C' ? 'C' : 'F';"),
-      note: 'A hand-written comparison, not a schema: anything other than `C` becomes `F`. The value space is two letters, so no bad value can pass, but the project rule asks for a schema on every stored value. src/ui/state.ts is a shared file and was being edited by another agent at survey time.',
+      note: 'A hand-written comparison, not a schema: anything other than `C` becomes `F`. The value space is two letters, so no bad value can pass, but the project rule asks for a schema on every stored value. Still open after the gaps of issue #54 were closed (it is not among them).',
     }),
     failure: 'The page opens in Fahrenheit.', lands: 'every temperature in DOM text and the legend',
   },
@@ -894,25 +1002,28 @@ export const INSTANCES = [
 
   // ===== Seam 5: duplication (parity view, not a flow) ===================================================================
   {
-    id: 'dup-terrain-meta', kind: '5-ui-type-mirror', title: 'TerrainMeta (hand-written interface) restates TerrainJsonSchema',
+    id: 'dup-terrain-meta', kind: '5-ui-type-mirror', title: 'TerrainMeta (hand-written interface) restates TerrainJsonSchema, guarded by a two-way compile-time check',
     emitter: 'p-geo', consumer: 'p-scene',
     em: gate('not covered', 'gap', {
       cite: c('src/geo.ts', 'export interface TerrainMeta {'),
-      note: 'Two declarations of one truth: the interface (zoom, originPx, width, height, bounds, waterLevelM) and TerrainJsonSchema. src/scene/terrain.ts joins them with an intersection (`z.infer<typeof TerrainJsonSchema> & TerrainMeta`), which compiles whether or not they agree. The project gives no signal about which is canonical: geo.ts calls the interface "the part of duluth.json the projection needs", terrain.ts calls the schema the boundary. Recorded as an unresolved gap (option c of the canonical-declaration gate); a ruling is owed.',
+      note: 'The second declaration still exists, so this side stays a gap: src/geo.ts keeps its own structural TerrainMeta (zoom, originPx, width, height, bounds, waterLevelM). It cannot be deleted yet, because the committed bakes record the sha256 of src/geo.ts in their `code` map and the asset tests compare it (the comment above terrainJsonMatchesGeo in src/scene/terrain.ts); deleting it needs the bakes re-run first. The code now names the schema as the canonical declaration: TerrainJson is z.infer of the schema alone, with no intersection with TerrainMeta.',
     }),
-    co: gate('not covered', 'gap', {
-      cite: c(`${SS}/terrain.ts`, 'export type TerrainJson = z.infer<typeof TerrainJsonSchema> & TerrainMeta;'),
-      note: 'The schema is stricter (zoom int 1 to 22, width and height positive int) than the interface (plain number).',
+    co: gate('covered', 'gated', {
+      schema: 'TerrainJsonSchema against TerrainMeta (a type-level equality, not a runtime parse)', schemaCite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema'),
+      parse: c(`${SS}/terrain.ts`, 'export const terrainJsonMatchesGeo'),
+      fail: c(`${SS}/terrain.ts`, 'export const terrainJsonMatchesGeo'),
+      cite: c(`${SS}/terrain.ts`, 'export const terrainJsonMatchesGeo'),
+      note: 'Not derived: two declarations remain. The closest status the taxonomy has is gated, with this meaning: `terrainJsonMatchesGeo` is typed `Same<Pick<TerrainJson, keyof TerrainMeta>, TerrainMeta> = true`, an equality of the two types in both directions, so a field renamed, retyped or dropped on either side stops compiling, and `tsc --noEmit` is the first half of `npm run build`, which pages.yml runs before every deploy. The check covers types, not value ranges: the schema is stricter (zoom 1 to 22 as an integer, width and height positive integers) than the interface (plain numbers), which is the safe direction. A field the schema adds beyond the keys of TerrainMeta is allowed (the elevation range, the encoding, the attribution). This survey read the check and did not break it to watch it fail.',
     }),
-    failure: 'A field added to one and not the other compiles.', lands: 'terrain frame maths (every map position)',
+    failure: 'A drift on a shared field fails the build; the two declarations still have to be kept by hand until the interface is deleted.', lands: 'terrain frame maths (every map position)',
     parity: {
       left: { title: 'TerrainMeta', cite: c('src/geo.ts', 'export interface TerrainMeta {') },
       right: { title: 'TerrainJsonSchema', cite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema') },
       rows: [
-        ['zoom', 'number', 'int 1 to 22', true],
-        ['originPx', '{ x: number; y: number }', '{ x: number; y: number }', false],
-        ['width', 'number', 'int, positive', true],
-        ['height', 'number', 'int, positive', true],
+        ['zoom', 'number', 'int 1 to 22 (from GridSchema)', true],
+        ['originPx', '{ x: number; y: number }', '{ x: number; y: number } (from GridSchema)', false],
+        ['width', 'number', 'int, positive (from GridSchema)', true],
+        ['height', 'number', 'int, positive (from GridSchema)', true],
         ['bounds', '{ west; east; south; north: number }', '{ west; east; south; north: number }', false],
         ['waterLevelM', 'number | null', 'number, nullable', false],
         ['encoding, minElevM, maxElevM, attribution, source', '(not declared)', 'declared', true],
@@ -920,32 +1031,59 @@ export const INSTANCES = [
     },
   },
   {
-    id: 'dup-grid-identity', kind: '5-ui-type-mirror', title: 'The grid identity is declared six times (five GridSchema copies and the GridIdentity interface)',
+    id: 'dup-grid-identity', kind: '5-ui-type-mirror', title: 'The grid identity is declared once (GridSchema) and the page files import it',
     emitter: 'p-scene', consumer: 'p-map',
-    em: gate('not covered', 'gap', {
-      cite: c(`${SS}/photo.ts`, 'export interface GridIdentity {'),
-      note: 'The same four fields (zoom, originPx, width, height) are declared in photo.ts (interface, no refinements) and as a private `const GridSchema` in airportData.ts, buildingData.ts, forest.ts, lineData.ts and neighborhoodData.ts. The five copies are identical today; nothing keeps them so. The canonical declaration is not named by the project, so this is an unresolved gap.',
+    em: gate('covered', 'derived', {
+      cite: c(`${SS}/gridSchema.ts`, 'export type GridIdentity = z.infer<typeof GridSchema>;'),
+      note: 'GridIdentity is the inference of the schema, not a second declaration; photo.ts re-exports it for the files that import it from there. This replaces the interface in photo.ts and the five private GridSchema copies of the first survey.',
+      derivedFrom: c(`${SS}/gridSchema.ts`, 'export const GridSchema = z.object({'),
     }),
-    co: gate('not covered', 'gap', {
-      cite: c(`${SS}/forest.ts`, 'const GridSchema = z.object({'),
-      note: 'Fix the declaration once (for example in terrain.ts) and delete the copies; the parity table shows the six side by side.',
+    co: gate('covered', 'derived', {
+      cite: c(`${SS}/forest.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+      note: 'Seven page files take the declaration by import: airportData, buildingData, forest, lineData, neighborhoodData and photo use it as their `grid` field, and terrain.ts builds TerrainJsonSchema with GridSchema.extend. A search of src and scripts for `zoom: z.` finds the declaration in gridSchema.ts and one more in scripts (the next entry). The ruling the first survey asked for is no longer owed: the code names gridSchema.ts.',
+      derivedFrom: c(`${SS}/gridSchema.ts`, 'export const GridSchema = z.object({'),
     }),
-    failure: 'A change to one copy (a new field, a different zoom range) leaves five loaders disagreeing.', lands: 'the grid match check that decides whether an artifact fits the terrain',
+    failure: 'A drift cannot occur: there is one declaration.', lands: 'the grid match check that decides whether an artifact fits the terrain',
     parity: {
-      left: { title: 'GridIdentity (photo.ts)', cite: c(`${SS}/photo.ts`, 'export interface GridIdentity {') },
-      right: { title: 'GridSchema (x5)', cite: c(`${SS}/airportData.ts`, 'const GridSchema = z.object({') },
+      left: { title: 'GridSchema (gridSchema.ts)', cite: c(`${SS}/gridSchema.ts`, 'export const GridSchema = z.object({') },
+      right: { title: 'the importing page files', cite: c(`${SS}/terrain.ts`, 'export const TerrainJsonSchema = GridSchema.extend({') },
       copies: [
-        c(`${SS}/airportData.ts`, 'const GridSchema = z.object({'),
-        c(`${SS}/buildingData.ts`, 'const GridSchema = z.object({'),
-        c(`${SS}/forest.ts`, 'const GridSchema = z.object({'),
-        c(`${SS}/lineData.ts`, 'const GridSchema = z.object({'),
-        c(`${SS}/neighborhoodData.ts`, 'const GridSchema = z.object({'),
+        c(`${SS}/airportData.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/buildingData.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/forest.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/lineData.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/neighborhoodData.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/photo.ts`, "import { GridSchema, type GridIdentity } from './gridSchema';"),
+        c(`${SS}/terrain.ts`, "import { GridSchema } from './gridSchema';"),
       ],
       rows: [
-        ['zoom', 'number', 'int 1 to 22 (all five)', true],
-        ['originPx', '{ x: number; y: number }', '{ x: number; y: number } (all five)', false],
-        ['width', 'number', 'int, positive (all five)', true],
-        ['height', 'number', 'int, positive (all five)', true],
+        ['zoom', 'int 1 to 22', 'the same declaration (seven imports)', false],
+        ['originPx', '{ x: number; y: number }', 'the same declaration (seven imports)', false],
+        ['width', 'int, positive', 'the same declaration (seven imports)', false],
+        ['height', 'int, positive', 'the same declaration (seven imports)', false],
+      ],
+    },
+  },
+  {
+    id: 'dup-grid-in-manifest', kind: '5-ui-type-mirror', title: 'The canopy manifest restates the grid identity (ElevationGrid in scripts/lib/inputs-manifest.mjs)',
+    emitter: 'p-page-schemas', consumer: 'm-build-canopy',
+    em: gate('not covered', 'gap', {
+      cite: c(`${SL}/inputs-manifest.mjs`, 'const ElevationGrid = z.strictObject({'),
+      note: 'A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.',
+    }),
+    co: gate('not applicable', 'not-applicable', {
+      note: 'The copy is written by build-canopy and parsed back by the same schema; build-canopy-map reads the manifest hash of the elevation PNG and no field of this copy.',
+    }),
+    failure: 'A change to GridSchema (a new field, a wider zoom range) leaves the manifest schema refusing or ignoring it until it is edited by hand.', lands: 'data/raw/canopy-inputs.json (the committed manifest)',
+    parity: {
+      left: { title: 'GridSchema (page)', cite: c(`${SS}/gridSchema.ts`, 'export const GridSchema = z.object({') },
+      right: { title: 'ElevationGrid (manifest)', cite: c(`${SL}/inputs-manifest.mjs`, 'const ElevationGrid = z.strictObject({') },
+      rows: [
+        ['zoom', 'int 1 to 22', 'int 1 to 22', false],
+        ['originPx', '{ x: number; y: number }', '{ x: int; y: int }', true],
+        ['width', 'int, positive', 'int, positive', false],
+        ['height', 'int, positive', 'int, positive', false],
+        ['unknown keys', 'dropped', 'refused (strict)', true],
       ],
     },
   },
@@ -954,7 +1092,7 @@ export const INSTANCES = [
     emitter: 'p-geo', consumer: 'n-tests',
     em: gate('not covered', 'gap', {
       cite: c(`${SL}/areas.d.mts`, 'export function parseTigerAreas(text: string)'),
-      note: 'Thirteen hand-written declaration files describe the .mjs libraries so the tests can import them. `tsc` checks the tests against the .d.mts, not the .d.mts against the .mjs, so a changed return shape in a library is not caught by a type error. A lower-weight duplication: the values are test inputs, not user-visible.',
+      note: 'Nineteen hand-written declaration files sit beside the .mjs libraries in scripts/lib (counted on disk on 2026-11-30: the thirteen of the first survey, the generator\'s own, and five for the libraries added by the gaps of issue #54: bake-gate, fixtures, inputs-manifest, order and page-schemas). They exist so the tests can import the libraries. `tsc` checks the tests against the .d.mts, not the .d.mts against the .mjs, so a changed return shape in a library is not caught by a type error. A lower-weight duplication: the values are test inputs, not user-visible.',
     }),
     co: gate('not covered', 'gap', {
       cite: c('test/areas-capture.test.ts', "from '../scripts/lib/areas.mjs'"),
@@ -991,17 +1129,16 @@ export const EXTRA_NULL_SEARCHES = [
   { seam: '8-llm-subagent-output', query: 'grep -a -rn --exclude=contract-seams* -i -E "anthropic|openai|\\.messages\\.create|chat\\.completions|generateText|gemini|ollama|\\bllm\\b" src scripts package.json .github', wouldHaveMatched: 'a model client, a model call or an LLM-output parse at run time or in a script (the one model-authored input is a committed capture: llm-authored-districts)' },
   { seam: '9-config-and-environment', query: 'grep -a -rn --exclude=contract-seams* -E "process\\.env|loadEnv" src scripts vite.config.ts .github', wouldHaveMatched: 'an environment-variable read in the page, a script or the Vite config' },
   { seam: '9-config-and-environment', query: 'grep -a -rn --exclude=contract-seams* -E "location\\.(search|hash|href)|sessionStorage|document\\.cookie|history\\.(push|replace)State|postMessage|BroadcastChannel" src index.html', wouldHaveMatched: 'a read of the page URL, a query string, a cookie or session storage' },
-  { seam: '3-external-source-response', query: 'grep -a -rn -E "airportStatus" src --include=*.ts (excluding src/main.ts and src/ui/state.ts)', wouldHaveMatched: 'a legend line, switch or message that reads the airports failure flag' },
   { seam: '7-inter-tool-file-handoff', query: 'grep -a -rn "parseAuthoredAreas" scripts src (the reader of data/authored/areas-v1.geojson)', wouldHaveMatched: 'a bake that still reads areas-v1.geojson; only the definition and a unit test were found, so v1 is retired' },
 ];
 
 // Searches that were run for each kind (the named instrument per seam, recorded verbatim with its result).
 export const SEARCHES_RUN = {
-  '1-artifact-contract': ['grep -a -rn -E "writeFileSync|writeFile\\(|createWriteStream|process\\.stdout\\.write|appendFile|renameSync|copyFileSync|fs\\.promises" scripts src vite.config.ts .github index.html (30 write sites in 15 scripts, none in src)', 'grep -a -rn -E "fetch\\(|TextureLoader|new Image\\(|from .*\\.json" src (consumers: 12 loader sites)'],
+  '1-artifact-contract': ['grep -a -rn -E "(writeFileSync|renameSync|copyFileSync|appendFileSync|createWriteStream|writeFile)\\(" scripts src vite.config.ts .github index.html, comment lines and the generator excluded (34 write calls in 15 scripts, none in src; re-counted 2026-11-30 after the gaps of issue #54 were closed)', 'grep -a -rn -E "fetch\\(|TextureLoader|new Image\\(|from .*\\.json" src (consumers: 12 loader sites)'],
   '2-module-boundary': ['grep -a -n -E "^export (interface|type|const|function)" src/contract.ts', 'grep -a -n "from \'../src/" scripts/*.mjs (scripts import src/data/schemas.ts, src/contract.ts, src/geo.ts)'],
   '3-external-source-response': ['grep -a -rn -E "\\.safeParse\\(|\\.parse\\(" src/data scripts/lib scripts/*.mjs', 'grep -a -rn -E "fetchJson\\(|fetchOutcome\\(|fetchBytes\\(|fetch\\(" src scripts'],
   '4-http-response-shape': ['see notApplicable searches'],
-  '5-ui-type-mirror': ['grep -a -rn -E "z\\.infer<" src', 'grep -a -n -E "^const GridSchema|^export interface GridIdentity" src/scene/*.ts', 'ls scripts/lib/*.d.mts (13 files)'],
+  '5-ui-type-mirror': ['grep -a -rn -E "z\\.infer<" src', "grep -a -rn -E \"zoom: z\\.|z\\.int\\(\\)\\.min\\(1\\)\\.max\\(22\\)\" src scripts (the declaration in src/scene/gridSchema.ts and one restatement in scripts/lib/inputs-manifest.mjs)", "grep -a -rn \"from './gridSchema'\" src (seven page files)", 'ls scripts/lib/*.d.mts (19 files)'],
   '6-database-row-shape': ['see notApplicable searches'],
   '7-inter-tool-file-handoff': ['grep -a -n -E "readFileSync|JSON\\.parse|process\\.exit|sha256" scripts/build-*.mjs', 'grep -a -n -E "parse[A-Z][A-Za-z]*\\(|\\.safeParse|writeFileSync|process\\.exit|throw " scripts/capture-*.mjs'],
   '8-llm-subagent-output': ['see nullSearches (runtime) and the author field of data/authored/*.json (authoring-time capture)'],
@@ -1013,46 +1150,45 @@ export const SEARCHES_RUN = {
 // a canvas mark above a console line). Each id is an instance id; the generator checks it exists and is not covered on both sides.
 // ---------------------------------------------------------------------------------------------------------------------------
 export const RANKING = [
-  ['hand-raw-lines', 'emitter side: the capture asks for every TIGERweb field (`outFields=*`) and its schema is not strict, so an unexpected attribute is written into a public repository instead of failing the capture. This breaks the project rule, and a value that lands in git history is the hardest landing to undo.'],
-  ['feed-ambient-in-device', 'a renamed or reshaped Ambient field fails every device, the source still says ok with zero readings (the "zero from a broken instrument" shape). The same code serves the outer box (feed-ambient-out-device). Lands on the canvas, the table and the detail text.'],
-  ['feed-usgs-series', 'every series can fail and the source stays ok; `stationsInArea` is set from the sites that parsed, so the counts do not show the loss either.'],
-  ['feed-nws-station', 'a partial break (most stations failing the parse) reads as an ok source with a larger unreachable count; only a total break becomes an error. The same holds for feed-iem-row and feed-coops-product.'],
-  ['art-terrain-outer@in', 'consumer side: a bad outer terrain file ends in one console.warn; the reader is told nothing and station heights beyond the inner map change. The photo seams (art-photo-inner, art-photo-outer) end the same way but only change the colours.'],
-  ['art-airports@in', 'consumer side: the failure flag is set and nothing reads it, so the reader is told nothing.'],
-  ['hand-manifests', 'both sides: the sha256 manifests have no schema; a renamed field fails closed but without naming the contract, and credits and licences copied from them reach the page.'],
-  ['hand-terrain-grid@in', 'consumer side: seven bakes read the elevation sidecar by field name with no schema; some compare hashes, none parse. The page parses the same file with TerrainJsonSchema, so the schema exists and is not used by the scripts.'],
-  ['cap-fixtures', 'the fixture capture applies no schema to the live responses; a renamed upstream key silently thins a fixture and the tests keep passing.'],
-  ['hand-fixtures', 'the fixture capture applies no schema, and the tests parse only some fixtures with their schemas (test/data/schemas.test.ts); coverage of the rest was not traced.'],
-  ['art-terrain', 'emitter side of every baked artifact (art-terrain, art-lines, art-buildings, art-neighborhoods, art-airports, the canopy maps, the photos): no bake runs the page schema on its output. The CI tests (named in each entry) run it on the committed file before every deploy, so a bad artifact is caught before the site is built, but at the receiving end, not at the code that wrote it.'],
+  ['hand-raw-bridges@out', 'emitter side: the Overpass bridge capture pins every tag of every bridge way (108 distinct keys, the bake reads four) in a committed file of a public repository, and the schema cannot refuse an unexpected tag. No personal field was found, but free-text tags such as `note` and `fixme` are there, and a value that lands in git history is the hardest landing to undo.'],
+  ['feed-ambient-in-device', 'a partial break (some devices of the wrong shape) leaves the source ok with a refused count on its line; a total break is now an error. The same code serves the outer box (feed-ambient-out-device). Lands on the canvas, the table and the detail text.'],
+  ['feed-usgs-series', 'a partial break leaves the source ok with a refused count; a total break is now an error. The gauges that failed vanish from the map.'],
+  ['feed-nws-station', 'a partial break (most stations failing the parse) reads as an ok source with a large refused count; only a total break becomes an error. The same holds for feed-iem-row and feed-coops-product.'],
+  ['cap-canopy', 'the lidar footprint index is read with a bare JSON.parse and the PDAL point count as `stats?.count ?? 0`, so an answer without the statistic is stored as zero points. The value lands in a committed manifest.'],
+  ['art-photo-inner@in', 'consumer side: a bad aerial photo file ends in one console.warn and plain colours; the reader is told nothing. The outer photo (art-photo-outer) ends the same way. Only the colours of the ground change.'],
+  ['cap-terrain', 'the Terrarium tiles are fetched live on every run with no pinned input, so the terrain bake cannot be replayed from a pinned input (see the manipulation nodes). Its output is now gated; its input is not.'],
+  ['cap-imagery', 'the aerial photo is fetched live on every run with no pinned input; only its header size is checked. Its output is now gated.'],
   ['cfg-script-args', 'five copies of the same hand-written date check, no schema; a nonsense date such as 2026-13-45 passes the regex.'],
   ['cfg-unit', 'a stored value with no schema (the value space is two letters, so the harm is nil).'],
-  ['hand-raw-canopy', 'both sides: manifest and PNGs have no schema; changed bakes stop the script.'],
-  ['cap-terrain', 'the Terrarium tiles are fetched live on every run with no pinned input, so the terrain bake cannot be replayed from a pinned input (see the manipulation nodes).'],
-  ['dup-terrain-meta', 'duplication: TerrainMeta and TerrainJsonSchema; the canonical declaration is not named (an escalation owed).'],
-  ['dup-grid-identity', 'duplication: six declarations of one four-field shape.'],
+  ['dup-terrain-meta', 'duplication: TerrainMeta still exists beside TerrainJsonSchema. A compile-time equality check makes drift fail the build, and the interface cannot be deleted until the bakes that pin its file hash are re-run.'],
+  ['dup-grid-in-manifest', 'duplication: one restatement of the grid shape remains, in the canopy manifest schema, stricter than the page one.'],
   ['mod-contract', 'by design: in-process types with no runtime parse; recorded so the choice is visible.'],
-  ['dup-dmts', 'duplication: hand-written type declarations of the script libraries.'],
+  ['mod-refused-count', 'by design: an in-process optional count with no runtime parse; recorded so the choice is visible.'],
+  ['dup-dmts', 'duplication: hand-written type declarations of the script libraries, now nineteen.'],
   ['cfg-theme', 'a stored value falls back to the default silently; harmless by design.'],
   ['cfg-exaggeration', 'a stored value falls back to the default silently; harmless by design.'],
 ];
 
 // Whole-graph observations. They change no status and no coverage number.
 export const OBSERVATIONS = [
-  { rank: 1, text: 'Every external feed is gated on one side only, because the emitter is external. That is not a defect. The measurable asymmetry is inside the repository: the capture scripts gate what they write and what they read (strict schemas, an uncaught throw), while the bake scripts gate what they read (sha256 and a parse of the pinned raw file) and do not run the page schema on what they write. The page parses every artifact it loads, and CI parses the committed artifact with the same schema before every deploy.', cite: c(`${SC}/build-airports.mjs`, "writeFileSync(here('public/terrain/duluth-airports.json'), bytes);") },
-  { rank: 2, text: 'Producers whose input direction is gated and whose output direction has no schema (the shape that makes a covered-looking producer read as safe): build-airports, build-buildings, build-lines, build-neighborhoods (all input gated, output gap), and capture-lines (input gated, output not strict).', cite: c(`${SC}/build-lines.mjs`, "const primary = parseTigerLines(rawText['data/raw/lines-roads-primary.geojson']);") },
-  { rank: 3, text: 'The five live feeds all end in the same report type, and the same `counts` fields hold three different meanings of "bad record" (unreachable, withoutTemperature, expired). The Ambient and USGS record parses never raise an error, so they are the two feeds where a total break looks healthy.', cite: c(`${SD}/sources/ambient.ts`, 'return okReport(\'ambient\', now, counts, readings, windCounts);') },
-  { rank: 4, text: 'The elevation grid (zoom, originPx, width, height) crosses at least ten seams: the page loaders, seven bakes and the photo and canopy sidecars. It is declared six times in the page and not at all as a schema in the scripts.', cite: c(`${SS}/photo.ts`, 'export interface GridIdentity {') },
-  { rank: 5, text: 'build-terrain.mjs has no @manipulation header (the project rule asks for one on every script that changes data); its prose declares the despike step as REDUCES and CHANGES data. build-terrain, build-imagery and build-canopy fetch live data with no pinned input, so unlike the other bakes they cannot be replayed from the repository alone.', cite: c(`${SC}/build-terrain.mjs`, 'DESPIKE (outer terrain only)') },
+  { rank: 1, text: 'Every external feed is gated on one side only, because the emitter is external. That is not a defect. Inside the repository the earlier asymmetry is gone: the capture scripts gate what they write and what they read (strict schemas, an uncaught throw, a manifest checked before any file is written), and the bake scripts now gate what they read (the manifest, the raw file and the elevation sidecar parsed with a schema) and what they write (the page schema run on the text before any file is written). The page parses every artifact it loads, and CI parses the committed artifact with the same schema before every deploy, so the artifact seams are enforced on both sides, not at the receiver alone. Three of the bakes that carry the new output gate download their input and were not re-run.', cite: c(`${SC}/build-airports.mjs`, 'assertPageCanRead(AirportsJsonSchema, bytes') },
+  { rank: 2, text: 'Producers whose input direction is gated and whose output direction has no schema (the shape that makes a covered-looking producer read as safe), as the survey finds them now: capture-lines for the Overpass bridges (the answer is parsed for its shape, and its free-form tags are all pinned: hand-raw-bridges), and build-canopy for its two PNGs (the manifest is gated, the pixels are not) and for two inputs it reads with no schema, the lidar footprint index and the PDAL statistics.', cite: c(`${SC}/build-canopy.mjs`, 'const pointsRead = stats?.count ?? 0;') },
+  { rank: 3, text: 'The five live feeds now share one rule for a record that fails its schema (gateRefusals): all refused is an error, some refused is an ok source with a count. The same `counts` fields now hold four meanings of a bad record (unreachable, withoutTemperature, expired, refused), and a refused record that stands for a station is also in unreachable. The parses stay soft-gates by this register\'s own rule, because a partial break still reads as an ok source.', cite: c(`${SD}/sources/common.ts`, 'export function gateRefusals(') },
+  { rank: 4, text: 'The elevation grid (zoom, originPx, width, height) crosses at least ten seams: the page loaders, the bakes and the photo and canopy sidecars. It is now declared once for the page (GridSchema) and read through that declaration by the eight bakes (page-schemas.mjs). Two other declarations of the same shape remain: TerrainMeta in src/geo.ts (guarded by a compile-time equality) and ElevationGrid in the canopy manifest schema (not guarded).', cite: c(`${SS}/gridSchema.ts`, 'export const GridSchema = z.object({') },
+  { rank: 5, text: 'build-terrain.mjs now carries its @manipulation header (effect reduces). build-terrain, build-imagery and build-canopy fetch live data with no pinned input, so unlike the other bakes they cannot be replayed from the repository alone, and the output gates they now carry were not exercised by a run.', cite: c(`${SC}/build-terrain.mjs`, '// @manipulation build-terrain') },
   { rank: 6, text: 'data/authored/areas-v1.geojson is no longer read by any script (only the schema and a unit test remain); which version the bake and the capture read is one constant in each script (AUTHORED_FILE, DISTRICT_FILE), and the generator reads both constants from the code each time it runs (see the authored-files family: at the last run both named the same file). The two constants are separate declarations of one choice.', cite: c(`${SC}/build-neighborhoods.mjs`, 'const AUTHORED_FILE =') },
   { rank: 7, text: 'One boundary crossed exactly once could be internal: `src/data/index.ts` re-exports three functions as the data layer surface and main.ts also imports the outer-area loaders directly (CLAUDE.md says so). Nominated for the principal to rule; nothing was collapsed.', cite: c('src/main.ts', "import { loadOuterField, OUTER_GRID_POINTS } from './data/outerModel';") },
-  { rank: 8, text: 'Orphan check: every manipulation node has a downstream reader in the graph; the fixtures file has only the test suite as reader. The runtime page transforms (normalisers in src/data/sources, merge.ts buildStations) are not graphed as manipulation nodes: they produce in-memory values that are never written down, so there is nothing to replay. Noted, not nominated.', cite: c(`${SD}/merge.ts`, 'export function buildStations(') },
+  { rank: 8, text: 'Orphan check: every manipulation node has a downstream reader in the graph; the fixtures file has the test suite as its reader. The runtime page transforms (parsers in src/data/sources, merge.ts buildStations) are not graphed as manipulation nodes: they produce in-memory values that are never written down, so there is nothing to replay. Noted, not nominated.', cite: c(`${SD}/merge.ts`, 'export function buildStations(') },
+  { rank: 9, text: 'scripts/lib/page-schemas.mjs now joins src/ and scripts/: the bakes run page code under plain Node through a resolve hook. That is one more place where a change in src/ (an import Node cannot load) can stop every bake at import time, with a plain error. test/bake-gate.test.ts loads it on every test run, so the break shows before a bake is needed.', cite: c(`${SL}/page-schemas.mjs`, 'registerHooks({') },
+  { rank: 10, text: 'capture-lines.mjs loads an optional progress helper from outside the repository, found through the operator\'s home folder, and runs without it when it is absent. It is executable code that no commit pins; it writes only a progress file and changes no captured byte. Nominated for the principal to rule on whether a public repository should carry that import.', cite: c(`${SC}/capture-lines.mjs`, 'async function loadProgress()') },
 ];
 
 // Handoffs owed to others.
 export const NEEDS_FROM_OTHERS = [
   'package.json (a shared file this survey did not edit): add the script line `"check:contract-seams": "node scripts/build-contract-seams.mjs --check"` (exit 1 when docs/contract-seams.json or .html differs from what the current source produces), and optionally `"build:contract-seams": "node scripts/build-contract-seams.mjs"`. The repository owner decides whether pages.yml should run the check; the test test/contract-seams.test.ts already runs it inside `npm test`.',
-  'A gate-writing task for the named seams, starting with a strict schema and minimal `outFields` for the TIGERweb roads and rail capture (hand-raw-lines), then an escalating status for the Ambient and USGS record parses. This survey wrote no gate.',
+  'A gate-writing task for the named seams that remain, in this order: an allow-list of tags for the Overpass bridges capture (hand-raw-bridges); a schema, or a loud failure, for the lidar footprint index and the PDAL statistics in build-canopy (cap-canopy); a schema for the stored temperature unit (cfg-unit). This survey wrote no gate.',
   'No ruling on schema quality is needed from this survey; it judged no schema.',
-  'A ruling on which declaration is canonical for the elevation grid shape (dup-terrain-meta and dup-grid-identity).',
+  'A coordinated re-bake: the committed bakes pin the sha256 of src/geo.ts, so the TerrainMeta interface (dup-terrain-meta) can be deleted only after the bakes are re-run. The canopy manifest schema could then take its grid shape from the page declaration (dup-grid-in-manifest).',
+  'A real run of build-terrain, build-imagery and build-canopy, which download their input and were not run after their gates were added; until then those three gates are read from the code and exercised only by test/bake-gate.test.ts.',
   'Optional: replace the vendored scripts/vendor/d3-*.min.js with devDependencies (d3-array, d3-path, d3-shape, d3-sankey); the generator only needs them to lay out the drawing.',
 ];
