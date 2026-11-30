@@ -272,6 +272,8 @@ async function main(): Promise<void> {
         onBuildingsShaderError: (reason) => buildingsFailed(`their shader did not compile on this device: ${reason}`),
         // The roads and buildings switches stay as they are: only the airports are missing (the scene has warned once).
         onAirportShaderError: () => store.set({ airportStatus: 'failed' }),
+        // The Neighborhoods switch stays as it is (part of the layer may still draw): the legend says what is missing.
+        onHoodShaderError: (note) => store.set({ hoodsNote: note }),
       });
       store.set({ view: 'ready' });
       // A handle for measuring and checking the scene from the browser console during development; absent from the build.

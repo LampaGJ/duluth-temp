@@ -66,6 +66,7 @@ export function bindLegend(store: AppStore): void {
       n.field !== p.field ||
       n.layers.hoods !== p.layers.hoods ||
       n.hoodsStatus !== p.hoodsStatus ||
+      n.hoodsNote !== p.hoodsNote ||
       n.layers.lines !== p.layers.lines ||
       n.linesStatus !== p.linesStatus
     ) {
@@ -87,14 +88,25 @@ function linesNote(s: AppState): HTMLElement | null {
   );
 }
 
-/** The neighborhood flags and averages, while they are shown. */
+const HOOD_KEY_TEXT =
+  'Flag = area name; it points where the wind blows. The number above the pole is the average of the readings in the area, or an estimate from nearby stations when it starts with ~. With Areas on, single readings are hidden. Grey = no readings to use.';
+
+/**
+ * The words for the neighborhood note, or null for none. Nothing while the Neighborhoods layer is off. A shader failure
+ * (`failure`, from `hoodFailureNote`) replaces the usual key, because the key describes colours and flags the device could not
+ * draw; it shows even while the outlines still load, since the ground shader can fail before they arrive.
+ */
+export function hoodNoteText(p: { layerOn: boolean; status: AppState['hoodsStatus']; failure: string | null }): string | null {
+  if (!p.layerOn) return null;
+  if (p.failure) return p.failure;
+  return p.status === 'ready' ? HOOD_KEY_TEXT : null;
+}
+
+/** The neighborhood flags and averages, while they are shown; or, when a shader failed, what is missing. */
 function hoodNote(s: AppState): HTMLElement | null {
-  if (!s.layers.hoods || s.hoodsStatus !== 'ready') return null;
-  return el(
-    'div',
-    { class: 'key-item wide' },
-    'Flag = area name; it points where the wind blows. The number above the pole is the average of the readings in the area, or an estimate from nearby stations when it starts with ~. With Areas on, single readings are hidden. Grey = no readings to use.',
-  );
+  const text = hoodNoteText({ layerOn: s.layers.hoods, status: s.hoodsStatus, failure: s.hoodsNote });
+  if (text === null) return null;
+  return el('div', { class: s.hoodsNote ? 'key-item wide notice' : 'key-item wide' }, text);
 }
 
 /** Words for the ground colouring: always names it an estimate. */

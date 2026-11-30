@@ -66,6 +66,8 @@ export interface AppState {
   /** The neighborhood outlines and the grid they are in; null while loading or after a failure (`hoodsStatus` says which). */
   hoodsData: HoodLookup;
   hoodsStatus: 'loading' | 'ready' | 'failed';
+  /** Plain words when a neighborhood shader (the fills or the flags) did not compile on this device; null while both work. */
+  hoodsNote: string | null;
   /** The highways, railroads and bridges: loading, drawn, or failed (the file or their shader). */
   linesStatus: 'loading' | 'ready' | 'failed';
   /** The buildings: loading, drawn, or failed (the file or their shader). */
@@ -122,6 +124,7 @@ export function createAppStore(): AppStore {
     forest: { status: 'loading' },
     hoodsData: null,
     hoodsStatus: 'loading',
+    hoodsNote: null,
     linesStatus: 'loading',
     buildingsStatus: 'loading',
     airportStatus: 'loading',
