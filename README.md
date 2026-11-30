@@ -87,6 +87,8 @@ Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic each refuse a requ
 npm install
 npm run dev        # local dev server
 npm test           # unit tests
+npm run lint       # ESLint, zero warnings allowed (npm run lint:fix applies the safe fixes)
+npm run format     # Prettier writes the whole repository (npm run format:check only checks, as CI does)
 npm run build      # type-check and build to dist/
 ```
 
