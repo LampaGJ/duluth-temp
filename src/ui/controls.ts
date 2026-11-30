@@ -3,6 +3,7 @@ import { LAYER_CHIPS, chipModel, setWeatherLevel, type LayerChip, type WeatherKi
 import { byId, el } from './dom';
 import { EXAGGERATION_MAX, EXAGGERATION_MIN, EXAGGERATION_STEP, parseExaggeration, saveExaggeration } from './exaggeration';
 import type { Unit } from './format';
+import { OPEN_SPACE_CHIPS } from './openSpaceUi';
 import { saveUnit, type AppStore, type Layers } from './state';
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme';
 
@@ -26,7 +27,7 @@ const syncPressed = (buttons: readonly HTMLButtonElement[], pressed: (b: HTMLBut
 };
 
 /** Builds one layer chip: a label holding a visually hidden checkbox, so the input ids stay as they were. */
-function makeChip(chip: LayerChip): { label: HTMLLabelElement; box: HTMLInputElement; text: HTMLElement } {
+export function makeChip(chip: LayerChip): { label: HTMLLabelElement; box: HTMLInputElement; text: HTMLElement } {
   const box = el('input', { type: 'checkbox', id: chip.id, class: 'chip-input', 'aria-label': chip.name });
   const text = el('span', { class: 'chip-text', id: `${chip.id}-text` }, chip.label);
   const label = el('label', { class: 'chip', id: `${chip.id}-label`, for: chip.id }, box);
@@ -70,7 +71,7 @@ export function bindControls(store: AppStore): Controls {
   // ---- layer chips
   const grid = byId('layer-grid');
   const chips = new Map<keyof Layers, { chip: LayerChip; box: HTMLInputElement; label: HTMLLabelElement; text: HTMLElement }>();
-  for (const chip of LAYER_CHIPS) {
+  for (const chip of [...LAYER_CHIPS, ...OPEN_SPACE_CHIPS]) {
     const made = makeChip(chip);
     grid.append(made.label);
     chips.set(chip.key, { chip, ...made });

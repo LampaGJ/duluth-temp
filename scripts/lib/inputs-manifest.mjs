@@ -79,6 +79,97 @@ const BuildingsManifest = z.strictObject({
   licence: Text,
 });
 
+/** The county parcel capture (property proof of concept, issue #55): one paged ArcGIS query, kept as a local cache. */
+const ParcelsManifest = z.strictObject({
+  format: z.literal('duluth-parcels-inputs'),
+  version: z.literal(1),
+  source: Text,
+  url: z.url(),
+  box: Box,
+  /** The query as sent, without the paging parameters: the exact parameters, one `name=value` per entry. */
+  query: z.array(Text).min(1),
+  outFields: z.array(Text).min(1),
+  pageSize: Size,
+  userAgent: Text,
+  capturedOn: Day,
+  file: RawPath,
+  committed: z.boolean(),
+  rows: Count,
+  bytes: Size,
+  sha256: Sha256,
+  credit: Text,
+  licence: Text,
+});
+
+/** The City of Duluth rental licence roster (property proof of concept): the licence portal's search answers, kept as a local cache. */
+const RentalLicencesManifest = z.strictObject({
+  format: z.literal('duluth-rental-licences-inputs'),
+  version: z.literal(1),
+  source: Text,
+  baseUrl: z.url(),
+  /** `capture`: this script paged the portal. `pinned-existing`: the file was already in the cache and the script only checked and pinned it. */
+  provenance: z.enum(['capture', 'pinned-existing']),
+  request: Text,
+  userAgent: Text,
+  capturedOn: Day,
+  file: RawPath,
+  committed: z.boolean(),
+  /** The portal's own `TotalFound` for the search, when this run paged the portal. */
+  totalFound: Count.optional(),
+  rows: Count,
+  uniqueCaseIds: Count,
+  bytes: Size,
+  sha256: Sha256,
+  credit: Text,
+  licence: Text,
+});
+
+/** The city portal's inspection and demolition permit searches (property status, issue #55): the keyword reads, kept as a local cache. `types`: records per CaseType. */
+const CityRecordsManifest = (format) =>
+  z.strictObject({
+    format: z.literal(format),
+    version: z.literal(1),
+    source: Text,
+    baseUrl: z.url(),
+    provenance: z.enum(['capture', 'pinned-existing']),
+    request: Text,
+    keywords: z.array(Text).min(1),
+    userAgent: Text,
+    capturedOn: Day,
+    file: RawPath,
+    committed: z.boolean(),
+    rows: Count,
+    uniqueCaseIds: Count,
+    types: z.record(z.string(), Count),
+    bytes: Size,
+    sha256: Sha256,
+    credit: Text,
+    licence: Text,
+  });
+
+/** The county's tax records (property status): two small paged queries of the parcels layer, kept as a local cache. */
+const TaxForfeitManifest = z.strictObject({
+  format: z.literal('duluth-tax-forfeit-inputs'),
+  version: z.literal(1),
+  source: Text,
+  url: z.url(),
+  /** The queries as sent, without the paging parameters: one entry per query, its parameters one `name=value` each, joined by ` & `. */
+  queries: z.array(Text).min(1),
+  outFields: z.array(Text).min(1),
+  pageSize: Size,
+  userAgent: Text,
+  capturedOn: Day,
+  file: RawPath,
+  committed: z.boolean(),
+  /** Lots the county lists as tax forfeit, and lots it marks delinquent or projected to forfeit. */
+  forfeited: Count,
+  taxMarked: Count,
+  bytes: Size,
+  sha256: Sha256,
+  credit: Text,
+  licence: Text,
+});
+
 const AirportsManifest = z.strictObject({
   format: z.literal('duluth-airports-inputs'),
   version: z.literal(1),
@@ -113,6 +204,13 @@ export const InputsManifestSchema = z.discriminatedUnion('format', [
   AirportsManifest,
   FilesManifest('duluth-lines-inputs'),
   FilesManifest('duluth-areas-inputs'),
+  FilesManifest('duluth-openspace-inputs'),
+  FilesManifest('duluth-ways-inputs'),
+  ParcelsManifest,
+  RentalLicencesManifest,
+  CityRecordsManifest('duluth-inspections-inputs'),
+  CityRecordsManifest('duluth-demolition-permits-inputs'),
+  TaxForfeitManifest,
 ]);
 
 // ---- the canopy manifest (no `format`) -----------------------------------------------------------------------------------------

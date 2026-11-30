@@ -669,6 +669,17 @@ body:has(#drawer:not([hidden])) .notice-strip {
 .swatch-rail {
   margin-left: 8px;
 }
+/* The trails: one swatch a main use, the colour set from the style table (src/scene/extraLineStyle.ts). */
+.swatch-trail {
+  width: 18px;
+  height: 5px;
+  margin-left: 8px;
+  margin-right: 4px;
+  border-radius: 3px;
+}
+.swatch-trail:first-child {
+  margin-left: 0;
+}
 
 /* Layer chips: a label around a visually hidden checkbox (the input ids stay as they were). */
 .chips {
@@ -1399,5 +1410,196 @@ a {
     opacity: 0.35;
     transform: scale(1.7);
   }
+}
+
+/* ---- property layer (issue #55; src/property/propertyUi.ts) -------------------- */
+
+.property-panel[hidden] {
+  display: none;
+}
+.prop-glance {
+  padding: 8px 10px;
+  border-left: 3px solid var(--acc);
+  border-radius: 0 8px 8px 0;
+  background: var(--accbg);
+  font-size: 13px;
+  color: var(--sub);
+}
+.prop-glance p {
+  margin: 0 0 4px;
+}
+.prop-glance p:last-child {
+  margin: 0;
+  font-size: 12px;
+}
+.prop-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.prop-ramp {
+  height: 12px;
+  border-radius: 6px;
+}
+.prop-ticks {
+  position: relative;
+  height: 16px;
+  margin: 0 14px;
+  font-size: 11px;
+  color: var(--mut);
+}
+.prop-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.prop-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prop-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.prop-warn {
+  color: var(--warn);
+}
+.prop-summary {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.prop-filter {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.prop-owners {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 50vh;
+  overflow: auto;
+}
+.prop-owner {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  gap: 0 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.prop-owner[aria-pressed='true'] {
+  background: var(--accbg);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.prop-rank {
+  color: var(--mut);
+  grid-row: span 2;
+}
+.prop-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.prop-badge {
+  grid-row: span 2;
+  align-self: center;
+  min-width: 2.2em;
+  padding: 2px 6px;
+  border-radius: 9px;
+  background: #d6336c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.prop-meta {
+  font-size: 12px;
+  color: var(--mut);
+}
+.prop-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.prop-dl dt {
+  color: var(--mut);
+}
+.prop-dl dd {
+  margin: 0;
+}
+/* Property status (issue #55): legend counts, the plain ranked list (not buttons), the card's flag lines. */
+.prop-key-count {
+  margin-left: auto;
+  padding-left: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mut);
+}
+div.prop-owner {
+  cursor: default;
+}
+.prop-owner .prop-badge.prop-badge-status {
+  background: #d7191c;
+}
+.prop-flags {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.prop-flags li {
+  margin: 2px 0;
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 #f28e1c;
+}
+
+/* Parks and paper lanes (issue #55): the legend swatches, in the colours the ribbons use (src/scene/openSpace.ts). */
+.swatch-park {
+  height: 9px;
+  background: rgba(46, 140, 54, 0.35);
+  border: 2px solid #4dbd4d;
+  box-sizing: border-box;
+}
+.swatch-lane {
+  width: 16px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 2px solid;
+}
+.swatch-lane-street {
+  border-color: #ff299a;
+  background: repeating-linear-gradient(135deg, rgba(255, 41, 154, 0.55) 0 2px, transparent 2px 5px);
+}
+.swatch-lane-alley {
+  border-color: #ff760a;
+  background: repeating-linear-gradient(135deg, rgba(255, 118, 10, 0.55) 0 2px, transparent 2px 5px);
+}
+.swatch-lane-pedestrian {
+  border-color: #8f52ff;
+  background: repeating-linear-gradient(135deg, rgba(143, 82, 255, 0.55) 0 2px, transparent 2px 5px);
+}
+.open-space-note {
+  font-size: 12px;
+  color: var(--mut);
 }
 

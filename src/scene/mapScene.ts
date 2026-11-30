@@ -59,7 +59,12 @@ import type { HoodWind } from './hoods';
 import { overlayStyles } from './hoods';
 import { NEIGHBORHOOD_QUANTUM, type Neighborhood, type NeighborhoodMean } from './neighborhoodData';
 import { LINE_SHADER_MARKER, LineLayer, type LineLayerStats } from './lineLayer';
+import { OPEN_SPACE_RIBBON_MARKER, PaperLanesLayer, ParksLayer, type OpenSpaceLayerStats } from './openSpace';
+import type { PaperLanesJson, ParksJson } from './openSpaceData';
+import { OPEN_SPACE_SHADER_MARKER, makeOpenSpaceUniforms, openSpaceBlockHasError, paintParks, parkLakeY, type OpenSpaceUniforms } from './openSpaceOverlay';
 import type { LinesJson } from './lineData';
+import { EXTRA_LINE_SHADER_MARKER, ExtraLineLayer, type ExtraLineStats } from './extraLineLayer';
+import type { ExtraLayerKey, ExtraLinesJson } from './extraLineData';
 import type { BuildingData } from './buildingData';
 import { BUILDING_SHADER_MARKER, BuildingLayer } from './buildings';
 import { AIRPORT_SHADER_MARKER, AirportLayer, type AirportLayerStats } from './airport';
@@ -109,6 +114,13 @@ export interface SceneHandlers {
   onForestShaderError?(reason: string): void;
   /** The road and rail shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
   onLinesShaderError?(reason: string): void;
+  /** The shader of the extra line layers (alleys and paths, trails, streams) failed to compile or link; they are hidden. */
+  onExtraLinesShaderError?(reason: string): void;
+  /**
+   * The parks' ground tint (`what` 'fill') or the park and paper-lane ribbons (`what` 'ribbons') failed to compile or link. A failed fill drops only the
+   * tint (the outlines stay); failed ribbons hide both layers. `reason` is the first line of the driver's log.
+   */
+  onOpenSpaceShaderError?(what: 'fill' | 'ribbons', reason: string): void;
   /** The building shader failed to compile or link; the layer is hidden. `reason` is the first line of the driver's log. */
   onBuildingsShaderError?(reason: string): void;
   /** The airport shader (ground or models) failed to compile or link; the airports are hidden. `reason` is the first line of the log. */
@@ -176,6 +188,21 @@ export class MapScene {
   private linesVisible = true;
   /** False once the ribbon shader failed: the layer stays hidden. */
   private linesOk = true;
+  /** The extra line layers (alleys and paths, trails, streams), each once loaded and each off until its switch is turned on; in the terrain group. */
+  private readonly extraLines = new Map<ExtraLayerKey, ExtraLineLayer>();
+  private readonly extraLinesVisible: Record<ExtraLayerKey, boolean> = { streets: false, ways: false, trails: false, streams: false };
+  /** False once the extra lines' shader failed: they stay hidden. */
+  private extraLinesOk = true;
+  /** The parks (outlines, and the ground tint through the `space` stage) and the paper lanes, once loaded; both off until their switch is turned on. */
+  private parks: { layer: ParksLayer; overlay: OverlayTarget } | null = null;
+  private paperLanes: PaperLanesLayer | null = null;
+  private parksVisible = false;
+  private paperLanesVisible = false;
+  private readonly spaceUniforms: OpenSpaceUniforms = makeOpenSpaceUniforms();
+  /** False once the park tint stage failed to compile: the ground goes on without it. */
+  private spaceStageOk = true;
+  /** False once the park and lane ribbon shader failed: both layers stay hidden. */
+  private openSpaceRibbonsOk = true;
   /** The buildings, once loaded; not in the terrain group (the shader applies the exaggeration, so heights are not stretched like hills). */
   private buildings: BuildingLayer | null = null;
   private buildingsVisible = true;
@@ -618,6 +645,7 @@ export class MapScene {
       forest: this.forest?.innerUniforms ?? null,
       hood: this.hoods && this.hoodStageOk ? this.hoodUniforms : null,
       weather: this.wxGroundStage(),
+      space: this.parks && this.spaceStageOk ? this.spaceUniforms : null,
     };
     applyGroundStages(this.terrainMaterial, stages, 'inner');
     // The skirt wall shows as a thin sliver where the outer surface dips below the inner edge: with the same stages as the ground it
@@ -738,6 +766,89 @@ export class MapScene {
   }
 
   /**
+   * Add one of the extra line layers (alleys and paths, trails, streams). Called once a layer, the first time its switch is turned on. Returns the
+   * layer's counts, or null when the scene is gone or already has that layer.
+   */
+  setExtraLines(key: ExtraLayerKey, data: ExtraLinesJson): ExtraLineStats | null {
+    if (this.disposed || this.extraLines.has(key)) return null;
+    const layer = new ExtraLineLayer(key, this.terrain.frame, this.terrain.heights, this.step, data);
+    addWeatherFog(layer.material, this.wx);
+    layer.setViewHeight(this.height);
+    layer.setVisible(this.extraLinesVisible[key] && this.extraLinesOk);
+    this.terrainGroup.add(layer.group);
+    this.extraLines.set(key, layer);
+    this.requestRender();
+    return layer.stats;
+  }
+
+  /** Show or hide one extra line layer. */
+  setExtraLinesVisible(key: ExtraLayerKey, on: boolean): void {
+    this.extraLinesVisible[key] = on;
+    this.extraLines.get(key)?.setVisible(on && this.extraLinesOk);
+    this.requestRender();
+  }
+
+  /**
+   * Add the City's parks: the outlines (ribbons in the terrain group) and the ground tint (a canvas the inner ground's `space` stage reads). Called
+   * once, the first time the Parks switch is turned on. Returns the layer's counts, or null when the scene is gone or already has them.
+   */
+  setParks(data: ParksJson): OpenSpaceLayerStats | null {
+    if (this.disposed || this.parks) return null;
+    const caps = this.renderer.capabilities;
+    const layer = new ParksLayer(this.terrain.frame, this.terrain.heights, this.step, data);
+    this.prepareOpenSpace(layer.materials);
+    layer.setViewHeight(this.height);
+    layer.setVisible(this.parksVisible && this.openSpaceRibbonsOk);
+    this.terrainGroup.add(layer.group);
+    const overlay = makeOverlayTarget(this.terrain.meta.width, this.terrain.meta.height, caps.maxTextureSize, caps.getMaxAnisotropy());
+    paintParks(overlay, data);
+    const k = this.terrain.frame.kmPerPx;
+    const { width, height } = this.terrain.meta;
+    this.spaceUniforms.uSpaceMap.value = overlay.texture;
+    this.spaceUniforms.uSpaceOrigin.value.set((-width / 2) * k, (-height / 2) * k);
+    this.spaceUniforms.uSpaceSpan.value.set(width * k, height * k);
+    this.spaceUniforms.uSpaceOn.value = this.parksVisible ? 1 : 0;
+    this.setWeatherExaggeration(this.exaggeration);
+    this.parks = { layer, overlay };
+    this.applyInnerStages();
+    this.requestRender();
+    return layer.stats;
+  }
+
+  /** Add the paper lanes (ribbons in the terrain group). Called once, the first time the Paper lanes switch is turned on. */
+  setPaperLanes(data: PaperLanesJson): OpenSpaceLayerStats | null {
+    if (this.disposed || this.paperLanes) return null;
+    const layer = new PaperLanesLayer(this.terrain.frame, this.terrain.heights, this.step, data);
+    this.prepareOpenSpace(layer.materials);
+    layer.setViewHeight(this.height);
+    layer.setVisible(this.paperLanesVisible && this.openSpaceRibbonsOk);
+    this.terrainGroup.add(layer.group);
+    this.paperLanes = layer;
+    this.requestRender();
+    return layer.stats;
+  }
+
+  /** The weather's fog on the park and lane ribbons, like the roads'. */
+  private prepareOpenSpace(materials: readonly import('three').ShaderMaterial[]): void {
+    for (const m of materials) addWeatherFog(m, this.wx);
+  }
+
+  /** Show the park outlines and tint (true) or hide them (false). */
+  setParksVisible(on: boolean): void {
+    this.parksVisible = on;
+    this.parks?.layer.setVisible(on && this.openSpaceRibbonsOk);
+    this.spaceUniforms.uSpaceOn.value = on && this.parks ? 1 : 0;
+    this.requestRender();
+  }
+
+  /** Show the paper lanes (true) or hide them (false). */
+  setPaperLanesVisible(on: boolean): void {
+    this.paperLanesVisible = on;
+    this.paperLanes?.setVisible(on && this.openSpaceRibbonsOk);
+    this.requestRender();
+  }
+
+  /**
    * Add the airports: runways, taxiways and aprons (shown with the roads) and the modelled Duluth International buildings (shown with
    * the buildings). Called once. Returns the layer's counts, or null when the scene is gone or already has them.
    */
@@ -798,6 +909,89 @@ export class MapScene {
     this.buildingsVisible = on;
     this.buildings?.setVisible(on && this.buildingsOk);
     this.airport?.setModelsVisible(on && this.airportOk);
+    this.requestRender();
+  }
+
+  // ---- property layer hooks (issue #55; src/property/ uses these) ----
+
+  /**
+   * Called on a click that hit no station pin, with the ground point in inner-grid pixels (x east, y south from the north-west
+   * corner). Returns true when it took the click (a building was picked); otherwise the click selects the point as before.
+   */
+  propertyClick: ((gridX: number, gridY: number, ray: { x0: number; y0: number; y0Km: number; dx: number; dy: number; dyKm: number; tGround: number }) => boolean) | null = null;
+
+  /** The building layer and its records, once loaded. */
+  get propertyBuildings(): { layer: BuildingLayer; records: BuildingData['records'] } | null {
+    return this.buildings && this.buildingRecords ? { layer: this.buildings, records: this.buildingRecords } : null;
+  }
+
+  /** The terrain frame, the inner grid's size and the current exaggeration, for drawing on the ground. */
+  get propertyFrame(): { frame: TerrainData['frame']; grid: TerrainData['meta']; width: number; height: number; exaggeration: number } {
+    return { frame: this.terrain.frame, grid: this.terrain.meta, width: this.terrain.meta.width, height: this.terrain.meta.height, exaggeration: this.exaggeration };
+  }
+
+  /** The ground fill switches saved while the property layer owns the picture; null while it does not. */
+  private propertyFocusSaved: { hoodOn: number; fieldOn: number } | null = null;
+
+  /**
+   * While the property layer is on it owns the picture: the flags, the map labels (station values, area temperatures, place names),
+   * the pins, the area fill and the continuous field on the ground, and the tree sprites are hidden (the ground's forest stays).
+   * Scene-level only: the stored layer switches are not touched, and `false` restores each part as those switches say.
+   */
+  setPropertyFocus(on: boolean): void {
+    if (this.disposed || on === (this.propertyFocusSaved !== null)) return;
+    if (on) {
+      this.propertyFocusSaved = { hoodOn: this.hoodUniforms.uHoodOn.value, fieldOn: this.hoodUniforms.uFieldOn.value };
+      this.hoodUniforms.uHoodOn.value = 0;
+      this.hoodUniforms.uFieldOn.value = 0;
+      this.hoods?.labels.setVisible(false);
+      this.trees?.setVisible(false);
+      this.pins.group.visible = false;
+      this.labelRenderer.domElement.style.display = 'none';
+    } else {
+      const saved = this.propertyFocusSaved;
+      this.propertyFocusSaved = null;
+      if (saved) this.hoodUniforms.uFieldOn.value = saved.fieldOn;
+      this.pins.group.visible = true;
+      this.labelRenderer.domElement.style.display = '';
+      this.setHoodsVisible(this.hoodsVisible);
+      this.setTreesVisible(this.treesVisible);
+    }
+    this.requestRender();
+  }
+
+  /** Add or remove an object drawn in world space (the property lot markers). */
+  propertyOverlay(obj: import('three').Object3D, on: boolean): void {
+    if (on) this.scene.add(obj);
+    else this.scene.remove(obj);
+    this.requestRender();
+  }
+
+  /** Frame a box of inner-grid pixels: the target to its centre, the distance to fit it, the view direction kept. */
+  frameGridBox(minX: number, minY: number, maxX: number, maxY: number, leftInsetPx = 0): void {
+    if (this.disposed) return;
+    // A panel covering the left `leftInsetPx`: fit the box to the free part and centre it there.
+    const free = Math.min(1, Math.max(0.3, (this.width - leftInsetPx) / Math.max(1, this.width)));
+    const k = this.terrain.frame.kmPerPx;
+    const w = this.terrain.meta.width;
+    const h = this.terrain.meta.height;
+    const cx = ((minX + maxX) / 2 - w / 2) * k;
+    const cz = ((minY + maxY) / 2 - h / 2) * k;
+    const span = Math.max((maxX - minX) * k, (maxY - minY) * k, 0.25);
+    const ll = this.terrain.frame.worldToLonLat(cx, cz);
+    const ground = ((this.terrain.frame.elevationAt(ll.lon, ll.lat) ?? this.terrain.meta.waterLevelM ?? 200) / 1000) * this.exaggeration;
+    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+    const tanHalf = Math.tan((this.camera.fov * Math.PI) / 360);
+    const fitW = (span * 1.3) / (2 * tanHalf * this.camera.aspect * free);
+    const dist = Math.min(40, Math.max((span * 1.3) / (2 * tanHalf), fitW) + 0.3);
+    // Shift the target left by half the panel's width (in world km at that distance), so the box sits in the free part.
+    const right = new Vector3().crossVectors(this.camera.up, dir).normalize();
+    const shift = ((leftInsetPx / 2) * (2 * dist * tanHalf)) / Math.max(1, this.height);
+    const tx = cx - right.x * shift;
+    const tz = cz - right.z * shift;
+    this.controls.target.set(tx, ground, tz);
+    this.camera.position.set(tx + dir.x * dist, ground + dir.y * dist, tz + dir.z * dist);
+    this.controls.update();
     this.requestRender();
   }
 
@@ -961,6 +1155,7 @@ export class MapScene {
     this.wx.uWxLakeY.value = (lakeM / 1000) * f;
     this.hoodUniforms.uHoodExag.value = f;
     this.hoodUniforms.uHoodLakeY.value = (lakeM / 1000) * f;
+    this.spaceUniforms.uSpaceLakeY.value = parkLakeY(lakeM, f);
     this.wx.uWxFogFalloff.value = weatherParams(this.weather).fogFalloffKm * f;
   }
 
@@ -984,6 +1179,10 @@ export class MapScene {
     this.hoods?.labels.dispose();
     this.hoods?.overlay.texture.dispose();
     this.lines?.dispose();
+    for (const layer of this.extraLines.values()) layer.dispose();
+    this.parks?.layer.dispose();
+    this.parks?.overlay.texture.dispose();
+    this.paperLanes?.dispose();
     this.airport?.dispose();
     this.buildings?.dispose();
     this.renderer.dispose();
@@ -1034,6 +1233,16 @@ export class MapScene {
       this.requestRender();
       return;
     }
+    // The parks' ground tint goes first when the failing line lies inside its own block (it never goes on a guess).
+    const spaceAtFault = openSpaceBlockHasError(gl.getShaderSource(fs) ?? '', fsLog) ?? openSpaceBlockHasError(source, vsLog);
+    if (source.includes(OPEN_SPACE_SHADER_MARKER) && this.spaceStageOk && spaceAtFault === true) {
+      console.warn(`The park tint was turned off (the ground shader did not compile on this device: ${first}).`);
+      this.spaceStageOk = false;
+      this.applyInnerStages();
+      this.handlers.onOpenSpaceShaderError?.('fill', first);
+      this.requestRender();
+      return;
+    }
     // The weather's ground stage goes first when the log names it, or when it is the only ground stage in the program.
     if (
       source.includes(WX_GROUND_MARKER) &&
@@ -1057,12 +1266,31 @@ export class MapScene {
       this.requestRender();
       return;
     }
+    if (source.includes(EXTRA_LINE_SHADER_MARKER)) {
+      // Not a blank map: hide the alleys and paths, the trails and the streams, and say why.
+      console.warn(`The alleys, paths, trails and streams were turned off (their shader did not compile on this device: ${first}).`);
+      this.extraLinesOk = false;
+      for (const layer of this.extraLines.values()) layer.setVisible(false);
+      this.handlers.onExtraLinesShaderError?.(first);
+      this.requestRender();
+      return;
+    }
     if (source.includes(LINE_SHADER_MARKER)) {
       // Not a blank map: hide the roads and rail and say why.
       console.warn(`The roads and railroads were turned off (their shader did not compile on this device: ${first}).`);
       this.linesOk = false;
       this.lines?.setVisible(false);
       this.handlers.onLinesShaderError?.(first);
+      this.requestRender();
+      return;
+    }
+    if (source.includes(OPEN_SPACE_RIBBON_MARKER)) {
+      // Not a blank map: hide the park outlines and the paper lanes and say why.
+      console.warn(`The parks and paper lanes were turned off (their shader did not compile on this device: ${first}).`);
+      this.openSpaceRibbonsOk = false;
+      this.parks?.layer.setVisible(false);
+      this.paperLanes?.setVisible(false);
+      this.handlers.onOpenSpaceShaderError?.('ribbons', first);
       this.requestRender();
       return;
     }
@@ -1279,6 +1507,9 @@ export class MapScene {
     this.pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.trees?.setPixelsPerRadian(this.pxPerRad);
     this.lines?.setViewHeight(h);
+    for (const layer of this.extraLines.values()) layer.setViewHeight(h);
+    this.parks?.layer.setViewHeight(h);
+    this.paperLanes?.setViewHeight(h);
     this.airport?.setViewHeight(h);
     this.buildings?.setPixelsPerRadian(this.pxPerRad);
     this.labelPass();
@@ -1367,6 +1598,17 @@ export class MapScene {
       return;
     }
     const hit = this.pickTerrain(p.x, p.y);
+    if (hit && this.propertyClick) {
+      const w = this.terrain.frame.lonLatToWorld(hit.lon, hit.lat);
+      const k = this.terrain.frame.kmPerPx;
+      // The ray in grid units (pickTerrain left the raycaster set), so the property layer can test building boxes along it.
+      const { origin: o, direction: d } = this.raycaster.ray;
+      const W = this.terrain.meta.width / 2;
+      const H = this.terrain.meta.height / 2;
+      const flat = Math.hypot(d.x, d.z);
+      const ray = { x0: o.x / k + W, y0: o.z / k + H, y0Km: o.y, dx: d.x / k, dy: d.z / k, dyKm: d.y, tGround: flat > 1e-9 ? Math.hypot(w.x - o.x, w.z - o.z) / flat : 0 };
+      if (this.propertyClick(w.x / k + W, w.z / k + H, ray)) return;
+    }
     if (hit) this.handlers.onSelectPoint(hit.lat, hit.lon);
   };
 

@@ -25,7 +25,7 @@ export interface FileEntry {
 }
 
 export interface FilesManifest {
-  format: 'duluth-lines-inputs' | 'duluth-areas-inputs';
+  format: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-openspace-inputs' | 'duluth-ways-inputs';
   version: 1;
   capturedOn: string;
   box: Box;
@@ -85,7 +85,88 @@ export interface AirportsManifest {
   licence: string;
 }
 
-export type InputsManifest = FilesManifest | NeighborhoodsManifest | BuildingsManifest | AirportsManifest;
+export interface ParcelsManifest {
+  format: 'duluth-parcels-inputs';
+  version: 1;
+  source: string;
+  url: string;
+  box: Box;
+  query: string[];
+  outFields: string[];
+  pageSize: number;
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  rows: number;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export interface RentalLicencesManifest {
+  format: 'duluth-rental-licences-inputs';
+  version: 1;
+  source: string;
+  baseUrl: string;
+  provenance: 'capture' | 'pinned-existing';
+  request: string;
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  totalFound?: number;
+  rows: number;
+  uniqueCaseIds: number;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export interface CityRecordsManifest {
+  format: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs';
+  version: 1;
+  source: string;
+  baseUrl: string;
+  provenance: 'capture' | 'pinned-existing';
+  request: string;
+  keywords: string[];
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  rows: number;
+  uniqueCaseIds: number;
+  types: Record<string, number>;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export interface TaxForfeitManifest {
+  format: 'duluth-tax-forfeit-inputs';
+  version: 1;
+  source: string;
+  url: string;
+  queries: string[];
+  outFields: string[];
+  pageSize: number;
+  userAgent: string;
+  capturedOn: string;
+  file: string;
+  committed: boolean;
+  forfeited: number;
+  taxMarked: number;
+  bytes: number;
+  sha256: string;
+  credit: string;
+  licence: string;
+}
+
+export type InputsManifest = FilesManifest | NeighborhoodsManifest | BuildingsManifest | AirportsManifest | ParcelsManifest | RentalLicencesManifest | CityRecordsManifest | TaxForfeitManifest;
 
 export interface CanopyGridEntry {
   name: 'canopy-inner' | 'canopy-outer';
@@ -118,10 +199,14 @@ export interface CanopyInputs {
 export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-lines-inputs' | 'duluth-areas-inputs'): FilesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs' | 'duluth-openspace-inputs'): FilesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-neighborhoods-inputs'): NeighborhoodsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-buildings-inputs'): BuildingsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-airports-inputs'): AirportsManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-parcels-inputs'): ParcelsManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-tax-forfeit-inputs'): TaxForfeitManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: string): InputsManifest;
 export function serialiseInputsManifest(value: unknown, what: string): string;
 export function parseCanopyInputs(text: string, what: string): CanopyInputs;

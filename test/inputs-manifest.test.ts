@@ -23,8 +23,21 @@ const parseAny = (name: string, body: string) =>
   name === 'canopy-inputs.json' ? parseCanopyInputs(body, name) : parseInputsManifest(body, name, JSON.parse(body).format);
 
 describe('the committed data/raw/*-inputs.json manifests', () => {
-  it('are the six this repository declares a form for (a new one needs a schema)', () => {
-    expect(manifestFiles).toEqual(['airports-inputs.json', 'areas-inputs.json', 'buildings-inputs.json', 'canopy-inputs.json', 'lines-inputs.json', 'neighborhoods-inputs.json']);
+  it('are the twelve this repository declares a form for (a new one needs a schema)', () => {
+    expect(manifestFiles).toEqual([
+      'airports-inputs.json',
+      'areas-inputs.json',
+      'buildings-inputs.json',
+      'canopy-inputs.json',
+      'demolition-permits-inputs.json',
+      'inspections-inputs.json',
+      'lines-inputs.json',
+      'neighborhoods-inputs.json',
+      'parcels-inputs.json',
+      'rental-licences-inputs.json',
+      'tax-forfeit-inputs.json',
+      'ways-inputs.json',
+    ]);
   });
 
   it('all parse unchanged, and writing one back gives the committed bytes', () => {

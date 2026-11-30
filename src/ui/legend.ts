@@ -3,6 +3,8 @@ import { append, byId, clear, el } from './dom';
 import { cToF, formatClock } from './format';
 import { rampTicks } from './chrome';
 import { mapNotes } from './mapNotes';
+import { extraLineKeys } from './extraLines';
+import { openSpaceKeys } from './openSpaceUi';
 import { scaleFor, type AppState, type AppStore } from './state';
 
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -51,6 +53,10 @@ export function bindLegend(store: AppStore): void {
       hoodNote(s),
       linesNote(s),
       modelNote(s),
+      // The parks and the paper lanes, while they are on.
+      ...openSpaceKeys(s),
+      // The trails by main use, while they are on.
+      ...extraLineKeys(s),
       // A map part that failed to load (the land outside the inner map, the airports): said once, in plain words.
       ...mapNotes(s).map((text) => el('div', { class: 'key-item wide notice' }, text)),
     );
@@ -73,7 +79,13 @@ export function bindLegend(store: AppStore): void {
       n.layers.lines !== p.layers.lines ||
       n.linesStatus !== p.linesStatus ||
       n.outerTerrainNote !== p.outerTerrainNote ||
-      n.airportNote !== p.airportNote
+      n.airportNote !== p.airportNote ||
+      n.openSpace !== p.openSpace ||
+      n.layers.parks !== p.layers.parks ||
+      n.layers.paperLanes !== p.layers.paperLanes ||
+      n.layers.trails !== p.layers.trails ||
+      n.extraLines !== p.extraLines ||
+      n.extraLineNotes !== p.extraLineNotes
     ) {
       render(n);
     }

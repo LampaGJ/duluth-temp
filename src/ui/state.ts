@@ -25,6 +25,36 @@ export interface Layers {
   lines: boolean;
   /** Draw the buildings, as boxes (on by default). */
   buildings: boolean;
+  /** Outline the City's parks and tint them green (off by default; loaded the first time it is turned on). */
+  parks: boolean;
+  /** Draw the paper lanes: public right-of-way with no built road found in it (off by default; loaded the first time it is turned on). */
+  paperLanes: boolean;
+  /** Draw the alleys, service roads, footpaths, tracks, steps and cycleways (off by default; loaded the first time it is turned on). */
+  ways: boolean;
+  /** Draw the City's official trails, coloured by main use (off by default; loaded the first time it is turned on). */
+  trails: boolean;
+  /** Draw the streams: the City's inside the city, OpenStreetMap's outside it (off by default; loaded the first time it is turned on). */
+  streams: boolean;
+  /** Draw every ordinary street (off by default; loaded the first time it is turned on). */
+  streets: boolean;
+}
+
+/** One of the extra line layers: not asked for yet, loading, drawn, or failed (the file or the shader). */
+export type ExtraLineStatus = 'idle' | 'loading' | 'ready' | 'failed';
+
+/** What a lazily loaded layer is doing: not asked for yet, loading, drawn, or failed. */
+export type LazyLayerStatus = 'idle' | 'loading' | 'ready' | 'failed';
+
+/** The parks and the paper lanes (issue #55): the state of each load, the plain-words notes of what failed, and the lane layer's own limits text. */
+export interface OpenSpaceState {
+  parks: LazyLayerStatus;
+  paperLanes: LazyLayerStatus;
+  /** One plain sentence for each part that failed (see src/ui/mapNotes.ts); empty while all of them work. */
+  notes: readonly string[];
+  /** What the paper lanes are and are not, from the baked file's header; null until the file is read. */
+  laneNote: string | null;
+  /** How many lanes the file holds (the legend says it); null until the file is read. */
+  laneCount: number | null;
 }
 
 export type FieldStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -76,6 +106,12 @@ export interface AppState {
   airportStatus: 'loading' | 'ready' | 'failed';
   /** Plain words (see src/ui/mapNotes.ts) when the airports could not be drawn; null otherwise. */
   airportNote: string | null;
+  /** The alleys and paths, the trails and the streams (each loads the first time its switch is turned on). */
+  extraLines: Record<'streets' | 'ways' | 'trails' | 'streams', ExtraLineStatus>;
+  /** Plain words (see src/ui/mapNotes.ts) for each extra line layer that could not be drawn; absent while it works. */
+  extraLineNotes: Partial<Record<'streets' | 'ways' | 'trails' | 'streams', string>>;
+  /** The parks and the paper lanes: each loads the first time its switch is turned on. */
+  openSpace: OpenSpaceState;
   /** Plain words when the land outside the inner map could not be drawn; null while it loads or draws. */
   outerTerrainNote: string | null;
   /** Plain words when the last request for the outer Ambient box failed or its answer had the wrong shape; null while it works. */
@@ -109,7 +145,7 @@ export function saveUnit(unit: Unit): void {
 export function createAppStore(): AppStore {
   return createStore<AppState>({
     unit: loadUnit(),
-    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true, lines: true, buildings: true },
+    layers: { agency: true, citizen: true, water: true, model: false, photo: true, trees: true, hoods: true, lines: true, buildings: true, parks: false, paperLanes: false, ways: false, trails: false, streams: false, streets: false },
     exaggeration: loadExaggeration(),
     snapshot: null,
     loading: true,
@@ -135,6 +171,9 @@ export function createAppStore(): AppStore {
     buildingsStatus: 'loading',
     airportStatus: 'loading',
     airportNote: null,
+    extraLines: { streets: 'idle', ways: 'idle', trails: 'idle', streams: 'idle' },
+    extraLineNotes: {},
+    openSpace: { parks: 'idle', paperLanes: 'idle', notes: [], laneNote: null, laneCount: null },
     outerTerrainNote: null,
     outerAmbientNote: null,
     location: { status: 'idle' },

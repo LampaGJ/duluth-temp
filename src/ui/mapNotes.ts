@@ -26,10 +26,27 @@ export const airportNote = (reason: string): string =>
 export const outerAmbientNote = (reason: string): string =>
   `Ambient Weather Network, outer area: ${oneLine(reason)} Stations outside the inner map are not updated; the inner map is not affected.`;
 
+/** The City's parks could not be loaded or drawn (the Parks switch has been turned off). */
+export const parksNote = (reason: string): string => `The parks could not be drawn (${oneLine(reason)}). The rest of the map is not affected.`;
+
+/** The paper lanes could not be loaded or drawn (the Paper lanes switch has been turned off). */
+export const paperLanesNote = (reason: string): string => `The paper lanes could not be drawn (${oneLine(reason)}). The rest of the map is not affected.`;
+
+const EXTRA_LINE_NAMES = { streets: 'The streets', ways: 'The alleys and paths', trails: 'The trails', streams: 'The streams' } as const;
+
+/** One of the extra line layers (alleys and paths, trails, streams) could not be loaded or drawn (its switch has been turned off). */
+export const extraLineNote = (key: keyof typeof EXTRA_LINE_NAMES, reason: string): string =>
+  `${EXTRA_LINE_NAMES[key]} could not be drawn (${oneLine(reason)}). The rest of the map is not affected.`;
+
 /** The notes for the map parts that failed, in the order they are shown. Empty while all of them work. */
-export function mapNotes(s: Pick<AppState, 'outerTerrainNote' | 'airportNote'>): string[] {
+export function mapNotes(s: Pick<AppState, 'outerTerrainNote' | 'airportNote'> & Partial<Pick<AppState, 'openSpace' | 'extraLineNotes'>>): string[] {
   const notes: string[] = [];
   if (s.outerTerrainNote) notes.push(s.outerTerrainNote);
   if (s.airportNote) notes.push(s.airportNote);
+  if (s.openSpace) notes.push(...s.openSpace.notes);
+  for (const key of ['streets', 'ways', 'trails', 'streams'] as const) {
+    const note = s.extraLineNotes?.[key];
+    if (note) notes.push(note);
+  }
   return notes;
 }

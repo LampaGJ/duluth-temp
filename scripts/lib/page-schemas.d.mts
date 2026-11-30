@@ -10,3 +10,7 @@ export const decodeBuildings: typeof import('../../src/scene/buildingData').deco
 export const AirportsJsonSchema: typeof import('../../src/scene/airportData').AirportsJsonSchema;
 export const CanopyMapJsonSchema: typeof import('../../src/scene/forest').CanopyMapJsonSchema;
 export const PhotoJsonSchema: typeof import('../../src/scene/photo').PhotoJsonSchema;
+export const WaysJsonSchema: typeof import('../../src/scene/extraLineData').WaysJsonSchema;
+export const TrailsJsonSchema: typeof import('../../src/scene/extraLineData').TrailsJsonSchema;
+export const StreamsJsonSchema: typeof import('../../src/scene/extraLineData').StreamsJsonSchema;
+export const StreetsJsonSchema: typeof import('../../src/scene/extraLineData').StreetsJsonSchema;

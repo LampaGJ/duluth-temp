@@ -33,6 +33,7 @@ const buildings = await page('scene/buildingData.ts');
 const airports = await page('scene/airportData.ts');
 const canopy = await page('scene/forest.ts');
 const photo = await page('scene/photo.ts');
+const extraLines = await page('scene/extraLineData.ts');
 
 export const { TerrainJsonSchema, OuterTerrainJsonSchema } = terrain;
 export const { NeighborhoodsJsonSchema } = neighborhoods;
@@ -41,3 +42,4 @@ export const { BuildingsJsonSchema, decodeBuildings } = buildings;
 export const { AirportsJsonSchema } = airports;
 export const { CanopyMapJsonSchema } = canopy;
 export const { PhotoJsonSchema } = photo;
+export const { WaysJsonSchema, TrailsJsonSchema, StreamsJsonSchema, StreetsJsonSchema } = extraLines;

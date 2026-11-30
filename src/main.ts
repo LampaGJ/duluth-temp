@@ -12,6 +12,9 @@ import { byId } from './ui/dom';
 import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { bindLocateUi } from './ui/locateUi';
+import { bindProperty } from './property/propertyUi';
+import { bindOpenSpace, openSpaceShaderFailed } from './ui/openSpaceUi';
+import { bindExtraLines, type ExtraLinesBinding } from './ui/extraLines';
 import { airportNote, outerAmbientNote, outerTerrainNote } from './ui/mapNotes';
 import { createLocator, type GeoApi } from './ui/locate';
 import {
@@ -239,6 +242,8 @@ async function main(): Promise<void> {
     store.set({ linesStatus: 'failed' });
     controls.failLayer('lines', reason);
   };
+  /** The alleys and paths, the trails and the streams (bound once the scene exists): their shader is shared, so one failure turns all three off. */
+  let extraLines: ExtraLinesBinding | null = null;
   /** The buildings could not be drawn: the switch is turned off with a plain reason. */
   const buildingsFailed = (reason: string) => {
     store.set({ buildingsStatus: 'failed' });
@@ -273,7 +278,9 @@ async function main(): Promise<void> {
           store.set({ trees: { status: 'failed', reason: `the tree shader did not compile on this device (${reason})` } }),
         onForestShaderError: (reason) => store.set({ forest: { status: 'failed', reason } }),
         onLinesShaderError: (reason) => linesFailed(`their shader did not compile on this device: ${reason}`),
+        onOpenSpaceShaderError: (what, reason) => openSpaceShaderFailed(store, controls, what, reason),
         onBuildingsShaderError: (reason) => buildingsFailed(`their shader did not compile on this device: ${reason}`),
+        onExtraLinesShaderError: (reason) => extraLines?.failAll(reason),
         // The roads and buildings switches stay as they are: only the airports are missing (the scene has warned once).
         onAirportShaderError: () => store.set({ airportStatus: 'failed', airportNote: airportNote('their shader did not compile on this device') }),
         // The Neighborhoods switch stays as it is (part of the layer may still draw): the legend says what is missing.
@@ -323,6 +330,13 @@ async function main(): Promise<void> {
     const wind = meanWeatherWind(s.snapshot?.stations ?? []);
     if (wind) scene?.setWeatherWind(wind);
   };
+
+  // The property layer (issue #55): its own switch, panel and card; nothing loads until the switch is turned on.
+  // The parks and the paper lanes (issue #55): two switches, off at start; each file is read the first time its switch is turned on.
+  if (scene && terrain) bindOpenSpace({ store, scene, grid: terrain.meta, controls });
+  // The alleys and paths, the trails and the streams: three switches, each loading its file the first time it is turned on.
+  if (scene && terrain) extraLines = bindExtraLines({ store, scene, terrainMeta: terrain.meta });
+  if (scene) bindProperty({ store, scene, closeSheetIfNarrow: () => { if (window.matchMedia('(max-width: 719px)').matches) drawer.close(); } });
 
   if (scene) {
     scene.setExaggeration(store.get().exaggeration);

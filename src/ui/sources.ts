@@ -33,6 +33,10 @@ export const AREAS_CREDIT =
 /** The credit for the highways, railroads, bridges and airport runways; shown in the Sources list. */
 export const LINES_CREDIT = 'Highways and railroads: US Census Bureau TIGER/Line. Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL).';
 
+/** The credit for the alleys and paths, the trails and the streams; shown in the Sources list. */
+export const EXTRA_LINES_CREDIT =
+  'Streets, alleys, footpaths, tracks, cycleways and streams outside the city: © OpenStreetMap contributors (ODbL). Official trails and streams inside the city: City of Duluth.';
+
 /** The credit for the buildings; shown in the Sources list. */
 export const BUILDINGS_CREDIT = 'Building footprints and heights: Overture Maps Foundation, with OpenStreetMap contributors and Microsoft (ODbL). Heights are modelled, not surveyed. Duluth International Airport buildings modelled on OpenStreetMap footprints.';
 
@@ -108,6 +112,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
         el('p', null, NEIGHBORHOOD_CREDIT),
         el('p', null, AREAS_CREDIT),
         el('p', null, LINES_CREDIT),
+        el('p', null, EXTRA_LINES_CREDIT),
         el('p', null, BUILDINGS_CREDIT),
         el('p', null, 'Model estimate: Open-Meteo (CC BY 4.0)'),
         el('p', null, 'Citizen station readings are unverified.'),
@@ -121,7 +126,7 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
   store.subscribe((n, p) => {
     const outerChanged =
       n.outerFieldStatus !== p.outerFieldStatus || n.outerFieldStations !== p.outerFieldStations || n.outerFieldError !== p.outerFieldError || n.layers.hoods !== p.layers.hoods ||
-      n.outerAmbientNote !== p.outerAmbientNote || n.outerTerrainNote !== p.outerTerrainNote || n.airportNote !== p.airportNote;
+      n.outerAmbientNote !== p.outerAmbientNote || n.outerTerrainNote !== p.outerTerrainNote || n.airportNote !== p.airportNote || n.extraLineNotes !== p.extraLineNotes;
     if (n.snapshot !== p.snapshot || n.fieldStatus !== p.fieldStatus || n.field !== p.field || n.fieldError !== p.fieldError || outerChanged) {
       render(n);
     }
