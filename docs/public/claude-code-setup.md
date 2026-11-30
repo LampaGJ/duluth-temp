@@ -2,7 +2,7 @@
 
 **TL;DR.** The site was built with Claude Code, an AI coding assistant that works in a terminal. The assistant did not start from a blank slate. It followed a standing instruction file, was watched by small guard scripts called hooks, and handed work to specialised helper agents. This page explains each of those parts in plain words and ends with how you could try the same approach.
 
-Last updated 2026-11-28
+Last updated 2026-11-30
 
 Related pages: [What it does](what-it-does.md) · [How we built it](how-we-built-it.md) · [Back to the README](../../README.md)
 
@@ -12,7 +12,7 @@ Claude Code is a program from Anthropic. You run it in a terminal, which is the 
 
 ## What a CLAUDE.md is
 
-A `CLAUDE.md` is a plain text file of standing instructions. The assistant reads it at the start of every session, so the owner does not have to repeat the rules. The maintainer keeps a personal one that applies to all their projects. This is the short version of the rules that shaped this build:
+A `CLAUDE.md` is a plain text file of standing instructions. The assistant reads it at the start of every session, so the owner does not have to repeat the rules. The maintainer keeps a personal one that applies to all their projects. Since 2026-11-30 this project also has its own, at the top of the repository. It holds the commands, a map of how the code fits together, and the rules that apply only here. A small file beside it, `.claude/agents.json`, records which helper agent takes which kind of work in this project. This is the short version of the personal rules that shaped this build:
 
 - **File an issue first.** A request is written up as a tracked task (a GitHub issue) at or before the start of work, so nothing gets lost.
 - **Prefer existing tools.** Use a proven library for a common job such as checking data, rather than writing a custom one. If none fits, ask before writing your own.
@@ -47,7 +47,7 @@ All seven below are registered in the maintainer's Claude Code settings, so they
 
 ## The issue tracker
 
-The project tracks its work as GitHub issues. Four were filed. One covers the feeds that need private keys (issue #3), and one covers deferred tooling (issue #4). An issue records what was decided and what was put off, so the next session can pick it up.
+The project tracks its work as GitHub issues. Four were filed for the first build, and 53 by 2026-11-30. Issue #3 covered the feeds that need private keys. The maintainer closed it on 2026-11-30, and those feeds stay out. Issue #4 covers deferred tooling. An issue records what was decided and what was put off, so the next session can pick it up.
 
 ## Could you do this too?
 
