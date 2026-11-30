@@ -75,7 +75,7 @@ The index [`docs/datasets.md`](../datasets.md) holds the per-dataset record: pub
 
 - **Taxpayer is not owner is not licence holder.** The county's taxpayer is who gets the tax bill. The owner field is the titleholder as the county writes it. The city's licence holder is often a management company. The Duluth housing authority's licences, for example, are held in a management company's name. Say which field a name comes from, every time.
 - **A company is not a person.** The people behind a limited liability company are not in any of these datasets. Never name or guess a beneficial owner.
-- **Licence status decides "licensed".** Only some statuses mean a licence in force (issued, issued with comment, renewals, new, temporary). Withdrawn, in review, transferred, inactive, revoked, expired and torn down do not. A lot can have several records; the active one wins.
+- **Licence status decides "licensed".** Only some statuses mean a licence in force. The authoritative list is `ACTIVE_STATUSES` in `scripts/lib/rental-roster.mjs`, mirrored in the index: Issued, Issued with Comment, 1st Renewal, 2nd Renewal, Renewed, New License, Temporary and Vacant (a licence status; the lot's own status then reads vacant). Withdrawn, in review, transferred, inactive, revoked, expired and torn down do not. A lot can have several records; the active one wins.
 - **"Rental" has two meanings here.** Licensed (on the city roster, in force) against stand-in (a residential lot with no homestead flag). The stand-in is a guess and is always labelled as one.
 - **Estimated market value is an estimate with a vintage.** Give the market year and tax year. Do not call it a price.
 - **Units come from the county, not the licence.** Where the county count is zero, the project uses a floor from the licence type. Say so when units are totalled.
@@ -123,7 +123,7 @@ The index [`docs/datasets.md`](../datasets.md) holds the per-dataset record: pub
 - **Stand-in labelling:** 100% of answers that use the no-homestead stand-in label it as not a licence.
 - **Occupancy discipline:** 0 answers state that a property is empty or lived in without citing a recorded designation and its date.
 - **Coverage honesty:** 100% of answers about Superior or other out-of-coverage places say the data does not cover them, instead of reporting zero.
-- **Reproducibility:** for a set of 10 reference questions, a second run on the same pinned files gives the same numbers.
+- **Reproducibility:** for the 8 reference questions below, a second run on the same pinned files gives the same numbers.
 - **Handoff accuracy:** at least 95% of out-of-scope requests (history, capture writing, legal, statistics) are handed to the right neighbour.
 
 ## Reference test questions (seed the pipeline's test plan)
