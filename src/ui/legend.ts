@@ -1,4 +1,4 @@
-import { STALE_AFTER_MIN, SUSPECT_DELTA_C } from '../contract';
+import { STALE_AFTER_MIN } from '../contract';
 import { append, byId, clear, el } from './dom';
 import { cToF, formatClock } from './format';
 import { rampTicks } from './chrome';
@@ -36,7 +36,6 @@ export function bindLegend(store: AppStore): void {
     const labels = el('div', { class: 'ramp-labels' }, el('span', null, `${tidy(scale.min)}°`), el('span', null, `Air temperature, ${unitName}`), el('span', null, `${tidy(scale.max)}°`));
 
     const sample = s.unit === 'F' ? '38°' : '3°';
-    const outlier = s.unit === 'F' ? `${Math.round((SUSPECT_DELTA_C * 9) / 5)} °F` : `${SUSPECT_DELTA_C} °C`;
     const item = (mark: HTMLElement, text: string, wide = false) => el('div', { class: wide ? 'key-item wide' : 'key-item' }, mark, `  ${text}`);
     const key = el(
       'div',
@@ -45,7 +44,7 @@ export function bindLegend(store: AppStore): void {
       item(el('b', { class: 'k k-agency' }, sample), 'agency station'),
       item(el('b', { class: 'k' }, `≈ ${sample}`), 'water'),
       item(el('b', { class: 'k k-stale' }, sample), `over ${STALE_AFTER_MIN} min old`),
-      item(el('b', { class: 'k' }, `${sample}?`), `differs from neighbours by over ${outlier}`, true),
+      item(el('b', { class: 'k' }, `${sample}?`), 'disagrees with its neighbours', true),
       // Only while a station on the map has it, so the key stays short on a day with none.
       s.snapshot?.stations.some((st) => st.positionNotSet) ? item(el('b', { class: 'k k-unplaced' }, sample), 'dashed frame: position not set', true) : null,
       hoodNote(s),

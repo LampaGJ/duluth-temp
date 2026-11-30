@@ -2,9 +2,12 @@
 // and summarise. Everything here is pure; `now` is an argument and nothing reads the clock.
 import {
   STALE_AFTER_MIN,
+  SUSPECT_AGREE_C,
   SUSPECT_DELTA_C,
   SUSPECT_NEIGHBOURS,
   SUSPECT_RADIUS_KM,
+  SUSPECT_SOFT_DELTA_C,
+  SUSPECT_SUPPORT,
   type Reading,
   type ReadingKind,
   type SnapshotSummary,
@@ -112,9 +115,12 @@ const isFreshAir = (d: Draft) => d.headline.kind === 'air' && !d.stale;
 
 /**
  * One pass over the set of fresh air stations (nothing is flagged yet, and flags found here do not feed
- * back). A station is suspect when at least 3 of its up-to-SUSPECT_NEIGHBOURS nearest fresh air
- * neighbours lie within SUSPECT_RADIUS_KM and its temperature differs from their median by more than
- * SUSPECT_DELTA_C.
+ * back). A station is judged only when at least 3 of its up-to-SUSPECT_NEIGHBOURS nearest fresh air
+ * neighbours lie within SUSPECT_RADIUS_KM. With `diff` the distance of its temperature from their median
+ * and `agree` the number of those neighbours within SUSPECT_AGREE_C of it (inclusive), it is suspect when
+ * `diff > SUSPECT_DELTA_C`, or when `diff > SUSPECT_SOFT_DELTA_C` and `agree < SUSPECT_SUPPORT`. A lone
+ * faulty station has no neighbour that agrees with it; a station on the edge of an honest sharp front has
+ * neighbours on its own side, so only a difference beyond SUSPECT_DELTA_C marks it.
  */
 function findSuspects(drafts: readonly Draft[]): Set<string> {
   const fresh = drafts.filter(isFreshAir);
@@ -127,8 +133,10 @@ function findSuspects(drafts: readonly Draft[]): Set<string> {
       .sort((a, b) => a.km - b.km || compareText(a.o.key, b.o.key))
       .slice(0, SUSPECT_NEIGHBOURS);
     if (neighbours.length < 3) continue;
-    const typical = median(neighbours.map((n) => n.o.headline.tempC));
-    if (Math.abs(d.headline.tempC - typical) > SUSPECT_DELTA_C) flagged.add(d.key);
+    const t = d.headline.tempC;
+    const diff = Math.abs(t - median(neighbours.map((n) => n.o.headline.tempC)));
+    const agree = neighbours.filter((n) => Math.abs(n.o.headline.tempC - t) <= SUSPECT_AGREE_C).length;
+    if (diff > SUSPECT_DELTA_C || (diff > SUSPECT_SOFT_DELTA_C && agree < SUSPECT_SUPPORT)) flagged.add(d.key);
   }
   return flagged;
 }

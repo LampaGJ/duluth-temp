@@ -58,7 +58,7 @@ Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache Lice
 ### How readings are treated
 
 - A reading older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
-- A reading more than 10 °C away from the median of its five nearest neighbours is marked with a `?` and kept out of the colour scale. It is still shown.
+- A reading is marked with a `?` and kept out of the colour scale when it is more than 10 °C away from the median of its eight nearest neighbours, or more than 5 °C away while fewer than two of those neighbours read within 3 °C of it. The second test keeps a lone faulty station from slipping through and spares a station on one side of a real lake-breeze front. A station with fewer than three neighbours within 10 km is never marked. A marked reading is still shown.
 - The same station seen through two sources becomes one pin that lists both readings. Nothing is merged away.
 - The Sources list in the settings panel shows, per feed, how many stations answered, how many had no temperature, and how many could not be reached. A feed that fails says so; it never looks like a feed that found nothing.
 - Citizen station readings are unverified. A sensor on a sunny wall reads high.

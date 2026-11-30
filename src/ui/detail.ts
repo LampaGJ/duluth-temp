@@ -1,4 +1,4 @@
-import { STALE_AFTER_MIN, SUSPECT_DELTA_C, type PointEstimate, type Station } from '../contract';
+import { STALE_AFTER_MIN, SUSPECT_AGREE_C, SUSPECT_DELTA_C, SUSPECT_SOFT_DELTA_C, SUSPECT_SUPPORT, type PointEstimate, type Station } from '../contract';
 import type { TerrainFrame } from '../geo';
 import { append, byId, clear, copyText, el, type Child } from './dom';
 import {
@@ -136,7 +136,7 @@ export function bindDetail(deps: DetailDeps): void {
         ? el(
             'p',
             { class: 'note' },
-            `Suspect: this reading differs from its nearest neighbours by more than ${SUSPECT_DELTA_C} °C. It is marked with ? and left out of the colour scale and the low and high figures.`,
+            `Suspect: this reading is more than ${SUSPECT_DELTA_C} °C from the middle value of its nearest neighbours, or more than ${SUSPECT_SOFT_DELTA_C} °C from it with fewer than ${SUSPECT_SUPPORT} of them within ${SUSPECT_AGREE_C} °C. It is marked with ? and left out of the colour scale and the low and high figures.`,
           )
         : null,
       el('p', null, el('a', { href: h.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('open_in_new'), `Check this reading at ${sourceLabel(s, h.source)}`)),

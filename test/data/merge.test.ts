@@ -206,9 +206,24 @@ describe('buildStations: suspect', () => {
     expect(flags(stations).S3).toBe(true);
   });
 
-  it('uses a greater-than test: a difference of exactly 10 is not suspect', () => {
-    const stations = one(cluster([2, 2, 2, 12]));
+  it('uses a greater-than test: a difference of exactly 10 with two agreeing neighbours is not suspect', () => {
+    // S3 reads 12 C against a median of 2 C (difference exactly 10) and two neighbours read 12 C as well.
+    const stations = one(cluster([2, 2, 2, 12, 12, 12]));
     expect(flags(stations).S3).toBe(false);
+    expect(flags(stations).S4).toBe(false);
+  });
+
+  it('flags a difference of exactly 10 when no neighbour agrees (the soft rule)', () => {
+    const stations = one(cluster([2, 2, 2, 12]));
+    expect(flags(stations).S3).toBe(true);
+  });
+
+  it('replays the faulty-station case: 10.6 C among neighbours near 0.6 C (a difference of exactly 10) is suspect', () => {
+    // Seven stations in one line, about half a kilometre apart. S0 reads 51 F; its six neighbours read about 33 F.
+    // The earlier rule (more than 10 C from the median) let this one through because 10.6 - 0.6 is exactly 10.
+    const stations = one(cluster([10.6, 0.4, 0.5, 0.6, 0.6, 0.7, 0.8]));
+    expect(flags(stations).S0).toBe(true);
+    expect(Object.values(flags(stations)).filter(Boolean)).toHaveLength(1);
   });
 
   it('ignores neighbours beyond the radius', () => {
@@ -234,13 +249,23 @@ describe('buildStations: suspect', () => {
     expect(stations.find((s) => s.key === 'A')!.suspect).toBe(false);
   });
 
-  it('compares with only the five nearest neighbours', () => {
-    // Five near stations agree on 2 C; six farther ones read 30 C. Compared with all eleven the median would be 30 C,
-    // so the station would be flagged; compared with the five nearest it is not.
-    const near = [2, 2, 2, 2, 2].map((t, i) => reading({ id: `N${i}`, key: `N${i}`, lat: 46.8 + (i + 1) * 0.001, temp: t }));
-    const farther = [30, 30, 30, 30, 30, 30].map((t, i) => reading({ id: `H${i}`, key: `H${i}`, lat: 46.8 + (i + 6) * 0.004, temp: t }));
+  it('compares with only the eight nearest neighbours', () => {
+    // Eight near stations agree on 2 C; twelve farther ones read 30 C. Compared with all twenty the median would be 30 C,
+    // so the station would be flagged; compared with the eight nearest it is not.
+    const near = Array.from({ length: 8 }, (_, i) => reading({ id: `N${i}`, key: `N${i}`, lat: 46.8 + (i + 1) * 0.001, temp: 2 }));
+    const farther = Array.from({ length: 12 }, (_, i) => reading({ id: `H${i}`, key: `H${i}`, lat: 46.8 + (i + 9) * 0.004, temp: 30 }));
     const stations = one([reading({ id: 'A', key: 'A', temp: 2 }), ...near, ...farther]);
     expect(stations.find((s) => s.key === 'A')!.suspect).toBe(false);
+  });
+
+  it('reaches past five neighbours: the sixth to eighth nearest count toward the median', () => {
+    // Four near stations read 2 C and six farther ones read 30 C. The eight nearest are four of each, so the median is
+    // 16 C and A (2 C) is 14 C away, which is more than 10 C whatever the support. With five neighbours the median
+    // would be 2 C and A would not be flagged.
+    const near = Array.from({ length: 4 }, (_, i) => reading({ id: `N${i}`, key: `N${i}`, lat: 46.8 + (i + 1) * 0.001, temp: 2 }));
+    const farther = Array.from({ length: 6 }, (_, i) => reading({ id: `H${i}`, key: `H${i}`, lat: 46.8 + (i + 5) * 0.004, temp: 30 }));
+    const stations = one([reading({ id: 'A', key: 'A', temp: 2 }), ...near, ...farther]);
+    expect(stations.find((s) => s.key === 'A')!.suspect).toBe(true);
   });
 
   it('uses the median, so one hot neighbour does not hide an outlier', () => {
@@ -253,6 +278,81 @@ describe('buildStations: suspect', () => {
   it('is one pass against the unflagged set: two outliers do not rescue each other or clear the rest', () => {
     const stations = one(cluster([2, 2, 2, 2, 2, 30, 31]));
     expect(flags(stations)).toMatchObject({ S0: false, S1: false, S5: true, S6: true });
+  });
+
+  describe('support rule', () => {
+    it('flags a station more than 10 C from the median even when two or more neighbours agree with it', () => {
+      // S0 reads 12 C. Four neighbours read 0 C; two read 12 and 12.5 C and agree with it. The median is 0 C.
+      const stations = one(cluster([12, 12, 12.5, 0, 0, 0, 0]));
+      expect(flags(stations).S0).toBe(true);
+    });
+
+    it('flags a station 6 C from the median with exactly one agreeing neighbour', () => {
+      // S4 reads 6 C; neighbours read 0, 0, 0 and 5 C. The median is 0 C and only the 5 C neighbour is within 3 C.
+      const stations = one(cluster([0, 0, 0, 5, 6]));
+      expect(flags(stations).S4).toBe(true);
+    });
+
+    it('does not flag a station 6 C from the median with two agreeing neighbours', () => {
+      // S5 reads 6 C; neighbours read 0, 0, 0, 5 and 5.5 C. The median is 0 C and two neighbours are within 3 C.
+      const stations = one(cluster([0, 0, 0, 5, 5.5, 6]));
+      expect(flags(stations).S5).toBe(false);
+    });
+
+    it('uses a greater-than test for the soft difference: exactly 5 C from the median is not suspect', () => {
+      const stations = one(cluster([0, 0, 0, 5]));
+      expect(flags(stations).S3).toBe(false);
+    });
+
+    it('flags a lone reading just over 5 C from the median', () => {
+      const stations = one(cluster([0, 0, 0, 5.5]));
+      expect(flags(stations).S3).toBe(true);
+    });
+
+    it('counts a neighbour exactly 3 C away as agreeing', () => {
+      // S5 reads 6 C against a median of 0 C. Two neighbours read exactly 3 C and so support it.
+      const stations = one(cluster([0, 0, 0, 3, 3, 6]));
+      expect(flags(stations).S5).toBe(false);
+    });
+
+    it('does not count a neighbour more than 3 C away as agreeing', () => {
+      const stations = one(cluster([0, 0, 0, 2.9, 2.9, 6]));
+      expect(flags(stations).S5).toBe(true);
+    });
+
+    it('marks no station on either side of a sharp front 7 C wide', () => {
+      // Positions are in km east and north of a corner point. Cold stations sit west of x = 0 and warm ones east of it, so
+      // the cold station at x = 0 has three cold neighbours and five warm ones: its median is warm, it is about 7 C
+      // off it, and its three cold neighbours support it.
+      const at = (id: string, eastKm: number, temp: number) =>
+        reading({ id, key: id, lat: 46.8, lon: -92.1 + eastKm / 76, temp });
+      const stations = one([
+        at('C1', 0, 0),
+        at('C2', -0.5, -0.3),
+        at('C3', -1, 0.2),
+        at('C4', -1.5, 0.4),
+        at('W1', 0.5, 7),
+        at('W2', 1, 7.3),
+        at('W3', 1.5, 6.8),
+        at('W4', 2, 7.1),
+        at('W5', 2.5, 6.9),
+      ]);
+      expect(stations.filter((s) => s.suspect).map((s) => s.key)).toEqual([]);
+    });
+
+    it('flags a lone station beside the same front when no neighbour reads near it', () => {
+      const at = (id: string, eastKm: number, temp: number) =>
+        reading({ id, key: id, lat: 46.8, lon: -92.1 + eastKm / 76, temp });
+      const stations = one([
+        at('C1', 0, 0),
+        at('W1', 0.5, 7),
+        at('W2', 1, 7.3),
+        at('W3', 1.5, 6.8),
+        at('W4', 2, 7.1),
+        at('W5', 2.5, 6.9),
+      ]);
+      expect(flags(stations).C1).toBe(true);
+    });
   });
 });
 

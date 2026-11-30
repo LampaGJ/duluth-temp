@@ -45,7 +45,7 @@ You now have two real measurements and one labelled guess, each with its positio
 ## How the page treats the numbers
 
 - **Old readings fade.** A label whose reading is older than 90 minutes is drawn dimmed. A reading older than 24 hours is left out and counted.
-- **Odd readings are flagged, not hidden.** The page compares each station with up to five fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its value gets a `?` and loses its colour. It stays on the map but does not affect the colour scale or the low and high figures.
+- **Odd readings are flagged, not hidden.** The page compares each station with up to eight fresh neighbours within 10 kilometres. It needs at least three of them. If the station differs by more than 10 degrees Celsius from their middle value (the median), its value gets a `?` and loses its colour. It gets the same treatment when it differs by more than 5 degrees and fewer than two of those neighbours read within 3 degrees of it, because a station that stands alone like that is probably faulty. A station on one side of a real cold shore breeze has neighbours that agree with it, so it keeps its colour. It stays on the map but does not affect the colour scale or the low and high figures.
 - **One station, one pin.** If two feeds report the same physical station, the page shows one pin that lists both readings.
 - **Failures are visible.** A feed that is down says so in the Sources list. It never looks like a feed that found nothing.
 

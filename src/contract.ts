@@ -177,9 +177,10 @@ export interface Station {
   /** Headline is older than STALE_AFTER_MIN. */
   stale: boolean;
   /**
-   * Headline air temperature differs from the median of its nearest fresh
-   * neighbours by more than SUSPECT_DELTA_C. The station still shows; it is
-   * marked and left out of the colour scale and the low/high summary.
+   * Headline air temperature differs from the median of its nearest fresh neighbours by more than
+   * SUSPECT_DELTA_C, or by more than SUSPECT_SOFT_DELTA_C while fewer than SUSPECT_SUPPORT of those
+   * neighbours read within SUSPECT_AGREE_C of it. The station still shows; it is marked and left out of
+   * the colour scale and the low/high summary.
    */
   suspect: boolean;
   /**
@@ -283,10 +284,16 @@ export interface PointEstimate {
 export const STALE_AFTER_MIN = 90;
 /** A reading older than this is left out and counted as expired. */
 export const EXPIRED_AFTER_MIN = 24 * 60;
-/** Neighbour check: how far a reading may sit from its neighbours' median. */
+/** Neighbour check: a reading farther than this from its neighbours' median is suspect whatever its neighbours read. */
 export const SUSPECT_DELTA_C = 10;
+/** Neighbour check: a reading farther than this from the median is suspect when too few neighbours support it. */
+export const SUSPECT_SOFT_DELTA_C = 5;
+/** Neighbour check: a neighbour within this many degrees of the reading (inclusive) supports it. */
+export const SUSPECT_AGREE_C = 3;
+/** Neighbour check: how many supporting neighbours a reading beyond the soft difference needs to stay unmarked. */
+export const SUSPECT_SUPPORT = 2;
 /** Neighbour check: how many nearest fresh stations form the comparison group. */
-export const SUSPECT_NEIGHBOURS = 5;
+export const SUSPECT_NEIGHBOURS = 8;
 /** Neighbour check: neighbours farther than this are ignored. */
 export const SUSPECT_RADIUS_KM = 10;
 

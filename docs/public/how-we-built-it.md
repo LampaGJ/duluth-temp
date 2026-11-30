@@ -71,7 +71,7 @@ The assistant made these calls for the maintainer, and each can be reversed.
 - The map area and its bounds.
 - Fahrenheit by default, with a Celsius toggle.
 - Readings older than 90 minutes are dimmed. Readings older than 24 hours are left out.
-- A reading more than 10 degrees Celsius from the median (middle value) of its nearby neighbours is marked, not removed. The page needs at least three neighbours within 10 kilometres to make that comparison.
+- A reading more than 10 degrees Celsius from the median (middle value) of its nearby neighbours is marked, not removed. So is a reading more than 5 degrees from it when fewer than two neighbours read within 3 degrees of it. The page needs at least three neighbours within 10 kilometres to make that comparison.
 - The same station reported by two feeds becomes one pin that lists both readings.
 - The MIT licence, a short licence that lets others reuse the code.
 - No scraped keys: the page uses no access key taken from another site.
