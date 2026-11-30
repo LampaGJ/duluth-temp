@@ -129,6 +129,13 @@ describe('.github/workflows/pages.yml: the rest of the deploy', () => {
     expect(pages).toMatch(/permissions:\s*\n\s+contents: read\s*\n/);
   });
 
+  it('lints and checks the format right after the install, before the tests and so before the build', () => {
+    expect(at('npm run lint')).toBeGreaterThan(at('npm ci'));
+    expect(at('npm run format:check')).toBeGreaterThan(at('npm run lint'));
+    expect(at('npm test')).toBeGreaterThan(at('npm run format:check'));
+    expect(at('npm run build')).toBeGreaterThan(at('npm run format:check'));
+  });
+
   it('keeps the existing build steps, in order, ahead of the deploy job', () => {
     for (const s of ['npm ci', 'npm test', 'npm run build', 'actions/configure-pages', 'actions/upload-pages-artifact', 'actions/deploy-pages']) expect(pages).toContain(s);
     expect(at('actions/deploy-pages')).toBeGreaterThan(at('actions/upload-pages-artifact'));

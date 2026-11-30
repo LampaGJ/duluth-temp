@@ -1,0 +1,12 @@
+{
+  "name": "lint-typescript",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lint-only holder for typescript-eslint and the TypeScript 5.9 parser it needs. The project compiles with TypeScript 7, which has no JavaScript API that typescript-eslint can use (its peer range is >=4.8.4 <6.1.0), and npm refuses a second TypeScript beside a root one, so the pair lives here, nested, where nothing but the linter can see it.",
+  "main": "index.mjs",
+  "dependencies": {
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
