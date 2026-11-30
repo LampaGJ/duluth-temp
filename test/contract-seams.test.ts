@@ -126,6 +126,21 @@ describe('the determinism sweep', () => {
   });
 });
 
+describe('machine independence', () => {
+  it('records no file from a git-ignored folder as present, so the manifest is the same on every checkout', () => {
+    // The capture cache (data/cache/) exists on a machine that ran the buildings capture and never in CI.
+    const ignored = readFileSync(join(root, '.gitignore'), 'utf8')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.endsWith('/'));
+    const families = (JSON.parse(built.json) as { templatedFamilies: { instances: { present: boolean; path?: string }[] }[] }).templatedFamilies;
+    const offenders = families
+      .flatMap((f) => f.instances)
+      .filter((i) => i.present && i.path !== undefined && ignored.some((dir) => i.path!.startsWith(dir)));
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('staleness (regenerate and diff)', () => {
   it('docs/contract-seams.json is what the current source produces', () => {
     const committed = readFileSync(join(root, 'docs', 'contract-seams.json'), 'utf8');

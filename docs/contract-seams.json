@@ -2877,8 +2877,9 @@
       "pattern": "data/cache/buildings-overture.ndjson[.tmp]",
       "instances": [
         {
-          "present": true,
-          "path": "data/cache/buildings-overture.ndjson"
+          "present": false,
+          "pattern": "CACHE_REL in scripts/capture-buildings.mjs",
+          "reason": "never committed (data/cache/ is git-ignored); whether it is on disk depends on the machine, so the manifest does not record it. Run the buildings capture to make it"
         },
         {
           "present": false,
@@ -2945,9 +2946,9 @@
     }
   ],
   "describes": {
-    "commit": "2ddd572",
+    "commit": "39e4250",
     "date": "2026-11-30",
-    "workingTree": "The survey describes commit 2ddd572 plus the uncommitted edits other agents had in the working tree on 2026-11-30 (a few source files were being edited, and data/authored/areas-v3.json was an untracked new file). Which authored version each script reads is taken from the code by the generator (see the authored-files family)."
+    "workingTree": "The survey was taken on 2026-11-30 against the source tree committed as 39e4250. Which authored version each script reads is taken from the code by the generator (see the authored-files family). A file in a git-ignored folder is never read from disk, so the manifest is the same on every checkout."
   },
   "gateRule": "This is a static page with no process exit code. A parse counts as `gated` when its failure stops the data reaching the consumer and ends in a state the reader can see (a report with status `error`, a switch turned off with a reason, a status line, a fallback message). A failure that only reaches console.warn or an unread flag, and a per-record parse that counts the bad record and raises an error only if every record failed, is `soft-gate`. In the scripts the plain rule applies: an uncaught throw or a non-zero process.exit.",
   "rollup": {

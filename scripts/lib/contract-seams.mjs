@@ -501,7 +501,9 @@ function buildFamilies(root, resolver) {
   const cacheRel = /const CACHE_REL = '([^']+)'/.exec(capBuild)?.[1];
   if (!cacheRel) throw new Error('capture-buildings.mjs no longer names CACHE_REL');
   for (const rel of [cacheRel, `${cacheRel}.tmp`]) {
-    cache.instances.push(present(rel) ? { present: true, path: rel } : { present: false, pattern: rel.endsWith('.tmp') ? 'TMP_REL = `${CACHE_REL}.tmp` in scripts/capture-buildings.mjs' : 'CACHE_REL in scripts/capture-buildings.mjs', reason: rel.endsWith('.tmp') ? 'a temporary file renamed into place when the capture finishes, so it is absent after a clean run' : 'not on disk (the cache is not committed; run the buildings capture to make it)' });
+    // data/cache/ is git-ignored: the file exists on a machine that ran the buildings capture and never in CI. The disk is
+    // therefore NOT consulted here, or the manifest would differ between checkouts and the staleness gate would fail in CI.
+    cache.instances.push({ present: false, pattern: rel.endsWith('.tmp') ? 'TMP_REL = `${CACHE_REL}.tmp` in scripts/capture-buildings.mjs' : 'CACHE_REL in scripts/capture-buildings.mjs', reason: rel.endsWith('.tmp') ? 'a temporary file renamed into place when the capture finishes, so it is absent after a clean run' : 'never committed (data/cache/ is git-ignored); whether it is on disk depends on the machine, so the manifest does not record it. Run the buildings capture to make it' });
   }
   families.push(cache);
   return families;

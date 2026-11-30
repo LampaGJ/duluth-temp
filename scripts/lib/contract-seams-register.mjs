@@ -15,11 +15,11 @@
 export const DESCRIBES = {
   project: 'duluth-temp',
   root: '.',
-  commit: '2ddd572',
+  commit: '39e4250',
   date: '2026-11-30',
   generatedAt: '2026-11-30T00:00:00Z',
   workingTreeNote:
-    'The survey describes commit 2ddd572 plus the uncommitted edits other agents had in the working tree on 2026-11-30 (a few source files were being edited, and data/authored/areas-v3.json was an untracked new file). Which authored version each script reads is taken from the code by the generator (see the authored-files family).',
+    'The survey was taken on 2026-11-30 against the source tree committed as 39e4250. Which authored version each script reads is taken from the code by the generator (see the authored-files family). A file in a git-ignored folder is never read from disk, so the manifest is the same on every checkout.',
 };
 
 /** Cite: [path, anchor, nth]. `nth` picks the nth line holding the anchor (default the first). */
