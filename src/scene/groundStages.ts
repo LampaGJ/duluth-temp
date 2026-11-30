@@ -9,6 +9,7 @@
 import type { MeshBasicMaterial } from 'three';
 import { FOREST_STAGE, type ForestUniforms } from './forest';
 import { HOOD_STAGE, type HoodUniforms } from './hoodOverlay';
+import { OPEN_SPACE_STAGE, type OpenSpaceUniforms } from './openSpaceOverlay';
 import { WEATHER_STAGE, type WeatherUniforms } from './weatherGlsl';
 
 export interface GroundStages {
@@ -16,6 +17,8 @@ export interface GroundStages {
   hood: HoodUniforms | null;
   /** The weather (snow cover, wet ground, fog); absent or null: none. */
   weather?: WeatherUniforms | null;
+  /** The parks' ground fill (openSpaceOverlay.ts), after the neighborhoods; absent or null: none. */
+  space?: OpenSpaceUniforms | null;
 }
 
 interface StageSource {
@@ -29,7 +32,7 @@ interface StageSource {
 
 /** The cache key of a stage set: `duluth-plain`, `duluth-forest-inner`, `duluth-hood-inner`, `duluth-forest-wx-hood-inner`, ... */
 export function stageKey(stages: GroundStages, key: string): string {
-  const names = [stages.forest ? 'forest' : null, stages.weather ? 'wx' : null, stages.hood ? 'hood' : null].filter(Boolean);
+  const names = [stages.forest ? 'forest' : null, stages.weather ? 'wx' : null, stages.hood ? 'hood' : null, stages.space ? 'space' : null].filter(Boolean);
   return names.length === 0 ? 'duluth-plain' : `duluth-${names.join('-')}-${key}`;
 }
 
@@ -40,6 +43,7 @@ export function applyGroundStages(material: MeshBasicMaterial, stages: GroundSta
   if (stages.forest) body.push({ src: FOREST_STAGE, uniforms: stages.forest });
   if (stages.weather) body.push({ src: WEATHER_STAGE, uniforms: stages.weather });
   if (stages.hood) body.push({ src: HOOD_STAGE, uniforms: stages.hood });
+  if (stages.space) body.push({ src: OPEN_SPACE_STAGE, uniforms: stages.space });
   // Declarations: the weather's first (it declares the globals the others write and read), then the rest in body order.
   const decl = [...body.filter((s) => s.src === WEATHER_STAGE), ...body.filter((s) => s.src !== WEATHER_STAGE)];
   if (body.length === 0) {
