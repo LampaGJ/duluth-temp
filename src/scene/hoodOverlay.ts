@@ -28,10 +28,40 @@ export const RELIEF_MAX = 1.12;
 /** A fill's lightness at the reference ground (slightly under 1, so pale colours do not glare). */
 export const FILL_LIGHT = 0.92;
 
-/** The fill's colour over a ground colour (both linear RGB 0..1); the shader's `hoodTint` does the same sum. */
-export function fillPaint(base: readonly [number, number, number], hood: readonly [number, number, number]): [number, number, number] {
+/**
+ * Close up (a small pixel footprint, km per pixel) the relief range widens, so the forest's crowns, their shaded sides and the gaps
+ * between them stay readable under a fill: a wider range, around the brightness of dark forest ground instead of typical ground.
+ * From `RELIEF_FAR_FOOT_KM` up (the start views, about 10 m per pixel) the range is the old one, so the colour matches the legend;
+ * from `RELIEF_NEAR_FOOT_KM` down it is the wide one, and in between the two blend.
+ */
+export const RELIEF_MIN_NEAR = 0.35;
+export const RELIEF_MAX_NEAR = 1.25;
+export const RELIEF_REF_LUM_NEAR = 0.045;
+export const RELIEF_NEAR_FOOT_KM = 0.0015;
+export const RELIEF_FAR_FOOT_KM = 0.005;
+
+/** 1 for a footprint at or under `RELIEF_NEAR_FOOT_KM`, 0 at or over `RELIEF_FAR_FOOT_KM`, smooth between. The shader's `near`. */
+export function reliefNearWeight(footprintKm: number): number {
+  const t = Math.min(1, Math.max(0, (footprintKm - RELIEF_NEAR_FOOT_KM) / (RELIEF_FAR_FOOT_KM - RELIEF_NEAR_FOOT_KM)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * The fill's colour over a ground colour (both linear RGB 0..1) at a pixel footprint (km per pixel; default: far, the old range);
+ * the shader's `hoodTint` does the same sum. The scale never lifts the brightest channel past what the old range allowed (the
+ * glare cap), so a pale warm fill stays a colour, and the near floor keeps a dark cold fill from going black.
+ */
+export function fillPaint(
+  base: readonly [number, number, number],
+  hood: readonly [number, number, number],
+  footprintKm: number = Infinity,
+): [number, number, number] {
   const lb = 0.2126 * base[0] + 0.7152 * base[1] + 0.0722 * base[2];
-  const k = Math.min(RELIEF_MAX, Math.max(RELIEF_MIN, lb / RELIEF_REF_LUM)) * FILL_LIGHT;
+  const far = Math.min(RELIEF_MAX, Math.max(RELIEF_MIN, lb / RELIEF_REF_LUM));
+  const near = Math.min(RELIEF_MAX_NEAR, Math.max(RELIEF_MIN_NEAR, lb / RELIEF_REF_LUM_NEAR));
+  const w = reliefNearWeight(footprintKm);
+  const peak = Math.max(hood[0], hood[1], hood[2]);
+  const k = Math.min((far + (near - far) * w) * FILL_LIGHT, Math.max(RELIEF_MAX * FILL_LIGHT, 1 / Math.max(peak, 1e-3)));
   return [hood[0] * k, hood[1] * k, hood[2] * k];
 }
 
@@ -99,21 +129,63 @@ vec4 hoodAt(vec2 p) {
 }
 // A fill's colour: the scale colour itself, made lighter or darker by the ground's brightness around a typical ground brightness,
 // within a limited range, so the relief reads through and typical ground shows the true colour. Mirrored by \`fillPaint\`.
-vec3 hoodTint(vec3 base, vec3 hood) {
+// \`nearW\` is 1 close up and 0 from afar (\`reliefNearWeight\`): the range widens as the pixel footprint shrinks, so crowns survive.
+// The brightest channel never rises past what the far range allowed (no glare on pale fills).
+vec3 hoodTint(vec3 base, vec3 hood, float nearW) {
   float lb = dot(base, vec3(0.2126, 0.7152, 0.0722));
-  return hood * clamp(lb / ${f(RELIEF_REF_LUM)}, ${f(RELIEF_MIN)}, ${f(RELIEF_MAX)}) * ${f(FILL_LIGHT)};
+  float farK = clamp(lb / ${f(RELIEF_REF_LUM)}, ${f(RELIEF_MIN)}, ${f(RELIEF_MAX)});
+  float closeK = clamp(lb / ${f(RELIEF_REF_LUM_NEAR)}, ${f(RELIEF_MIN_NEAR)}, ${f(RELIEF_MAX_NEAR)});
+  float peak = max(max(hood.r, hood.g), hood.b);
+  float k = min(mix(farK, closeK, nearW) * ${f(FILL_LIGHT)}, max(${f(RELIEF_MAX * FILL_LIGHT)}, 1.0 / max(peak, 0.001)));
+  return hood * k;
+}
+// Without a footprint (a tree sprite, a building): the far range.
+vec3 hoodTint(vec3 base, vec3 hood) {
+  return hoodTint(base, hood, 0.0);
 }
 `;
 
+/**
+ * Comment lines that bracket every chunk of the stage in a composed program. A compile log names a line, not a stage, so
+ * `hoodBlockHasError` looks the line up between these markers to tell this stage's failure from the forest's or the weather's.
+ */
+export const HOOD_BLOCK_BEGIN = '// DULUTH_HOOD_BEGIN';
+export const HOOD_BLOCK_END = '// DULUTH_HOOD_END';
+
+/**
+ * Whether the first failing line of a compile log lies inside a neighborhood block of the shader source the log belongs to.
+ * `true`: the neighborhood stage is at fault; `false`: another part of the program is; `null`: the log names no line of this source
+ * (a link error, an empty log), so the caller decides on other evidence. Reads the `ERROR: 0:<line>:` form (ANGLE, three's own
+ * prefix included in the source three hands to the hook).
+ */
+export function hoodBlockHasError(source: string, log: string): boolean | null {
+  const m = /ERROR:\s*\d+:(\d+)/.exec(log);
+  if (!m) return null;
+  const lines = source.split('\n');
+  const at = Number(m[1]) - 1;
+  if (at < 0 || at >= lines.length) return null;
+  for (let i = at; i >= 0; i--) {
+    const t = (lines[i] as string).trim();
+    if (t === HOOD_BLOCK_BEGIN) return true;
+    if (t === HOOD_BLOCK_END) return false;
+  }
+  return false;
+}
+
 export const HOOD_STAGE = {
   vertexDecl: /* glsl */ `
+${HOOD_BLOCK_BEGIN}
 #define ${HOOD_SHADER_MARKER} 1
 varying vec3 vHoodWorld;
+${HOOD_BLOCK_END}
 `,
   vertexBody: /* glsl */ `
+${HOOD_BLOCK_BEGIN}
 vHoodWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+${HOOD_BLOCK_END}
 `,
   fragmentDecl: /* glsl */ `
+${HOOD_BLOCK_BEGIN}
 #define ${HOOD_SHADER_MARKER} 1
 varying vec3 vHoodWorld;
 uniform float uHoodLakeY;
@@ -139,13 +211,18 @@ float hoodEdge(vec2 p) {
   vec2 km = min(uv, 1.0 - uv) * uHoodSpan;
   return smoothstep(0.0, ${f(FIELD_EDGE_KM)}, min(km.x, km.y));
 }
+${HOOD_BLOCK_END}
 `,
   fragmentBody: /* glsl */ `
+${HOOD_BLOCK_BEGIN}
 {
   vec4 h = hoodAt(vHoodWorld.xz);
   // Water takes no fill and no wash (a town's outline can cover a bay): the weather stage's own test, soft over about a pixel.
   // Computed outside the branches below, because the derivatives need every pixel of a quad to run it.
   float water = wxWater(wxAboveM(vHoodWorld.y, uHoodLakeY, uHoodExag), wxSlopeDeg(vHoodWorld, uHoodExag), 0.5);
+  // The pixel footprint (km per pixel), likewise outside the branches: close up the fill's relief range widens (\`reliefNearWeight\`).
+  vec2 hoodFw = fwidth(vHoodWorld.xz);
+  float nearW = 1.0 - smoothstep(${f(RELIEF_NEAR_FOOT_KM)}, ${f(RELIEF_FAR_FOOT_KM)}, max(max(hoodFw.x, hoodFw.y), 1e-6));
   // The continuous field (when loaded): land outside every area takes its colour. Where it shows, the no-data wash is not
   // needed, and an area's fill fades into it over the last FIELD_EDGE_KM of the inner overlay, so the edge draws no line.
   vec4 fld = fieldAt(vHoodWorld.xz);
@@ -157,7 +234,7 @@ float hoodEdge(vec2 p) {
     vec3 hc = pow(h.rgb, vec3(2.2));
     float line = smoothstep(HOOD_FILL_ALPHA + 0.1, 0.95, h.a);
     float amount = mix(HOOD_FILL_STRENGTH * min(h.a / HOOD_FILL_ALPHA, 1.0), h.a, line);
-    vec3 paint = mix(hoodTint(diffuseColor.rgb, hc), hc, line);
+    vec3 paint = mix(hoodTint(diffuseColor.rgb, hc, nearW), hc, line);
 #ifdef DULUTH_WX_GROUND
     // Over snow the fill stays a clear tint of its colour, lighter, and lets a little of the white through (0 snow: unchanged).
     paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
@@ -168,7 +245,7 @@ float hoodEdge(vec2 p) {
     diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
   }
   if (uHoodOn > 0.5 && fieldA > 0.003) {
-    vec3 paint = hoodTint(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)));
+    vec3 paint = hoodTint(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)), nearW);
     float amount = HOOD_FIELD_STRENGTH * fieldA * (1.0 - filled);
 #ifdef DULUTH_WX_GROUND
     paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
@@ -178,6 +255,7 @@ float hoodEdge(vec2 p) {
     diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
   }
 }
+${HOOD_BLOCK_END}
 `,
 } as const;
 

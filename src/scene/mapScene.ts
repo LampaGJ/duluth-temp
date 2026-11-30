@@ -29,7 +29,7 @@ import { setFieldTexture } from './fieldTexture';
 import type { Unit } from '../ui/format';
 import type { ColorScale } from './colorScale';
 import { declutter } from './declutter';
-import { averagesAreDrawing } from './pinVisibility';
+import { averagesAreDrawing, hoodFailureNote } from './pinVisibility';
 import { buildOuterGeometry, pixelSizeKm, RIM_START_FRACTION, rimAlpha, type OuterTerrainData } from './outer';
 import { EXAGGERATION_DEFAULT } from '../ui/exaggeration';
 import { PinLayer, type Projector } from './pins';
@@ -52,7 +52,7 @@ import { buildTerrainGeometries, type TerrainData } from './terrain';
 import { TREE_SHADER_MARKER, TreeLayer, lightDirection, treeAffine, type TreeData } from './trees';
 import { FOREST_SHADER_MARKER, canopyGridMismatch, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
 import { applyGroundStages } from './groundStages';
-import { HOOD_SHADER_MARKER, makeHoodUniforms, makeOverlayTarget, paintOverlay, type HoodUniforms, type OverlayTarget } from './hoodOverlay';
+import { HOOD_SHADER_MARKER, hoodBlockHasError, makeHoodUniforms, makeOverlayTarget, paintOverlay, type HoodUniforms, type OverlayTarget } from './hoodOverlay';
 import { HOOD_SIGN_SHADER_MARKER, HoodSignLayer, OBSTACLE_RADIUS_KM, tallestBuildingNear } from './hoodSigns';
 import { createTicker } from './animation';
 import type { HoodWind } from './hoods';
@@ -113,6 +113,11 @@ export interface SceneHandlers {
   onBuildingsShaderError?(reason: string): void;
   /** The airport shader (ground or models) failed to compile or link; the airports are hidden. `reason` is the first line of the log. */
   onAirportShaderError?(reason: string): void;
+  /**
+   * The neighborhood colours (the ground stage) or the flags failed to compile; the map keeps drawing. `note` is the plain-words
+   * line for the Neighborhoods layer (`hoodFailureNote`, covering both stages as they stand now), `reason` the first line of the log.
+   */
+  onHoodShaderError?(note: string, reason: string): void;
 }
 
 export class MapScene {
@@ -973,6 +978,9 @@ export class MapScene {
     const first = [vsLog, fsLog, linkLog].join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? 'no log';
     const source = gl.getShaderSource(vs) ?? '';
     const log = `${vsLog}\n${fsLog}\n${linkLog}`;
+    // A ground program holds several stages and its log rarely names one: the failing line says whether it is inside the
+    // neighborhood stage's block (true), in another part (false), or unknown (null, a link error).
+    const hoodAtFault = hoodBlockHasError(gl.getShaderSource(fs) ?? '', fsLog) ?? hoodBlockHasError(source, vsLog);
     if (source.includes(WX_PARTICLE_MARKER)) {
       // Not a blank map: no falling snow or rain; cover, wet ground, fog and sky stay.
       console.warn(`The falling snow and rain were turned off (their shader did not compile on this device: ${first}).`);
@@ -984,6 +992,7 @@ export class MapScene {
     if (
       source.includes(WX_GROUND_MARKER) &&
       this.wxGroundOk &&
+      hoodAtFault !== true &&
       (/wx/i.test(log) || (!source.includes(FOREST_SHADER_MARKER) && !source.includes(HOOD_SHADER_MARKER)))
     ) {
       console.warn(`The snow cover, wet ground and ground fog were turned off (the ground shader did not compile on this device: ${first}).`);
@@ -1018,6 +1027,7 @@ export class MapScene {
       this.hoods?.labels.setVisible(false);
       this.places.setHoodsOn(false); // no flag carries a town name now, so the plain label returns
       this.syncAveragesDrawing(); // the averages are gone, so the station values come back
+      this.handlers.onHoodShaderError?.(hoodFailureNote({ fills: this.hoodStageOk, flags: false }) ?? '', first);
       this.requestRender();
       return;
     }
@@ -1031,10 +1041,13 @@ export class MapScene {
       return;
     }
     // The overlay stage goes first when the log names it, or when it is the only ground stage in the program.
-    if (source.includes(HOOD_SHADER_MARKER) && this.hoodStageOk && (/hood/i.test(log) || !source.includes(FOREST_SHADER_MARKER))) {
+    // The failing line decides first (inside its block: this stage; elsewhere: not this one); with no line, the old evidence.
+    const hoodNamed = hoodAtFault ?? (/hood/i.test(log) || !source.includes(FOREST_SHADER_MARKER));
+    if (source.includes(HOOD_SHADER_MARKER) && this.hoodStageOk && hoodNamed) {
       console.warn(`The neighborhood shading was turned off (the ground shader did not compile on this device: ${first}).`);
       this.hoodStageOk = false;
       this.applyAllGroundStages(); // the inner ground and the outer disc both drop it (and with it the field)
+      this.handlers.onHoodShaderError?.(hoodFailureNote({ fills: false, flags: this.signsOk }) ?? '', first);
       this.requestRender();
       return;
     }

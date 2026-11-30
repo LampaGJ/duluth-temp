@@ -36,6 +36,25 @@ export function averagesAreDrawing({ hoodsLoaded, signsOk }: AveragesState): boo
   return hoodsLoaded && signsOk;
 }
 
+export interface HoodDrawFailure {
+  /** The ground stage with the area colours works (false: its shader failed to compile). */
+  fills: boolean;
+  /** The flags with the averages work (false: their shader failed to compile). */
+  flags: boolean;
+}
+
+/**
+ * The line the Neighborhoods layer shows when a shader failed, in plain words; null while both work. A failed flag stage always
+ * brings the single readings back (`averagesAreDrawing`), whatever the colours do, so no reading is ever hidden with no average
+ * in its place.
+ */
+export function hoodFailureNote({ fills, flags }: HoodDrawFailure): string | null {
+  if (fills && flags) return null;
+  if (!fills && !flags) return 'The neighborhood colours and flags could not be drawn on this device. The single readings are back on the map.';
+  if (!fills) return 'The neighborhood colours could not be drawn on this device. The flags and averages still show.';
+  return 'The neighborhood flags could not be drawn on this device. The ground colours stay, and the single readings are back on the map.';
+}
+
 /** The neighborhoods and the grid their outlines are in; null while the file is not loaded (or failed). */
 export type PinHoods = { neighborhoods: readonly Neighborhood[]; grid: GridIdentity } | null;
 
