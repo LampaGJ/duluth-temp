@@ -25,6 +25,13 @@ const INSPECTION_TYPES = new Set([
 ]);
 
 const Address = z.looseObject({ FullAddress: Str, AddressLine1: Str }).nullable();
+/**
+ * One inspection record of the city's permit and inspection portal.
+ *
+ * @displayName City inspection record
+ * @strategicPurpose The property status reads a placard or an open vacant-building result from these records, so a record without its key must fail the capture and not be skipped.
+ * @tacticalObjective Requires `CaseId` and reads `CaseNumber`, `CaseType`, `CaseStatus`, `RequestDate`, `ScheduleDate`, `MainParcel`, `AddressDisplay` and `Address`; the portal's other keys are kept as they came.
+ */
 const InspectionRecord = z.looseObject({
   CaseId: z.string().min(1),
   CaseNumber: Str,
@@ -36,6 +43,13 @@ const InspectionRecord = z.looseObject({
   AddressDisplay: Str,
   Address,
 });
+/**
+ * One wrecking or demolition permit record of the city's permit portal.
+ *
+ * @displayName City wrecking permit record
+ * @strategicPurpose The property status marks a lot demolished only from a finished whole-building permit, so the fields that say what the permit is and how it ended must be present and checked.
+ * @tacticalObjective Requires `CaseId` and reads `CaseNumber`, `CaseType`, `CaseStatus`, `ApplyDate`, `IssueDate`, `FinalDate`, `MainParcel`, `AddressDisplay` and `Address`; the portal's other keys are kept as they came.
+ */
 const PermitRecord = z.looseObject({
   CaseId: z.string().min(1),
   CaseNumber: Str,
@@ -74,7 +88,13 @@ export const CITY_SOURCES = {
   },
 };
 
-/** One page of the portal's answer, for either source (each record keeps the keys it came with). */
+/**
+ * One page of the portal's answer, for either source (each record keeps the keys it came with).
+ *
+ * @displayName City portal search page
+ * @strategicPurpose The capture walks the portal page by page, and a page with no record list or no page count must stop the walk instead of looking like the last page.
+ * @tacticalObjective Checks the envelope `Result.EntityResults` (each record needs a `CaseId`), `Result.TotalPages` and `Result.TotalFound`; the records are checked one by one with the source's own record schema.
+ */
 export const CityPageSchema = z.object({
   Result: z.object({
     EntityResults: z.array(z.looseObject({ CaseId: z.string().min(1) })),

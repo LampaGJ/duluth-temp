@@ -70,10 +70,24 @@ const OverpassWay = z.object({
   geometry: z.array(z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })).min(2, { error: 'a way needs at least two nodes' }),
   tags: z.record(z.string(), z.string()).optional().transform((v) => v ?? {}),
 });
+/**
+ * The Overpass answer of the ways query: a list of ways with their geometry and tags.
+ *
+ * @displayName Overpass ways answer
+ * @strategicPurpose A query that returns no way, or a node where a way was asked for, means the capture was wrong, and nothing may be pinned from it.
+ * @tacticalObjective Requires at least one element; each is a way with a positive id, at least two nodes (latitude and longitude inside the globe) and its tags, which default to none.
+ */
 const OverpassAnswer = z.object({ elements: z.array(OverpassWay).min(1, { error: 'the answer holds no way' }) });
 
 const Position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const WayTags = z.strictObject(Object.fromEntries(WAY_TAG_KEYS.map((k) => [k, z.string().min(1).optional()])));
+/**
+ * The pinned ways file: the OpenStreetMap ways the bake reads, with only the tags in `WAY_TAG_KEYS`.
+ *
+ * @displayName Pinned OpenStreetMap ways
+ * @strategicPurpose The bake reads only this pinned file, and the strict tag list keeps addresses, notes and editor tags out of a committed file.
+ * @tacticalObjective Format `duluth-ways-osm` version 1: a non-empty list of ways, each with a positive id, the kept tags and at least two positions in longitude and latitude.
+ */
 const PinnedWays = z.strictObject({
   format: z.literal('duluth-ways-osm'),
   version: z.literal(1),
@@ -153,11 +167,25 @@ const r6 = (v) => Math.round(v * 1e6) / 1e6;
 const partsOf = (geometry) => (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates).map((part) => part.map(([lon, lat]) => [r6(lon), r6(lat)]));
 const toFeatures = (data) => data.features.map((f) => ({ properties: f.properties, parts: partsOf(f.geometry) }));
 
+/**
+ * The pinned trails file: the trail features of the city's trails service with the fields the bake reads, and their parts as positions.
+ *
+ * @displayName Pinned city trails
+ * @strategicPurpose The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.
+ * @tacticalObjective Format `duluth-ways-trails` version 1: a non-empty list of features, each with the trail properties and one or more parts of at least two positions.
+ */
 const PinnedTrails = z.strictObject({
   format: z.literal('duluth-ways-trails'),
   version: z.literal(1),
   features: z.array(z.strictObject({ properties: z.strictObject(TRAIL_FIELD_SCHEMAS), parts: z.array(z.array(Position).min(2)).min(1) })).min(1),
 });
+/**
+ * The pinned streams file: the stream features of the city's map service with the fields the bake reads, and their parts as positions.
+ *
+ * @displayName Pinned city streams
+ * @strategicPurpose The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.
+ * @tacticalObjective Format `duluth-ways-streams` version 1: a non-empty list of features, each with the stream properties and one or more parts of at least two positions.
+ */
 const PinnedStreams = z.strictObject({
   format: z.literal('duluth-ways-streams'),
   version: z.literal(1),

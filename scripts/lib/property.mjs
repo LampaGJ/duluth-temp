@@ -82,6 +82,10 @@ const Ring = z.array(Position).min(4, { error: 'a lot ring needs at least four p
 /**
  * One line of data/cache/parcels-stlouis.ndjson: a county feature as the service returned it (attributes and polygon rings in lon, lat
  * degrees). Strict on both levels, so an unexpected attribute or geometry key fails the capture instead of reaching the cache.
+ *
+ * @displayName County lot feature
+ * @strategicPurpose The lot cache holds personal fields on purpose (owner, taxpayer, mailing address), so only the named fields may enter it and a county editing field must fail the capture.
+ * @tacticalObjective One county map feature: the 26 requested attributes (lot number, address parts, names, mailing lines, values, year built, units, use class, sale) and the lot's polygon rings, or null.
  */
 export const ParcelRowSchema = z.strictObject({
   attributes: ParcelAttributes,
@@ -206,6 +210,95 @@ export function normaliseStreetAddress(raw) {
   return standardiseWords(s);
 }
 
+// ---- one lot number on several map features ----------------------------------------------------------------------------------------
+
+/**
+ * The attributes of a lot that a piece takes from its primary row: everything the table records about the lot except where the piece is drawn.
+ * The county repeats a lot's attributes on every feature of the lot number, so they agree except for a sale value the county splits between
+ * features (`pieceDisagreements` counts the rest).
+ */
+export const LOT_RECORD_FIELDS = ['addr', 'taxName', 'ownerName', 'mail', 'emvLand', 'emvBldg', 'emvTotal', 'yearBuilt', 'units', 'useClass', 'homestead', 'saleYear', 'saleValue', 'finSqFt'];
+
+/**
+ * The county publishes some lots as several map features (pieces) with the SAME lot number. One lot is one count: for each distinct lot number
+ * ONE row is primary and the others are pieces. The primary row is the one with the largest `value` (the county's estimated total value); a tie goes to
+ * the lowest `objectId`. A row with no lot number is a lot of its own. `rows` is `{ pin, value, objectId }` each.
+ * Returns `piece` (per row: 0 primary, 1 piece), `primaryOf` (per row: the index of its lot's primary row), `primaries` (the primary rows' indices in row
+ * order), `slotOf` (per row: the position of its lot's primary row in `primaries`), and the counts `lots`, `features`, `piecesOfRepeatedLots`
+ * and `repeatedLotNumbers` (lot numbers on more than one row).
+ */
+export function lotPieces(rows) {
+  const n = rows.length;
+  const best = new Map();
+  const sizes = new Map();
+  for (let i = 0; i < n; i++) {
+    const row = rows[i];
+    if (row.pin === '') continue;
+    sizes.set(row.pin, (sizes.get(row.pin) ?? 0) + 1);
+    const b = best.get(row.pin);
+    if (b === undefined) {
+      best.set(row.pin, i);
+      continue;
+    }
+    const cur = rows[b];
+    if (row.value > cur.value || (row.value === cur.value && row.objectId < cur.objectId)) best.set(row.pin, i);
+  }
+  const piece = new Uint8Array(n);
+  const primaryOf = new Uint32Array(n);
+  const slotOf = new Uint32Array(n);
+  const primaries = [];
+  for (let i = 0; i < n; i++) {
+    const pin = rows[i].pin;
+    const primary = pin === '' ? i : best.get(pin);
+    primaryOf[i] = primary;
+    piece[i] = primary === i ? 0 : 1;
+    if (primary === i) {
+      slotOf[i] = primaries.length;
+      primaries.push(i);
+    }
+  }
+  for (let i = 0; i < n; i++) slotOf[i] = slotOf[primaryOf[i]];
+  let repeatedLotNumbers = 0;
+  for (const size of sizes.values()) if (size > 1) repeatedLotNumbers++;
+  return { piece, primaryOf, primaries: Uint32Array.from(primaries), slotOf, lots: primaries.length, features: n, piecesOfRepeatedLots: n - primaries.length, repeatedLotNumbers };
+}
+
+/** A list with one entry per primary row (in `primaries` order), spread over every row: each piece takes its lot's entry. */
+export function expandFromPrimaries(pieces, perPrimary) {
+  return Array.from({ length: pieces.piece.length }, (_, i) => perPrimary[pieces.slotOf[i]]);
+}
+
+/**
+ * Where the pieces of a lot do not carry the same record: `lots` is the number of lots with at least one piece that differs from its primary row on one of
+ * `fields`, and `byField` the number of lots that differ on each field. `rows` carry the fields; `primaryOf` is from `lotPieces`.
+ */
+export function pieceDisagreements(rows, primaryOf, fields = LOT_RECORD_FIELDS) {
+  const lotsDiffering = new Set();
+  const byField = {};
+  const perLotFields = new Map();
+  rows.forEach((row, i) => {
+    const primary = primaryOf[i];
+    if (primary === i) return;
+    for (const f of fields) {
+      if (JSON.stringify(row[f]) === JSON.stringify(rows[primary][f])) continue;
+      lotsDiffering.add(primary);
+      const seen = perLotFields.get(primary) ?? new Set();
+      perLotFields.set(primary, seen.add(f));
+    }
+  });
+  for (const seen of perLotFields.values()) for (const f of seen) byField[f] = (byField[f] ?? 0) + 1;
+  return { lots: lotsDiffering.size, byField };
+}
+
+/** Give every piece the record of its primary row (`fields`), keeping the piece's own outline and box: a click on any piece opens the same record. Changes `rows`. */
+export function copyPrimaryRecords(rows, primaryOf, fields = LOT_RECORD_FIELDS) {
+  rows.forEach((row, i) => {
+    const primary = primaryOf[i];
+    if (primary === i) return;
+    for (const f of fields) row[f] = Array.isArray(rows[primary][f]) ? rows[primary][f].slice() : rows[primary][f];
+  });
+}
+
 // ---- owners ------------------------------------------------------------------------------------------------------------------------
 
 const NO_OWNER = 'NO OWNER ON RECORD';
@@ -220,6 +313,7 @@ function rankSpellings(counts) {
  * the tax bill: different spellings at one address are one owner, and so are unrelated names at one bank or office address), else the normalised
  * name. The taxpayer name is used, and the owner name only when the taxpayer name is empty. A group lists every spelling merged into it
  * (`aliases`, the display name first) and the most common raw mailing address. Groups come in order of their first lot; `members` are lot indices.
+ * A lot with `piece: 1` (a further map feature of a lot number counted on another row) joins its group but is left out of the spelling and address counts.
  */
 export function groupOwners(lots) {
   const byKey = new Map();
@@ -235,6 +329,8 @@ export function groupOwners(lots) {
       groups.push(g);
     }
     g.members.push(index);
+    // A piece of a lot (`piece` 1) repeats its primary row's record: it is a member of the group, but it does not vote on the spelling or the address.
+    if (lot.piece === 1) return;
     const name = raw === '' ? NO_OWNER : raw;
     g.names.set(name, (g.names.get(name) ?? 0) + 1);
     const mail = lot.mail.map(collapse).filter((l) => l !== '').join(', ');
@@ -249,14 +345,17 @@ export function groupOwners(lots) {
 /**
  * Total each group over its lots (`{ units, value, rental }` per lot: rental 0, 1 licensed or 2 stand-in) and sort: rental lots, then rental units, then
  * value, largest first, ties by name then key in code-unit order. The rental totals count licensed lots when `basis` is `roster`, stand-in lots
- * otherwise. Returns the owners and, per lot, the index of its owner in that order.
+ * otherwise. Returns the owners and, per lot, the index of its owner in that order. A lot with `piece: 1` has its owner in `lotOwner` but adds to no total:
+ * `parcels` and every other total count each lot number once, on its primary row.
  */
 export function rankOwners(groups, lots, basis) {
   const counted = basis === 'roster' ? 1 : 2;
   const totals = groups.map((g) => {
-    const o = { name: g.name, aliases: g.aliases, mail: g.mail, parcels: g.members.length, units: 0, value: 0, rentalParcels: 0, rentalUnits: 0, rentalValue: 0 };
+    const o = { name: g.name, aliases: g.aliases, mail: g.mail, parcels: 0, units: 0, value: 0, rentalParcels: 0, rentalUnits: 0, rentalValue: 0 };
     for (const m of g.members) {
       const lot = lots[m];
+      if (lot.piece === 1) continue;
+      o.parcels++;
       o.units += lot.units;
       o.value += lot.value;
       if (lot.rental === counted) {

@@ -5,6 +5,12 @@
  */
 
 import {
+  CHANGE_KINDS,
+  RECENT_KINDS,
+  type ChangeKind,
+  type ChangeRecord,
+  type ChangesJson,
+  type RecentKind,
   FLAG_CONDEMNATION_CLOSED,
   FLAG_DELINQUENT,
   FLAG_OLDER_DEMOLITION,
@@ -68,11 +74,11 @@ type CacheBlock = NonNullable<ParcelsJson['cache']>;
 /** "the" before a city or a county's "City of ..." name, so a publisher reads as a sentence part ("from the City of Duluth"). */
 const withArticle = (publisher: string) => (/^City of /.test(publisher) ? `the ${publisher}` : publisher);
 
-/** The cache in plain words: what it is, where each part came from and when, how often it is refreshed, and that it is not republished. */
+/** The cache in plain words: what it is, where each part came from and when, how often it is refreshed, and that the records are not stored in the repository. */
 export function cacheLine(cache: CacheBlock): string {
   const parts = cache.sources.map((s) => `${s.name} from ${withArticle(s.publisher)} captured ${s.capturedOn}`).join(', ');
   const every = cache.maxAgeDays === 1 ? 'every day' : `every ${cache.maxAgeDays} days`;
-  return `A cached copy of public records: ${parts}. The cache is refreshed from the source ${every} and is not republished.`;
+  return `A cached copy of public records: ${parts}. The cache is refreshed from the source ${every}. The records are not stored in this project's repository.`;
 }
 
 /**
@@ -89,7 +95,10 @@ export function cacheNotice(cache: CacheBlock | undefined, today: string): strin
 /** The one-glance summary at the top of the panel, in plain words. */
 export function datasetSummary(sidecar: ParcelsJson): string[] {
   const c = sidecar.counts;
-  const counts = `${count(c.parcels)} county lots, ${count(c.owners)} owners after grouping`;
+  // One lot number can be several map features (pieces): the lots are the distinct lot numbers, and the pieces are said in brackets when there are more rows than lots.
+  const lots = c.lots ?? c.parcels;
+  const pieces = c.features !== undefined && c.features > lots ? ` (${count(c.features)} map pieces)` : '';
+  const counts = `${count(lots)} county lots${pieces}, ${count(c.owners)} owners after grouping`;
   // A sidecar with a cache block says when each source was captured in the cache line; an older one keeps the single capture date.
   const lines = sidecar.cache ? [`${counts}.`, cacheLine(sidecar.cache)] : [`${counts}, captured ${sidecar.capturedOn}.`];
   const cov = coverageLine(sidecar);
@@ -174,8 +183,8 @@ export const STATUS_LABELS: Record<string, string> = {
   unknown: 'Unknown',
 };
 
-/** The card's short word for a designation. */
-const STATUS_WORDS: Record<string, string> = {
+/** The card's short word for a designation (also the words of a detected status change, `changeWhat` below). */
+export const STATUS_WORDS: Record<string, string> = {
   demolished: 'Demolished',
   condemned: 'Condemned (inspection result)',
   vacant: 'Vacant (inspection result)',
@@ -192,10 +201,12 @@ export function hasStatus(table: ParcelTable): boolean {
   return table.status !== undefined && table.statuses !== undefined && table.statuses.length === STATUS_ORDER.length && table.statuses.every((s, i) => s === STATUS_ORDER[i]);
 }
 
-/** One legend row per designation, in order: its name, label, colour and lot count (the sidecar's count when it has one, else counted from the table). */
+/** One legend row per designation, in order: its name, label, colour and lot count (the sidecar's count when it has one, else counted from the table, once per lot number). */
 export function statusLegend(table: ParcelTable, sidecar: ParcelsJson): { name: string; label: string; css: string; count: number }[] {
   const counted = new Array<number>(STATUS_ORDER.length).fill(0);
-  for (const s of table.status ?? []) counted[s] = (counted[s] ?? 0) + 1;
+  (table.status ?? []).forEach((s, i) => {
+    if (!isPiece(table, i)) counted[s] = (counted[s] ?? 0) + 1;
+  });
   return STATUS_ORDER.map((name, i) => ({ name, label: STATUS_LABELS[name] ?? name, css: STATUS_CSS[name] ?? MUTED_CSS, count: sidecar.status?.perStatus[name] ?? counted[i] ?? 0 }));
 }
 
@@ -205,7 +216,7 @@ const isCondemnedOrVacant = (s: number | undefined) => s === 1 || s === 2;
 export function condemnedOrVacantByOwner(table: ParcelTable, limit = 15): { index: number; name: string; count: number }[] {
   if (!table.status) return [];
   const per = new Map<number, number>();
-  for (let i = 0; i < table.pin.length; i++) if (isCondemnedOrVacant(table.status[i])) per.set(table.owner[i] as number, (per.get(table.owner[i] as number) ?? 0) + 1);
+  for (let i = 0; i < table.pin.length; i++) if (isCondemnedOrVacant(table.status[i]) && !isPiece(table, i)) per.set(table.owner[i] as number, (per.get(table.owner[i] as number) ?? 0) + 1);
   return [...per.entries()]
     .map(([index, n]) => ({ index, name: table.owners[index]?.name ?? '', count: n }))
     .sort((a, b) => b.count - a.count || a.index - b.index)
@@ -216,7 +227,7 @@ export function condemnedOrVacantByOwner(table: ParcelTable, limit = 15): { inde
 export function condemnedOrVacantAlsoLicensed(table: ParcelTable): number {
   if (!table.status) return 0;
   let n = 0;
-  for (let i = 0; i < table.pin.length; i++) if (isCondemnedOrVacant(table.status[i]) && table.rental[i] === RENTAL_LICENSED) n++;
+  for (let i = 0; i < table.pin.length; i++) if (isCondemnedOrVacant(table.status[i]) && table.rental[i] === RENTAL_LICENSED && !isPiece(table, i)) n++;
   return n;
 }
 
@@ -225,13 +236,57 @@ export function alsoLicensedLine(n: number): string {
   return n === 1 ? '1 condemned or vacant lot also carries an active rental licence' : `${count(n)} condemned or vacant lots also carry an active rental licence`;
 }
 
-/** The lots Status mode draws a ground box for: demolished, condemned, vacant or county-held, and no building stands on them. */
-export function statusBoxLots(table: ParcelTable, link: Uint32Array): number[] {
-  if (!table.status) return [];
+/** True for a row that is a further map piece of a lot number counted on another row (the table's `piece` column; a table without it has none). */
+export const isPiece = (table: ParcelTable, i: number): boolean => table.piece?.[i] === 1;
+
+const stackedCache = new WeakMap<ParcelTable, Map<number, number>>();
+
+/**
+ * Rows that are a further piece of a lot number drawn exactly over an earlier row of the same lot number (the same outline box): the row's index and the first
+ * row that has the box. The county draws some pieces of one lot over each other (most repeated lot numbers), and a building links to only one of them, so the
+ * others would show a ground box around a lot that has a building, or several boxes in one place. Empty for a table with no piece column.
+ */
+export function stackedPieces(table: ParcelTable): Map<number, number> {
+  const cached = stackedCache.get(table);
+  if (cached) return cached;
+  const out = new Map<number, number>();
+  const piece = table.piece;
+  if (piece) {
+    const repeated = new Set<string>();
+    for (let i = 0; i < table.pin.length; i++) if (piece[i] === 1) repeated.add(table.pin[i] as string);
+    const first = new Map<string, number>();
+    for (let i = 0; i < table.pin.length; i++) {
+      if (!repeated.has(table.pin[i] as string)) continue;
+      const key = `${table.pin[i]}|${table.cx[i]}|${table.cy[i]}|${table.hw[i]}|${table.hh[i]}`;
+      const at = first.get(key);
+      if (at === undefined) first.set(key, i);
+      else out.set(i, at);
+    }
+  }
+  stackedCache.set(table, out);
+  return out;
+}
+
+/** The set of rows with a building on them, counting a stacked twin as the same place (a building on either twin is a building on both). */
+function rowsWithBuilding(table: ParcelTable | undefined, link: Uint32Array): Set<number> {
   const has = new Set<number>();
   for (let i = 0; i < link.length; i++) has.add(link[i] as number);
+  if (table) {
+    for (const [row, at] of stackedPieces(table)) {
+      if (has.has(row)) has.add(at);
+      else if (has.has(at)) has.add(row);
+    }
+  }
+  return has;
+}
+
+/** The lots Status mode draws a ground box for: demolished, condemned, vacant or county-held, and no building stands on them (one box where pieces are drawn over each other). */
+export function statusBoxLots(table: ParcelTable, link: Uint32Array): number[] {
+  if (!table.status) return [];
+  const has = rowsWithBuilding(table, link);
+  const stacked = stackedPieces(table);
   const out: number[] = [];
-  for (let i = 0; i < table.pin.length; i++) if ((table.status[i] ?? STATUS_ORDER.length) <= 3 && !has.has(i)) out.push(i);
+  for (let i = 0; i < table.pin.length; i++) if ((table.status[i] ?? STATUS_ORDER.length) <= 3 && !has.has(i) && !stacked.has(i)) out.push(i);
   return out;
 }
 
@@ -277,14 +332,14 @@ export interface OwnerRow {
   lots: number;
 }
 
-/** Per owner: the lots marked licensed (`RENTAL_LICENSED`), their units and value, counted from the table. */
+/** Per owner: the lots marked licensed (`RENTAL_LICENSED`), their units and value, counted from the table, once per lot number (a further map piece of a lot is skipped). */
 export function licensedTotals(table: ParcelTable): { lots: Uint32Array; units: Float64Array; value: Float64Array } {
   const m = table.owners.length;
   const lots = new Uint32Array(m);
   const units = new Float64Array(m);
   const value = new Float64Array(m);
   for (let i = 0; i < table.pin.length; i++) {
-    if (table.rental[i] !== RENTAL_LICENSED) continue;
+    if (table.rental[i] !== RENTAL_LICENSED || isPiece(table, i)) continue;
     const o = table.owner[i] as number;
     lots[o] = (lots[o] ?? 0) + 1;
     units[o] = (units[o] ?? 0) + (table.units[i] ?? 0);
@@ -348,11 +403,14 @@ export function lotsBox(table: ParcelTable, lots: readonly number[], trim = 0): 
   return { minX, minY, maxX, maxY };
 }
 
-/** Lots of these with no building linked to them (the owner's empty lots get a ground marker). */
-export function lotsWithoutBuilding(link: Uint32Array, lots: readonly number[]): number[] {
-  const has = new Set<number>();
-  for (let i = 0; i < link.length; i++) has.add(link[i] as number);
-  return lots.filter((l) => !has.has(l));
+/**
+ * Lots of these with no building linked to them (the owner's empty lots get a ground marker). With the table, pieces drawn exactly over an earlier row of
+ * their lot number (`stackedPieces`) count as that row: one marker for them, none when a building stands on either.
+ */
+export function lotsWithoutBuilding(link: Uint32Array, lots: readonly number[], table?: ParcelTable): number[] {
+  const has = rowsWithBuilding(table, link);
+  const stacked = table ? stackedPieces(table) : null;
+  return lots.filter((l) => !has.has(l) && !(stacked?.has(l) ?? false));
 }
 
 // ---- words --------------------------------------------------------------------------------------------
@@ -461,4 +519,140 @@ export function ownerSummary(table: ParcelTable, ownerIndex: number, basis: Parc
   const rl = lic ? (lic.lots[ownerIndex] ?? 0) : o.rentalParcels;
   const kind = basis === 'roster' ? 'rental-licensed' : 'stand-in rental';
   return `${o.name}: ${count(o.parcels)} lots (${count(rl)} ${kind}), ${count(o.units)} units, ${dollars(o.value)} estimated market value in total.`;
+}
+
+// ---- detected changes and dated source records (issue #56) -------------------------------------------------
+//
+// The Changes section of the Property panel, the Recent records list under it, the map markers and the History block of the lot card. The data is
+// `changes.json` (contract `ChangesJson`); everything here is pure and tested in node (`test/property-changes-ui.test.ts`).
+
+/** The word each kind of change goes by in the list and on its chip. */
+export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
+  status: 'Status',
+  licence: 'Licence',
+  homestead: 'Homestead',
+  tax: 'Tax',
+  owner: 'Owner',
+  value: 'Value',
+  lot: 'Lot',
+};
+/** The word each kind of dated source record goes by. */
+export const RECENT_KIND_LABELS: Record<RecentKind, string> = {
+  placard: 'Placard',
+  vacant: 'Vacant building',
+  demolition: 'Demolition finished',
+  'licence-issued': 'Licence issued',
+  'licence-ended': 'Licence ended',
+};
+export const RECENT_TITLE = 'Recent records (last 90 days)';
+export const RECENT_NOTE = 'Dated entries in the city and county records. These are not detected changes.';
+export const HISTORY_EMPTY = 'No change on record';
+/** The most rows either list shows, and the most lots the map marks (the lists are longer in the file). */
+export const LIST_CAP = 500;
+export const MARKER_CAP = 500;
+/** Ground boxes of the lots in the open lists: a blue distinct from the status colours, the owner orange and the clicked-lot cyan. */
+export const CHANGES_MARKER_CSS = '#2f4bff';
+
+/**
+ * What the Changes section compares, in plain words: the capture it was compared with, or that only one capture exists so far and when the next
+ * refresh is due (the earliest `expiresOn` of the cache block, the day the page's own stale notice names), and a count of what was found.
+ */
+export function changesCompareLines(changes: ChangesJson | null, cache: CacheBlock | undefined): string[] {
+  if (changes === null) return ['The list of changes is not available: the changes file was not found for these records.'];
+  const { previousCapturedOn, capturedOn } = changes.generatedFrom;
+  if (previousCapturedOn === null) {
+    const due = cache === undefined ? undefined : cache.sources.map((s) => s.expiresOn).sort()[0];
+    return [`Only one capture exists so far (${capturedOn}). Changes appear after the next refresh${due === undefined ? '' : `, due ${due}`}.`];
+  }
+  const n = changes.latest.length;
+  return [`Compared with the capture of ${previousCapturedOn} (this capture: ${capturedOn}).`, n === 0 ? 'No change was detected between the two captures.' : n === 1 ? '1 change detected.' : `${count(n)} changes detected.`];
+}
+
+/** The kind filter after a click on a chip: the kind added or removed, always in the contract's order. An empty filter means every kind. */
+export function toggleKind(kinds: readonly ChangeKind[], kind: ChangeKind): ChangeKind[] {
+  const on = new Set(kinds);
+  if (on.has(kind)) on.delete(kind);
+  else on.add(kind);
+  return CHANGE_KINDS.filter((k) => on.has(k));
+}
+
+/** Records per kind, every kind present (zero included), in the contract's order. */
+export function changeKindCounts(records: readonly ChangeRecord[]): Record<ChangeKind, number> {
+  const out = Object.fromEntries(CHANGE_KINDS.map((k) => [k, 0])) as Record<ChangeKind, number>;
+  for (const r of records) out[r.kind]++;
+  return out;
+}
+
+/** The history (newest first, as the file has it) narrowed to the chosen kinds (none chosen: all), at most `cap` rows; `total` counts them all. */
+export function selectChanges(changes: ChangesJson | null, kinds: readonly ChangeKind[], cap = LIST_CAP): { rows: ChangeRecord[]; total: number } {
+  if (changes === null) return { rows: [], total: 0 };
+  const rows = kinds.length === 0 ? changes.history : changes.history.filter((r) => kinds.includes(r.kind));
+  return { rows: rows.slice(0, cap), total: rows.length };
+}
+
+/** `from → to` of a change; a status change uses the card's words for its two designations. */
+export function changeDetail(r: ChangeRecord): string {
+  const word = (s: string) => (r.kind === 'status' ? (STATUS_WORDS[s] ?? s) : s);
+  return `${word(r.from)} → ${word(r.to)}`;
+}
+
+/** One line for a change: its kind, then what it was and what it is. */
+export function changeWhat(r: ChangeRecord): string {
+  return `${CHANGE_KIND_LABELS[r.kind]}: ${changeDetail(r)}`;
+}
+
+/** Lot number to the table row that stands for it: the lot's primary row when the table has a piece column, else the first row that has the number. */
+export function lotIndexByPin(table: ParcelTable): Map<string, number> {
+  const out = new Map<string, number>();
+  for (let i = 0; i < table.pin.length; i++) {
+    const pin = table.pin[i] as string;
+    if (pin !== '' && !out.has(pin) && !isPiece(table, i)) out.set(pin, i);
+  }
+  return out;
+}
+
+/** The lots the map marks for the open lists: each lot of the lists once, in list order, lots the table does not have skipped, at most `cap`. */
+export function markerLots(pinIndex: ReadonlyMap<string, number>, lists: readonly (readonly { pin: string }[])[], cap = MARKER_CAP): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const list of lists) {
+    for (const r of list) {
+      const lot = pinIndex.get(r.pin);
+      if (lot === undefined || seen.has(lot)) continue;
+      seen.add(lot);
+      out.push(lot);
+      if (out.length >= cap) return out;
+    }
+  }
+  return out;
+}
+
+/** One entry of a lot's history: a detected change or a dated source record. */
+export interface HistoryEntry {
+  date: string;
+  label: string;
+  text: string;
+  /** True for a detected change, false for a dated entry the source records carry. */
+  detected: boolean;
+}
+
+/** A lot's own detected changes and dated source records, newest first; on one day the detected changes come first. Empty for none. */
+export function lotHistory(changes: ChangesJson | null, pin: string): HistoryEntry[] {
+  if (changes === null) return [];
+  const detected: HistoryEntry[] = changes.history.filter((r) => r.pin === pin).map((r) => ({ date: r.detectedOn, label: CHANGE_KIND_LABELS[r.kind], text: changeDetail(r), detected: true }));
+  const dated: HistoryEntry[] = changes.recent.filter((r) => r.pin === pin).map((r) => ({ date: r.date, label: RECENT_KIND_LABELS[r.kind], text: r.what, detected: false }));
+  return [...detected, ...dated].map((e, i) => ({ e, i })).sort((a, b) => (a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : Number(b.e.detected) - Number(a.e.detected) || a.i - b.i)).map((x) => x.e);
+}
+
+/** The recent list's one-line summary: how many entries per kind, over what days, and what was left out and why. */
+export function recentSummaryLine(changes: ChangesJson): string {
+  const { from, to } = changes.recentWindow;
+  const total = RECENT_KINDS.reduce((n, k) => n + changes.recentCounts[k], 0);
+  const left = changes.recentSkipped;
+  const leftTotal = left.noDate + left.unplaced + left.afterCapture;
+  const why = [left.noDate > 0 ? `${count(left.noDate)} have no usable date` : '', left.unplaced > 0 ? `${count(left.unplaced)} fit no lot` : '', left.afterCapture > 0 ? `${count(left.afterCapture)} are dated after the capture` : ''].filter((s) => s !== '');
+  const tail = leftTotal === 0 ? '' : ` ${count(leftTotal)} more records were left out: ${why.join(', ')}.`;
+  if (total === 0) return `No dated entries from ${from} to ${to}.${tail}`;
+  const parts = RECENT_KINDS.filter((k) => changes.recentCounts[k] > 0).map((k) => `${count(changes.recentCounts[k])} ${RECENT_KIND_LABELS[k].toLowerCase()}`);
+  return `${count(total)} entries from ${from} to ${to}: ${parts.join(', ')}.${tail}`;
 }

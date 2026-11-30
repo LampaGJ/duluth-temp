@@ -20,7 +20,7 @@
 // The date is required and goes into the manifest; this script never reads the clock. If a new capture differs from the committed manifest the script
 // STOPS before writing anything unless `--update` is passed.
 //
-// THE CACHE. The city's licence roster is not replicated in this repository: this capture is a courtesy-interval local copy. `npm run
+// THE CACHE. The city's licence roster is not stored in this repository: this capture is a cached copy, built at a courtesy interval, locally or by the deploy workflow. `npm run
 // refresh:property -- --date YYYY-MM-DD` (scripts/refresh-property.mjs) runs it, with `--update`, only when the cache is missing or older than
 // PROPERTY_CACHE_MAX_AGE_DAYS, and then runs the bake. The manifest holds no licence holder, address or parcel number.
 //

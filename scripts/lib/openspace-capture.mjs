@@ -104,6 +104,13 @@ const FIELD_SCHEMAS = {
   SURF_TYPE: z.string().nullable(),
 };
 
+/**
+ * The strict schema of one county open-space layer's GeoJSON answer, built from that layer's spec.
+ *
+ * @displayName County open-space layer answer
+ * @strategicPurpose The request names exactly the fields the bake reads, so an attribute nobody asked for (an editor account, an edit date) must fail the capture instead of reaching a committed file.
+ * @tacticalObjective Takes a layer spec and returns a strict FeatureCollection schema: a polygon or line geometry as the spec says, and properties holding exactly `spec.fields` with their field schemas.
+ */
 function collectionSchema(spec) {
   const geometry = spec.geometry === 'polygon' ? z.discriminatedUnion('type', [Polygon, MultiPolygon]) : z.discriminatedUnion('type', [LineString, MultiLineString]);
   const feature = z.strictObject({

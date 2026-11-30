@@ -2,7 +2,7 @@
 // @manipulation refresh-property
 //   in:     the five source manifests listed in REFRESH_SOURCES (scripts/lib/cache-policy.mjs: lot records, rental licences, inspections, demolition permits, tax
 //           records; their `capturedOn` and sha256, and the cache file each names), the three
-//           baked property files in public/property (present or not) and the `inputs` hashes in the sidecar public/property/parcels.json, and the `--date` argument; the interval is PROPERTY_CACHE_MAX_AGE_DAYS in scripts/lib/cache-policy.mjs
+//           baked property files in public/property (the four of BAKED below, present or not) and the `inputs` hashes in the sidecar public/property/parcels.json, and the `--date` argument; the interval is PROPERTY_CACHE_MAX_AGE_DAYS in scripts/lib/cache-policy.mjs
 //   out:    nothing of its own. It starts the existing scripts as child processes, in this order, only for the steps the policy asks for:
 //           scripts/capture-parcels.mjs, scripts/capture-rental-licences.mjs, scripts/capture-inspections.mjs, scripts/capture-demolition-permits.mjs,
 //           scripts/capture-tax-forfeit.mjs (each with --date and --update), then scripts/build-property.mjs
@@ -12,9 +12,9 @@
 //   node scripts/refresh-property.mjs --date YYYY-MM-DD [--force] [--plan]
 //
 // WHY. The county lot records (owner and taxpayer names, mailing addresses, values), the city's rental licence roster, inspections and wrecking permits, and the
-// county's tax records are public records that this repository does not replicate. They are a local cache: fetched from the source, kept for N days, then fetched again. The cache files under
-// data/cache and the three baked files that carry names (public/property/parcels.json, parcels-table.json, building-parcels.bin) are git-ignored
-// and are built on each machine by this command. N is one constant, scripts/lib/cache-policy.mjs, and it is a courtesy interval to the publishers.
+// county's tax records are public records that are not stored in this repository. They are a cached copy: fetched from the source, kept for N days, then fetched again. The cache files under
+// data/cache and the baked files that carry names (public/property/parcels.json, parcels-table.json, building-parcels.bin, changes.json) are git-ignored
+// and are built by this command, locally or by the deploy workflow. N is one constant, scripts/lib/cache-policy.mjs, and it is a courtesy interval to the publishers.
 //
 // WHAT IT DOES. For each source it reads the manifest's capture date. A source whose cache file is missing, or whose date is more than N days
 // before `--date`, is captured again from its publisher (the capture scripts are polite: one request at a time, a pause between requests). The
@@ -39,7 +39,7 @@ const here = (rel) => join(root, rel);
 
 const SOURCES = REFRESH_SOURCES;
 const BAKE_SCRIPT = 'scripts/build-property.mjs';
-const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin'];
+const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin', 'public/property/changes.json'];
 
 function parseArgs(argv) {
   const at = argv.indexOf('--date');

@@ -22,7 +22,13 @@ export const ROSTER_REQUEST_TEXT =
 
 const Str = z.string().nullable();
 
-/** One licence record: the keys the property bake reads are required; the portal's other keys are kept as they came (the record is written unchanged). */
+/**
+ * One licence record: the keys the property bake reads are required; the portal's other keys are kept as they came (the record is written unchanged).
+ *
+ * @displayName City rental licence record
+ * @strategicPurpose The rental mark on the map comes from this roster, so a record that lacks the keys the bake reads must fail the capture and not become a lot with no licence.
+ * @tacticalObjective Requires `CaseId` and reads `CaseType`, `CaseStatus`, `IssueDate`, `MainParcel`, `AddressDisplay`, `Address` and the company names of the holder; the portal's other keys are kept unchanged.
+ */
 export const RosterRecordSchema = z.looseObject({
   CaseId: z.string().min(1),
   CaseType: Str,
@@ -35,7 +41,13 @@ export const RosterRecordSchema = z.looseObject({
   HolderCompanyName: Str,
 });
 
-/** One page of the portal's answer. */
+/**
+ * One page of the portal's answer.
+ *
+ * @displayName City rental licence search page
+ * @strategicPurpose The capture pages through the roster, and a page with no record list or no page count must stop the walk so a short roster is never mistaken for the whole one.
+ * @tacticalObjective Checks `Result.EntityResults` (each record with the roster record schema), `Result.TotalPages` and `Result.TotalFound`.
+ */
 export const RosterPageSchema = z.object({
   Result: z.object({
     EntityResults: z.array(RosterRecordSchema),

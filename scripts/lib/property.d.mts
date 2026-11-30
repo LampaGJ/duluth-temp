@@ -49,6 +49,8 @@ export interface OwnerLot {
   taxName: string | null;
   ownerName: string | null;
   mail: (string | null)[];
+  /** 1 for a further map feature of a lot number counted on another row; it joins its owner but adds to no count. */
+  piece?: 0 | 1;
 }
 export interface OwnerGroup {
   key: string;
@@ -70,7 +72,27 @@ export interface RankedOwner {
   rentalUnits: number;
   rentalValue: number;
 }
-export function rankOwners(groups: OwnerGroup[], lots: { units: number; value: number; rental: number }[], basis: 'roster' | 'stand-in'): { owners: RankedOwner[]; lotOwner: Uint32Array };
+export function rankOwners(groups: OwnerGroup[], lots: { units: number; value: number; rental: number; piece?: 0 | 1 }[], basis: 'roster' | 'stand-in'): { owners: RankedOwner[]; lotOwner: Uint32Array };
+
+export const LOT_RECORD_FIELDS: string[];
+export interface LotPieces {
+  /** Per row: 0 primary row of its lot number, 1 a further piece of it. */
+  piece: Uint8Array;
+  /** Per row: the index of its lot's primary row. */
+  primaryOf: Uint32Array;
+  /** The primary rows' indices, in row order. */
+  primaries: Uint32Array;
+  /** Per row: the position of its lot's primary row in `primaries`. */
+  slotOf: Uint32Array;
+  lots: number;
+  features: number;
+  piecesOfRepeatedLots: number;
+  repeatedLotNumbers: number;
+}
+export function lotPieces(rows: { pin: string; value: number; objectId: number }[]): LotPieces;
+export function expandFromPrimaries<T>(pieces: LotPieces, perPrimary: readonly T[]): T[];
+export function pieceDisagreements(rows: Record<string, unknown>[], primaryOf: ArrayLike<number>, fields?: string[]): { lots: number; byField: Record<string, number> };
+export function copyPrimaryRecords(rows: Record<string, unknown>[], primaryOf: ArrayLike<number>, fields?: string[]): void;
 
 export const RESIDENTIAL_CLASSES: Set<string>;
 export function isResidentialClass(useClass: string): boolean;

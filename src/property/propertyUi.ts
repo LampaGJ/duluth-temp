@@ -13,8 +13,25 @@ import { createStore } from '../ui/store';
 import { unpackBuilding } from '../scene/buildings';
 import { structureExaggeration } from '../scene/structures';
 import { buildIndex, pickAlongRay, pickBuilding, type BuildingIndex } from './pick';
+import { CHANGE_KINDS, type ChangeKind } from './contract';
 import { loadProperty, type PropertyData } from './propertyData';
 import {
+  CHANGES_MARKER_CSS,
+  CHANGE_KIND_LABELS,
+  HISTORY_EMPTY,
+  LIST_CAP,
+  RECENT_KIND_LABELS,
+  RECENT_NOTE,
+  RECENT_TITLE,
+  changeKindCounts,
+  changeWhat,
+  changesCompareLines,
+  lotHistory,
+  lotIndexByPin,
+  markerLots,
+  recentSummaryLine,
+  selectChanges,
+  toggleKind,
   MUTED_CSS,
   OWNER_LIT_CSS,
   SELECTED_CSS,
@@ -62,10 +79,24 @@ interface PropState {
   lot: number | null;
   rankBy: RankBy;
   filter: string;
+  /** The Changes and the Recent records sections are open (the map marks the lots of an open list), and the kinds the Changes list is narrowed to (none: all). */
+  changesOpen: boolean;
+  recentOpen: boolean;
+  kinds: ChangeKind[];
 }
 
 /** `#rrggbb` as sRGB 0..1, as the building palette is (no colour-space conversion: the shader mixes sRGB tones). */
 const rgb = (css: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16) / 255) as [number, number, number];
+
+/** One ground box of the marker meshes: the lot, its colour, the lot's size times `scale` (at least `min`, at most `max`, km) and a height `rise` km (a flat 4 m slab when absent). */
+interface GroundBox {
+  lot: number;
+  colour: string;
+  scale: number;
+  min?: number;
+  max?: number;
+  rise?: number;
+}
 
 /** County-held ground boxes are drawn only within this view-space depth of the camera, km. */
 const COUNTY_HELD_FAR_KM = 7;
@@ -81,8 +112,10 @@ export interface PropertyDeps {
 
 export function bindProperty(deps: PropertyDeps): void {
   const { store, scene } = deps;
-  const ps = createStore<PropState>({ on: false, status: 'idle', error: null, mode: 'value', owner: null, lot: null, rankBy: 'lots', filter: '' });
+  const ps = createStore<PropState>({ on: false, status: 'idle', error: null, mode: 'value', owner: null, lot: null, rankBy: 'lots', filter: '', changesOpen: false, recentOpen: false, kinds: [] });
   let data: PropertyData | null = null;
+  /** Lot number to table row, for the rows of the Changes and Recent lists (set when the files load). */
+  let pinIndex = new Map<string, number>();
   let index: BuildingIndex | null = null;
   let codes: Uint8Array<ArrayBuffer> | null = null;
   let markers: Group | null = null;
@@ -130,6 +163,17 @@ export function bindProperty(deps: PropertyDeps): void {
     scene.requestRender();
   };
 
+  /** The lots of the lists that are open (the Changes list as filtered, the Recent list), each once, at most MARKER_CAP. */
+  const listedLots = (): number[] => {
+    const s = ps.get();
+    const c = data?.changes;
+    if (!c) return [];
+    const lists: { pin: string }[][] = [];
+    if (s.changesOpen) lists.push(selectChanges(c, s.kinds, LIST_CAP).rows);
+    if (s.recentOpen) lists.push(c.recent.slice(0, LIST_CAP));
+    return markerLots(pinIndex, lists);
+  };
+
   const syncMarkers = () => {
     if (markers) {
       scene.propertyOverlay(markers, false);
@@ -143,7 +187,10 @@ export function bindProperty(deps: PropertyDeps): void {
     if (!s.on || !data) return;
     const t = data.table;
     // The selected owner's lots with no building (orange), and the clicked lot's own ground box (accent), drawn on top.
-    const boxes: { lot: number; colour: string; scale: number }[] = [];
+    const boxes: GroundBox[] = [];
+    // The lots of an open Changes or Recent list, first, so everything else draws over them: blue, a little larger than the lot and a little tall, with a size floor and
+    // ceiling in km so a small lot still shows from afar and a large one does not blot out the map. The clicked lot keeps its own accent box.
+    for (const lot of listedLots()) if (lot !== s.lot) boxes.push({ lot, colour: CHANGES_MARKER_CSS, scale: 1.3, min: 0.035, max: 0.12, rise: 0.025 });
     // Status mode: every demolished, condemned or vacant lot with no building gets a box in its designation's colour. The county-held ones
     // (about 3,700, many of them large) are drawn apart and only near the camera: city-wide they read as purple confetti, not as a pattern.
     const near: { lot: number; colour: string; scale: number }[] = [];
@@ -153,12 +200,12 @@ export function bindProperty(deps: PropertyDeps): void {
         (name === 'county-held' ? near : boxes).push({ lot, colour: STATUS_CSS[name] ?? MUTED_CSS, scale: 0.9 });
       }
     }
-    if (s.owner !== null) for (const lot of lotsWithoutBuilding(data.link, ownerLots(t, s.owner))) boxes.push({ lot, colour: OWNER_LIT_CSS, scale: 0.8 });
+    if (s.owner !== null) for (const lot of lotsWithoutBuilding(data.link, ownerLots(t, s.owner), t)) boxes.push({ lot, colour: OWNER_LIT_CSS, scale: 0.8 });
     if (s.lot !== null) boxes.push({ lot: s.lot, colour: SELECTED_CSS, scale: 1 });
     if (boxes.length === 0 && near.length === 0) return;
     const { frame, width, height, exaggeration } = scene.propertyFrame;
     const k = frame.kmPerPx;
-    const boxMesh = (list: { lot: number; colour: string; scale: number }[], nearOnly: boolean): InstancedMesh => {
+    const boxMesh = (list: GroundBox[], nearOnly: boolean): InstancedMesh => {
       const material = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false });
       if (nearOnly) {
         // Cut the boxes beyond COUNTY_HELD_FAR_KM of the camera (view-space depth): a fragment test, so the cut follows the camera without any code per frame.
@@ -171,16 +218,16 @@ export function bindProperty(deps: PropertyDeps): void {
       const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), material, list.length);
       const o = new Object3D();
       const tint = new Color();
-      list.forEach(({ lot, colour, scale }, i) => {
+      list.forEach(({ lot, colour, scale, min, max, rise }, i) => {
         mesh.setColorAt(i, tint.set(colour));
         const x = ((t.cx[lot] ?? 0) / 8 - width / 2) * k;
         const z = ((t.cy[lot] ?? 0) / 8 - height / 2) * k;
         const ll = frame.worldToLonLat(x, z);
         const g = ((frame.elevationAt(ll.lon, ll.lat) ?? 183) / 1000) * exaggeration;
-        const w = Math.max(0.006, ((t.hw[lot] ?? 0) / 8) * 2 * k * scale);
-        const d = Math.max(0.006, ((t.hh[lot] ?? 0) / 8) * 2 * k * scale);
-        o.position.set(x, g + 0.002, z);
-        o.scale.set(w, 0.004, d);
+        const size = (half: number) => Math.min(max ?? Infinity, Math.max(min ?? 0.006, (half / 8) * 2 * k * scale));
+        const h = rise ?? 0.004;
+        o.position.set(x, g + h / 2 + (rise === undefined ? 0 : 0.002), z);
+        o.scale.set(size(t.hw[lot] ?? 0), h, size(t.hh[lot] ?? 0));
         o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
       });
@@ -207,6 +254,7 @@ export function bindProperty(deps: PropertyDeps): void {
     loadProperty(grid, b.records.count)
       .then((d) => {
         data = d;
+        pinIndex = lotIndexByPin(d.table);
         statusLots = statusBoxLots(d.table, d.link);
         index = buildIndex(b.records, frame.kmPerPx * 1000);
         ps.set({ status: 'ready' });
@@ -255,8 +303,24 @@ export function bindProperty(deps: PropertyDeps): void {
     }
   };
 
+  /** A row of the Changes or Recent list: select that lot (its card opens, the clicked-lot highlight marks it) and bring the camera to it. */
+  const selectLot = (pin: string) => {
+    const lot = pinIndex.get(pin);
+    if (lot === undefined || !data) return;
+    store.set({ selection: null });
+    ps.set({ lot });
+    const box = lotsBox(data.table, [lot]);
+    // On a wide screen the open sheet covers the left of the map: frame the lot in the rest. A single point is framed at the helper's minimum span (about 0.7 km away).
+    const sheet = document.getElementById('drawer');
+    const wide = window.innerWidth >= 720;
+    const inset = sheet && !sheet.hidden && wide ? sheet.getBoundingClientRect().right : 0;
+    // On a phone the lot card covers the lower half of the screen: frame the lot in the upper half.
+    if (box) scene.frameGridBox(box.minX, box.minY, box.maxX, box.maxY, inset, wide ? 0 : Math.round(window.innerHeight * 0.5));
+    deps.closeSheetIfNarrow();
+  };
+
   // ---- the panel
-  const seg = <T extends string>(caption: string, options: readonly [T, string][], value: T, pick: (v: T) => void) => {
+  const seg =<T extends string>(caption: string, options: readonly [T, string][], value: T, pick: (v: T) => void) => {
     const id = `prop-${caption.toLowerCase().replace(/\W+/g, '-')}-cap`;
     const g = el('div', { class: 'seg', role: 'group', 'aria-labelledby': id });
     for (const [v, text] of options) {
@@ -298,6 +362,55 @@ export function bindProperty(deps: PropertyDeps): void {
       el('div', { class: 'prop-key' }, swatch(MUTED_CSS), 'Everything else'));
   };
 
+  /** One row of a change or recent list: the lot's address, what happened, and the date. A lot the table does not have is shown, not clickable. */
+  const listRow = (pin: string, addr: string, what: string, date: string, title: string) => {
+    const known = pinIndex.has(pin);
+    const row = el('button', { type: 'button', class: 'prop-row', title, disabled: !known },
+      el('span', { class: 'prop-name' }, addr || `Lot ${pin}`),
+      el('span', { class: 'prop-date' }, date),
+      el('span', { class: 'prop-what' }, what));
+    if (known) row.addEventListener('click', () => selectLot(pin));
+    return el('li', null, row);
+  };
+
+  /** The Changes section (issue #56): what it compares with, the kind chips with a count each, and the list, newest first. Shown in every colour mode. */
+  const changesSection = (s: PropState, d: PropertyData) => {
+    const c = d.changes;
+    const sec = el('details', { class: 'prop-section', open: s.changesOpen });
+    sec.addEventListener('toggle', () => ps.set({ changesOpen: sec.open }));
+    sec.append(el('summary', null, 'Changes', c ? el('span', { class: 'prop-badge prop-badge-changes', title: 'changes on record' }, count(c.history.length)) : null));
+    for (const line of changesCompareLines(c, d.sidecar.cache)) sec.append(el('p', { class: 'small-note', role: 'status' }, line));
+    if (c === null && d.changesNote) sec.append(el('p', { class: 'small-note prop-warn' }, `The changes file was left out: ${d.changesNote}.`));
+    if (c === null || c.history.length === 0) return sec;
+    const counts = changeKindCounts(c.history);
+    const chips = el('div', { class: 'prop-chips', role: 'group', 'aria-label': 'Show changes of these kinds' });
+    for (const kind of CHANGE_KINDS) {
+      const chip = el('button', { type: 'button', class: 'prop-chip', 'aria-pressed': String(s.kinds.includes(kind)), disabled: counts[kind] === 0 && !s.kinds.includes(kind) }, `${CHANGE_KIND_LABELS[kind]} ${count(counts[kind])}`);
+      chip.addEventListener('click', () => ps.set({ kinds: toggleKind(ps.get().kinds, kind) }));
+      chips.append(chip);
+    }
+    const { rows, total } = selectChanges(c, s.kinds, LIST_CAP);
+    const list = el('ol', { class: 'prop-rows prop-changes' }, ...rows.map((r) => listRow(r.pin, r.addr, changeWhat(r), r.detectedOn, r.note)));
+    sec.append(chips, list);
+    if (total > rows.length) sec.append(el('p', { class: 'small-note' }, `Showing the newest ${count(rows.length)} of ${count(total)}.`));
+    return sec;
+  };
+
+  /** The Recent records section: dated source records of the last 90 days, labelled as such (they are NOT detected changes). */
+  const recentSection = (s: PropState, d: PropertyData) => {
+    const c = d.changes;
+    const sec = el('details', { class: 'prop-section', open: s.recentOpen });
+    sec.addEventListener('toggle', () => ps.set({ recentOpen: sec.open }));
+    sec.append(el('summary', null, RECENT_TITLE, c ? el('span', { class: 'prop-badge prop-badge-recent', title: 'dated entries' }, count(c.recent.length)) : null));
+    sec.append(el('p', { class: 'small-note' }, RECENT_NOTE));
+    if (c === null) return sec;
+    sec.append(el('p', { class: 'small-note' }, recentSummaryLine(c)));
+    const shown = c.recent.slice(0, LIST_CAP);
+    sec.append(el('ol', { class: 'prop-rows prop-recent' }, ...shown.map((r) => listRow(r.pin, r.addr, `${RECENT_KIND_LABELS[r.kind]}: ${r.what}`, r.date, r.source))));
+    if (c.recent.length > shown.length) sec.append(el('p', { class: 'small-note' }, `Showing the newest ${count(shown.length)} of ${count(c.recent.length)}.`));
+    return sec;
+  };
+
   let filterInput: HTMLInputElement | null = null;
   const renderPanel = () => {
     const s = ps.get();
@@ -329,6 +442,8 @@ export function bindProperty(deps: PropertyDeps): void {
     panel.append(
       el('div', { class: 'seg-row' }, seg('Colour buildings by', modes, s.mode, (mode) => ps.set({ mode }))),
       legend(s, d),
+      changesSection(s, d),
+      recentSection(s, d),
     );
     if (s.mode === 'status' && hasStatus(d.table)) {
       // The Status panel: who holds the condemned or vacant lots, and how many of those also carry a rental licence. The rental owner list is not shown here.
@@ -399,11 +514,22 @@ export function bindProperty(deps: PropertyDeps): void {
     const flags = el('ul', { class: 'prop-flags', hidden: c.flagLines.length === 0 }, ...c.flagLines.map((line) => el('li', null, line)));
     const holds = el('button', { type: 'button', class: 'sheet-btn' }, 'Show everything this owner holds');
     holds.addEventListener('click', () => selectOwner(c.ownerIndex));
+    // The History block: this lot's detected changes and its dated source records, newest first.
+    const history = lotHistory(data.changes, data.table.pin[s.lot] ?? '');
+    const historyBlock = el('div', { class: 'prop-history' },
+      el('h3', { class: 'cap prop-title' }, 'History'),
+      history.length === 0
+        ? el('p', { class: 'small-note' }, data.changes === null ? 'The list of changes is not available.' : HISTORY_EMPTY)
+        : el('ul', { class: 'prop-history-list' }, ...history.map((e) => el('li', { class: e.detected ? 'prop-hist-detected' : 'prop-hist-dated' },
+            el('span', { class: 'prop-date' }, e.date),
+            el('span', null, `${e.label}: ${e.text}`),
+            e.detected ? null : el('span', { class: 'prop-hist-src' }, 'dated source record')))));
     card.append(
       el('div', { class: 'detail-head' }, el('h2', { class: 'name' }, c.title), close),
       el('p', { class: 'muted' }, 'County property record. Values are the county’s estimated market value.'),
       dl,
       flags,
+      historyBlock,
       holds,
     );
   };
@@ -414,8 +540,8 @@ export function bindProperty(deps: PropertyDeps): void {
       if (n.on) start();
     }
     if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.lot !== p.lot) syncBuildings();
-    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.lot !== p.lot) syncMarkers();
-    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.rankBy !== p.rankBy || n.filter !== p.filter) renderPanel();
+    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.lot !== p.lot || n.changesOpen !== p.changesOpen || n.recentOpen !== p.recentOpen || n.kinds !== p.kinds) syncMarkers();
+    if (n.on !== p.on || n.status !== p.status || n.mode !== p.mode || n.owner !== p.owner || n.rankBy !== p.rankBy || n.filter !== p.filter || n.kinds !== p.kinds) renderPanel();
     if (n.on !== p.on || n.status !== p.status || n.lot !== p.lot) renderCard();
   });
   store.subscribe((n, p) => {

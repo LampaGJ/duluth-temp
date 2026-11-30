@@ -7,20 +7,36 @@
 //           public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema
 //           and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar),
 //           public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema),
-//           the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS)
-//   out:    public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and
+//           the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS),
+//           the baked files of the previous bake (public/property/parcels.json and parcels-table.json, when present; the table's sha256 is checked against the
+//           sidecar) and data/cache/property-history.jsonl (the detected changes so far, when present; every line parsed with the contract's HistoryLineSchema)
+//   out:    data/cache/property-history.jsonl (APPENDED, never rewritten: one `run` line and one `change` line per change when the new captures are newer than
+//           the baked files being replaced; see CHANGES below),
+//           public/property/changes.json (git-ignored: the detected changes of the newest comparison, the last 2,000 across all comparisons, and the dated
+//           source records of the 90 days before the newest capture; validated with the page's ChangesJsonSchema before it is written),
+//           public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and
 //           the day the copy stops being fresh), the two other files with bytes and sha256, input and code hashes),
 //           public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns
 //           status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns),
 //           public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff);
 //           the sidecar and the table are parsed with the page's own schemas (src/property/contract.ts) before either is written.
-//           ALL THREE ARE A LOCAL CACHE OF PUBLIC RECORDS, git-ignored (.gitignore) and never committed: the table carries owner and taxpayer names,
-//           mailing addresses and values. They are rebuilt on each machine by `npm run refresh:property`
-//   effect: expands (every county feature becomes one table row; about 69,000 lots collapse into fewer owners by taxpayer name and mailing address; every building
-//           record gains the index of the lot that holds its centre, or none)
+//           ALL FOUR ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names,
+//           mailing addresses and values. They are built by `npm run refresh:property`, locally or by the deploy workflow
+//   effect: expands (every county feature becomes one table row; a lot number on several features keeps one primary row and marks the others as pieces, and every
+//           count and total is over lots; about 68,000 lots collapse into fewer owners by taxpayer name and mailing address; every building record gains the index of the
+//           lot that holds its centre, or none)
 // @pocTriage: not a throwaway. This is the committed, deterministic property bake, wired as `npm run build:property` in package.json.
 //
-//   node scripts/build-property.mjs
+//   node scripts/build-property.mjs [--show-owners]
+//
+// THE LOG IS PUBLIC. The bake runs in a public CI job, so its printed report is counts, sizes and hashes only (scripts/lib/property-report.mjs): no owner name,
+// mailing address or licence holder. `--show-owners` adds the largest owners and the owners that merged the most spellings, for a person at a terminal.
+//
+// LOTS AND PIECES. The county publishes some lots as several map features (pieces) with the same lot number and the same attributes. For each distinct lot number
+// one row is primary (the largest EMV_TOTAL; a tie goes to the lowest OBJECTID) and the others are pieces (`piece` 1 in the table). Every piece takes its
+// primary row's full record (a click on any piece opens the same record), keeps its own outline, and counts for nothing: owner totals, the rental counts, the
+// licence and status counts, the flag counts and the sidecar's `lots` are over primary rows. Licences and records are placed on lots by the primary rows only,
+// so a street address that two pieces share is one lot's address, not two lots'. Rules and tests: scripts/lib/property.mjs `lotPieces`, test/property-pieces.test.ts.
 //
 // THE CACHE. The county and city records are not replicated in this repository: the captures under data/cache and the three files above are kept
 // for PROPERTY_CACHE_MAX_AGE_DAYS days, then read again from the source. This script reads only the cached captures and makes no request;
@@ -40,13 +56,20 @@
 // unknown. Condemned and vacant are stand-ins read from inspection results: the city publishes neither list. The rules and their tests: scripts/lib/property-status.mjs,
 // test/property-status.test.ts. The records are placed on lots by lot number, else by a street address only one lot has (the roster's own placing rule).
 //
+// CHANGES (issue #56). Before the baked files are overwritten, when the previous baked table is there and its sidecar's capture dates differ from the new
+// ones, the two tables are compared (scripts/lib/property-changes.mjs) and the records are appended to data/cache/property-history.jsonl, dated with the
+// newest capture date of the new sources (a date from the manifests, never the clock). The comparison's run key (previous and new data input hashes) is stored
+// in every line, so the same comparison run again appends nothing. changes.json is then a pure function of the history file and the new inputs: the same
+// inputs give the same bytes. With no earlier capture it carries empty lists and `previousCapturedOn` null. Its `recent` list is NOT a change list: it holds
+// dated entries the source records already carry (a placard, an open vacant-building result, a finished demolition, a licence issued or ended).
+//
 // BUILDINGS ON LOTS. A building's centre (the bin stores it to 1/8 pixel, about 6.5 m) is tested against the lot outlines with a uniform grid index; the
 // smaller lot wins where outlines overlap. A centre in no lot is NO_PARCEL. The quantisation alone can put a house on a street sliver or its neighbour's lot.
 //
 // DETERMINISM. No clock, no Math.random, no network, code-unit sorts. The same cached captures give the same bytes.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -56,28 +79,33 @@ import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { PROPERTY_CACHE_MAX_AGE_DAYS, expiresOn } from './lib/cache-policy.mjs';
 import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { parseCityFile } from './lib/city-records.mjs';
+import { buildChangesJson, capturesDiffer, diffLotTables, historyText, newestCapture, parseHistory, planHistoryAppend, runKeyOf, selectRecent } from './lib/property-changes.mjs';
 import { BuildingsJsonSchema, TerrainJsonSchema, decodeBuildings as pageDecodeBuildings } from './lib/page-schemas.mjs';
 import {
   LICENCE_UNIT_FLOOR,
   ParcelRowSchema,
   buildLotIndex,
+  copyPrimaryRecords,
+  expandFromPrimaries,
   findLot,
   groupOwners,
-  licenceFields,
   lotBox,
+  lotPieces,
   matchLicences,
   normaliseStreetAddress,
   parseRoster,
+  pieceDisagreements,
   rankOwners,
   siteAddress,
   standInRental,
 } from './lib/property.mjs';
 import { STATUSES, assignStatuses, buildForfeitMap, inspectionFields, permitFields } from './lib/property-status.mjs';
+import { reportLines } from './lib/property-report.mjs';
 import { parseTaxForfeitFile, taxRecords } from './lib/tax-forfeit.mjs';
 import { gridProjector } from './lib/vector.mjs';
 
 // The contract is a page file with extension-less imports: page-schemas.mjs has registered the resolve hook, so it loads here the way the page loads it.
-const { NO_PARCEL, PARCELS_FORMAT, PARCELS_VERSION, PARCEL_POSITION_QUANTUM, ParcelTableSchema, ParcelsJsonSchema, RENTAL_LICENSED, RENTAL_NONE, RENTAL_STAND_IN } = await import(
+const { ChangesJsonSchema, HistoryLineSchema, NO_PARCEL, PARCELS_FORMAT, PARCELS_VERSION, PARCEL_POSITION_QUANTUM, ParcelTableSchema, ParcelsJsonSchema, RENTAL_LICENSED, RENTAL_NONE, RENTAL_STAND_IN } = await import(
   '../src/property/contract.ts'
 );
 
@@ -95,6 +123,8 @@ const money = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Mat
 const natural = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const NO_CLASS = 'Not classified';
+/** Local use only: print the largest owners and the most merged spellings (names and mailing addresses). The bake's log is public, so the default prints counts. */
+const SHOW_OWNERS = process.argv.includes('--show-owners');
 
 /** The shared pollable-progress helper (reports/.progress/build-property.json); a no-op where it is not installed, so the script still runs on another machine. */
 async function loadProgress() {
@@ -130,12 +160,15 @@ for (const k of ['originPx', 'zoom', 'width', 'height']) {
 
 let roster = null;
 let rosterManifest = null;
+/** The portal's raw roster records (the dated entries of `changes.json` read their dates); empty without a roster. */
+let rosterRaw = [];
 if (existsSync(here('data/cache/rental-licences.json'))) {
   if (!existsSync(here('data/raw/rental-licences-inputs.json'))) fail('data/cache/rental-licences.json exists but data/raw/rental-licences-inputs.json does not. Run: node scripts/capture-rental-licences.mjs --date YYYY-MM-DD --verify-only');
   rosterManifest = parseInputsManifest(readFileSync(here('data/raw/rental-licences-inputs.json'), 'utf8'), 'data/raw/rental-licences-inputs.json', 'duluth-rental-licences-inputs');
   const rosterBytes = readFileSync(here(rosterManifest.file));
   if (sha256(rosterBytes) !== rosterManifest.sha256) fail(`STOP: ${rosterManifest.file} does not match data/raw/rental-licences-inputs.json. Re-run the roster capture, or restore the file.`);
-  roster = parseRoster(JSON.parse(rosterBytes.toString('utf8')));
+  rosterRaw = JSON.parse(rosterBytes.toString('utf8'));
+  roster = parseRoster(rosterRaw);
 }
 const basis = roster === null ? 'stand-in' : 'roster';
 
@@ -161,23 +194,16 @@ const rows = parcelBytes.toString('utf8').trimEnd().split('\n');
 if (rows.length !== parcelsManifest.rows) fail(`the cache holds ${rows.length} rows, the manifest says ${parcelsManifest.rows}`);
 
 const lots = [];
-let noGeometry = 0;
-let homesteadY = 0;
-let homesteadOther = 0;
-const useClassCounts = new Map();
 rows.forEach((line, i) => {
   const parsed = ParcelRowSchema.safeParse(JSON.parse(line));
   if (!parsed.success) fail(`${parcelsManifest.file} line ${i + 1} is not a parcel row: ${z.prettifyError(parsed.error)}`);
   const a = parsed.data.attributes;
   const rings = (parsed.data.geometry?.rings ?? []).map((ring) => ring.map(([lon, lat]) => project(lon, lat)));
-  if (rings.length === 0) noGeometry++;
   const homestead = text(a.HOMESTEAD);
-  if (homestead === 'Y') homesteadY++;
-  else if (homestead !== '') homesteadOther++;
   const useClass = text(a.USECLASS1);
-  useClassCounts.set(useClass, (useClassCounts.get(useClass) ?? 0) + 1);
   const saleYear = /(\d{4})\s*$/.exec(text(a.SALE_DATE));
   lots.push({
+    objectId: a.OBJECTID,
     pin: text(a.COUNTY_PIN),
     addr: siteAddress(a),
     taxName: text(a.TAX_NAME),
@@ -190,6 +216,7 @@ rows.forEach((line, i) => {
     units: natural(a.NUM_UNITS),
     useClass: useClass === '' ? NO_CLASS : useClass,
     homestead: homestead !== '',
+    homesteadFlag: homestead,
     saleYear: saleYear ? Number(saleYear[1]) : 0,
     saleValue: money(a.SALE_VALUE),
     finSqFt: natural(a.FIN_SQ_FT),
@@ -198,19 +225,33 @@ rows.forEach((line, i) => {
   });
 });
 
+// ---- lots and pieces -------------------------------------------------------------------------------------------------------------
+
+// One lot number can be several map features. One row per lot number is primary (the largest EMV_TOTAL, a tie to the lowest OBJECTID); the others are pieces. The
+// pieces take the primary row's record (their outline stays their own), and everything below that counts or places records works on the primary rows only.
+const pieces = lotPieces(lots.map((l) => ({ pin: l.pin, value: l.emvTotal, objectId: l.objectId })));
+const disagreement = pieceDisagreements(lots, pieces.primaryOf);
+copyPrimaryRecords(lots, pieces.primaryOf);
+const primaryLots = Array.from(pieces.primaries, (i) => lots[i]);
+
 p.tick(1, { step: 'lots read' });
 // ---- the rental mark -----------------------------------------------------------------------------------------------------------
 
+// A licence is matched to a lot (a primary row), then shared by the lot's pieces.
 let match = null;
-if (roster !== null) match = matchLicences(lots.map((l) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr) })), roster.licences);
+let lotLicence = null;
+if (roster !== null) {
+  match = matchLicences(primaryLots.map((l) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr) })), roster.licences);
+  lotLicence = expandFromPrimaries(pieces, match.lotLicence);
+}
 const rental = lots.map((lot, i) => {
-  const lic = match?.lotLicence[i] ?? null;
+  const lic = lotLicence?.[i] ?? null;
   if (lic?.active) return RENTAL_LICENSED;
   return standInRental(lot) ? RENTAL_STAND_IN : RENTAL_NONE;
 });
 // The roster has no unit count: where the county gives none, an active licence's type gives a floor.
 lots.forEach((lot, i) => {
-  const lic = match?.lotLicence[i] ?? null;
+  const lic = lotLicence?.[i] ?? null;
   if (lic?.active && lot.units === 0) lot.units = LICENCE_UNIT_FLOOR[lic.type] ?? 0;
 });
 
@@ -218,31 +259,41 @@ lots.forEach((lot, i) => {
 
 let statusResult = null;
 let forfeitMap = null;
+/** The city's raw inspection and permit records (kept for the dated entries of `changes.json`); empty without the status sources. */
+let rawInspections = [];
+let rawPermits = [];
 if (haveStatus) {
-  const inspections = parseCityFile('inspections', JSON.parse(inspectionsPinned.bytes.toString('utf8'))).map(inspectionFields);
-  const permits = parseCityFile('permits', JSON.parse(permitsPinned.bytes.toString('utf8'))).map(permitFields);
+  rawInspections = parseCityFile('inspections', JSON.parse(inspectionsPinned.bytes.toString('utf8')));
+  rawPermits = parseCityFile('permits', JSON.parse(permitsPinned.bytes.toString('utf8')));
+  const inspections = rawInspections.map(inspectionFields);
+  const permits = rawPermits.map(permitFields);
   const taxFile = parseTaxForfeitFile(JSON.parse(taxPinned.bytes.toString('utf8')));
-  forfeitMap = buildForfeitMap(lots.map((l) => l.pin), taxFile.forfeited, taxRecords(taxFile));
-  statusResult = assignStatuses({
-    lots: lots.map((l, i) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr), yearBuilt: l.yearBuilt, emvBldg: l.emvBldg, homestead: l.homestead, rentalActive: match?.lotLicence[i]?.active === true })),
+  // The status is decided once per lot (the primary rows) and shared by the lot's pieces; every status count is therefore a count of lots.
+  forfeitMap = buildForfeitMap(primaryLots.map((l) => l.pin), taxFile.forfeited, taxRecords(taxFile));
+  const decided = assignStatuses({
+    lots: primaryLots.map((l, k) => ({ pin: l.pin, addrKey: normaliseStreetAddress(l.addr), yearBuilt: l.yearBuilt, emvBldg: l.emvBldg, homestead: l.homestead, rentalActive: match?.lotLicence[k]?.active === true })),
     inspections,
     permits,
     licences: roster?.licences ?? [],
     forfeit: forfeitMap.map,
     referenceYear: Number(parcelsManifest.capturedOn.slice(0, 4)),
   });
+  statusResult = { ...decided, lots: expandFromPrimaries(pieces, decided.lots) };
 }
 
 p.tick(2, { step: 'rental mark and status' });
 // ---- owners --------------------------------------------------------------------------------------------------------------------
 
-const groups = groupOwners(lots.map((l) => ({ taxName: l.taxName, ownerName: l.ownerName, mail: l.mail })));
-const { owners, lotOwner } = rankOwners(groups, lots.map((l, i) => ({ units: l.units, value: l.emvTotal, rental: rental[i] })), basis);
+const groups = groupOwners(lots.map((l, i) => ({ taxName: l.taxName, ownerName: l.ownerName, mail: l.mail, piece: pieces.piece[i] })));
+const { owners, lotOwner } = rankOwners(groups, lots.map((l, i) => ({ units: l.units, value: l.emvTotal, rental: rental[i], piece: pieces.piece[i] })), basis);
 
 p.tick(3, { step: 'owners' });
 // ---- the table -----------------------------------------------------------------------------------------------------------------
 
-const useClasses = [...useClassCounts.keys()].map((c) => (c === '' ? NO_CLASS : c)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+// Counted over lots (primary rows); a piece takes its lot's class, so the set of classes is the same over every row.
+const useClassCounts = new Map();
+for (const l of primaryLots) useClassCounts.set(l.useClass, (useClassCounts.get(l.useClass) ?? 0) + 1);
+const useClasses = [...useClassCounts.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const useClassIndex = new Map(useClasses.map((c, i) => [c, i]));
 const table = {
   pin: lots.map((l) => l.pin),
@@ -266,13 +317,13 @@ const table = {
   useClasses,
   owners,
 };
-if (match !== null) {
-  const statuses = [...new Set(match.lotLicence.filter((l) => l !== null).map((l) => l.status))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+if (lotLicence !== null) {
+  const statuses = [...new Set(lotLicence.filter((l) => l !== null).map((l) => l.status))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const licStatuses = ['', ...statuses.filter((s) => s !== '')];
   const statusIndex = new Map(licStatuses.map((s, i) => [s, i]));
-  table.licType = match.lotLicence.map((l) => (l === null ? 0 : l.type));
-  table.licStatus = match.lotLicence.map((l) => (l === null ? 0 : statusIndex.get(l.status) ?? 0));
-  table.licHolder = match.lotLicence.map((l) => (l === null ? '' : l.holder));
+  table.licType = lotLicence.map((l) => (l === null ? 0 : l.type));
+  table.licStatus = lotLicence.map((l) => (l === null ? 0 : statusIndex.get(l.status) ?? 0));
+  table.licHolder = lotLicence.map((l) => (l === null ? '' : l.holder));
   table.licStatuses = licStatuses;
 }
 if (statusResult !== null) {
@@ -283,6 +334,8 @@ if (statusResult !== null) {
   table.forfeitYear = statusResult.lots.map((v) => v.forfeitYear);
   table.statuses = [...STATUSES];
 }
+// 0 for the primary row of a lot number, 1 for a further piece of it; the last column, after all the older ones.
+table.piece = Array.from(pieces.piece);
 const tableBytes = Buffer.from(JSON.stringify(table));
 check(ParcelTableSchema, JSON.parse(tableBytes.toString('utf8')), 'public/property/parcels-table.json');
 
@@ -307,6 +360,8 @@ const codeFiles = [
   'scripts/build-property.mjs',
   'scripts/lib/property.mjs',
   'scripts/lib/property-status.mjs',
+  'scripts/lib/property-changes.mjs',
+  'scripts/lib/property-report.mjs',
   'scripts/lib/city-records.mjs',
   'scripts/lib/tax-forfeit.mjs',
   'scripts/lib/cache-policy.mjs',
@@ -323,13 +378,18 @@ if (rosterManifest !== null) inputs[rosterManifest.file] = rosterManifest.sha256
 if (haveStatus) for (const m of [inspectionsPinned.manifest, permitsPinned.manifest, taxPinned.manifest]) inputs[m.file] = m.sha256;
 for (const f of codeFiles) inputs[f] = sha256(readFileSync(here(f)));
 
+// `parcels` stays the number of rows (map features) for older readers; `lots` is the number of distinct lot numbers, and every other count is over lots.
+const lotRental = Array.from(pieces.primaries, (i) => rental[i]);
 const counts = {
   parcels: lots.length,
   owners: owners.length,
   buildings: buildingRecords,
   buildingsLinked: linked,
-  rentalLicensed: rental.filter((r) => r === RENTAL_LICENSED).length,
-  rentalStandIn: rental.filter((r) => r === RENTAL_STAND_IN).length,
+  rentalLicensed: lotRental.filter((r) => r === RENTAL_LICENSED).length,
+  rentalStandIn: lotRental.filter((r) => r === RENTAL_STAND_IN).length,
+  lots: pieces.lots,
+  features: pieces.features,
+  piecesOfRepeatedLots: pieces.piecesOfRepeatedLots,
 };
 if (roster !== null) {
   Object.assign(counts, {
@@ -401,48 +461,116 @@ try {
   fail(err instanceof Error ? err.message : String(err));
 }
 
+// ---- the changes ---------------------------------------------------------------------------------------------------------------------
+
+const HISTORY_FILE = 'data/cache/property-history.jsonl';
+const parseHistoryLine = (raw) => HistoryLineSchema.parse(raw);
+const capturedNewest = newestCapture(cache.sources);
+const historyExisting = existsSync(here(HISTORY_FILE)) ? parseHistory(readFileSync(here(HISTORY_FILE), 'utf8'), parseHistoryLine) : [];
+
+/** The previous bake's table and sidecar (read before they are overwritten), or null with the reason when they cannot be compared. */
+function readPrevious() {
+  const sidecarFile = here('public/property/parcels.json');
+  const tableFile = here('public/property/parcels-table.json');
+  if (!existsSync(sidecarFile) || !existsSync(tableFile)) return { previous: null, why: 'there is no earlier bake to compare with' };
+  const sidecarParsed = ParcelsJsonSchema.safeParse(JSON.parse(readFileSync(sidecarFile, 'utf8')));
+  if (!sidecarParsed.success) return { previous: null, why: 'the earlier sidecar does not fit the page schema' };
+  const previousTableBytes = readFileSync(tableFile);
+  if (sha256(previousTableBytes) !== sidecarParsed.data.table.sha256) return { previous: null, why: 'the earlier table does not match its sidecar' };
+  const tableParsed = ParcelTableSchema.safeParse(JSON.parse(previousTableBytes.toString('utf8')));
+  if (!tableParsed.success) return { previous: null, why: 'the earlier table does not fit the page schema' };
+  return { previous: { sidecar: sidecarParsed.data, table: tableParsed.data }, why: '' };
+}
+const { previous, why: noPreviousWhy } = readPrevious();
+const previousSources = previous === null ? [] : (previous.sidecar.cache?.sources ?? [{ name: 'lot records', capturedOn: previous.sidecar.capturedOn }]);
+let appended = [];
+let changesNote = `changes: ${noPreviousWhy || 'the new captures carry the same dates as the baked files they replace'}: no comparison, nothing appended`;
+if (previous !== null && capturesDiffer(previousSources, cache.sources)) {
+  const previousNewest = newestCapture(previousSources);
+  if (capturedNewest < previousNewest) {
+    changesNote = `changes: the new captures (${capturedNewest}) are older than the baked files (${previousNewest}): no comparison, nothing appended`;
+  } else {
+    const records = diffLotTables(previous.table, table, capturedNewest);
+    appended = planHistoryAppend({ existing: historyExisting, key: runKeyOf(previous.sidecar.inputs, inputs), previousCapturedOn: previousNewest, capturedOn: capturedNewest, records });
+    changesNote =
+      appended.length === 0
+        ? `changes: this comparison (${previousNewest} to ${capturedNewest}) is already in the history: nothing appended`
+        : `changes: compared with the capture of ${previousNewest}: ${records.length} records appended (${JSON.stringify(Object.fromEntries([...new Set(records.map((r) => r.kind))].sort().map((k) => [k, records.filter((r) => r.kind === k).length])))})`;
+  }
+}
+const recentSelection = selectRecent({
+  capturedOn: capturedNewest,
+  lots: primaryLots.map((l) => ({ pin: l.pin, addr: l.addr })),
+  inspections: rawInspections,
+  permits: rawPermits,
+  licences: rosterRaw,
+});
+const changesJson = buildChangesJson({ history: [...historyExisting, ...appended], capturedOn: capturedNewest, selection: recentSelection });
+const changesBytes = Buffer.from(`${JSON.stringify(changesJson, null, 2)}\n`);
+check(ChangesJsonSchema, JSON.parse(changesBytes.toString('utf8')), 'public/property/changes.json');
+const appendedText = historyText(appended, parseHistoryLine);
+
 mkdirSync(here('public/property'), { recursive: true });
+// The history is appended before the baked files are replaced: a run that stops between the two is repeated with the same run key and appends nothing twice.
+if (appendedText !== '') appendFileSync(here(HISTORY_FILE), appendedText);
+writeFileSync(here('public/property/changes.json'), changesBytes);
 writeFileSync(here('public/property/parcels-table.json'), tableBytes);
 writeFileSync(here('public/property/building-parcels.bin'), linkBytes);
 writeFileSync(here('public/property/parcels.json'), sidecarBytes);
 
-p.done({ lots: lots.length, owners: owners.length, linked });
+p.done({ lots: pieces.lots, owners: owners.length, linked });
 // ---- the run's report (printed, not written) -------------------------------------------------------------------------------------
 
+// Counts, sizes and hashes only: the log of a CI run is public. The named lists need `--show-owners` (scripts/lib/property-report.mjs).
 const gz = (b) => gzipSync(b, { level: 9 }).length;
-const pct = (a, b) => `${((100 * a) / b).toFixed(1)}%`;
-console.log(`rental basis: ${basis}`);
-console.log(`lots ${lots.length} (no outline ${noGeometry}); owners ${owners.length}; homestead flag Y ${homesteadY}, other non-empty ${homesteadOther}`);
-console.log(`buildings ${buildingRecords}; linked to a lot ${linked} (${pct(linked, buildingRecords)})`);
-console.log(`rental licensed ${counts.rentalLicensed}, stand-in ${counts.rentalStandIn}`);
-if (roster !== null) console.log(`roster: records ${roster.licences.length} (dropped ${roster.dropped}); counts ${JSON.stringify(match.counts)}`);
-if (statusResult !== null) {
-  console.log(`status per designation: ${STATUSES.map((s) => `${s} ${statusResult.perStatus[s]}`).join(', ')}`);
-  console.log(`demolition: by permit ${statusResult.demolition.permit}, by licence only ${statusResult.demolition.licence}, rebuilt and not marked ${statusResult.demolition.rebuiltNotMarked} ${JSON.stringify(statusResult.demolition.rebuiltBy)}`);
-  console.log(`flags ${JSON.stringify(statusResult.flags)}; condemned or vacant lots with an active rental licence ${statusResult.condemnedOrVacantAlsoLicensed}`);
-  console.log(`status sources: ${JSON.stringify(status.sources)}`);
-}
-for (const [name, bytes] of [['parcels.json', sidecarBytes], ['parcels-table.json', tableBytes], ['building-parcels.bin', linkBytes]]) {
-  console.log(`public/property/${name}: ${bytes.length} bytes, gzip ${gz(bytes)}, sha256 ${sha256(bytes)}`);
-}
-console.log('use classes (lots): ' + [...useClassCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([c, n]) => `${c || NO_CLASS}=${n}`).join('; '));
-
+/** The licence holder most often named on the active licences of the lots of one owner (by rank); only called with `--show-owners`. */
 const topHolder = (ownerRank) => {
   const tally = new Map();
-  groups.forEach((g, gi) => {
+  groups.forEach((g) => {
     if (lotOwner[g.members[0]] !== ownerRank) return;
     for (const m of g.members) {
-      const lic = match?.lotLicence[m];
+      if (pieces.piece[m] === 1) continue;
+      const lic = lotLicence?.[m];
       if (lic?.active && lic.holder !== '') tally.set(lic.holder, (tally.get(lic.holder) ?? 0) + 1);
     }
   });
   const best = [...tally.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return best ? `${best[0]} (${best[1]})` : '';
 };
-console.log('the 15 largest owners by rental lots (rank, name, rental lots, rental units, rental value, all lots, total value, spellings merged, most common licence holder):');
-owners.slice(0, 15).forEach((o, r) => {
-  console.log(`  ${r + 1}. ${o.name} | ${o.rentalParcels} | ${o.rentalUnits} | ${o.rentalValue} | ${o.parcels} | ${o.value} | ${o.aliases.length} | ${topHolder(r)}`);
-});
-const byAliases = owners.map((o, r) => ({ r, o })).sort((a, b) => b.o.aliases.length - a.o.aliases.length || a.r - b.r).slice(0, 8);
-console.log('the owners that merged the most spellings (name, spellings, lots, mailing address):');
-for (const { o } of byAliases) console.log(`  ${o.name} | ${o.aliases.length} | ${o.parcels} | ${o.mail}`);
+const lines = reportLines(
+  {
+    basis,
+    lots: {
+      rows: lots.length,
+      lots: pieces.lots,
+      pieces: pieces.piecesOfRepeatedLots,
+      repeatedLotNumbers: pieces.repeatedLotNumbers,
+      noGeometry: primaryLots.filter((l) => l.rings.length === 0).length,
+      homesteadY: primaryLots.filter((l) => l.homesteadFlag === 'Y').length,
+      homesteadOther: primaryLots.filter((l) => l.homesteadFlag !== '' && l.homesteadFlag !== 'Y').length,
+      disagreeingLots: disagreement.lots,
+      disagreeingFields: disagreement.byField,
+    },
+    owners,
+    buildings: { records: buildingRecords, linked },
+    counts,
+    roster: roster === null ? null : { records: roster.licences.length, dropped: roster.dropped, counts: match.counts },
+    status:
+      statusResult === null
+        ? null
+        : {
+            perStatus: Object.fromEntries(STATUSES.map((s) => [s, statusResult.perStatus[s]])),
+            demolition: statusResult.demolition,
+            flags: statusResult.flags,
+            condemnedOrVacantAlsoLicensed: statusResult.condemnedOrVacantAlsoLicensed,
+            sources: status.sources,
+          },
+    changesNote,
+    recent: { window: recentSelection.window, counts: recentSelection.counts, kept: recentSelection.recent.length, skipped: recentSelection.skipped },
+    files: [['parcels.json', sidecarBytes], ['parcels-table.json', tableBytes], ['building-parcels.bin', linkBytes], ['changes.json', changesBytes]].map(([name, bytes]) => ({ name, bytes: bytes.length, gzip: gz(bytes), sha256: sha256(bytes) })),
+    useClasses: [...useClassCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
+    topHolder,
+  },
+  { showOwners: SHOW_OWNERS },
+);
+for (const line of lines) console.log(line);

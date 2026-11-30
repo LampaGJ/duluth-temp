@@ -15,7 +15,8 @@
 // The date is required and goes into the manifest; this script never reads the clock. The county can edit its data at any time, so if the new
 // sha256 differs from the committed manifest the script STOPS before writing anything unless `--update` is passed.
 //
-// THE CACHE. The county's lot records are not replicated in this repository: this capture is a courtesy-interval local copy. Do not run it by hand
+// THE CACHE. The county's lot records are not stored in this repository: this capture is a cached copy, built by `npm run refresh:property` (locally or by
+// the deploy workflow) at a courtesy interval. Do not run it by hand
 // to "check" the data: `npm run refresh:property -- --date YYYY-MM-DD` (scripts/refresh-property.mjs) runs it, with `--update`, only when the cache
 // is missing or older than PROPERTY_CACHE_MAX_AGE_DAYS, and then runs the bake. The manifest below holds no name, address or value.
 //
@@ -112,7 +113,21 @@ if (existsSync(tmpPath)) rmSync(tmpPath);
 // `returnCountOnly` says 69,215 for this rectangle while `returnIdsOnly` lists 69,214 distinct ids (checked on the capture date): the count is one
 // higher than the features the service will return. The id list is what the pages are checked against, id by id.
 const idsAnswer = await ask(Object.fromEntries([...FIXED.filter(([k]) => ['where', 'geometry', 'geometryType', 'inSR', 'spatialRel', 'f'].includes(k)), ['returnIdsOnly', 'true']]), 'the id list');
+/**
+ * The county service's list of feature ids inside the map rectangle, ascending.
+ *
+ * @displayName County lot id list
+ * @strategicPurpose The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.
+ * @tacticalObjective Parses the answer of the id-only query as `{ objectIds: positive integers }` and sorts the ids ascending; any other shape stops the capture.
+ */
 const ids = z.object({ objectIds: z.array(z.int().positive()) }).parse(idsAnswer).objectIds.slice().sort((a, b) => a - b);
+/**
+ * The number of features the capture must write.
+ *
+ * @displayName County lot expected count
+ * @strategicPurpose A capture that writes fewer or more rows than the service lists is a truncated or duplicated copy and must not reach the cache.
+ * @tacticalObjective Holds the length of the id list; the page loop and the final row count are compared with it.
+ */
 const expected = ids.length;
 console.log(`the service lists ${expected} lots in the rectangle`);
 const pages = Math.ceil(expected / PAGE_SIZE);

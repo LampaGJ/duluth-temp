@@ -1,6 +1,7 @@
 // The cache policy of the property layer (issue #55), declared once. The county lot records (owners, mailing addresses, values) and the city rental
-// licence roster are public records that this repository does NOT replicate: they are a local cache, fetched from the source, kept for a number of
-// days, then fetched again. `scripts/refresh-property.mjs` applies this policy; the bake writes it into the sidecar so the page can say it.
+// licence roster are public records that are not stored in this repository: they are a cached copy, built by `npm run refresh:property` (locally or by the
+// deploy workflow), fetched from the source, kept for a number of days, then fetched again. `scripts/refresh-property.mjs` applies this policy; the bake writes
+// it into the sidecar so the page can say it.
 //
 // Pure: dates are `YYYY-MM-DD` strings, the arithmetic is in UTC (no daylight-saving day is ever 23 or 25 hours long here), and nothing reads the
 // clock, the disk or the network. "Today" is always an argument.

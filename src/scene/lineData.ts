@@ -20,7 +20,13 @@ export const LINE_QUANTUM = 8;
 
 const Hex64 = z.string().regex(/^[0-9a-f]{64}$/, { error: 'expected a sha256 in lower-case hex' });
 
-/** A flat `[x0, y0, x1, y1, ...]` polyline of integer quanta: an even count, at least two points. */
+/**
+ * A flat `[x0, y0, x1, y1, ...]` polyline of integer quanta: an even count, at least two points.
+ *
+ * @displayName Flat line points
+ * @strategicPurpose Every baked line is stored as one flat list of integers to keep the files small, so a list with an odd count or fewer than two points must be refused on load.
+ * @tacticalObjective Checks integers, at least four of them, and an even count (x, y pairs in 1/8 pixel of the inner grid).
+ */
 export const FlatPointsSchema = z
   .array(z.int({ error: 'line coordinates are integers' }))
   .min(4, { error: 'a line needs at least two points' })
@@ -79,6 +85,13 @@ const BridgeSchema = z.object({
   points: FlatPointsSchema,
 });
 
+/**
+ * One source record of a baked line file.
+ *
+ * @displayName Line file source
+ * @strategicPurpose A drawn line must say where its geometry came from and under what terms, so every baked line file lists its sources and the page can credit them.
+ * @tacticalObjective Carries an id, the request (`url` or `query`, at least one), the capture date, the sha256 of the raw capture, the credit line and the licence.
+ */
 export const SourceSchema = z
   .object({
     id: z.string().min(1),

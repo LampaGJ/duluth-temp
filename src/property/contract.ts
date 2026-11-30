@@ -62,6 +62,7 @@ export const ParcelsJsonSchema = z.object({
   /** `roster`: the rental mark comes from the city's licence roster. `stand-in`: no roster was available; residential lots with no homestead flag are marked instead. */
   rentalBasis: z.enum(['roster', 'stand-in']),
   counts: z.object({
+    /** The rows of the lot table, one per county map feature. Older readers read this as the lot count; one lot number can have several features, so the page says `lots` instead. */
     parcels: count(),
     owners: count(),
     buildings: count(),
@@ -74,6 +75,14 @@ export const ParcelsJsonSchema = z.object({
     licencesMatchedByPin: count().optional(),
     licencesMatchedByAddress: count().optional(),
     licencesUnmatched: count().optional(),
+    /**
+     * Additive, optional: one lot number can be published as several county map features (pieces) that repeat the lot's attributes. `lots` is the number of distinct lot
+     * numbers (the lots every count and total on the page is over), `features` the number of rows in the table (equal to `parcels`), `piecesOfRepeatedLots` the rows
+     * that are a further piece of a lot counted on another row (`features` minus `lots`). `rentalLicensed`, `rentalStandIn`, the roster counts and the status counts are over lots.
+     */
+    lots: count().optional(),
+    features: count().optional(),
+    piecesOfRepeatedLots: count().optional(),
   }),
   /**
    * Additive, optional: the property status (issue #55). `perStatus` counts the lots per designation; `demolition` says how the demolished lots were found
@@ -100,9 +109,9 @@ export const ParcelsJsonSchema = z.object({
   /** Additive, optional: the pinned inputs and the code the bake ran (sha256 each), so a replay can be compared. */
   inputs: z.record(z.string(), z.string()).optional(),
   /**
-   * Additive, optional: these files are a local cache of public records, not a republication. `maxAgeDays` is the interval after which the
-   * source is read again (`scripts/lib/cache-policy.mjs`); each source names what it is, who publishes it, when it was captured and the last
-   * day the copy counts as fresh. An older file without the block still parses.
+   * Additive, optional: these files are a cached copy of public records, built by `npm run refresh:property` (locally or by the deploy workflow) and not stored in this
+   * repository. `maxAgeDays` is the interval after which the source is read again (`scripts/lib/cache-policy.mjs`); each source names what it is, who publishes it,
+   * when it was captured and the last day the copy counts as fresh. An older file without the block still parses.
    */
   cache: z
     .object({
@@ -127,6 +136,7 @@ export const OwnerSchema = z.object({
   /** Every spelling merged into this owner, the display name included. */
   aliases: z.array(z.string().min(1)).min(1),
   mail: z.string(),
+  /** Lots (distinct lot numbers) of this owner. A further map piece of a lot number is not counted again, and neither are its units or value. */
   parcels: count(),
   units: count(),
   value: count(),
@@ -195,6 +205,12 @@ export const ParcelTableSchema = z
     flags: naturals().optional(),
     forfeitYear: naturals().optional(),
     statuses: z.array(z.string().min(1)).optional(),
+    /**
+     * Additive, optional: one lot number can be published as several county map features (pieces) with the same attributes. `piece` is 0 for the row that is the lot's
+     * record (the largest `emvTotal`; a tie goes to the lowest county feature id) and 1 for a further piece of that lot. Every piece row carries the lot's full record,
+     * so a click on any piece opens the same record, and every count and total is taken over the rows with `piece` 0. A table without the column has one row per lot.
+     */
+    piece: z.array(z.union([z.literal(0), z.literal(1)])).optional(),
   })
   .superRefine((t, ctx) => {
     const n = t.pin.length;
@@ -202,6 +218,7 @@ export const ParcelTableSchema = z
     for (const c of columns) {
       if (t[c].length !== n) ctx.addIssue({ code: 'custom', message: `column ${c} has ${t[c].length} entries, pin has ${n}` });
     }
+    if (t.piece !== undefined && t.piece.length !== n) ctx.addIssue({ code: 'custom', message: `column piece has ${t.piece.length} entries, pin has ${n}` });
     const optional = [t.licType, t.licStatus, t.licHolder];
     if (optional.some((c) => c !== undefined) && (optional.some((c) => c === undefined) || t.licStatuses === undefined)) {
       ctx.addIssue({ code: 'custom', message: 'the licence columns (licType, licStatus, licHolder, licStatuses) come together or not at all' });
@@ -294,4 +311,103 @@ export function parcelAt(table: ParcelTable, index: number): ParcelView | null {
     finSqFt: table.finSqFt[index] ?? 0,
     rental: table.rental[index] ?? RENTAL_NONE,
   };
+}
+
+// ---- detected changes (issue #56, additive) ---------------------------------------------------------------------------------------------
+//
+// `changes.json` is the fourth baked file, made by `scripts/build-property.mjs` from the history file `data/cache/property-history.jsonl` (one line per
+// detected change, appended each time a refresh brings a newer capture; `scripts/lib/property-changes.mjs`). Like the other three it is built from
+// public records, git-ignored and not stored in this repository. The history lines are parsed with `HistoryLineSchema` on read and checked with it on write.
+
+export const CHANGES_FORMAT = 'duluth-property-changes';
+export const CHANGES_VERSION = 1;
+/** The kinds of detected change, in the order the page lists them. */
+export const CHANGE_KINDS = ['status', 'licence', 'homestead', 'tax', 'owner', 'value', 'lot'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+/** The kinds of dated source record in the 90-day list. */
+export const RECENT_KINDS = ['placard', 'vacant', 'demolition', 'licence-issued', 'licence-ended'] as const;
+export type RecentKind = (typeof RECENT_KINDS)[number];
+/** How many history records `changes.json` keeps, and how many dated source records. */
+export const CHANGES_HISTORY_CAP = 2000;
+export const CHANGES_RECENT_CAP = 1000;
+
+const kindCounts = <K extends readonly string[]>(kinds: K) => z.object(Object.fromEntries(kinds.map((k) => [k, count()])) as Record<K[number], ReturnType<typeof count>>);
+
+/**
+ * @displayName Detected property change
+ * @strategicPurpose Says what changed on one lot between two captures of the public records, in plain words, so the page can list it and the map can mark where.
+ * @tacticalObjective One record per changed thing: the kind, the lot number and street address, plain-text before and after, a short note (for a status change both evidence notes) and the capture date it was detected on.
+ */
+export const ChangeRecordSchema = z.object({
+  kind: z.enum(CHANGE_KINDS),
+  /** The county lot number. */
+  pin: z.string().min(1),
+  addr: z.string(),
+  from: z.string(),
+  to: z.string(),
+  note: z.string(),
+  /** The newest capture date among the sources of the capture the change was detected in (never the clock). */
+  detectedOn: z.iso.date(),
+});
+export type ChangeRecord = z.infer<typeof ChangeRecordSchema>;
+
+/**
+ * @displayName Dated source record
+ * @strategicPurpose Shows the dated entries the city and county records already hold for a lot (a placard, an open vacant-building result, a finished demolition, a licence issued or ended), so the page is useful before a second capture exists, and never as a detected change.
+ * @tacticalObjective One entry: the kind, the lot, a short description, the date the record carries and the source it came from.
+ */
+export const RecentRecordSchema = z.object({
+  kind: z.enum(RECENT_KINDS),
+  pin: z.string().min(1),
+  addr: z.string(),
+  what: z.string().min(1),
+  date: z.iso.date(),
+  source: z.string().min(1),
+});
+export type RecentRecord = z.infer<typeof RecentRecordSchema>;
+
+/**
+ * @displayName Property changes file
+ * @strategicPurpose Tells the page which lots changed status, licence, homestead, tax mark, taxpayer or value between two captures, and which dated entries the records carry for the last 90 days, without a request to the city or county.
+ * @tacticalObjective Carries the two capture dates compared, the count per kind and the records of the newest comparison, the last 2,000 detected records newest first, and the dated source records of the 90 days before the newest capture with their counts and what was left out.
+ */
+export const ChangesJsonSchema = z.object({
+  format: z.literal(CHANGES_FORMAT, { error: `the changes file format must be ${CHANGES_FORMAT}` }),
+  version: z.literal(CHANGES_VERSION, { error: `the changes file version must be ${CHANGES_VERSION}` }),
+  generatedFrom: z.object({
+    /** The capture date this capture was compared with; null when no earlier capture was compared (only one capture exists so far). */
+    previousCapturedOn: z.iso.date().nullable(),
+    /** The newest capture date among the sources of the property files this file belongs to. */
+    capturedOn: z.iso.date(),
+  }),
+  /** Per kind, over `latest`. */
+  counts: kindCounts(CHANGE_KINDS),
+  latest: z.array(ChangeRecordSchema),
+  history: z.array(ChangeRecordSchema).max(CHANGES_HISTORY_CAP),
+  /** The window the dated source records were taken from, both days included. */
+  recentWindow: z.object({ from: z.iso.date(), to: z.iso.date(), days: z.int().min(1) }),
+  /** Per kind, before the cap. */
+  recentCounts: kindCounts(RECENT_KINDS),
+  /** Source records in the window that were left out: no usable date, placed on no lot, or dated after the capture. */
+  recentSkipped: z.object({ noDate: count(), unplaced: count(), afterCapture: count() }),
+  recent: z.array(RecentRecordSchema).max(CHANGES_RECENT_CAP),
+});
+export type ChangesJson = z.infer<typeof ChangesJsonSchema>;
+
+/**
+ * @displayName Property history line
+ * @strategicPurpose Keeps every detected change for good in an append-only file, and records every comparison (also one that found nothing), so a refresh run twice never counts a change twice.
+ * @tacticalObjective One line of `data/cache/property-history.jsonl`: either a `run` line (the two capture dates compared and how many changes were found) or a `change` line (one change record), each carrying the run key of the comparison.
+ */
+export const HistoryLineSchema = z.discriminatedUnion('entry', [
+  z.object({ entry: z.literal('run'), runKey: z.string().regex(/^[0-9a-f]{64}$/), previousCapturedOn: z.iso.date(), capturedOn: z.iso.date(), changes: count() }),
+  ChangeRecordSchema.extend({ entry: z.literal('change'), runKey: z.string().regex(/^[0-9a-f]{64}$/) }),
+]);
+export type HistoryLine = z.infer<typeof HistoryLineSchema>;
+
+/** The boundary parse of the changes file. */
+export function parseChangesJson(raw: unknown): ChangesJson {
+  const parsed = ChangesJsonSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`property file changes.json is not valid: ${z.prettifyError(parsed.error)}`);
+  return parsed.data;
 }

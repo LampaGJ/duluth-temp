@@ -74,9 +74,46 @@ describe.skipIf(!cachePresent)(title, () => {
     expect(linked).toBeGreaterThan(0);
   });
 
-  it('count the rental marks the sidecar says', () => {
-    expect(table.rental.filter((r) => r === RENTAL_LICENSED).length).toBe(sidecar.counts.rentalLicensed);
-    expect(table.rental.filter((r) => r === RENTAL_STAND_IN).length).toBe(sidecar.counts.rentalStandIn);
+  // One lot number can be several map features (rows). Every count and total is over lots: the primary row of each lot number (`piece` 0).
+  const lotRows = () => table.pin.map((_, i) => i).filter((i) => table.piece?.[i] !== 1);
+
+  it('have one primary row per distinct lot number, the pieces carrying the lot record, and the sidecar counting lots, features and pieces', () => {
+    const piece = table.piece;
+    expect(piece).toBeDefined();
+    if (piece === undefined) return;
+    const primaryOfPin = new Map<string, number>();
+    let twoPrimaries = 0;
+    let noPrimary = 0;
+    table.pin.forEach((pin, i) => {
+      if (piece[i] !== 0 || pin === '') return;
+      if (primaryOfPin.has(pin)) twoPrimaries++;
+      primaryOfPin.set(pin, i);
+    });
+    // Every piece names a lot number that has a primary row, and shares its owner, values, mark and use class (the pieces keep the lot's full record).
+    let differing = 0;
+    let largerThanPrimary = 0;
+    table.pin.forEach((pin, i) => {
+      if (piece[i] !== 1) return;
+      const p = primaryOfPin.get(pin);
+      if (p === undefined) {
+        noPrimary++;
+        return;
+      }
+      if ((table.emvTotal[i] as number) > (table.emvTotal[p] as number)) largerThanPrimary++;
+      for (const col of ['owner', 'emvTotal', 'emvLand', 'emvBldg', 'yearBuilt', 'units', 'useClass', 'homestead', 'saleYear', 'saleValue', 'finSqFt', 'rental', 'addr'] as const) if (table[col][i] !== table[col][p]) differing++;
+      for (const col of ['licType', 'licStatus', 'licHolder', 'status', 'statusDate', 'statusNote', 'flags', 'forfeitYear'] as const) if (table[col] !== undefined && table[col][i] !== table[col][p]) differing++;
+    });
+    expect([twoPrimaries, noPrimary, differing, largerThanPrimary]).toEqual([0, 0, 0, 0]);
+    expect(new Set(table.pin.filter((p) => p !== '')).size + table.pin.filter((p) => p === '').length).toBe(lotRows().length);
+    expect(sidecar.counts.lots).toBe(lotRows().length);
+    expect(sidecar.counts.features).toBe(table.pin.length);
+    expect(sidecar.counts.piecesOfRepeatedLots).toBe(table.pin.length - lotRows().length);
+  });
+
+  it('count the rental marks the sidecar says, over lots', () => {
+    const rows = lotRows();
+    expect(rows.filter((i) => table.rental[i] === RENTAL_LICENSED).length).toBe(sidecar.counts.rentalLicensed);
+    expect(rows.filter((i) => table.rental[i] === RENTAL_STAND_IN).length).toBe(sidecar.counts.rentalStandIn);
   });
 
   it('sort the owners by rental lots, rental units, then value, largest first, and total every lot once', () => {
@@ -89,7 +126,8 @@ describe.skipIf(!cachePresent)(title, () => {
       if (p && (o.rentalParcels > p.rentalParcels || (o.rentalParcels === p.rentalParcels && (o.rentalUnits > p.rentalUnits || (o.rentalUnits === p.rentalUnits && o.value > p.value))))) outOfOrder++;
     }
     expect(outOfOrder).toBe(0);
-    expect(parcels).toBe(table.pin.length);
+    // Each owner's `parcels` counts lots (distinct lot numbers), so the owners together hold the lots, not the map pieces.
+    expect(parcels).toBe(lotRows().length);
   });
 
   it('give an owner the display name among its spellings', () => {
@@ -151,14 +189,17 @@ describe.skipIf(!cachePresent)(title, () => {
   it('count the lots per designation the sidecar says, and the flags and the demolition branches that agree with the table', () => {
     const block = sidecar.status;
     if (block === undefined || table.status === undefined || table.statuses === undefined || table.flags === undefined) return;
+    const rows = lotRows();
+    const { status, statuses, flags } = table;
     const per = new Map<string, number>();
-    for (const s of table.status) per.set(table.statuses[s] ?? '', (per.get(table.statuses[s] ?? '') ?? 0) + 1);
-    const wrong = table.statuses.filter((name) => (per.get(name) ?? 0) !== (block.perStatus[name] ?? 0));
+    for (const i of rows) per.set(statuses[status[i] as number] ?? '', (per.get(statuses[status[i] as number] ?? '') ?? 0) + 1);
+    const wrong = statuses.filter((name) => (per.get(name) ?? 0) !== (block.perStatus[name] ?? 0));
     expect(wrong).toEqual([]);
-    expect(Object.values(block.perStatus).reduce((a, b) => a + b, 0)).toBe(table.pin.length);
-    expect(table.flags.filter((f) => (f & 1) !== 0).length).toBe(block.flags.delinquent);
-    expect(table.flags.filter((f) => (f & 2) !== 0).length).toBe(block.flags.projectedForfeit);
-    expect(table.flags.filter((f) => (f & 4) !== 0).length).toBe(block.flags.olderDemolition);
+    expect(Object.values(block.perStatus).reduce((a, b) => a + b, 0)).toBe(rows.length);
+    expect(rows.filter((i) => ((flags[i] as number) & 1) !== 0).length).toBe(block.flags.delinquent);
+    expect(rows.filter((i) => ((flags[i] as number) & 2) !== 0).length).toBe(block.flags.projectedForfeit);
+    expect(rows.filter((i) => ((flags[i] as number) & 4) !== 0).length).toBe(block.flags.olderDemolition);
+    expect(rows.filter((i) => ((flags[i] as number) & 8) !== 0).length).toBe(block.flags.condemnationClosed);
     expect(block.demolition.permit + block.demolition.licence).toBe(block.perStatus.demolished);
     const { built, rental, homestead, standing } = block.demolition.rebuiltBy;
     expect(built + rental + homestead + standing).toBe(block.demolition.rebuiltNotMarked);
@@ -182,7 +223,7 @@ describe.skipIf(!cachePresent)(title, () => {
   });
 
   it('keep the older columns where the older bake had them: the building link has the same length, the rental marks still count as the sidecar says', () => {
-    expect(table.rental.filter((r) => r === RENTAL_LICENSED).length).toBe(sidecar.counts.rentalLicensed);
+    expect(lotRows().filter((i) => table.rental[i] === RENTAL_LICENSED).length).toBe(sidecar.counts.rentalLicensed);
     expect(sidecar.status === undefined || sidecar.status.condemnedOrVacantAlsoLicensed <= (sidecar.status.perStatus.condemned ?? 0) + (sidecar.status.perStatus.vacant ?? 0)).toBe(true);
   });
 });

@@ -40,6 +40,13 @@ export const EXTRA_LAYERS: Record<ExtraLayerKey, { file: string; format: string 
   streams: { file: 'property/streams.json', format: 'duluth-streams' },
 };
 
+/**
+ * Builds the schema of one baked line file (streets, ways, trails or streams) for its `format` and its list of classes.
+ *
+ * @displayName Extra line layer file
+ * @strategicPurpose The four extra line layers share one baked shape, so one builder keeps them identical and a file of the wrong format or class fails on load instead of drawing wrong lines.
+ * @tacticalObjective Returns a schema for a file carrying the format and version, the grid, the quantum, the simplification tolerances, its sources and code hashes, its counts and its lines (class, optional name, flat points).
+ */
 function fileSchema<const C extends readonly [string, ...string[]]>(format: string, classes: C) {
   const LineSchema = z.object({
     class: z.enum(classes),
