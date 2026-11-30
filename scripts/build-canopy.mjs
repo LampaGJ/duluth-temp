@@ -9,7 +9,8 @@
 //           external service plus a declared reduction: the points are thinned by the EPT octree depth limit, then counted per cell)
 // @pocTriage: not a throwaway. This is the committed, deterministic lidar canopy bake, wired as `npm run build:canopy` in package.json; nothing further to promote.
 //
-// Bakes the canopy rasters that scripts/build-trees.mjs reads to place simulated trees where the lidar says there is canopy.
+// Bakes the canopy rasters that scripts/build-canopy-map.mjs turns into the canopy maps the page draws forest and simulated trees from
+// (src/scene/treePlacement.ts), so trees stand where the lidar says there is canopy.
 // Each raster is aligned EXACTLY to an elevation grid: its Web Mercator (EPSG:3857) box is computed from the grid's zoom, originPx,
 // width and height the way scripts/build-imagery.mjs does, and one cell is one elevation pixel.
 //
@@ -82,7 +83,7 @@ const RESOURCES = ['MN_FullState', 'WI_12County_10_B22', 'WI_12County_11_B22', '
 
 /** Water cells: at or below the lake level + this, metres. Same margin as the tree bake. */
 const WATER_MARGIN_M = 1;
-/** The outer disc's tree limit, share of the radius (the same constant as scripts/build-trees.mjs). */
+/** The outer disc's canopy limit, share of the radius: chunks wholly beyond it are not requested and their cells say "no answer". */
 const DISC_LIMIT = 0.88;
 /** Extra Mercator metres read around each chunk so the ground surface under its edge cells has neighbours. */
 const MARGIN_M = { inner: 600, outer: 1500 };

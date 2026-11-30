@@ -22,13 +22,25 @@
   "waterMarginM": 1,
   "stats": {
     "cells": 431649,
-    "forestCells": 296192,
+    "forestCells": 296174,
     "waterCells": 47992
   },
   "png": {
     "file": "duluth-outer-canopy.png",
-    "bytes": 228187,
-    "sha256": "992e69e97aa132240adda718cb134230f5833d26a92e1e13e523d7d3fb12f4ee"
+    "bytes": 228252,
+    "sha256": "03d4070db6e97e7509b76c4776fc9b350823cc870085204c57d1e643d16bb280"
+  },
+  "seam": {
+    "note": "Cover is moved toward the inner map near its edge: by the local mean inner cover less the mean outer cover over the band nearKm to farKm either side of the edge, in full to fullKm outside it and fading to nothing over fadeKm (blendSeam in scripts/lib/canopy-map.mjs). Open ground, water and cells with no answer are not changed.",
+    "params": {
+      "nearKm": 0.3,
+      "farKm": 1.4,
+      "alongKm": 2.5,
+      "fullKm": 1.4,
+      "fadeKm": 1,
+      "minInner": 50,
+      "minOuter": 4
+    }
   },
   "inputs": [
     {
@@ -40,9 +52,19 @@
       "path": "public/terrain/duluth-outer.png",
       "bytes": 324904,
       "sha256": "e4f0b9d66877b5ee8b3bcd2d87e085f67697342a2f5c355473bfaf58dc1be8c2"
+    },
+    {
+      "path": "data/raw/canopy-inner.png",
+      "bytes": 1017569,
+      "sha256": "d5777b43103ab060793aac0877988fbcd5a8e34a688aad6fd78c25f448493074"
+    },
+    {
+      "path": "public/terrain/duluth.png",
+      "bytes": 949987,
+      "sha256": "d4c75ac461d4c2c9942003e43ca8a600bd5f5144f37c93a8b6a71e80b51566d3"
     }
   ],
-  "inputHash": "7b6f029d7824c7e083152484f450106fe3715bb132c86290bb7659e0d27aa6e2",
-  "codeSha256": "1701025a1d691040dbea672b05adf1428d9b6030a0a644be01d8cfd29d904b62",
+  "inputHash": "bf69fa64e70b14f7ad162797c5b269a771c8dd2b1f29184eb4f63d7b2ddf3121",
+  "codeSha256": "c1f6f1b9e5ed72e108783ab2559423d4135c152051afb8c6bd2f9a8dd9deadc4",
   "source": "USGS 3DEP lidar canopy cover and height (data/raw/canopy-inputs.json), public domain"
 }

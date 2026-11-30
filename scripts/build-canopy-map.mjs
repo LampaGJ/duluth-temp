@@ -7,7 +7,8 @@
 //           page's ground shader draws forest from (R = cover in 32 levels, G = canopy height in 2 m steps, B = 0)
 //   effect: reduces (a 3 x 3 box smoothing of cover and cover-weighted height, then cover 0..255 to 16 levels and quarter metres to 2 m steps;
 //           water and cells with no lidar answer to zero; one pixel per elevation cell, the same grids; no randomness, so the same inputs
-//           give the same bytes)
+//           give the same bytes) and, for the outer map only, moves cover toward the inner map's near the inner map's edge by the local
+//           difference of the two (SEAM and blendSeam in scripts/lib/canopy-map.mjs), so the outer map also reads canopy-inner.png and duluth.png
 // @pocTriage: not a throwaway. This is the committed, deterministic canopy-map bake, wired as `npm run build:canopy-map` in package.json; nothing further to promote.
 //
 // The script stops before writing anything when a pinned canopy PNG no longer matches data/raw/canopy-inputs.json, when it was cut for a
@@ -19,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { decodeCanopyPixel } from './lib/canopy.mjs';
-import { COVER_LEVELS, HEIGHT_MAX_M, HEIGHT_STEP_M, WATER_MARGIN_M, encodeCanopyMapPixel, smoothCanopy } from './lib/canopy-map.mjs';
+import { COVER_LEVELS, HEIGHT_MAX_M, HEIGHT_STEP_M, SEAM, WATER_MARGIN_M, blendSeam, encodeCanopyMapPixel, smoothCanopy } from './lib/canopy-map.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +32,7 @@ const FORMAT = 'duluth-canopy-map';
 const VERSION = 1;
 const MAPS = [
   { canopy: 'canopy-inner', elevation: 'duluth', out: 'duluth-canopy', budget: 450_000 },
-  { canopy: 'canopy-outer', elevation: 'duluth-outer', out: 'duluth-outer-canopy', budget: 300_000 },
+  { canopy: 'canopy-outer', elevation: 'duluth-outer', out: 'duluth-outer-canopy', budget: 300_000, blendToInner: true },
 ];
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -49,7 +50,7 @@ function readElevation(name) {
   return { meta, png, bytes, pngPath };
 }
 
-function bake(spec, manifest, codeSha) {
+function bake(spec, manifest, codeSha, reference) {
   const elevation = readElevation(spec.elevation);
   const entry = manifest.grids?.find((g) => g.name === spec.canopy);
   if (!entry) throw new Error(`STOP: data/raw/canopy-inputs.json has no grid named ${spec.canopy}`);
@@ -76,7 +77,9 @@ function bake(spec, manifest, codeSha) {
     if (water[p]) waterCells++;
     cells[p] = decodeCanopyPixel(src.data[o], src.data[o + 1], src.data[o + 2]);
   }
-  const smooth = smoothCanopy(cells, water, width, height);
+  const smoothed = smoothCanopy(cells, water, width, height);
+  // The outer map is moved toward the inner map's cover near the inner map's edge (see SEAM in lib/canopy-map.mjs).
+  const smooth = reference ? blendSeam(smoothed, water, elevation.meta, reference.smooth, reference.water, reference.grid) : smoothed;
   for (let p = 0; p < width * height; p++) {
     const o = p * 4;
     const [r, g, b] = encodeCanopyMapPixel(smooth[p], water[p]);
@@ -92,6 +95,8 @@ function bake(spec, manifest, codeSha) {
     { path: rel(path), bytes: bytes.length, sha256: sha256(bytes) },
     { path: rel(elevation.pngPath), bytes: elevation.bytes.length, sha256: sha256(elevation.bytes) },
   ];
+  // The outer map also depends on the inner lidar raster and the inner elevation grid it is blended toward.
+  if (reference) inputs.push(reference.input, reference.elevationInput);
   const sidecar = {
     format: FORMAT,
     version: VERSION,
@@ -108,12 +113,25 @@ function bake(spec, manifest, codeSha) {
     waterMarginM: WATER_MARGIN_M,
     stats: { cells: width * height, forestCells, waterCells },
     png: { file: `${spec.out}.png`, bytes: png.length, sha256: sha256(png) },
+    ...(reference
+      ? {
+          seam: {
+            note: 'Cover is moved toward the inner map near its edge: by the local mean inner cover less the mean outer cover over the band nearKm to farKm either side of the edge, in full to fullKm outside it and fading to nothing over fadeKm (blendSeam in scripts/lib/canopy-map.mjs). Open ground, water and cells with no answer are not changed.',
+            params: SEAM,
+          },
+        }
+      : {}),
     inputs,
     inputHash: sha256(inputs.map((i) => `${i.path} ${i.sha256}\n`).join('')),
     codeSha256: codeSha,
     source: 'USGS 3DEP lidar canopy cover and height (data/raw/canopy-inputs.json), public domain',
   };
-  return { png, json: `${JSON.stringify(sidecar, null, 2)}\n` };
+  return {
+    png,
+    json: `${JSON.stringify(sidecar, null, 2)}\n`,
+    // What the outer map is blended toward: the inner map's own smoothed cover, before quantising.
+    reference: { smooth: smoothed, water, grid: { zoom, originPx, width, height }, input: inputs[0], elevationInput: inputs[1] },
+  };
 }
 
 function main() {
@@ -124,7 +142,14 @@ function main() {
       .join(''),
   );
   // Bake everything before writing anything, so a STOP leaves the old pair in place.
-  const results = MAPS.map((spec) => ({ spec, ...bake(spec, manifest, codeSha) }));
+  // The inner map goes first: the outer one is blended toward its cover at its edge.
+  const results = [];
+  let reference = null;
+  for (const spec of MAPS) {
+    const baked = bake(spec, manifest, codeSha, spec.blendToInner ? reference : null);
+    if (spec.canopy === 'canopy-inner') reference = baked.reference;
+    results.push({ spec, png: baked.png, json: baked.json });
+  }
   for (const { spec, png, json } of results) {
     const pngPath = join(terrainDir, `${spec.out}.png`);
     const jsonPath = join(terrainDir, `${spec.out}.json`);

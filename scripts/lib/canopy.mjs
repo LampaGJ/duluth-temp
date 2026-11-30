@@ -1,4 +1,4 @@
-// Pure pieces of the lidar canopy bake (scripts/build-canopy.mjs) and of its use by the tree bake (scripts/build-trees.mjs):
+// Pure pieces of the lidar canopy bake (scripts/build-canopy.mjs) and of its use by the canopy-map bake (scripts/build-canopy-map.mjs):
 // per-cell cover and height from point counts, the canopy PNG pixel, the block summary, the Web Mercator box of a grid and
 // the chunk plan. No file, network, process or clock access here.
 
