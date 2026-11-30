@@ -1,0 +1,46 @@
+{
+  "format": "duluth-ways-inputs",
+  "version": 1,
+  "capturedOn": "2026-11-30",
+  "box": {
+    "west": -92.45,
+    "east": -91.85,
+    "south": 46.6,
+    "north": 46.95
+  },
+  "userAgent": "duluth-temp-map/0.1 (static demo)",
+  "files": [
+    {
+      "file": "data/cache/ways-osm.json",
+      "description": "OpenStreetMap highway ways and stream and river ways via Overpass, reduced to the tags the bake reads (a git-ignored cache)",
+      "server": "https://overpass-api.de/api/interpreter",
+      "query": "[out:json][timeout:180];\n(\n  way[\"highway\"](46.6,-92.45,46.95,-91.85);\n  way[\"waterway\"~\"^(stream|river)$\"](46.6,-92.45,46.95,-91.85);\n);\nout tags geom;\n",
+      "databaseSnapshot": "2026-11-30T15:42:51Z",
+      "bytes": 9903461,
+      "sha256": "7ad48ed5e2ab556d74054360ecf3bc0e428103f0131bc444ce55ec0ed355b820",
+      "features": 30609,
+      "credit": "OpenStreetMap contributors",
+      "licence": "ODbL"
+    },
+    {
+      "file": "data/raw/ways-trails.json",
+      "bytes": 3755777,
+      "sha256": "22cd0d4290b5f7b1273f520a9eea9563f6e1870a2a7117149fe1b1744db30401",
+      "features": 800,
+      "description": "City of Duluth trails (Parks / TrailsDuluthService, layer 14), the use flags and the name only, positions to six decimals",
+      "url": "https://utility.arcgis.com/usrsvcs/servers/085f4309eec943a8998e801f7849b1b8/rest/services/Parks/TrailsDuluthService/MapServer/14/query?where=1%3D1&outFields=Name,Hiking,MountainBiking,XCountrySkiing&outSR=4326&f=geojson&orderByFields=OBJECTID",
+      "credit": "City of Duluth",
+      "licence": "no licence stated by the service"
+    },
+    {
+      "file": "data/raw/ways-streams.json",
+      "bytes": 1683457,
+      "sha256": "2cf3b61f588f394daad723b922ffadd9504fdf20ad0f3d29e205b79c216a4c74",
+      "features": 2387,
+      "description": "City of Duluth stream segments (TrakIT, layer 1), the name and the trout flag only, three pages of 1000, positions to six decimals",
+      "url": "https://maps.duluthmn.gov/prodags/rest/services/TrakIT/TrakIT/MapServer/1/query?where=1%3D1&outFields=STRM_NAME,TROUT_FLAG&outSR=4326&f=geojson&orderByFields=OBJECTID&resultOffset=0&resultRecordCount=1000",
+      "credit": "City of Duluth",
+      "licence": "no licence stated by the service"
+    }
+  ]
+}

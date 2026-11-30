@@ -21,7 +21,7 @@ export const LINE_QUANTUM = 8;
 const Hex64 = z.string().regex(/^[0-9a-f]{64}$/, { error: 'expected a sha256 in lower-case hex' });
 
 /** A flat `[x0, y0, x1, y1, ...]` polyline of integer quanta: an even count, at least two points. */
-const FlatPointsSchema = z
+export const FlatPointsSchema = z
   .array(z.int({ error: 'line coordinates are integers' }))
   .min(4, { error: 'a line needs at least two points' })
   .refine((a) => a.length % 2 === 0, { error: 'a line holds x,y pairs, so its length is even' });
@@ -79,7 +79,7 @@ const BridgeSchema = z.object({
   points: FlatPointsSchema,
 });
 
-const SourceSchema = z
+export const SourceSchema = z
   .object({
     id: z.string().min(1),
     url: z.url().optional(),
