@@ -93,7 +93,7 @@ function hoodNote(s: AppState): HTMLElement | null {
   return el(
     'div',
     { class: 'key-item wide' },
-    'Flag = neighborhood name and average; it points where the wind blows. With Neighborhoods on, readings inside a neighborhood are shown as its average. Grey = no readings there.',
+    'Flag = area name; it points where the wind blows. The number above the pole is the average of the readings in the area, or an estimate from nearby stations when it starts with ~. With Areas on, single readings are hidden. Grey = no readings to use.',
   );
 }
 
