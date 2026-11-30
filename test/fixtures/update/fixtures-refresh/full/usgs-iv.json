@@ -1,0 +1,86 @@
+{
+  "value": {
+    "timeSeries": [
+      {
+        "sourceInfo": {
+          "siteName": "TEST CREEK AT NOWHERE",
+          "siteCode": [
+            {
+              "value": "04000001",
+              "network": "NWIS",
+              "agencyCode": "USGS"
+            }
+          ],
+          "geoLocation": {
+            "geogLocation": {
+              "latitude": 46.75,
+              "longitude": -92.1
+            }
+          }
+        },
+        "variable": {
+          "variableCode": [
+            {
+              "value": "00010"
+            }
+          ],
+          "noDataValue": -999999
+        },
+        "values": [
+          {
+            "value": [
+              {
+                "value": "1.1",
+                "dateTime": "2026-11-30T05:45:00.000-06:00"
+              },
+              {
+                "value": "1.2",
+                "dateTime": "2026-11-30T06:00:00.000-06:00"
+              },
+              {
+                "value": "1.3",
+                "dateTime": "2026-11-30T06:15:00.000-06:00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sourceInfo": {
+          "siteName": "TEST RIVER AT SOMEWHERE",
+          "siteCode": [
+            {
+              "value": "04000002",
+              "network": "NWIS",
+              "agencyCode": "USGS"
+            }
+          ],
+          "geoLocation": {
+            "geogLocation": {
+              "latitude": 46.75,
+              "longitude": -92.1
+            }
+          }
+        },
+        "variable": {
+          "variableCode": [
+            {
+              "value": "00020"
+            }
+          ],
+          "noDataValue": -999999
+        },
+        "values": [
+          {
+            "value": [
+              {
+                "value": "-2.0",
+                "dateTime": "2026-11-30T06:00:00.000-06:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

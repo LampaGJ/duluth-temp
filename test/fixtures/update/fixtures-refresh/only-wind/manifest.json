@@ -1,0 +1,23 @@
+{
+  "capturedOn": "2026-11-30",
+  "windCapturedOn": "2026-12-01",
+  "note": "Written by scripts/capture-fixtures.mjs. Never edit by hand; run the script again.",
+  "files": [
+    "nws-stations-page.json",
+    "nws-observations.json",
+    "nws-observations-wind.json",
+    "iem-currents.json",
+    "iem-currents-wind.json",
+    "ambient-devices.json",
+    "ambient-devices-wind.json",
+    "coops-air.json",
+    "coops-water.json",
+    "coops-wind.json",
+    "usgs-iv.json",
+    "openmeteo-grid.json",
+    "openmeteo-grid-wind.json",
+    "openmeteo-point.json",
+    "openmeteo-point-wind.json",
+    "manifest.json"
+  ]
+}

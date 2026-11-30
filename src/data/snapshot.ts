@@ -1,5 +1,6 @@
 // loadSnapshot: read all five station sources at once and merge them, reporting a partial snapshot as each one answers.
 import type { SourceCounts, SourceId, SourceReport, Snapshot, SnapshotProgress, WindCounts } from '../contract';
+import { LIVE_CONFIG } from './liveConfig.generated';
 import { buildStations, summarise } from './merge';
 import { withPositionCounts } from './position';
 import { fetchAmbient } from './sources/ambient';
@@ -16,7 +17,7 @@ const SOURCE_ORDER: readonly SourceId[] = ['nws', 'iem', 'ambient', 'coops', 'us
  * How often the outer Ambient box (`fetchAmbientOuter`, about 1 MB) is asked for: every third snapshot, so the inner refresh
  * stays as cheap as before. The caller keeps the last outer report and hands it to `loadSnapshot`.
  */
-export const AMBIENT_OUTER_EVERY_MS = 15 * 60_000;
+export const AMBIENT_OUTER_EVERY_MS = LIVE_CONFIG.ambientOuterEveryMs;
 
 /**
  * The inner Ambient report with the outer devices added (readings, station and wind counts). A failed or missing outer

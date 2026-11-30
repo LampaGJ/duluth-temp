@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "station": "DLH",
+      "name": "TEST AIRPORT NORTH",
+      "network": "MN_ASOS",
+      "lat": 46.84,
+      "lon": -92.19,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33
+    },
+    {
+      "station": "TWR1",
+      "name": "TEST ROAD SENSOR",
+      "network": "MN_RWIS",
+      "lat": 46.7,
+      "lon": -92.1,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "tsf0": 30.5,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null
+    },
+    {
+      "station": "DULM5",
+      "name": "TEST HARBOR",
+      "network": "MN_DCP",
+      "lat": 46.77,
+      "lon": -92.09,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33
+    },
+    {
+      "station": "PKBW3",
+      "name": "TEST RESERVE",
+      "network": "WI_DCP",
+      "lat": 46.7,
+      "lon": -91.9,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33
+    }
+  ]
+}

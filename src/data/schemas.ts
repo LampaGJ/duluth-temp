@@ -1,12 +1,14 @@
 // Every foreign response is parsed with one of these schemas before anything else touches it.
 //
-// This file imports only `zod`, so the build-time scripts (`scripts/*.mjs`, run by Node)
-// can import it directly and share one declaration with the browser code.
+// This file imports only `zod` and the generated live configuration (which imports nothing), so the build-time
+// scripts (`scripts/*.mjs`, run by Node) can import it directly and share one declaration with the browser code.
+// The import names its `.ts` extension for that reason: Node does not resolve an extensionless specifier.
 //
 // Each feed has an ENVELOPE schema (checked strictly: a bad envelope fails the whole
 // source) and a RECORD schema (checked one record at a time with `safeParse`, so one bad
 // record is counted and skipped instead of sinking the source).
 import { z } from 'zod';
+import { LIVE_CONFIG } from './liveConfig.generated.ts';
 
 /** A UTC instant like `2026-11-28T15:20:00Z`. */
 const utcInstant = z.iso.datetime();
@@ -320,7 +322,7 @@ export const OpenMeteoPointSchema = z.object({
 });
 
 /** Number of points in the model grid: 13 columns by 11 rows. */
-export const MODEL_GRID_POINTS = 13 * 11;
+export const MODEL_GRID_POINTS = LIVE_CONFIG.openMeteo.modelGrid.cols * LIVE_CONFIG.openMeteo.modelGrid.rows;
 
 /**
  * The Open-Meteo multi-point response: an array in request order.
@@ -332,7 +334,7 @@ export const MODEL_GRID_POINTS = 13 * 11;
 export const OpenMeteoGridSchema = z.array(OpenMeteoPointSchema).length(MODEL_GRID_POINTS);
 
 /** Number of points in the outer model grid: 17 columns by 17 rows (about 8.5 km apart each way). */
-export const OUTER_GRID_POINTS = 17 * 17;
+export const OUTER_GRID_POINTS = LIVE_CONFIG.openMeteo.outerGrid.cols * LIVE_CONFIG.openMeteo.outerGrid.rows;
 
 /**
  * The Open-Meteo multi-point response for the outer grid: an array in request order.

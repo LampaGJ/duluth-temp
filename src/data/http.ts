@@ -1,8 +1,10 @@
 // The only place the data layer talks to the network. Browser code: plain `fetch`, a 20 second
 // timeout, and no custom headers (a browser forbids setting `User-Agent`).
 import { ZodError } from 'zod';
+import { LIVE_CONFIG } from './liveConfig.generated';
 
-export const REQUEST_TIMEOUT_MS = 20_000;
+/** The one timeout of every live request (20 seconds), read from the generated module compiled from the source registry (scripts/lib/update/registry-live.mjs). */
+export const REQUEST_TIMEOUT_MS = LIVE_CONFIG.requestTimeoutMs;
 
 /** The server answered, but not with a 2xx status. */
 export class HttpError extends Error {

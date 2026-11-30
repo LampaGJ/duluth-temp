@@ -126,15 +126,18 @@ export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
   return okReport('nws', now, counts, readings, windCounts);
 }
 
+/** The request for one station's latest observation (the updater's health pass asks the same address). */
+export function nwsObservationUrl(stationId: string): string {
+  return `https://api.weather.gov/stations/${encodeURIComponent(stationId)}/observations/latest`;
+}
+
 /** Read every inventory station's latest observation, six at a time. Never rejects. */
 export async function fetchNws(now: Date): Promise<SourceReport> {
   try {
     const stations = getInventory().nws;
     const probes = await mapPool(stations, CONCURRENCY, async (station): Promise<NwsProbe> => ({
       station,
-      outcome: await fetchOutcome(
-        `https://api.weather.gov/stations/${encodeURIComponent(station.id)}/observations/latest`,
-      ),
+      outcome: await fetchOutcome(nwsObservationUrl(station.id)),
     }));
     return parseNws(probes, now);
   } catch (e) {

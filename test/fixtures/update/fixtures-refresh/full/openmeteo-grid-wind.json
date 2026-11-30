@@ -1,0 +1,1718 @@
+[
+  {
+    "latitude": 46.6,
+    "longitude": -92.45,
+    "elevation": 200,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 0,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.4,
+    "elevation": 201,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 17,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.35,
+    "elevation": 202,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 34,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.3,
+    "elevation": 203,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 51,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.25,
+    "elevation": 204,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 68,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.2,
+    "elevation": 205,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 85,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.15,
+    "elevation": 206,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 102,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.1,
+    "elevation": 207,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 119,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92.05,
+    "elevation": 208,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 136,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -92,
+    "elevation": 209,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 153,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -91.95,
+    "elevation": 210,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 170,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -91.9,
+    "elevation": 211,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 187,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.6,
+    "longitude": -91.85,
+    "elevation": 212,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 204,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.45,
+    "elevation": 213,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 221,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.4,
+    "elevation": 214,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 238,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.35,
+    "elevation": 215,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 255,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.3,
+    "elevation": 216,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 272,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.25,
+    "elevation": 217,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 289,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.2,
+    "elevation": 218,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 306,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.15,
+    "elevation": 219,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 323,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.1,
+    "elevation": 220,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 340,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92.05,
+    "elevation": 221,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 357,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -92,
+    "elevation": 222,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 14,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -91.95,
+    "elevation": 223,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 31,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -91.9,
+    "elevation": 224,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 48,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.635,
+    "longitude": -91.85,
+    "elevation": 225,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 65,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.45,
+    "elevation": 226,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 82,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.4,
+    "elevation": 227,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 99,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.35,
+    "elevation": 228,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 116,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.3,
+    "elevation": 229,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 133,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.25,
+    "elevation": 230,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 150,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.2,
+    "elevation": 231,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 167,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.15,
+    "elevation": 232,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 184,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.1,
+    "elevation": 233,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 201,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92.05,
+    "elevation": 234,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 218,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -92,
+    "elevation": 235,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 235,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -91.95,
+    "elevation": 236,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 252,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -91.9,
+    "elevation": 237,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 269,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.67,
+    "longitude": -91.85,
+    "elevation": 238,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 286,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.45,
+    "elevation": 239,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 303,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.4,
+    "elevation": 240,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 320,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.35,
+    "elevation": 241,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 337,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.3,
+    "elevation": 242,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 354,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.25,
+    "elevation": 243,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 11,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.2,
+    "elevation": 244,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 28,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.15,
+    "elevation": 245,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 45,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.1,
+    "elevation": 246,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 62,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92.05,
+    "elevation": 247,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 79,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -92,
+    "elevation": 248,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 96,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -91.95,
+    "elevation": 249,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 113,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -91.9,
+    "elevation": 200,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 130,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.705,
+    "longitude": -91.85,
+    "elevation": 201,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 147,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.45,
+    "elevation": 202,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 164,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.4,
+    "elevation": 203,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 181,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.35,
+    "elevation": 204,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 198,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.3,
+    "elevation": 205,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 215,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.25,
+    "elevation": 206,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 232,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.2,
+    "elevation": 207,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 249,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.15,
+    "elevation": 208,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 266,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.1,
+    "elevation": 209,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 283,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92.05,
+    "elevation": 210,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 300,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -92,
+    "elevation": 211,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 317,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -91.95,
+    "elevation": 212,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 334,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -91.9,
+    "elevation": 213,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 351,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.74,
+    "longitude": -91.85,
+    "elevation": 214,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 8,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.45,
+    "elevation": 215,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 25,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.4,
+    "elevation": 216,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 42,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.35,
+    "elevation": 217,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 59,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.3,
+    "elevation": 218,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 76,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.25,
+    "elevation": 219,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 93,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.2,
+    "elevation": 220,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 110,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.15,
+    "elevation": 221,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 127,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.1,
+    "elevation": 222,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 144,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92.05,
+    "elevation": 223,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 161,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -92,
+    "elevation": 224,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 178,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -91.95,
+    "elevation": 225,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 195,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -91.9,
+    "elevation": 226,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 212,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.775,
+    "longitude": -91.85,
+    "elevation": 227,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 229,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.45,
+    "elevation": 228,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 246,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.4,
+    "elevation": 229,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 263,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.35,
+    "elevation": 230,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 280,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.3,
+    "elevation": 231,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 297,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.25,
+    "elevation": 232,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 314,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.2,
+    "elevation": 233,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 331,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.15,
+    "elevation": 234,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 348,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.1,
+    "elevation": 235,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 5,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92.05,
+    "elevation": 236,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 22,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -92,
+    "elevation": 237,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 39,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -91.95,
+    "elevation": 238,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 56,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -91.9,
+    "elevation": 239,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 73,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.81,
+    "longitude": -91.85,
+    "elevation": 240,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 90,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.45,
+    "elevation": 241,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 107,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.4,
+    "elevation": 242,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 124,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.35,
+    "elevation": 243,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 141,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.3,
+    "elevation": 244,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 158,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.25,
+    "elevation": 245,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 175,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.2,
+    "elevation": 246,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 192,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.15,
+    "elevation": 247,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 209,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.1,
+    "elevation": 248,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 226,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92.05,
+    "elevation": 249,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 243,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -92,
+    "elevation": 200,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 260,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -91.95,
+    "elevation": 201,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 277,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -91.9,
+    "elevation": 202,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 294,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.845,
+    "longitude": -91.85,
+    "elevation": 203,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 311,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.45,
+    "elevation": 204,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 328,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.4,
+    "elevation": 205,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 345,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.35,
+    "elevation": 206,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 2,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.3,
+    "elevation": 207,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 19,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.25,
+    "elevation": 208,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 36,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.2,
+    "elevation": 209,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 53,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.15,
+    "elevation": 210,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 70,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.1,
+    "elevation": 211,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 87,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92.05,
+    "elevation": 212,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 104,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -92,
+    "elevation": 213,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 121,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -91.95,
+    "elevation": 214,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 138,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -91.9,
+    "elevation": 215,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 155,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.88,
+    "longitude": -91.85,
+    "elevation": 216,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 172,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.45,
+    "elevation": 217,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 189,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.4,
+    "elevation": 218,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 206,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.35,
+    "elevation": 219,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 223,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.3,
+    "elevation": 220,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 240,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.25,
+    "elevation": 221,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 257,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.2,
+    "elevation": 222,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 274,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.15,
+    "elevation": 223,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 291,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.1,
+    "elevation": 224,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 308,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92.05,
+    "elevation": 225,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 325,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -92,
+    "elevation": 226,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 342,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -91.95,
+    "elevation": 227,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 359,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -91.9,
+    "elevation": 228,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 16,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.915,
+    "longitude": -91.85,
+    "elevation": 229,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 33,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.45,
+    "elevation": 230,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -3,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 50,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.4,
+    "elevation": 231,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.75,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 67,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.35,
+    "elevation": 232,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.5,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 84,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.3,
+    "elevation": 233,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2.25,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 101,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.25,
+    "elevation": 234,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -2,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 118,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.2,
+    "elevation": 235,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.75,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 135,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.15,
+    "elevation": 236,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.5,
+      "wind_speed_10m": 3,
+      "wind_direction_10m": 152,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.1,
+    "elevation": 237,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1.25,
+      "wind_speed_10m": 3.3333,
+      "wind_direction_10m": 169,
+      "wind_gusts_10m": 7
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92.05,
+    "elevation": 238,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -1,
+      "wind_speed_10m": 3.6667,
+      "wind_direction_10m": 186,
+      "wind_gusts_10m": 8
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -92,
+    "elevation": 239,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.75,
+      "wind_speed_10m": 4,
+      "wind_direction_10m": 203,
+      "wind_gusts_10m": 9
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -91.95,
+    "elevation": 240,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.5,
+      "wind_speed_10m": 2,
+      "wind_direction_10m": 220,
+      "wind_gusts_10m": 5
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -91.9,
+    "elevation": 241,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": -0.25,
+      "wind_speed_10m": 2.3333,
+      "wind_direction_10m": 237,
+      "wind_gusts_10m": 6
+    }
+  },
+  {
+    "latitude": 46.95,
+    "longitude": -91.85,
+    "elevation": 242,
+    "current": {
+      "time": "2026-11-30T12:00",
+      "temperature_2m": 0,
+      "wind_speed_10m": 2.6667,
+      "wind_direction_10m": 254,
+      "wind_gusts_10m": 7
+    }
+  }
+]

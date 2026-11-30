@@ -1,0 +1,88 @@
+{
+  "observations": {
+    "KDLH": {
+      "properties": {
+        "timestamp": "2026-11-30T12:00:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 1.1
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 12
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 200
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 25
+        }
+      }
+    },
+    "KTST": {
+      "properties": {
+        "timestamp": "2026-11-30T12:00:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 2.2
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 7
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 90
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 15
+        }
+      }
+    },
+    "A9001": {
+      "properties": {
+        "timestamp": "2026-11-30T12:00:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 3.3
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": 5
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": 180
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        }
+      }
+    },
+    "B9002": {
+      "properties": {
+        "timestamp": "2026-11-30T12:00:00+00:00",
+        "temperature": {
+          "unitCode": "wmoUnit:degC",
+          "value": 4.4
+        },
+        "windSpeed": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        },
+        "windDirection": {
+          "unitCode": "wmoUnit:degree_(angle)",
+          "value": null
+        },
+        "windGust": {
+          "unitCode": "wmoUnit:km_h-1",
+          "value": null
+        }
+      }
+    }
+  }
+}

@@ -2,17 +2,19 @@
 // temperature field (src/scene/tempField.ts). One request; a separate, slower timer than the inner model grid.
 import { OUTER_BOUNDS, type OuterModelField } from '../contract';
 import { describeError, fetchJson } from './http';
+import { LIVE_CONFIG } from './liveConfig.generated';
 import { OpenMeteoOuterGridSchema, OUTER_GRID_POINTS } from './schemas';
 import { cleanElevation, toIsoUtc } from './util';
 
 export { OUTER_GRID_POINTS };
-export const OUTER_GRID_COLS = 17;
-export const OUTER_GRID_ROWS = 17;
+// The grid size and the address limit are read from the generated module compiled from the source registry (scripts/lib/update/registry-live.mjs).
+export const OUTER_GRID_COLS = LIVE_CONFIG.openMeteo.outerGrid.cols;
+export const OUTER_GRID_ROWS = LIVE_CONFIG.openMeteo.outerGrid.rows;
 /**
  * The longest request URL sent. Open-Meteo answered a 7,948-character URL and refused a 9,148-character one with HTTP 414
  * and no cross-origin header, which the page would see as a plain network error; this keeps a wide margin.
  */
-export const OUTER_URL_LIMIT = 7500;
+export const OUTER_URL_LIMIT = LIVE_CONFIG.openMeteo.outerUrlLimit;
 
 const PROVIDER = 'Open-Meteo';
 const HOMEPAGE = 'https://open-meteo.com/';

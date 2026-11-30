@@ -1,0 +1,55 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          -92.19,
+          46.84
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "KDLH",
+        "name": "Test Airport North",
+        "elevation": {
+          "value": 438.9
+        },
+        "provider": "ASOS"
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          -92.05,
+          46.7
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "KTST",
+        "name": "Test Airport South",
+        "elevation": {
+          "value": 300.2
+        },
+        "provider": "ASOS"
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          -92.1,
+          46.8
+        ]
+      },
+      "properties": {
+        "stationIdentifier": "A9001",
+        "name": "Test Hill One",
+        "elevation": {
+          "value": 250
+        },
+        "provider": "APRSWXNET"
+      }
+    }
+  ],
+  "pagination": {
+    "next": "https://api.weather.gov/stations?cursor=SYNTHETIC"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "data": [
+    {
+      "station": "DLH",
+      "name": "TEST AIRPORT NORTH",
+      "network": "MN_ASOS",
+      "lat": 46.84,
+      "lon": -92.19,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "sknt": 5,
+      "drct": 200,
+      "gust": 12
+    },
+    {
+      "station": "TWR1",
+      "name": "TEST ROAD SENSOR",
+      "network": "MN_RWIS",
+      "lat": 46.7,
+      "lon": -92.1,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "tsf0": 30.5,
+      "tsf1": null,
+      "tsf2": null,
+      "tsf3": null,
+      "sknt": 2,
+      "drct": 50,
+      "gust": null
+    },
+    {
+      "station": "DULM5",
+      "name": "TEST HARBOR",
+      "network": "MN_DCP",
+      "lat": 46.77,
+      "lon": -92.09,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "sknt": null,
+      "drct": null,
+      "gust": null
+    },
+    {
+      "station": "PKBW3",
+      "name": "TEST RESERVE",
+      "network": "WI_DCP",
+      "lat": 46.7,
+      "lon": -91.9,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "sknt": 4,
+      "drct": 90,
+      "gust": null
+    },
+    {
+      "station": "GST1",
+      "name": "TEST GUST",
+      "network": "MN_ASOS",
+      "lat": 46.9,
+      "lon": -92,
+      "utc_valid": "2026-11-30T12:00:00Z",
+      "tmpf": 33,
+      "sknt": 8,
+      "drct": 10,
+      "gust": 18
+    }
+  ]
+}

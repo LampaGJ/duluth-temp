@@ -1,8 +1,17 @@
 /** Refresh timing and the daily request budget. Pure: every clock value comes in as an argument. */
 import type { Snapshot } from '../contract';
+import { LIVE_CONFIG } from '../data/liveConfig.generated';
 import { MODEL_GRID_POINTS, OUTER_GRID_POINTS } from '../data/schemas';
 
-export const SNAPSHOT_EVERY_MS = 5 * 60_000;
+// Every timer, limit and cap below is read from the generated module, which is compiled from the live-feed entries of the source registry
+// (scripts/lib/update/registry-live.mjs, by scripts/build-live-config.mjs): change a number there, not here.
+
+/** How often the five station feeds are asked for (5 minutes). */
+export const SNAPSHOT_EVERY_MS = LIVE_CONFIG.snapshotEveryMs;
+
+/** What Open-Meteo's free tier allows: this many points a day and this many an hour. */
+export const PROVIDER_DAILY_POINTS = LIVE_CONFIG.openMeteo.dailyPointLimit;
+export const PROVIDER_HOURLY_POINTS = LIVE_CONFIG.openMeteo.hourlyPointLimit;
 
 /**
  * Open-Meteo's free limit is 10,000 points a day (and 5,000 an hour); a request for a grid counts one point per grid point.
@@ -13,10 +22,10 @@ export const SNAPSHOT_EVERY_MS = 5 * 60_000;
  * request. `PLANNED_DAILY_POINTS` is that sum and `createPointBudget` keeps the page under the limit if something else
  * (a retry, a layer switched on and off) asks for more. At most 289 + 2 x 143 = 575 points fall in any hour.
  */
-export const MODEL_EVERY_MS = 60 * 60_000;
-export const OUTER_FIELD_EVERY_MS = 90 * 60_000;
+export const MODEL_EVERY_MS = LIVE_CONFIG.feeds['openmeteo-grid'].everyMs;
+export const OUTER_FIELD_EVERY_MS = LIVE_CONFIG.feeds['openmeteo-outer'].everyMs;
 /** After a failed outer grid request (for example HTTP 429, the per-minute limit), the next try comes this much later. */
-export const OUTER_FIELD_RETRY_MS = 5 * 60_000;
+export const OUTER_FIELD_RETRY_MS = LIVE_CONFIG.openMeteo.outerRetryMs;
 
 /** Model points asked for over `spanMs` of an open, visible page: the fetch at open, then one per interval. */
 export function modelPointsPer(spanMs: number, points: number, intervalMs: number): number {
@@ -42,15 +51,15 @@ export function showPartialSnapshot(onScreen: Snapshot | null): boolean {
 }
 
 /** The window the provider's daily limit is counted over, as far as this page can know: the last 24 hours. */
-export const BUDGET_WINDOW_MS = 24 * 3_600_000;
+export const BUDGET_WINDOW_MS = LIVE_CONFIG.openMeteo.windowMs;
 /** The model layer's refresh is turned down once it would take the last 24 hours past this many points. */
-export const MODEL_POINT_CAP = 9_000;
+export const MODEL_POINT_CAP = LIVE_CONFIG.openMeteo.modelPointCap;
 /**
  * The outer grid and a clicked point may go up to this many. Under the provider's 10,000, because another tab, or another
  * visitor on the same network, spends from the same allowance. It is at least one outer grid (289) above `MODEL_POINT_CAP`,
  * so a model layer that was turned down never starves the outer grid.
  */
-export const PRIORITY_POINT_CAP = 9_500;
+export const PRIORITY_POINT_CAP = LIVE_CONFIG.openMeteo.priorityPointCap;
 
 /** What the page says when it skips a model request to stay inside the provider's daily allowance. */
 export const BUDGET_PAUSED_NOTE = "The model estimate is paused: this page has used its share of the provider's daily allowance. It tries again later.";

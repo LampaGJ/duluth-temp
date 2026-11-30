@@ -2,12 +2,14 @@
 // One request fills the grid; a second kind of request answers a clicked point.
 import { MAP_BOUNDS, type ModelField, type PointEstimate, type WindGrid } from '../contract';
 import { describeError, fetchJson } from './http';
+import { LIVE_CONFIG } from './liveConfig.generated';
 import { MODEL_GRID_POINTS, OpenMeteoGridSchema, OpenMeteoPointSchema, type OpenMeteoPoint } from './schemas';
 import { cleanElevation, toIsoUtc } from './util';
 import { cleanWindValues } from './wind';
 
-export const GRID_COLS = 13;
-export const GRID_ROWS = 11;
+// The grid size is read from the generated module compiled from the source registry (scripts/lib/update/registry-live.mjs).
+export const GRID_COLS = LIVE_CONFIG.openMeteo.modelGrid.cols;
+export const GRID_ROWS = LIVE_CONFIG.openMeteo.modelGrid.rows;
 
 const PROVIDER = 'Open-Meteo';
 const HOMEPAGE = 'https://open-meteo.com/';

@@ -1,0 +1,115 @@
+{
+  "data": [
+    {
+      "_id": "000000000000000000000001",
+      "info": {
+        "name": "Test Garden 1",
+        "slug": "test-garden-1",
+        "coords": {
+          "coords": {
+            "lat": 46.71,
+            "lon": -92.11
+          },
+          "elevation": 201
+        }
+      },
+      "lastData": {
+        "tempf": 31,
+        "dateutc": 1764504060000
+      }
+    },
+    {
+      "_id": "000000000000000000000002",
+      "info": {
+        "name": "Test Garden 2",
+        "slug": "test-garden-2",
+        "coords": {
+          "coords": {
+            "lat": 46.720000000000006,
+            "lon": -92.11999999999999
+          },
+          "elevation": 202
+        }
+      },
+      "lastData": {
+        "tempf": 32,
+        "dateutc": 1764504120000
+      }
+    },
+    {
+      "_id": "000000000000000000000003",
+      "info": {
+        "name": "Test Garden 3",
+        "slug": "test-garden-3",
+        "coords": {
+          "coords": {
+            "lat": 46.730000000000004,
+            "lon": -92.13
+          },
+          "elevation": 203
+        }
+      },
+      "lastData": {
+        "tempf": 33,
+        "dateutc": 1764504180000
+      }
+    },
+    {
+      "_id": "000000000000000000000004",
+      "info": {
+        "name": "Test Garden 4",
+        "slug": "test-garden-4",
+        "coords": {
+          "coords": {
+            "lat": 46.74,
+            "lon": -92.14
+          },
+          "elevation": 204
+        }
+      },
+      "lastData": {
+        "tempf": 34,
+        "dateutc": 1764504240000
+      }
+    },
+    {
+      "_id": "000000000000000000000005",
+      "info": {
+        "name": "Test Garden 5",
+        "slug": "test-garden-5",
+        "coords": {
+          "coords": {
+            "lat": 46.75,
+            "lon": -92.14999999999999
+          },
+          "elevation": 205
+        }
+      },
+      "lastData": {
+        "tempf": 35,
+        "dateutc": 1764504300000
+      }
+    },
+    {
+      "_id": "000000000000000000000007",
+      "info": {
+        "name": "Test Garden 7",
+        "slug": "test-garden-7",
+        "coords": {
+          "coords": {
+            "lat": 46.77,
+            "lon": -92.16999999999999
+          },
+          "elevation": 207
+        }
+      },
+      "lastData": {
+        "tempf": 37,
+        "dateutc": 1764504420000,
+        "windspeedmph": 6,
+        "winddir": 120,
+        "windgustmph": 11
+      }
+    }
+  ]
+}

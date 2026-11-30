@@ -109,13 +109,18 @@ function iemWind(raw: unknown, observedAt: string, now: Date, windCounts: WindCo
   );
 }
 
+/** The one request: every inventory station id once (the updater's health pass asks the same address). */
+export function iemUrl(stations: readonly IemStation[]): string {
+  const url = new URL('https://mesonet.agron.iastate.edu/api/1/currents.json');
+  for (const id of new Set(stations.map((s) => s.id))) url.searchParams.append('station', id);
+  return url.href;
+}
+
 /** Read every inventory station in one request. Never rejects. */
 export async function fetchIem(now: Date): Promise<SourceReport> {
   try {
     const stations = getInventory().iem;
-    const url = new URL('https://mesonet.agron.iastate.edu/api/1/currents.json');
-    for (const id of new Set(stations.map((s) => s.id))) url.searchParams.append('station', id);
-    return parseIem(await fetchJson(url.href), stations, now);
+    return parseIem(await fetchJson(iemUrl(stations)), stations, now);
   } catch (e) {
     return failureReport('iem', now, e);
   }
