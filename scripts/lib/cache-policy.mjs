@@ -5,6 +5,11 @@
 //
 // Pure: dates are `YYYY-MM-DD` strings, the arithmetic is in UTC (no daylight-saving day is ever 23 or 25 hours long here), and nothing reads the
 // clock, the disk or the network. "Today" is always an argument.
+//
+// The day rule itself lives in scripts/lib/update/due.mjs (the data updater's freshness policy, issue #58): this file keeps its exports and calls it.
+import { cacheAgeDays, checkAge, decideAge, expiresOn, isCacheExpired } from './update/due.mjs';
+
+export { cacheAgeDays, expiresOn, isCacheExpired };
 
 /**
  * How many days a cached copy of the public property records is kept before it is fetched again from its source.
@@ -29,45 +34,6 @@ export const REFRESH_SOURCES = [
   { key: 'places', label: 'named places', manifest: 'data/raw/places-inputs.json', format: 'duluth-places-inputs', script: 'scripts/capture-places.mjs' },
 ];
 
-const DAY_MS = 86_400_000;
-
-/** Milliseconds at UTC midnight of a `YYYY-MM-DD` day. Throws on text that is not a real calendar day (2026-02-30, 30/11/2026, ''). */
-function dayMs(day) {
-  const m = typeof day === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
-  const fail = () => {
-    throw new Error(`a date is a real day written YYYY-MM-DD, got ${JSON.stringify(day)}`);
-  };
-  if (m === null) return fail();
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const ms = Date.UTC(y, mo - 1, d);
-  const back = new Date(ms);
-  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) return fail();
-  return ms;
-}
-
-const dayText = (ms) => new Date(ms).toISOString().slice(0, 10);
-
-function checkAge(maxAgeDays) {
-  if (!Number.isInteger(maxAgeDays) || maxAgeDays < 0) throw new Error(`the cache interval is a whole number of days, zero or more, got ${JSON.stringify(maxAgeDays)}`);
-}
-
-/** Whole days from the capture date to `today`: 0 on the capture day, negative when `today` is before it. */
-export function cacheAgeDays(capturedOn, today) {
-  return Math.round((dayMs(today) - dayMs(capturedOn)) / DAY_MS);
-}
-
-/** The last day a cache captured on `capturedOn` counts as fresh: the capture date plus the interval. */
-export function expiresOn(capturedOn, maxAgeDays) {
-  checkAge(maxAgeDays);
-  return dayText(dayMs(capturedOn) + maxAgeDays * DAY_MS);
-}
-
-/** True from the day after `expiresOn` on: a cache is still fresh on its expiry day. */
-export function isCacheExpired(capturedOn, today, maxAgeDays) {
-  checkAge(maxAgeDays);
-  return cacheAgeDays(capturedOn, today) > maxAgeDays;
-}
-
 /**
  * Decide what a refresh run does, from facts only (so a test can say, for given dates and file presence, which steps run, and no network is
  * needed to know). `sources` is in run order; each is `{ key, label, capturedOn, cacheFilePresent }` where `capturedOn` is the manifest's date or
@@ -80,14 +46,8 @@ export function planRefresh({ today, maxAgeDays, force, sources, baked }) {
   checkAge(maxAgeDays);
   if (baked !== 'current' && baked !== 'stale' && baked !== 'missing') throw new Error(`the baked state is current, stale or missing, got ${JSON.stringify(baked)}`);
   const planned = sources.map((s) => {
-    if (s.capturedOn === null || !s.cacheFilePresent) {
-      return { key: s.key, label: s.label, capturedOn: s.capturedOn, ageDays: null, expiresOn: null, action: 'fetch', reason: 'missing' };
-    }
-    const ageDays = cacheAgeDays(s.capturedOn, today);
-    if (ageDays < 0) throw new Error(`${s.label}: the run date ${today} is before the capture date ${s.capturedOn}; pass the real date of today`);
-    const expiry = expiresOn(s.capturedOn, maxAgeDays);
-    const reason = force ? 'forced' : isCacheExpired(s.capturedOn, today, maxAgeDays) ? 'expired' : 'fresh';
-    return { key: s.key, label: s.label, capturedOn: s.capturedOn, ageDays, expiresOn: expiry, action: reason === 'fresh' ? 'keep' : 'fetch', reason };
+    const d = decideAge({ capturedOn: s.capturedOn, present: s.cacheFilePresent, today, maxAgeDays, force, label: s.label });
+    return { key: s.key, label: s.label, capturedOn: s.capturedOn, ageDays: d.ageDays, expiresOn: d.expiresOn, action: d.action, reason: d.reason };
   });
   const fetched = planned.some((s) => s.action === 'fetch');
   const bakeReason = fetched ? 'a source was refreshed' : baked === 'missing' ? 'a baked file is missing' : baked === 'stale' ? 'the baked files are older than the caches' : null;

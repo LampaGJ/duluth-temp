@@ -60,6 +60,7 @@ export const KIND_RULES = [
   { path: /^src\/ui\//, kind: 'storage value' },
   { path: /^scripts\/lib\/inputs-manifest\.mjs$/, kind: 'inputs manifest' },
   { path: /^scripts\/lib\/fixtures\.mjs$/, kind: 'fixture' },
+  { path: /^scripts\/lib\/update\//, kind: 'module contract' },
   { path: /^scripts\/lib\/areas\.mjs$/, name: /^AuthoredFile$/, kind: 'authored input' },
   { path: /^scripts\/lib\/districts\.mjs$/, name: /^DistrictFile$/, kind: 'authored input' },
   { path: /^scripts\/lib\//, kind: 'raw capture' },

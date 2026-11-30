@@ -1,0 +1,5 @@
+[
+  { "MatterId": 900, "MatterFile": "99-0001R", "MatterTitle": "RESOLUTION APPROVING LIQUOR LICENSE RENEWALS FOR SYNTHETIC YEAR", "MatterTypeName": "Resolution", "MatterStatusName": "Passed", "MatterIntroDate": "2026-06-01T00:00:00" },
+  { "MatterId": 901, "MatterFile": "99-0002R", "MatterTitle": "RESOLUTION APPROVING LIQUOR LICENSE RENEWALS FOR SYNTHETIC YEAR", "MatterTypeName": "Resolution", "MatterStatusName": "Passed", "MatterIntroDate": "2026-06-02T00:00:00" },
+  { "MatterId": 902, "MatterFile": "99-0003", "MatterTitle": "LIQUOR LICENSE RENEWALS AGENDA ITEM", "MatterTypeName": "Agenda Item", "MatterStatusName": "Filed", "MatterIntroDate": "2026-06-03T00:00:00" }
+]

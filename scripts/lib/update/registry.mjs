@@ -1,0 +1,921 @@
+// @pocTriage: not a throwaway. The source registry of the data updater (issue #58, item source-registry): every source listed in docs/datasets.md,
+// declared once, parsed with the strict schema in ./schema.mjs at load.
+//
+// The registry FOLLOWS TODAY'S SCRIPTS. Where a capture script or lib exports a constant or a builder (a field list, a layer address, a query), the value
+// here is imported from it and not retyped; where a script holds a literal, the literal is copied here and test/update-registry.test.ts asserts that the
+// script's source (or the manifest the script wrote) still holds the same value. Nothing in the existing scripts reads this file yet.
+//
+// The live browser feeds are in ./registry-live.mjs, which imports nothing, so the browser's module can be generated from it later. This file is
+// Node-side: it reads one authored file (data/authored/areas-v3.json) to build the district street query exactly as scripts/capture-areas.mjs does.
+// Pure otherwise: no clock, no network, no write.
+import { readFileSync } from 'node:fs';
+import { PROPERTY_CACHE_MAX_AGE_DAYS } from '../cache-policy.mjs';
+import { CITY_PAGE_SIZE, CITY_SOURCES } from '../city-records.mjs';
+import { definitionStreetNames, parseDistrictDefinition, streetQuery } from '../districts.mjs';
+import { TIGER_LINE_LAYERS, tigerLinesUrl } from '../geojson.mjs';
+import { AIRPORT_TAG_KEYS } from '../airports.mjs';
+import { ATTACHMENT_FIELDS, MATTERS_LIMIT, MATTER_FIELDS, mattersSinceUrl, renewalSearchUrl } from '../liquor-licences.mjs';
+import { OPEN_SPACE_LAYERS, openSpaceBaseUrl, openSpaceCountUrl } from '../openspace-capture.mjs';
+import { PLACE_TAG_KEYS, placesQuery } from '../places.mjs';
+import { PARCELS_LAYER_URL, PARCEL_OUT_FIELDS } from '../property.mjs';
+import { ROSTER_BASE_URL, ROSTER_PAGE_SIZE } from '../rental-roster.mjs';
+import { FORFEIT_FIELDS, FORFEIT_LAYER_URL, FORFEIT_PAGE_SIZE, TAX_FIELDS, forfeitQuery, taxQuery } from '../tax-forfeit.mjs';
+import { PAGE_SIZE as STREAM_PAGE_SIZE, STREAM_FIELDS, TRAIL_FIELDS, WAY_TAG_KEYS, streamsUrl, trailsUrl } from '../ways.mjs';
+import { HOSTS } from './hosts.mjs';
+import { LIVE_SOURCES } from './registry-live.mjs';
+import { parseRegistry } from './schema.mjs';
+
+/** The map rectangle every box-shaped capture uses (scripts/capture-*.mjs `BOX`; scripts/lib/openspace-capture.mjs `BOX`). */
+export const MAP_BOX = Object.freeze({ west: -92.45, east: -91.85, south: 46.6, north: 46.95 });
+
+/**
+ * Freshness intervals in days, by group: the proposal of the spec's open gap (docs/specs/data-updater-spec.md, freshness-policy), set here so the
+ * maintainer can change one number. The seven sources of REFRESH_SOURCES keep the cache-policy interval.
+ */
+export const INTERVAL_DAYS = Object.freeze({
+  property: PROPERTY_CACHE_MAX_AGE_DAYS,
+  stationInventory: 7,
+  ways: 90,
+  rare: 180,
+});
+
+const days = (value) => ({ unit: 'days', value });
+const MANUAL = Object.freeze({ unit: 'manual' });
+const OSM_TERMS = 'ODbL';
+const OSM_CREDIT = 'OpenStreetMap contributors';
+const OVERPASS_ROTATION = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS_MAIN = ['https://overpass-api.de/api/interpreter'];
+
+/** Split `base?k=v&k=v` into the base and its parameters as written (values stay encoded): the `raw` encoding of the request schema. */
+export function rawQuery(url) {
+  const at = url.indexOf('?');
+  if (at < 0) return { url, params: [] };
+  const params = url
+    .slice(at + 1)
+    .split('&')
+    .map((kv) => {
+      const eq = kv.indexOf('=');
+      return eq < 0 ? [kv, ''] : [kv.slice(0, eq), kv.slice(eq + 1)];
+    });
+  return { url: url.slice(0, at), params };
+}
+
+const PAGING = new Set(['resultOffset', 'resultRecordCount']);
+const withoutPaging = (pairs) => pairs.filter(([k]) => !PAGING.has(k));
+
+/** The fixed query of scripts/capture-parcels.mjs (`FIXED`), one pair each; the manifest data/raw/parcels-inputs.json records exactly these. */
+const PARCEL_FIXED = [
+  ['where', '1=1'],
+  ['geometry', `${MAP_BOX.west},${MAP_BOX.south},${MAP_BOX.east},${MAP_BOX.north}`],
+  ['geometryType', 'esriGeometryEnvelope'],
+  ['inSR', '4326'],
+  ['spatialRel', 'esriSpatialRelIntersects'],
+  ['outFields', PARCEL_OUT_FIELDS.join(',')],
+  ['returnGeometry', 'true'],
+  ['outSR', '4326'],
+  ['geometryPrecision', '6'],
+  ['orderByFields', 'OBJECTID'],
+  ['f', 'json'],
+];
+/** The id-only query of scripts/capture-parcels.mjs: the fixed pairs it keeps, then `returnIdsOnly`. */
+export const PARCEL_ID_QUERY_KEYS = Object.freeze(['where', 'geometry', 'geometryType', 'inSR', 'spatialRel', 'f']);
+const PARCEL_IDS = [...PARCEL_FIXED.filter(([k]) => PARCEL_ID_QUERY_KEYS.includes(k)), ['returnIdsOnly', 'true']];
+
+const bboxText = (b) => `${b.south},${b.west},${b.north},${b.east}`;
+/** scripts/capture-lines.mjs OVERPASS_QUERY. */
+const BRIDGES_QUERY = `[out:json][timeout:90];
+(
+  way["bridge"]["bridge"!="no"]["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|secondary|tertiary)$"](${bboxText(MAP_BOX)});
+  way["bridge"]["bridge"!="no"]["railway"~"^(rail|narrow_gauge|preserved)$"](${bboxText(MAP_BOX)});
+);
+out geom tags;
+`;
+/** scripts/capture-ways.mjs OVERPASS_QUERY: the highway ways and the stream and river ways in one answer. */
+const WAYS_QUERY = `[out:json][timeout:180];
+(
+  way["highway"](${bboxText(MAP_BOX)});
+  way["waterway"~"^(stream|river)$"](${bboxText(MAP_BOX)});
+);
+out tags geom;
+`;
+/** scripts/capture-airports.mjs: the airport ways in the map box and the buildings inside the small box round Duluth International. */
+const KDLH_BOX = { west: -92.225, east: -92.165, south: 46.828, north: 46.858 };
+const AIRPORTS_QUERY = `[out:json][timeout:120];
+(
+  way["aeroway"~"^(runway|taxiway|apron|terminal|hangar)$"](${bboxText(MAP_BOX)});
+  way["building"](${bboxText(KDLH_BOX)});
+);
+out tags geom;
+`;
+/** scripts/capture-areas.mjs OVERPASS_QUERY: the aerodrome way. */
+const AERODROME_QUERY = `[out:json][timeout:90];
+way["aeroway"="aerodrome"]["icao"="KDLH"](${MAP_BOX.south},${MAP_BOX.west},${MAP_BOX.north},${MAP_BOX.east});
+out tags geom;
+`;
+/** scripts/capture-areas.mjs: the district file and the street box; the query is built from the file's street names with the lib's builder. */
+const DISTRICT_FILE = 'data/authored/areas-v3.json';
+const STREET_BOX = { west: -92.215, east: -92.08, south: 46.7, north: 46.845 };
+const districtStreetsQuery = () => {
+  const definition = parseDistrictDefinition(readFileSync(new URL(`../../../${DISTRICT_FILE}`, import.meta.url), 'utf8'));
+  return streetQuery(definitionStreetNames(definition), STREET_BOX);
+};
+
+/** scripts/capture-areas.mjs `tigerUrl(layer)`. */
+const TIGER_AREAS_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer';
+const tigerAreaUrl = (layer) =>
+  `${TIGER_AREAS_BASE}/${layer}/query?geometry=${MAP_BOX.west},${MAP_BOX.south},${MAP_BOX.east},${MAP_BOX.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,GEOID&outSR=4326&maxAllowableOffset=0.00005&geometryPrecision=5&f=geojson`;
+/** scripts/capture-lines.mjs `streetsUrl()`: Lake Avenue on TIGERweb layer 8. */
+const TIGER_LINES_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
+const LAKE_AVE_URL = `${TIGER_LINES_BASE}/8/query?where=${encodeURIComponent("NAME IN ('Lake Ave S','S Lake Ave')")}&geometry=-92.105,46.767,-92.081,46.791&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson`;
+
+/** scripts/capture-buildings.mjs SQL, with its release, box and temporary output name. */
+const OVERTURE_RELEASE = '2026-11-18.0';
+const BUILDINGS_SQL = `LOAD httpfs;
+LOAD spatial;
+SET s3_region='us-west-2';
+COPY (
+  SELECT id, height, num_floors, subtype, class, sources[1].dataset AS primary_source, ST_AsGeoJSON(geometry) AS geometry
+  FROM read_parquet('s3://overturemaps-us-west-2/release/${OVERTURE_RELEASE}/theme=buildings/type=building/*', hive_partitioning=1)
+  WHERE bbox.xmin <= ${MAP_BOX.east} AND bbox.xmax >= ${MAP_BOX.west} AND bbox.ymin <= ${MAP_BOX.north} AND bbox.ymax >= ${MAP_BOX.south}
+  ORDER BY id
+) TO 'data/cache/buildings-overture.ndjson.tmp' (FORMAT JSON);
+`;
+
+/** The defaults of a captured source; each entry overrides what differs. */
+const source = (over) => ({
+  hosts: [],
+  budget: 1,
+  schemas: [],
+  fieldsKept: [],
+  outputs: [],
+  manifest: null,
+  capture: null,
+  bakes: [],
+  readBy: [],
+  fetchedWith: null,
+  refreshKey: null,
+  note: null,
+  ...over,
+});
+
+const openSpace = (key, layer, publisher, bakes, readBy) => {
+  const spec = OPEN_SPACE_LAYERS[layer];
+  const base = rawQuery(openSpaceBaseUrl(layer));
+  return source({
+    key,
+    title: spec.label,
+    publisher,
+    kind: 'counted-paged',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: [layer === 'parks' ? 'arcgis-utility' : 'stlouis-county'],
+    budget: 13,
+    request: {
+      kind: 'counted-paged',
+      mode: 'arcgis-count',
+      url: base.url,
+      params: base.params,
+      countParams: rawQuery(openSpaceCountUrl(layer)).params,
+      encoding: 'raw',
+      idField: 'OBJECTID',
+      pageSize: spec.page,
+      maxPages: 12,
+      portal: null,
+    },
+    schemas: [{ name: 'parseOpenSpacePage', path: 'scripts/lib/openspace-capture.mjs' }],
+    fieldsKept: [...spec.fields],
+    outputs: [{ path: `data/raw/${spec.file}`, store: 'committed' }],
+    manifest: { path: 'data/raw/openspace-pins.json', form: 'duluth-openspace-inputs' },
+    capture: 'scripts/capture-openspace.mjs',
+    bakes,
+    readBy,
+    terms: 'public data published by the agency named in the credit; no licence text is stated by the service',
+    credit: spec.credit,
+    note: 'capture-openspace.mjs moves a file over 5,000,000 bytes to data/cache instead (COMMIT_LIMIT_BYTES); none is that large today',
+  });
+};
+
+const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFile, format, captureScript, credit) =>
+  source({
+    key,
+    title,
+    publisher: 'City of Duluth, through its licence and permit portal (Tyler EnerGov Citizen Self Service)',
+    kind: 'keyword-fanout',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['duluth-portal'],
+    budget: 1 + CITY_SOURCES[citySource].keywords.length * 3,
+    request: {
+      kind: 'keyword-fanout',
+      url: ROSTER_BASE_URL,
+      criteriaPath: '/energov/search/criteria',
+      searchPath: '/energov/search/search',
+      citySource,
+      filterModule: CITY_SOURCES[citySource].filterModule,
+      keywords: [...CITY_SOURCES[citySource].keywords],
+      pageSize: CITY_PAGE_SIZE,
+      maxPagesPerKeyword: 20,
+    },
+    schemas: [{ name: 'CityPageSchema', path: 'scripts/lib/city-records.mjs' }],
+    fieldsKept: ['CaseId', 'CaseType', 'MainParcel', 'AddressDisplay', 'records as returned'],
+    outputs: [{ path: cacheFile, store: 'cache' }],
+    manifest: { path: manifestFile, form: format },
+    capture: captureScript,
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts'],
+    refreshKey,
+    terms: 'not stated by the portal; public records of the city',
+    credit,
+    note: 'the portal ignores type filters: every keyword answer is read and the kept types are chosen after reading (CITY_SOURCES keep rule)',
+  });
+
+const CAPTURED_SOURCES = () => [
+  source({
+    key: 'county-lots',
+    title: 'County lots with owner and value',
+    publisher: 'St. Louis County, Minnesota, Enterprise GIS (Open Data service)',
+    kind: 'counted-paged',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['stlouis-county'],
+    budget: 40,
+    request: {
+      kind: 'counted-paged',
+      mode: 'arcgis-ids',
+      url: `${PARCELS_LAYER_URL}/query`,
+      params: PARCEL_FIXED,
+      countParams: PARCEL_IDS,
+      encoding: 'search-params',
+      idField: 'OBJECTID',
+      pageSize: 2000,
+      maxPages: 40,
+      portal: null,
+    },
+    schemas: [{ name: 'ParcelRowSchema', path: 'scripts/lib/property.mjs' }],
+    fieldsKept: [...PARCEL_OUT_FIELDS],
+    outputs: [{ path: 'data/cache/parcels-stlouis.ndjson', store: 'cache' }],
+    manifest: { path: 'data/raw/parcels-inputs.json', form: 'duluth-parcels-inputs' },
+    capture: 'scripts/capture-parcels.mjs',
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts'],
+    refreshKey: 'parcels',
+    terms: 'not stated on the layer (its copyright text is empty); published by the county as Open Data',
+    credit: 'St. Louis County, MN - Enterprise GIS (Open Data service, Parcels State Standard layer)',
+    note: 'returnCountOnly reports one feature more than the service returns, so the ids-only list is the completeness check',
+  }),
+  source({
+    key: 'rental-licences-city',
+    title: 'City rental licences',
+    publisher: 'City of Duluth, Life Safety division of the Fire Department, through the licence and permit portal',
+    kind: 'counted-paged',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['duluth-portal'],
+    budget: 20,
+    request: {
+      kind: 'counted-paged',
+      mode: 'portal',
+      url: ROSTER_BASE_URL,
+      params: [],
+      countParams: [],
+      encoding: 'raw',
+      idField: 'CaseId',
+      pageSize: ROSTER_PAGE_SIZE,
+      maxPages: 30,
+      portal: { criteriaPath: '/energov/search/criteria', searchPath: '/energov/search/search', body: 'rental-roster', keep: 'rental' },
+    },
+    schemas: [
+      { name: 'RosterPageSchema', path: 'scripts/lib/rental-roster.mjs' },
+      { name: 'RosterRecordSchema', path: 'scripts/lib/rental-roster.mjs' },
+    ],
+    fieldsKept: ['CaseId', 'CaseType', 'CaseStatus', 'IssueDate', 'MainParcel', 'AddressDisplay', 'Address', 'CompanyName', 'HolderCompanyName', 'records as returned'],
+    outputs: [{ path: 'data/cache/rental-licences.json', store: 'cache' }],
+    manifest: { path: 'data/raw/rental-licences-inputs.json', form: 'duluth-rental-licences-inputs' },
+    capture: 'scripts/capture-rental-licences.mjs',
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts'],
+    refreshKey: 'roster',
+    terms: 'not stated by the portal; public records of the city',
+    credit: 'City of Duluth, MN (licence portal, rental licences)',
+    note: 'the server ignores the licence-type filter: every licence is read and the rental ones are kept after reading (isRental)',
+  }),
+  portalRecords(
+    'inspections-city',
+    'inspections',
+    'City condemnation and vacant-building inspections',
+    'inspections',
+    'data/cache/inspections.json',
+    'data/raw/inspections-inputs.json',
+    'duluth-inspections-inputs',
+    'scripts/capture-inspections.mjs',
+    'City of Duluth, MN (licence and permit portal, inspections)',
+  ),
+  portalRecords(
+    'demolition-permits-city',
+    'permits',
+    'City demolition permits',
+    'permits',
+    'data/cache/demolition-permits.json',
+    'data/raw/demolition-permits-inputs.json',
+    'duluth-demolition-permits-inputs',
+    'scripts/capture-demolition-permits.mjs',
+    'City of Duluth, MN (licence and permit portal, wrecking and demolition permits)',
+  ),
+  source({
+    key: 'tax-forfeit-county',
+    title: 'County tax-forfeit lots',
+    publisher: 'St. Louis County, Minnesota, Enterprise GIS (Open Data service)',
+    kind: 'paged',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['stlouis-county'],
+    budget: 6,
+    request: {
+      kind: 'paged',
+      pageSize: FORFEIT_PAGE_SIZE,
+      maxPages: 10,
+      stopRule: 'short-page',
+      queries: [
+        { name: 'forfeited', query: forfeitQuery },
+        { name: 'tax', query: taxQuery },
+      ].map(({ name, query }) => {
+        const pairs = Object.entries(query(0));
+        return { name, url: `${FORFEIT_LAYER_URL}/query`, params: withoutPaging(pairs), encoding: 'search-params', paging: 'offset', pagingAt: pairs.findIndex(([k]) => k === 'resultOffset') };
+      }),
+    },
+    schemas: [
+      { name: 'FeaturePageSchema', path: 'scripts/lib/tax-forfeit.mjs' },
+      { name: 'ForfeitFeatureSchema', path: 'scripts/lib/tax-forfeit.mjs' },
+      { name: 'TaxFeatureSchema', path: 'scripts/lib/tax-forfeit.mjs' },
+    ],
+    fieldsKept: [...new Set([...FORFEIT_FIELDS, ...TAX_FIELDS])],
+    outputs: [{ path: 'data/cache/tax-forfeit.json', store: 'cache' }],
+    manifest: { path: 'data/raw/tax-forfeit-inputs.json', form: 'duluth-tax-forfeit-inputs' },
+    capture: 'scripts/capture-tax-forfeit.mjs',
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts'],
+    refreshKey: 'tax',
+    terms: 'not stated on the layer; published by the county as Open Data',
+    credit: 'St. Louis County, MN - Enterprise GIS (Open Data service, Parcels layer)',
+  }),
+  source({
+    key: 'liquor-council-list',
+    title: 'City council liquor licence list',
+    publisher: 'City of Duluth, city council, through its Legistar system',
+    kind: 'chained',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['legistar-api', 'legistar-files'],
+    budget: 8,
+    request: { kind: 'chained', chain: 'legistar-liquor', firstUrl: renewalSearchUrl(), lastUrl: mattersSinceUrl(), maxTried: 3, listLimit: MATTERS_LIMIT },
+    schemas: [
+      { name: 'MatterSchema', path: 'scripts/lib/liquor-licences.mjs' },
+      { name: 'LiquorFileSchema', path: 'scripts/lib/liquor-licences.mjs' },
+    ],
+    fieldsKept: [...MATTER_FIELDS, ...ATTACHMENT_FIELDS],
+    outputs: [{ path: 'data/cache/liquor-licences.json', store: 'cache' }],
+    manifest: { path: 'data/raw/liquor-licences-inputs.json', form: 'duluth-liquor-licences-inputs' },
+    capture: 'scripts/capture-liquor-licences.mjs',
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts', 'src/property/premises.ts'],
+    refreshKey: 'liquor',
+    terms: 'public record published by the city council; no licence text is stated by the service',
+    credit: 'City of Duluth city council (Legistar)',
+    note: `interval kept at ${INTERVAL_DAYS.property} days while the source is in REFRESH_SOURCES; the proposed interval once it leaves is ${INTERVAL_DAYS.rare}`,
+  }),
+  source({
+    key: 'places-osm',
+    title: 'OpenStreetMap named places',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.property),
+    hosts: ['overpass-main'],
+    budget: 2,
+    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: placesQuery(), queryFrom: 'lib', timeoutMs: 240_000 },
+    schemas: [
+      { name: 'PlacesFileSchema', path: 'scripts/lib/places.mjs' },
+      { name: 'PlaceSchema', path: 'scripts/lib/places.mjs' },
+    ],
+    fieldsKept: [...PLACE_TAG_KEYS],
+    outputs: [{ path: 'data/cache/places-osm.json', store: 'cache' }],
+    manifest: { path: 'data/raw/places-inputs.json', form: 'duluth-places-inputs' },
+    capture: 'scripts/capture-places.mjs',
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['scripts/lib/liquor-match.mjs'],
+    refreshKey: 'places',
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+    note: `interval kept at ${INTERVAL_DAYS.property} days while the source is in REFRESH_SOURCES; the proposed interval once it leaves is ${INTERVAL_DAYS.ways}`,
+  }),
+  source({
+    key: 'property-table-derived',
+    title: 'Derived property table and building link',
+    publisher: 'not applicable: derived by this project; each source keeps its publisher and credit',
+    kind: 'derived',
+    cadence: 'manual',
+    freshness: MANUAL,
+    request: {
+      kind: 'derived',
+      from: ['county-lots', 'rental-licences-city', 'inspections-city', 'demolition-permits-city', 'tax-forfeit-county', 'liquor-council-list', 'places-osm', 'buildings-overture'],
+    },
+    schemas: [
+      { name: 'ParcelsJsonSchema', path: 'src/property/contract.ts' },
+      { name: 'ParcelTableSchema', path: 'src/property/contract.ts' },
+      { name: 'PremisesJsonSchema', path: 'src/property/contract.ts' },
+    ],
+    outputs: ['parcels.json', 'parcels-table.json', 'building-parcels.bin', 'changes.json', 'premises.json'].map((f) => ({ path: `public/property/${f}`, store: 'cache' })),
+    bakes: ['scripts/build-property.mjs'],
+    readBy: ['src/property/contract.ts'],
+    terms: 'inherits the terms of its sources',
+    credit: 'see public/property/parcels.json, credits',
+    note: 'rebuilt by its bake whenever an input changes; the files carry names and are git-ignored',
+  }),
+  source({
+    key: 'roads-rail-tiger',
+    title: 'TIGERweb roads and railroads',
+    publisher: 'US Census Bureau, TIGER/Line, through the TIGERweb service',
+    kind: 'document',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.rare),
+    hosts: ['tigerweb'],
+    budget: 4,
+    request: { kind: 'document', requests: [...[2, 6, 9].map((layer) => ({ method: 'GET', url: tigerLinesUrl(layer, MAP_BOX), body: null })), { method: 'GET', url: LAKE_AVE_URL, body: null }] },
+    schemas: [
+      { name: 'tigerCollectionSchema', path: 'scripts/lib/geojson.mjs' },
+      { name: 'StreetCollection', path: 'scripts/lib/lines.mjs' },
+    ],
+    fieldsKept: [...new Set([...TIGER_LINE_LAYERS[2].fields, ...TIGER_LINE_LAYERS[9].fields])],
+    outputs: ['lines-roads-primary.geojson', 'lines-roads-secondary.geojson', 'lines-rail.geojson', 'lines-streets-local.geojson'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
+    manifest: { path: 'data/raw/lines-inputs.json', form: 'duluth-lines-inputs' },
+    capture: 'scripts/capture-lines.mjs',
+    bakes: ['scripts/build-lines.mjs', 'scripts/build-openspace.mjs'],
+    readBy: ['src/scene/lineData.ts'],
+    terms: 'public domain',
+    credit: 'US Census Bureau TIGER/Line',
+  }),
+  source({
+    key: 'bridges-osm',
+    title: 'OpenStreetMap bridges',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main', 'overpass-kumi'],
+    budget: 3,
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: BRIDGES_QUERY, queryFrom: 'script', timeoutMs: 120_000 },
+    schemas: [{ name: 'OverpassAnswer', path: 'scripts/lib/geojson.mjs' }],
+    fieldsKept: ['the answer as returned (out geom tags)'],
+    outputs: [{ path: 'data/raw/lines-bridges-osm.json', store: 'committed' }],
+    manifest: { path: 'data/raw/lines-inputs.json', form: 'duluth-lines-inputs' },
+    capture: 'scripts/capture-lines.mjs',
+    bakes: ['scripts/build-lines.mjs'],
+    readBy: ['src/scene/lineData.ts'],
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+  }),
+  source({
+    key: 'ways-osm',
+    title: 'OpenStreetMap ways: streets, alleys and paths',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main'],
+    budget: 2,
+    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'script', timeoutMs: 240_000 },
+    schemas: [
+      { name: 'OverpassAnswer', path: 'scripts/lib/ways.mjs' },
+      { name: 'PinnedWays', path: 'scripts/lib/ways.mjs' },
+    ],
+    fieldsKept: [...WAY_TAG_KEYS],
+    outputs: [{ path: 'data/cache/ways-osm.json', store: 'cache' }],
+    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    capture: 'scripts/capture-ways.mjs',
+    bakes: ['scripts/build-ways.mjs', 'scripts/build-openspace.mjs'],
+    readBy: ['src/scene/extraLineData.ts'],
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+    note: 'one answer carries the streams-osm ways as well',
+  }),
+  source({
+    key: 'trails-city',
+    title: 'City trails',
+    publisher: 'City of Duluth, Parks and Recreation',
+    kind: 'document',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['arcgis-utility'],
+    budget: 2,
+    request: { kind: 'document', requests: [{ method: 'GET', url: trailsUrl(), body: null }] },
+    schemas: [
+      { name: 'TrailPage', path: 'scripts/lib/ways.mjs' },
+      { name: 'PinnedTrails', path: 'scripts/lib/ways.mjs' },
+    ],
+    fieldsKept: [...TRAIL_FIELDS],
+    outputs: [{ path: 'data/raw/ways-trails.json', store: 'committed' }],
+    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    capture: 'scripts/capture-ways.mjs',
+    bakes: ['scripts/build-ways.mjs'],
+    readBy: ['src/scene/extraLineData.ts'],
+    terms: 'no licence stated by the service',
+    credit: 'City of Duluth',
+  }),
+  source({
+    key: 'streams-city',
+    title: 'City streams',
+    publisher: 'City of Duluth (the TrakIT service)',
+    kind: 'paged',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['duluth-maps'],
+    budget: 5,
+    request: {
+      kind: 'paged',
+      pageSize: STREAM_PAGE_SIZE,
+      maxPages: 5,
+      stopRule: 'no-transfer-limit',
+      queries: [{ name: 'streams', ...(({ url, params }) => ({ url, params: withoutPaging(params) }))(rawQuery(streamsUrl(0))), encoding: 'raw', paging: 'offset', pagingAt: null }],
+    },
+    schemas: [
+      { name: 'StreamPage', path: 'scripts/lib/ways.mjs' },
+      { name: 'PinnedStreams', path: 'scripts/lib/ways.mjs' },
+    ],
+    fieldsKept: [...STREAM_FIELDS],
+    outputs: [{ path: 'data/raw/ways-streams.json', store: 'committed' }],
+    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    capture: 'scripts/capture-ways.mjs',
+    bakes: ['scripts/build-ways.mjs'],
+    readBy: ['src/scene/extraLineData.ts'],
+    terms: 'no licence stated by the service',
+    credit: 'City of Duluth',
+  }),
+  source({
+    key: 'streams-osm',
+    title: 'OpenStreetMap streams and rivers outside the city',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main'],
+    budget: 0,
+    request: { kind: 'overpass', servers: OVERPASS_MAIN, query: WAYS_QUERY, queryFrom: 'script', timeoutMs: 240_000 },
+    schemas: [{ name: 'PinnedWays', path: 'scripts/lib/ways.mjs' }],
+    fieldsKept: [...WAY_TAG_KEYS],
+    manifest: { path: 'data/raw/ways-inputs.json', form: 'duluth-ways-inputs' },
+    capture: 'scripts/capture-ways.mjs',
+    bakes: ['scripts/build-ways.mjs'],
+    readBy: ['src/scene/extraLineData.ts'],
+    fetchedWith: 'ways-osm',
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+    note: 'no request of its own: the ways-osm answer carries these ways, and data/cache/ways-osm.json is owned by ways-osm',
+  }),
+  openSpace('parks-city', 'parks', 'City of Duluth, Parks and Recreation (ParkBoundaryService)', ['scripts/build-openspace.mjs'], ['src/scene/openSpaceData.ts']),
+  openSpace('row-active-county', 'rowActive', 'St. Louis County, Minnesota (Cadastral service, Road right-of-way)', ['scripts/build-openspace.mjs'], []),
+  openSpace('row-vacated-county', 'rowVacated', 'St. Louis County, Minnesota (Cadastral service, Vacated Road ROW)', ['scripts/build-openspace.mjs'], []),
+  openSpace('road-centrelines-county', 'centrelines', 'St. Louis County Sheriff Office 9-1-1 Communications (Open Data service)', ['scripts/build-openspace.mjs'], []),
+  source({
+    key: 'paper-lanes-derived',
+    title: 'Paper lanes (derived)',
+    publisher: 'not applicable: derived by this project',
+    kind: 'derived',
+    cadence: 'manual',
+    freshness: MANUAL,
+    request: { kind: 'derived', from: ['row-active-county', 'row-vacated-county', 'road-centrelines-county', 'roads-rail-tiger', 'ways-osm'] },
+    schemas: [{ name: 'PaperLanesJsonSchema', path: 'src/scene/openSpaceData.ts' }],
+    outputs: [{ path: 'public/property/paper-lanes.json', store: 'committed' }],
+    bakes: ['scripts/build-openspace.mjs'],
+    readBy: ['src/scene/openSpaceData.ts'],
+    terms: 'inherits the terms of its inputs',
+    credit: 'derived, not recorded (public/property/paper-lanes.json, note)',
+  }),
+  source({
+    key: 'buildings-overture',
+    title: 'Overture building footprints',
+    publisher: 'Overture Maps Foundation, with OpenStreetMap contributors and Microsoft',
+    kind: 'engine-query',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.rare),
+    hosts: ['overture-s3'],
+    budget: 1,
+    request: { kind: 'engine-query', engine: 'duckdb', text: BUILDINGS_SQL },
+    schemas: [{ name: 'BuildingRowSchema', path: 'scripts/lib/buildings.mjs' }],
+    fieldsKept: ['id', 'height', 'num_floors', 'subtype', 'class', 'primary_source', 'geometry'],
+    outputs: [{ path: 'data/cache/buildings-overture.ndjson', store: 'cache' }],
+    manifest: { path: 'data/raw/buildings-inputs.json', form: 'duluth-buildings-inputs' },
+    capture: 'scripts/capture-buildings.mjs',
+    bakes: ['scripts/build-buildings.mjs'],
+    readBy: ['src/scene/buildingData.ts'],
+    terms: 'ODbL 1.0 (Open Database License)',
+    credit: 'Overture Maps Foundation; OpenStreetMap contributors; Microsoft (ML building footprints)',
+    note: `release ${OVERTURE_RELEASE}; a new release is a change to this entry, not a refresh`,
+  }),
+  source({
+    key: 'airports-osm',
+    title: 'OpenStreetMap airports',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main', 'overpass-kumi'],
+    budget: 3,
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AIRPORTS_QUERY, queryFrom: 'script', timeoutMs: 150_000 },
+    schemas: [
+      { name: 'OverpassAnswer', path: 'scripts/lib/airports.mjs' },
+      { name: 'AirportsPinnedSchema', path: 'scripts/lib/airports.mjs' },
+    ],
+    fieldsKept: [...AIRPORT_TAG_KEYS],
+    outputs: [{ path: 'data/raw/airports-osm.json', store: 'committed' }],
+    manifest: { path: 'data/raw/airports-inputs.json', form: 'duluth-airports-inputs' },
+    capture: 'scripts/capture-airports.mjs',
+    bakes: ['scripts/build-airports.mjs', 'scripts/build-buildings.mjs'],
+    readBy: ['src/scene/airportData.ts'],
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+  }),
+  source({
+    key: 'neighborhoods-city',
+    title: 'City neighborhoods',
+    publisher: 'City of Duluth, Planning Division, through ArcGIS Online',
+    kind: 'document',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.rare),
+    hosts: ['arcgis-online'],
+    budget: 1,
+    request: {
+      kind: 'document',
+      requests: [
+        {
+          method: 'GET',
+          url: 'https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson',
+          body: null,
+        },
+      ],
+    },
+    schemas: [{ name: 'NeighborhoodCollection', path: 'scripts/lib/geojson.mjs' }],
+    fieldsKept: ['NAME', 'ID'],
+    outputs: [{ path: 'data/raw/neighborhoods.geojson', store: 'committed' }],
+    manifest: { path: 'data/raw/neighborhoods-inputs.json', form: 'duluth-neighborhoods-inputs' },
+    capture: 'scripts/capture-neighborhoods.mjs',
+    bakes: ['scripts/build-neighborhoods.mjs', 'scripts/build-ways.mjs'],
+    readBy: ['src/scene/neighborhoodData.ts'],
+    terms: 'CC BY-NC-ND (the ArcGIS Online item licence field, recorded as found)',
+    credit: 'City of Duluth Planning Division',
+  }),
+  source({
+    key: 'neighborhoods-superior',
+    title: 'Superior neighborhoods',
+    publisher: 'City of Superior and Douglas County, Wisconsin GIS',
+    kind: 'document',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.rare),
+    hosts: ['superior-gis'],
+    budget: 1,
+    request: {
+      kind: 'document',
+      requests: [
+        {
+          method: 'GET',
+          url: 'https://portal.superiordcgis.org/server/rest/services/Superior_Neighborhoods/FeatureServer/2/query?where=1%3D1&outFields=OBJECTID,NBRHOOD&outSR=4326&orderByFields=OBJECTID&f=geojson',
+          body: null,
+        },
+      ],
+    },
+    schemas: [{ name: 'SuperiorNeighborhoodCollection', path: 'scripts/lib/areas.mjs' }],
+    fieldsKept: ['OBJECTID', 'NBRHOOD'],
+    outputs: [{ path: 'data/raw/areas-superior-neighborhoods.geojson', store: 'committed' }],
+    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    capture: 'scripts/capture-areas.mjs',
+    bakes: ['scripts/build-neighborhoods.mjs'],
+    readBy: ['src/scene/neighborhoodData.ts'],
+    terms: 'none published',
+    credit: 'City of Superior and Douglas County, Wisconsin GIS',
+  }),
+  source({
+    key: 'places-census',
+    title: 'Census places, county subdivisions and census designated places',
+    publisher: 'US Census Bureau, through the TIGERweb service (Places_CouSub_ConCity_SubMCD)',
+    kind: 'document',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.rare),
+    hosts: ['tigerweb'],
+    budget: 3,
+    request: { kind: 'document', requests: [4, 5, 1].map((layer) => ({ method: 'GET', url: tigerAreaUrl(layer), body: null })) },
+    schemas: [{ name: 'TigerAreaCollection', path: 'scripts/lib/areas.mjs' }],
+    fieldsKept: ['NAME', 'GEOID'],
+    outputs: ['areas-towns-places.geojson', 'areas-towns-cdp.geojson', 'areas-towns-cousub.geojson'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
+    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    capture: 'scripts/capture-areas.mjs',
+    bakes: ['scripts/build-neighborhoods.mjs'],
+    readBy: ['src/scene/neighborhoodData.ts'],
+    terms: 'public domain',
+    credit: 'US Census Bureau TIGERweb',
+  }),
+  source({
+    key: 'districts-authored-v3',
+    title: 'Authored districts, version 3',
+    publisher: 'not applicable: authored for this project',
+    kind: 'authored',
+    cadence: 'manual',
+    freshness: MANUAL,
+    request: { kind: 'authored', file: DISTRICT_FILE },
+    schemas: [{ name: 'DistrictFile', path: 'scripts/lib/districts.mjs' }],
+    outputs: [{ path: DISTRICT_FILE, store: 'committed' }],
+    bakes: ['scripts/build-neighborhoods.mjs'],
+    readBy: ['scripts/capture-areas.mjs'],
+    terms: 'authored for this project; its street intersections come from OpenStreetMap (ODbL)',
+    credit: 'District outlines drawn for this map between street intersections taken from OpenStreetMap contributors (ODbL)',
+    note: 'never edited: a change is a new version file and a change to this entry',
+  }),
+  source({
+    key: 'district-streets-osm',
+    title: 'OpenStreetMap streets used for district outlines',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main', 'overpass-kumi'],
+    budget: 3,
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: districtStreetsQuery(), queryFrom: 'authored', timeoutMs: 180_000 },
+    schemas: [
+      { name: 'OverpassStreetBody', path: 'scripts/lib/districts.mjs' },
+      { name: 'StreetFile', path: 'scripts/lib/districts.mjs' },
+    ],
+    fieldsKept: ['id', 'name', 'highway', 'geometry'],
+    outputs: [{ path: 'data/raw/areas-streets-osm.json', store: 'committed' }],
+    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    capture: 'scripts/capture-areas.mjs',
+    bakes: ['scripts/build-neighborhoods.mjs'],
+    readBy: [],
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+  }),
+  source({
+    key: 'aerodrome-osm',
+    title: 'OpenStreetMap aerodrome boundary',
+    publisher: 'OpenStreetMap contributors, read through the Overpass API',
+    kind: 'overpass',
+    cadence: 'quarterly',
+    freshness: days(INTERVAL_DAYS.ways),
+    hosts: ['overpass-main', 'overpass-kumi'],
+    budget: 3,
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AERODROME_QUERY, queryFrom: 'script', timeoutMs: 180_000 },
+    schemas: [
+      { name: 'AirportBody', path: 'scripts/lib/areas.mjs' },
+      { name: 'AirportFile', path: 'scripts/lib/areas.mjs' },
+    ],
+    fieldsKept: ['the aerodrome way: tags and geometry'],
+    outputs: [{ path: 'data/raw/areas-airport-osm.json', store: 'committed' }],
+    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    capture: 'scripts/capture-areas.mjs',
+    bakes: ['scripts/build-neighborhoods.mjs'],
+    readBy: ['src/scene/neighborhoodData.ts'],
+    terms: OSM_TERMS,
+    credit: OSM_CREDIT,
+  }),
+  source({
+    key: 'elevation-terrarium',
+    title: 'Elevation tiles',
+    publisher: 'Mapzen/Tilezen terrain tiles hosted on AWS Open Data (elevation from USGS 3DEP and other public sources)',
+    kind: 'tiles',
+    cadence: 'manual',
+    freshness: MANUAL,
+    hosts: ['terrarium-s3'],
+    budget: 28,
+    request: {
+      kind: 'tiles',
+      urlTemplate: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+      tileSize: 256,
+      crops: [
+        { name: 'duluth', zoom: 11, originPx: { x: 127503, y: 184512 }, width: 875, height: 745 },
+        { name: 'duluth-outer', zoom: 9, originPx: { x: 31657, y: 45893 }, width: 657, height: 657 },
+      ],
+    },
+    schemas: [
+      { name: 'TerrainJsonSchema', path: 'src/scene/terrain.ts' },
+      { name: 'OuterTerrainJsonSchema', path: 'src/scene/terrain.ts' },
+    ],
+    fieldsKept: ['terrarium-encoded elevation pixels'],
+    outputs: ['duluth.png', 'duluth.json', 'duluth-outer.png', 'duluth-outer.json'].map((f) => ({ path: `public/terrain/${f}`, store: 'committed' })),
+    capture: 'scripts/build-terrain.mjs',
+    readBy: ['src/scene/terrain.ts'],
+    terms: 'Mapzen/Tilezen terrain tiles on AWS Open Data',
+    credit: 'Terrain: Mapzen/Tilezen terrain tiles hosted on AWS Open Data; elevation from USGS 3DEP and other public sources.',
+    note: 'downloaded inside the bake scripts/build-terrain.mjs (not split in this half; the split is work for the migrate-heavy-sources item); the crops are those of the committed sidecars',
+  }),
+  source({
+    key: 'canopy-lidar',
+    title: 'USGS 3DEP lidar canopy',
+    publisher: 'US Geological Survey, 3D Elevation Program (3DEP), Entwine Point Tiles in the usgs-lidar-public bucket',
+    kind: 'engine-query',
+    cadence: 'manual',
+    freshness: MANUAL,
+    hosts: ['usgs-lidar', 'github-raw'],
+    budget: 1,
+    request: {
+      kind: 'engine-query',
+      engine: 'pdal',
+      text: 'footprint index https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson, then PDAL reads of https://s3-us-west-2.amazonaws.com/usgs-lidar-public/<resource>/ept.json for the resources that meet the map (scripts/build-canopy.mjs)',
+    },
+    schemas: [{ name: 'CanopyInputsSchema', path: 'scripts/lib/inputs-manifest.mjs' }],
+    fieldsKept: ['canopy cover and height, reduced to two grids'],
+    outputs: ['canopy-inner.png', 'canopy-outer.png'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
+    manifest: { path: 'data/raw/canopy-inputs.json', form: null },
+    capture: 'scripts/build-canopy.mjs',
+    bakes: ['scripts/build-canopy-map.mjs'],
+    readBy: ['src/scene/forest.ts'],
+    terms: 'USGS 3DEP lidar, public domain',
+    credit: 'Tree cover is simulated from USGS 3DEP lidar canopy cover and height.',
+    note: 'downloaded and reduced inside scripts/build-canopy.mjs (not split in this half; the split is work for the migrate-heavy-sources item)',
+  }),
+  source({
+    key: 'imagery-naip',
+    title: 'NAIP aerial photo',
+    publisher: 'US Geological Survey, National Agriculture Imagery Program (NAIP), USGS NAIPPlus image service',
+    kind: 'document',
+    cadence: 'manual',
+    freshness: MANUAL,
+    hosts: ['naip'],
+    budget: 2,
+    request: { kind: 'document', requests: [] },
+    schemas: [{ name: 'PhotoJsonSchema', path: 'src/scene/photo.ts' }],
+    fieldsKept: ['JPEG pixels'],
+    outputs: ['duluth-photo.jpg', 'duluth-photo.json', 'duluth-outer-photo.jpg', 'duluth-outer-photo.json'].map((f) => ({ path: `public/terrain/${f}`, store: 'committed' })),
+    capture: 'scripts/build-imagery.mjs',
+    readBy: ['src/scene/photo.ts'],
+    terms: 'public domain (USGS NAIP)',
+    credit: 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.',
+    note: 'the two exportImage addresses are computed inside scripts/build-imagery.mjs from the elevation sidecars (not split in this half; the split is work for the migrate-heavy-sources item); each sidecar records its requestUrl',
+  }),
+  ...LIVE_SOURCES,
+  source({
+    key: 'station-inventory',
+    title: 'Station inventory capture',
+    publisher: 'National Weather Service (the station list) and Iowa Environmental Mesonet (its networks), assembled by this project',
+    kind: 'paged',
+    cadence: 'weekly',
+    freshness: days(INTERVAL_DAYS.stationInventory),
+    hosts: ['nws', 'iem'],
+    budget: 20,
+    request: {
+      kind: 'paged',
+      pageSize: 500,
+      maxPages: 10,
+      stopRule: 'short-page',
+      queries: [
+        {
+          name: 'nws',
+          url: 'https://api.weather.gov/stations',
+          params: [
+            ['state', 'MN,WI'],
+            ['limit', '500'],
+          ],
+          encoding: 'raw',
+          paging: 'next-link',
+          pagingAt: null,
+        },
+        ...['MN_ASOS', 'MN_RWIS', 'MN_DCP', 'MN_COOP', 'WI_ASOS', 'WI_RWIS', 'WI_DCP', 'WI_COOP'].map((network) => ({
+          name: network,
+          url: 'https://mesonet.agron.iastate.edu/api/1/currents.json',
+          params: [['network', network]],
+          encoding: 'raw',
+          paging: 'none',
+          pagingAt: null,
+        })),
+      ],
+    },
+    schemas: [
+      { name: 'NwsStationsPageSchema', path: 'src/data/schemas.ts' },
+      { name: 'IemCurrentsSchema', path: 'src/data/schemas.ts' },
+      { name: 'InventorySchema', path: 'src/data/schemas.ts' },
+    ],
+    fieldsKept: ['id', 'name', 'lat', 'lon', 'elevM', 'provider', 'network'],
+    outputs: [{ path: 'src/data/inventory.json', store: 'committed' }],
+    manifest: { path: 'src/data/inventory.json', form: null },
+    capture: 'scripts/capture-inventory.mjs',
+    readBy: ['src/data/stationInventory.ts', 'scripts/check-inventory-change.mjs', 'scripts/capture-fixtures.mjs'],
+    terms: 'not recorded in this repository',
+    credit: 'National Weather Service; Iowa Environmental Mesonet',
+    note: 'the capture date is the inventory file own capturedOn; the guard is scripts/lib/inventory-diff.mjs (.github/workflows/inventory.yml)',
+  }),
+];
+
+/** The registry value before parsing (hosts and sources); `loadRegistry` parses it. */
+export function registryValue() {
+  return { hosts: structuredClone(HOSTS), sources: structuredClone(CAPTURED_SOURCES()) };
+}
+
+let cached = null;
+/** The parsed registry (parsed once per process; the same object on every call). Throws, naming every problem, when the data does not fit the schema. */
+export function loadRegistry() {
+  if (cached === null) cached = parseRegistry(registryValue());
+  return cached;
+}
+
+/** The source with `key`; throws when there is none, so a typo is never an empty plan. */
+export function sourceByKey(registry, key) {
+  const s = registry.sources.find((x) => x.key === key);
+  if (!s) throw new Error(`the registry has no source ${JSON.stringify(key)}`);
+  return s;
+}

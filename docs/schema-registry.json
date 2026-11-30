@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 118,
-    "annotated": 118,
+    "total": 121,
+    "annotated": 121,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 115,
+    "buildingBlocks": 134,
     "byKind": {
       "external response": {
         "total": 18,
@@ -44,8 +44,8 @@
         "gaps": 0
       },
       "module contract": {
-        "total": 12,
-        "annotated": 12,
+        "total": 15,
+        "annotated": 15,
         "gaps": 0
       },
       "storage value": {
@@ -962,6 +962,196 @@
       "partOf": [
         "ForfeitFeatureSchema",
         "TaxFeatureSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#ArcgisQuery",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 46,
+      "name": "ArcgisQuery",
+      "partOf": [
+        "PagedRequest"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#AuthoredRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 149,
+      "name": "AuthoredRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#BrowserLiveRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 122,
+      "name": "BrowserLiveRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#ChainedRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 139,
+      "name": "ChainedRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#CountedPagedRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 72,
+      "name": "CountedPagedRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#DerivedRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 148,
+      "name": "DerivedRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#DocumentRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 58,
+      "name": "DocumentRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#EngineRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 116,
+      "name": "EngineRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Freshness",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 165,
+      "name": "Freshness",
+      "partOf": [
+        "SourceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#KeywordFanoutRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 87,
+      "name": "KeywordFanoutRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Method",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 23,
+      "name": "Method",
+      "partOf": [
+        "DocumentRequest"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#OverpassRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 100,
+      "name": "OverpassRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#PagedRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 63,
+      "name": "PagedRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Pairs",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 22,
+      "name": "Pairs",
+      "partOf": [
+        "ArcgisQuery",
+        "BrowserLiveRequest",
+        "CountedPagedRequest"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Path",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 20,
+      "name": "Path",
+      "partOf": [
+        "AuthoredRequest",
+        "SourceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Request",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 151,
+      "name": "Request",
+      "partOf": [
+        "SourceSchema"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Text",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 19,
+      "name": "Text",
+      "partOf": [
+        "ArcgisQuery",
+        "BrowserLiveRequest",
+        "CountedPagedRequest",
+        "DerivedRequest",
+        "EngineRequest",
+        "KeywordFanoutRequest",
+        "OverpassRequest",
+        "Pairs",
+        "SourceSchema",
+        "TilesRequest"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#TilesRequest",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 109,
+      "name": "TilesRequest",
+      "partOf": [
+        "Request"
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#Url",
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 21,
+      "name": "Url",
+      "partOf": [
+        "ArcgisQuery",
+        "BrowserLiveRequest",
+        "ChainedRequest",
+        "CountedPagedRequest",
+        "DocumentRequest",
+        "HostSchema",
+        "KeywordFanoutRequest",
+        "OverpassRequest"
       ]
     },
     {
@@ -4448,6 +4638,75 @@
           "ref": "scripts/lib/tax-forfeit.mjs",
           "via": [
             "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#HostSchema",
+      "kind": "module contract",
+      "name": "HostSchema",
+      "exported": true,
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 32,
+      "annotated": true,
+      "displayName": "Updater host declaration",
+      "strategicPurpose": "Courtesy to publishers is a rule: one place says how fast, how often and with which headers this project may ask a host, so no source can be faster than its host allows.",
+      "tacticalObjective": "Declares the base address, the minimum interval between requests, the per-run budget and its unit, the statuses that stop at once, the statuses asked again and how, the headers every request carries, and the concurrency.",
+      "description": "One host the updater talks to: courtesy rules declared once and shared by every source on it.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/update/schema.mjs#RegistrySchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#RegistrySchema",
+      "kind": "module contract",
+      "name": "RegistrySchema",
+      "exported": true,
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 217,
+      "annotated": true,
+      "displayName": "Updater source registry",
+      "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
+      "tacticalObjective": "Holds `hosts` (name to host declaration) and `sources` (in index order); refuses a duplicate key, a request whose kind differs from its source's kind, an unknown host name, and a `fetchedWith` that names no source.",
+      "description": "The whole registry: the hosts table and the sources, cross-checked.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/update/schema.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/update/schema.mjs#SourceSchema",
+      "kind": "module contract",
+      "name": "SourceSchema",
+      "exported": true,
+      "path": "scripts/lib/update/schema.mjs",
+      "line": 178,
+      "annotated": true,
+      "displayName": "Updater source declaration",
+      "strategicPurpose": "A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.",
+      "tacticalObjective": "Declares the key, publisher, kind, cadence class, freshness interval, hosts, budget, request parameters, the response schemas by name and path, the fields kept, the outputs and whether each is committed or a cache, the manifest and its form, the capture script, the bakes and page files that read it, terms and credit.",
+      "description": "One data source: everything the updater, the tests and the index need to know about it, declared once.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/update/schema.mjs#RegistrySchema",
+          "via": [
+            "extended or contained by it"
           ]
         }
       ]

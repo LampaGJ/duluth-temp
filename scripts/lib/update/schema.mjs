@@ -1,0 +1,239 @@
+// @pocTriage: not a throwaway. The strict shape of the data updater's source registry (issue #58, item source-registry): every source, every host.
+// Pure: no clock, no network, no file access. `registry.mjs` parses its own data with `RegistrySchema` at load, so a registry that drifts from this
+// shape stops the first script that imports it.
+import { z } from 'zod';
+
+/** The kinds of fetch the updater knows. The spec's eight, plus three this project's real sources need (see `KIND_NOTES`). */
+export const SOURCE_KINDS = Object.freeze(['document', 'paged', 'counted-paged', 'keyword-fanout', 'overpass', 'tiles', 'engine-query', 'browser-live', 'chained', 'derived', 'authored']);
+
+/** Why each kind beyond the spec's eight exists. */
+export const KIND_NOTES = Object.freeze({
+  chained: 'the council liquor list: the address of the second and third request is read from the answer to the first (the newest renewal resolution, then its workbook)',
+  derived: 'an index block whose data this project bakes from other sources (property table, paper lanes): no request, rebuilt by its bake',
+  authored: 'an index block whose data a person or a model wrote under data/authored/: no request, never edited, a change is a new version file',
+});
+
+/** The cadence classes, lightest schedule first. */
+export const CADENCE_CLASSES = Object.freeze(['now', 'hourly', 'daily', 'weekly', 'quarterly', 'manual']);
+
+const Text = z.string().min(1);
+const Path = z.string().regex(/^(?:data|public|src|scripts|test|docs)\/[^\s]+$/, { error: 'a repository path, relative to the root' });
+const Url = z.string().regex(/^(?:https|s3):\/\/[^\s]+$/, { error: 'an https (or s3) address' });
+const Pairs = z.array(z.tuple([Text, z.string()]));
+const Method = z.enum(['GET', 'POST']);
+
+/**
+ * One host the updater talks to: courtesy rules declared once and shared by every source on it.
+ *
+ * @displayName Updater host declaration
+ * @strategicPurpose Courtesy to publishers is a rule: one place says how fast, how often and with which headers this project may ask a host, so no source can be faster than its host allows.
+ * @tacticalObjective Declares the base address, the minimum interval between requests, the per-run budget and its unit, the statuses that stop at once, the statuses asked again and how, the headers every request carries, and the concurrency.
+ */
+export const HostSchema = z.strictObject({
+  baseUrl: Url,
+  minIntervalMs: z.int().nonnegative(),
+  budgetPerRun: z.int().positive(),
+  budgetUnit: z.enum(['requests', 'points']),
+  stopStatuses: z.array(z.int().min(100).max(599)).min(1),
+  /** `any-failure`: the scripts on this host ask any failed request once more (a timeout, a 5xx, an error body); a list: only these statuses. */
+  transientStatuses: z.union([z.literal('any-failure'), z.array(z.int().min(100).max(599))]),
+  retry: z.strictObject({ attempts: z.int().min(1).max(3), waitMs: z.int().nonnegative() }),
+  headers: z.record(z.string(), z.string()),
+  concurrency: z.int().min(1),
+  note: z.string().nullable(),
+});
+
+const ArcgisQuery = z.strictObject({
+  name: Text,
+  url: Url,
+  params: Pairs,
+  /** `search-params`: `URLSearchParams` encoding, as `capture-parcels.mjs` and `capture-tax-forfeit.mjs` send; `raw`: `k=v` joined with `&`, the values written already encoded. */
+  encoding: z.enum(['search-params', 'raw']),
+  /** `offset`: ArcGIS resultOffset paging; `next-link`: follow the answer's `pagination.next`; `none`: one request. */
+  paging: z.enum(['offset', 'next-link', 'none']),
+  /** Where the two paging parameters go in the parameter list (null: at the end). */
+  pagingAt: z.int().nonnegative().nullable(),
+});
+
+const DocumentRequest = z.strictObject({
+  kind: z.literal('document'),
+  requests: z.array(z.strictObject({ method: Method, url: Url, body: z.string().nullable() })),
+});
+
+const PagedRequest = z.strictObject({
+  kind: z.literal('paged'),
+  pageSize: z.int().positive(),
+  maxPages: z.int().positive(),
+  /** When a query is finished: `short-page` (an empty page, or fewer than asked and no exceededTransferLimit), `no-transfer-limit` (the page does not say exceededTransferLimit). */
+  stopRule: z.enum(['short-page', 'no-transfer-limit']),
+  queries: z.array(ArcgisQuery).min(1),
+});
+
+const CountedPagedRequest = z.strictObject({
+  kind: z.literal('counted-paged'),
+  /** `arcgis-ids`: an ids-only query, then offset pages checked id by id; `arcgis-count`: a count-only query, then offset pages; `arcgis-id-ranges`: an ids-only query, then one request per range of ids (a layer without pagination); `portal`: the city portal's criteria, then numbered search pages. */
+  mode: z.enum(['arcgis-ids', 'arcgis-count', 'arcgis-id-ranges', 'portal']),
+  url: Url,
+  params: Pairs,
+  countParams: Pairs,
+  encoding: z.enum(['search-params', 'raw']),
+  idField: Text,
+  pageSize: z.int().positive(),
+  maxPages: z.int().positive(),
+  /** Portal mode: the paths of the two calls and the lib function that builds the search body. */
+  portal: z.strictObject({ criteriaPath: Text, searchPath: Text, body: z.enum(['rental-roster']), keep: z.enum(['rental']) }).nullable(),
+});
+
+const KeywordFanoutRequest = z.strictObject({
+  kind: z.literal('keyword-fanout'),
+  url: Url,
+  criteriaPath: Text,
+  searchPath: Text,
+  /** The key of `CITY_SOURCES` in scripts/lib/city-records.mjs: its body builder, sort key and keep rule. */
+  citySource: z.enum(['inspections', 'permits']),
+  filterModule: z.int().positive(),
+  keywords: z.array(Text).min(1),
+  pageSize: z.int().positive(),
+  maxPagesPerKeyword: z.int().positive(),
+});
+
+const OverpassRequest = z.strictObject({
+  kind: z.literal('overpass'),
+  servers: z.array(Url).min(1),
+  query: Text,
+  /** Where the query text lives today: a literal in the capture script, a lib builder, or built from an authored file. */
+  queryFrom: z.enum(['script', 'lib', 'authored']),
+  timeoutMs: z.int().positive(),
+});
+
+const TilesRequest = z.strictObject({
+  kind: z.literal('tiles'),
+  urlTemplate: Text,
+  tileSize: z.int().positive(),
+  crops: z.array(z.strictObject({ name: Text, zoom: z.int().min(0).max(20), originPx: z.strictObject({ x: z.int(), y: z.int() }), width: z.int().positive(), height: z.int().positive() })).min(1),
+});
+
+const EngineRequest = z.strictObject({
+  kind: z.literal('engine-query'),
+  engine: z.enum(['duckdb', 'pdal']),
+  text: Text,
+});
+
+const BrowserLiveRequest = z.strictObject({
+  kind: z.literal('browser-live'),
+  /** Fixed addresses, in the order the page asks them. Empty when the address is built per station or per grid. */
+  urls: z.array(Url),
+  /** The address pattern, for the documentation and the generated browser module. */
+  urlPattern: Text,
+  /** Parameters every address carries (the grids: what is asked besides the coordinates). */
+  params: Pairs,
+  /** One request per inventory station (`nws`), or one request naming every inventory station (`iem`). */
+  perStation: z.enum(['nws', 'iem']).nullable(),
+  /** Grid points per request (Open-Meteo counts one per point), or null. */
+  points: z.int().positive().nullable(),
+  /** How often an open, visible page asks; null when it asks on demand (a click). */
+  everyMs: z.int().positive().nullable(),
+  timeoutMs: z.int().positive(),
+});
+
+const ChainedRequest = z.strictObject({
+  kind: z.literal('chained'),
+  chain: z.enum(['legistar-liquor']),
+  firstUrl: Url,
+  lastUrl: Url,
+  maxTried: z.int().positive(),
+  listLimit: z.int().positive(),
+});
+
+const DerivedRequest = z.strictObject({ kind: z.literal('derived'), from: z.array(Text).min(1) });
+const AuthoredRequest = z.strictObject({ kind: z.literal('authored'), file: Path });
+
+const Request = z.discriminatedUnion('kind', [
+  DocumentRequest,
+  PagedRequest,
+  CountedPagedRequest,
+  KeywordFanoutRequest,
+  OverpassRequest,
+  TilesRequest,
+  EngineRequest,
+  BrowserLiveRequest,
+  ChainedRequest,
+  DerivedRequest,
+  AuthoredRequest,
+]);
+
+const Freshness = z.discriminatedUnion('unit', [
+  z.strictObject({ unit: z.literal('days'), value: z.int().nonnegative() }),
+  z.strictObject({ unit: z.literal('minutes'), value: z.int().nonnegative() }),
+  z.strictObject({ unit: z.literal('manual') }),
+]);
+
+/**
+ * One data source: everything the updater, the tests and the index need to know about it, declared once.
+ *
+ * @displayName Updater source declaration
+ * @strategicPurpose A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.
+ * @tacticalObjective Declares the key, publisher, kind, cadence class, freshness interval, hosts, budget, request parameters, the response schemas by name and path, the fields kept, the outputs and whether each is committed or a cache, the manifest and its form, the capture script, the bakes and page files that read it, terms and credit.
+ */
+export const SourceSchema = z.strictObject({
+  key: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  title: Text,
+  publisher: Text,
+  kind: z.enum(SOURCE_KINDS),
+  cadence: z.enum(CADENCE_CLASSES),
+  freshness: Freshness,
+  /** Host names in the registry's `hosts` table; every request of the source goes to one of them. */
+  hosts: z.array(Text),
+  /** Requests (or, on Open-Meteo, points) one full fetch of this source may use. */
+  budget: z.int().nonnegative(),
+  request: Request,
+  /** The strict schemas that parse what this source answers or what its pinned file holds, by declaration name and file (referenced, never copied). */
+  schemas: z.array(z.strictObject({ name: Text, path: Path })),
+  fieldsKept: z.array(Text),
+  outputs: z.array(z.strictObject({ path: Path, store: z.enum(['committed', 'cache']) })),
+  manifest: z.strictObject({ path: Path, form: z.string().nullable() }).nullable(),
+  /** The script that captures it today (null for the browser feeds, derived and authored data). */
+  capture: Path.nullable(),
+  /** Bake scripts that read its output. */
+  bakes: z.array(Path),
+  /** Other code that reads it (the page's fetcher, a check script). */
+  readBy: z.array(Path),
+  /** The source whose single request also returns this one (the Overpass ways answer carries the streams): this entry makes no request of its own. */
+  fetchedWith: z.string().nullable(),
+  /** The key of this source in REFRESH_SOURCES (scripts/lib/cache-policy.mjs), or null. */
+  refreshKey: z.string().nullable(),
+  terms: Text,
+  credit: Text,
+  note: z.string().nullable(),
+});
+
+/**
+ * The whole registry: the hosts table and the sources, cross-checked.
+ *
+ * @displayName Updater source registry
+ * @strategicPurpose One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.
+ * @tacticalObjective Holds `hosts` (name to host declaration) and `sources` (in index order); refuses a duplicate key, a request whose kind differs from its source's kind, an unknown host name, and a `fetchedWith` that names no source.
+ */
+export const RegistrySchema = z
+  .strictObject({
+    hosts: z.record(z.string().regex(/^[a-z0-9-]+$/), HostSchema),
+    sources: z.array(SourceSchema).min(1),
+  })
+  .superRefine((reg, ctx) => {
+    const keys = new Set();
+    for (const [i, s] of reg.sources.entries()) {
+      if (keys.has(s.key)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'key'], message: `the key ${s.key} is declared twice` });
+      keys.add(s.key);
+      if (s.request.kind !== s.kind) ctx.addIssue({ code: 'custom', path: ['sources', i, 'request', 'kind'], message: `${s.key}: the request is ${s.request.kind}, the source is ${s.kind}` });
+      for (const h of s.hosts) if (!(h in reg.hosts)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'hosts'], message: `${s.key}: no host named ${h}` });
+    }
+    for (const [i, s] of reg.sources.entries())
+      if (s.fetchedWith !== null && !keys.has(s.fetchedWith)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'fetchedWith'], message: `${s.key}: no source named ${s.fetchedWith}` });
+  });
+
+/** Parse a registry value; throws with every problem named. */
+export function parseRegistry(value) {
+  const parsed = RegistrySchema.safeParse(value);
+  if (!parsed.success) throw new Error(`the source registry does not fit its schema:\n${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+}

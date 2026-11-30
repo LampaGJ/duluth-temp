@@ -1,0 +1,14 @@
+{
+  "Result": {
+    "Keyword": null,
+    "SearchModule": 0,
+    "FilterModule": 0,
+    "SortBy": null,
+    "SortAscending": false,
+    "PageSize": 10,
+    "PageNumber": 0,
+    "LicenseCriteria": { "LicenseTypeId": null, "LicenseClassId": null, "LicenseStatusId": null, "CompanyTypeId": null, "BusinessTypeId": null, "SortBy": null, "SortAscending": false, "PageSize": 10, "PageNumber": 0 },
+    "InspectionCriteria": { "InspectionTypeId": null, "InspectionStatusId": null, "SortBy": null, "SortAscending": false, "PageSize": 10, "PageNumber": 0 },
+    "PermitCriteria": { "PermitTypeId": null, "PermitStatusId": null, "SortBy": null, "SortAscending": false, "PageSize": 10, "PageNumber": 0 }
+  }
+}
