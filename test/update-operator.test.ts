@@ -268,7 +268,10 @@ describe('the command line', () => {
     expect(out.status).toBe(0);
     expect(out.stdout.trimEnd().split('\n').length).toBe(registry.sources.length);
     expect(out.stdout).toMatch(/^weekly +county-lots /m);
-    expect(out.stdout).toMatch(/^quarterly +ways-osm .*fresh until 2027-02-28/m);
+    // A source whose pinned file is committed reads the same in a clean checkout. `ways-osm` pins a git-ignored cache file (data/cache/ways-osm.json),
+    // so its line says "fresh until ..." beside the cache and "due (no capture recorded)" in a checkout without it: only its presence is asserted here.
+    expect(out.stdout).toMatch(/^quarterly +aerodrome-osm .*fresh until 2027-02-28/m);
+    expect(out.stdout).toMatch(/^quarterly +ways-osm /m);
   });
 
   it('--explain prints a source, exits 2 with suggestions for an unknown key, and works without a date', () => {
