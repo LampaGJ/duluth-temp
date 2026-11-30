@@ -2,12 +2,13 @@
 // and the client-side filter. Shared by scripts/capture-rental-licences.mjs and its tests. No clock, no Math.random, no I/O.
 //
 // The portal's search takes a "blank search model" from GET /energov/search/criteria and a POST of that model to /energov/search/search with
-// `SearchModule: 1` (licences), `FilterModule: 10`, 500 a page. The server ignores the licence-type filter, so every licence is read and the rental ones
+// `SearchModule: 1` (licences), `FilterModule: 10`, 1,000 a page (the page the portal's own export uses; the bulk-route probe of 2026-11-30 found the call
+// accepts 2,000, and the first capture used 500). The server ignores the licence-type filter, so every licence is read and the rental ones
 // (CaseType starting with "Rental License") are kept here. The first-party field names of the portal are used as they are.
 import { z } from 'zod';
 
 export const ROSTER_BASE_URL = 'https://eplace.duluthmn.gov/energov_prod/selfservice/api';
-export const ROSTER_PAGE_SIZE = 500;
+export const ROSTER_PAGE_SIZE = 1000;
 /** The headers the portal's own page sends (the tenant is Duluth's production tenant). */
 export const ROSTER_HEADERS = {
   tenantId: '1',
@@ -18,7 +19,7 @@ export const ROSTER_HEADERS = {
 };
 /** What the request says, in words, for the manifest. */
 export const ROSTER_REQUEST_TEXT =
-  'GET /energov/search/criteria for the blank search model, then POST /energov/search/search with Keyword "", SearchModule 1, FilterModule 10, PageSize 500, SortBy LicenseNumber.keyword ascending, PageNumber 1..TotalPages (also inside LicenseCriteria), the licence type, class, status, company type and business type filters set to "none"; the server ignores the type filter, so the rental licences (CaseType starting with "Rental License") are kept client-side';
+  'GET /energov/search/criteria for the blank search model, then POST /energov/search/search with Keyword "", SearchModule 1, FilterModule 10, PageSize 1000, SortBy LicenseNumber.keyword ascending, PageNumber 1..TotalPages (also inside LicenseCriteria), the licence type, class, status, company type and business type filters set to "none"; the server ignores the type filter, so the rental licences (CaseType starting with "Rental License") are kept client-side';
 
 const Str = z.string().nullable();
 

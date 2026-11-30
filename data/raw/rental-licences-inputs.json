@@ -2,18 +2,18 @@
   "format": "duluth-updater-inputs",
   "version": 1,
   "source": "rental-licences-city",
-  "planSha256": "b3d6812ecd876f3dd1e9091c585293b2e2a9469265d566bdec9645a843c7606b",
-  "requestsSha256": "da23945b38e5abbe8d695eed138f5955eb347fa629b42c090a656ff0bfd7c3a6",
+  "planSha256": "5992c23b557149445624952eb0c4b6a8d6b951902afbf185790b59065024ef48",
+  "requestsSha256": "31aa855f3952f5c0dc4109affbfa52ef00f2cb0045ac16fb4858d8ea5dcf3966",
   "capturedOn": "2026-11-30",
   "file": "data/cache/rental-licences.json",
-  "batches": 17,
+  "batches": 9,
   "records": 7632,
   "bytes": 11047376,
   "sha256": "abbbbefa038d677277bd40e7947eb6cf3157d59064a047c55563e05de1ae418a",
   "code": {
-    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
-    "schema": "ea1d311863fe52b8860c875466002ce344ad5ee64ffcde07d891e3782f825f1f",
-    "assembler": "9d5bc43e7ead82024a467d44772048f1d8f6c7a3f1add913a5bd7cd72bbc28b0"
+    "planner": "77825e351d4c008d44bec27865edd56c422101205f5a8e92fb1c1bb213ec93e5",
+    "schema": "04f8b98cc43628d17382ce257aba60e8be4de79c201d2435b279a53e64a6157a",
+    "assembler": "c67f915a1869a9a9b25fa58548c180b14e407c174c0622fc37e83c5024bfc11f"
   },
   "credit": "City of Duluth, MN (licence portal, rental licences)"
 }

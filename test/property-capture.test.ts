@@ -30,8 +30,8 @@ const criteria = () => ({
 describe('the city search body', () => {
   it('asks the inspection module (filter 4) for one keyword and one page, in the criteria block and at the top', () => {
     const b = citySearchBody(criteria(), 'inspections', 'condemnation', 3);
-    expect(b).toMatchObject({ Keyword: 'condemnation', SearchModule: 1, FilterModule: 4, PageNumber: 3, PageSize: 500, SortBy: 'InspectionNumber.keyword', SortAscending: true });
-    expect(b.InspectionCriteria).toMatchObject({ PageNumber: 3, PageSize: 500, SortBy: 'InspectionNumber.keyword', SortAscending: true });
+    expect(b).toMatchObject({ Keyword: 'condemnation', SearchModule: 1, FilterModule: 4, PageNumber: 3, PageSize: 1000, SortBy: 'InspectionNumber.keyword', SortAscending: true });
+    expect(b.InspectionCriteria).toMatchObject({ PageNumber: 3, PageSize: 1000, SortBy: 'InspectionNumber.keyword', SortAscending: true });
   });
   it('sets every type and status filter of the criteria block to "none" (the type filter does not work, only the keyword)', () => {
     const b = citySearchBody(criteria(), 'inspections', 'vacant', 1);
@@ -42,7 +42,7 @@ describe('the city search body', () => {
   it('asks the permit module (filter 2) with its own criteria block and sort', () => {
     const p = citySearchBody(criteria(), 'permits', 'demolition', 2);
     expect(p).toMatchObject({ Keyword: 'demolition', SearchModule: 1, FilterModule: 2, PageNumber: 2, SortBy: 'PermitNumber.keyword' });
-    expect(p.PermitCriteria).toMatchObject({ PageNumber: 2, PageSize: 500, SortBy: 'PermitNumber.keyword' });
+    expect(p.PermitCriteria).toMatchObject({ PageNumber: 2, PageSize: 1000, SortBy: 'PermitNumber.keyword' });
   });
   it('does not change the criteria it was given', () => {
     const c = criteria();

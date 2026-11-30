@@ -2,18 +2,18 @@
   "format": "duluth-updater-inputs",
   "version": 1,
   "source": "inspections-city",
-  "planSha256": "210da7956d10ac264bd3ec4ad82ae74d72d3a66890d5d72356debf329ab2090c",
-  "requestsSha256": "514f3dad15759e84b849c0dd97014d185c2fdc5229ba1a9b2b538adf7c27956e",
+  "planSha256": "f12611a9de2bdc58c40e972bf15a848fb1df315d14c708486ee5ab38c8eef535",
+  "requestsSha256": "76bbe2978bfe81423701a4bd3656886a100ba28aebd4ffe6c420334308749941",
   "capturedOn": "2026-11-30",
   "file": "data/cache/inspections.json",
-  "batches": 12,
+  "batches": 10,
   "records": 2176,
   "bytes": 3503964,
   "sha256": "23db22a635ab5c8ca51c754f3b435fcc82b644fb92d37555f939595c592cccfd",
   "code": {
-    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
-    "schema": "6b742a00a6aa16563f597ebdc230a9e69990d1fc5794154bcf3703fec8492fd3",
-    "assembler": "9d5bc43e7ead82024a467d44772048f1d8f6c7a3f1add913a5bd7cd72bbc28b0"
+    "planner": "77825e351d4c008d44bec27865edd56c422101205f5a8e92fb1c1bb213ec93e5",
+    "schema": "07a4a6bd9fb2c2f7ef6a083f0eb8c239eb8dd3043f9bef9252915343276d1f76",
+    "assembler": "c67f915a1869a9a9b25fa58548c180b14e407c174c0622fc37e83c5024bfc11f"
   },
   "credit": "City of Duluth, MN (licence and permit portal, inspections)"
 }

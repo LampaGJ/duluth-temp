@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @manipulation capture-inspections
 //   in:     the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its inspection search (FilterModule 4), read by the keywords
-//           condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs)
+//           condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 1,000 a page, with the portal's own search request (scripts/lib/city-records.mjs)
 //           through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records of the nine inspection types
 //           the status rule reads are kept
 //   out:    data/cache/inspections.json (an array of the portal's inspection records as returned, in the order first seen; a local cache of a public record, NOT

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { diffInventory } from '../scripts/lib/inventory-diff.mjs';
-import { IEM_NETWORKS, buildInventory, finishInventory, iemNetworkUrl, inventoryText, nwsStationsUrl } from '../scripts/lib/inventory-capture.mjs';
+import { buildReport, summaryText } from '../scripts/lib/update/report.mjs';
+import { EMPTY_NETWORKS, IEM_NETWORKS, IEM_STATES, buildInventory, finishInventory, iemNetworkUrl, iemStateUrl, inventoryText, nwsStationsUrl } from '../scripts/lib/inventory-capture.mjs';
 import { codeHashes } from '../scripts/lib/update/assemble.mjs';
 import { createEngine, fakeClock, nodeStagingIo, type EngineTransport } from '../scripts/lib/update/engine.mjs';
 import { loadRegistry, sourceByKey } from '../scripts/lib/update/index.mjs';
@@ -75,8 +76,26 @@ function answers(inv: Inventory, over: { dropNetwork?: string; nwsKeep?: number 
   };
   const byUrl: Record<string, unknown> = { [nwsStationsUrl(500)]: pages[0], [`${nwsStationsUrl(500)}&cursor=2`]: pages[1] };
   for (const n of IEM_NETWORKS) byUrl[iemNetworkUrl(n)] = iemFor(n);
-  return { byUrl, pages, iem: Object.fromEntries(IEM_NETWORKS.map((n) => [n, iemFor(n)])) };
+  // The bulk route of issue #59 (not adopted, still read by the capture when a plan asks by state): one answer per state holding every listed network of the state, and rows of
+  // two networks the inventory does not list (a national one and a regional one), which the capture drops and counts.
+  const unlisted = (state: string) => [
+    row({ id: `${state}UNL1`, network: 'UNLISTED_NATIONAL', name: 'Unlisted network', lat: 46.8, lon: -92.1 }, 20),
+    row({ id: `${state}UNL2`, network: `${state}_UNLISTED`, name: 'Unlisted network', lat: 46.7, lon: -92.0 }, 20),
+  ];
+  const stateAnswer = (state: string) => ({ data: [...IEM_NETWORKS.filter((n) => n.startsWith(`${state}_`)).flatMap((n) => iemFor(n).data), ...unlisted(state)] });
+  for (const state of IEM_STATES) byUrl[iemStateUrl(state)] = stateAnswer(state);
+  return { byUrl, pages, iem: Object.fromEntries(IEM_NETWORKS.map((n) => [n, iemFor(n)])), stateAnswer };
 }
+
+/** The registry entry with its IEM queries asked by state (`state=MN`, `state=WI`) instead of by network: the plan of the bulk route of issue #59. */
+const stateSource = (() => {
+  const s = structuredClone(source);
+  if (s.request.kind !== 'paged') throw new Error('paged');
+  const [nws, network] = s.request.queries;
+  if (nws === undefined || network === undefined) throw new Error('the registry entry asks the station list and the networks');
+  s.request.queries = [nws, ...IEM_STATES.map((state) => ({ ...network, name: state, params: [['state', state] as [string, string]] }))];
+  return s;
+})();
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const noHeaders: Record<string, string> = {};
@@ -90,7 +109,7 @@ const readerOf =
   };
 
 /** A scratch root holding the committed inventory, and one engine run of the real registry entry against recorded answers. */
-async function run(byUrl: Record<string, unknown>, date: string, { previous = committedText }: { previous?: string | null } = {}) {
+async function run(byUrl: Record<string, unknown>, date: string, { previous = committedText, plan = source }: { previous?: string | null; plan?: typeof source } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'update-inventory-'));
   mkdirSync(join(root, 'src/data'), { recursive: true });
   if (previous !== null) writeFileSync(join(root, 'src/data/inventory.json'), previous);
@@ -100,7 +119,7 @@ async function run(byUrl: Record<string, unknown>, date: string, { previous = co
   const asked: string[] = [];
   const engine = createEngine({ registry, transport: readerOf(byUrl, asked), sleep: clock.sleep, now: clock.now, io, runKey, maxRequests: 30 });
   const readText = (p: string) => (existsSync(join(repo, p)) ? readFileSync(join(repo, p), 'utf8') : null);
-  const out = await updateViaEngine({ engine, source, io, runKey, date, recordSchema: null, finish: finishInventory, code: codeHashes(source, readText), root });
+  const out = await updateViaEngine({ engine, source: plan, io, runKey, date, recordSchema: null, finish: finishInventory, code: codeHashes(plan, readText), root });
   return { out, root, asked, text: existsSync(join(root, 'src/data/inventory.json')) ? readFileSync(join(root, 'src/data/inventory.json'), 'utf8') : null };
 }
 
@@ -113,11 +132,21 @@ describe('the registry entry', () => {
     expect(source.guard?.maxLossShare).toBe(0.2);
   });
 
-  it('asks the addresses the capture script asked: the station list pages, then each IEM network once', () => {
+  it('asks the addresses the capture script asked: the station list pages, then each IEM network once (the bulk route of one query a state was measured and not adopted)', () => {
     if (source.request.kind !== 'paged') throw new Error('paged');
     const [first, ...rest] = source.request.queries;
     expect(first?.url + '?' + first?.params.map(([k, v]) => `${k}=${v}`).join('&')).toBe(nwsStationsUrl(500));
     expect(rest.map((q) => `${q.url}?${q.params.map(([k, v]) => `${k}=${v}`).join('&')}`)).toEqual(IEM_NETWORKS.map(iemNetworkUrl));
+    expect(source.bulkRoute.decision).toBe('not-adopted');
+  });
+
+  it('has a state plan variant that asks one IEM query for each state, every listed network belonging to one of them', () => {
+    if (stateSource.request.kind !== 'paged') throw new Error('paged');
+    const rest = stateSource.request.queries.slice(1);
+    expect(rest.map((q) => `${q.url}?${q.params.map(([k, v]) => `${k}=${v}`).join('&')}`)).toEqual(IEM_STATES.map(iemStateUrl));
+    expect(rest.map((q) => q.name)).toEqual([...IEM_STATES]);
+    expect(IEM_STATES.length).toBe(2);
+    expect(IEM_NETWORKS.every((n) => IEM_STATES.some((s) => n.startsWith(`${s}_`)))).toBe(true);
   });
 });
 
@@ -131,7 +160,83 @@ describe('the engine path writes the bytes the capture script wrote', () => {
     expect(asked.length).toBe(2 + IEM_NETWORKS.length);
     expect(readdirSync(join(root, 'src/data'))).toEqual(['inventory.json']);
   });
+});
 
+describe('a plan by state (the bulk route of issue #59, measured and not adopted) writes the same bytes from the same stations', () => {
+  it('reproduces the committed file byte for byte from the state answers in 2 IEM requests, with the same box filter, sort and output shape', async () => {
+    const { byUrl } = answers(committed);
+    const { out, asked, text } = await run(byUrl, committed.capturedOn, { plan: stateSource });
+    expect(out.error).toBeNull();
+    expect(out.outcome).toBe('unchanged');
+    expect(text).toBe(committedText);
+    expect(asked.length).toBe(2 + IEM_STATES.length);
+  });
+
+  it('drops the rows of a network the inventory does not list, and counts them in the run report instead of failing', async () => {
+    const { byUrl } = answers(committed);
+    const { out } = await run(byUrl, committed.capturedOn, { plan: stateSource });
+    expect(out.outcome).toBe('unchanged');
+    expect(out.notes).toEqual(['IEM state answers: dropped 4 rows of 3 unlisted networks (MN_UNLISTED, UNLISTED_NATIONAL, WI_UNLISTED)']);
+    const report = summaryText(
+      buildReport({
+        runKey: 'k',
+        date: '2026-12-06',
+        selection: {},
+        sources: [
+          {
+            key: 'station-inventory',
+            line: 'x',
+            state: 'due',
+            due: true,
+            reason: 'forced',
+            route: 'engine',
+            outcome: out.outcome,
+            requests: 4,
+            hosts: {},
+            reused: 0,
+            bytes: 1,
+            records: 61,
+            changed: false,
+            changes: null,
+            guard: null,
+            stop: null,
+            error: null,
+            delegated: null,
+            notes: out.notes,
+          },
+        ],
+        bakes: [],
+        generators: [],
+        exitCode: 0,
+      }),
+    );
+    expect(report).toContain('  IEM state answers: dropped 4 rows of 3 unlisted networks');
+  });
+
+  it('keeps no row of a network under another state: a listed network answered by the other state is dropped and counted, never read twice', async () => {
+    const a = answers(committed);
+    const extra = a.stateAnswer('MN').data.find((r: { network: string }) => r.network === 'MN_ASOS');
+    const wi = a.byUrl[iemStateUrl('WI')] as { data: unknown[] };
+    wi.data.push(extra);
+    const { out, text } = await run(a.byUrl, committed.capturedOn, { plan: stateSource });
+    expect(out.outcome).toBe('unchanged');
+    expect(text).toBe(committedText);
+    expect(out.notes?.[0]).toMatch(/dropped 5 rows of 4 unlisted networks \(MN_ASOS, /);
+  });
+
+  it('stops, naming the network, when a listed network is missing from its state answer (it was never empty: every listed network has stations)', async () => {
+    const a = answers(committed);
+    const wi = a.byUrl[iemStateUrl('WI')] as { data: { network: string }[] };
+    wi.data = wi.data.filter((r) => r.network !== 'WI_COOP');
+    const { out, text } = await run(a.byUrl, '2026-12-06', { plan: stateSource });
+    expect(out.outcome).toBe('invalid');
+    expect(out.error).toMatch(/IEM state WI: the answer holds no row of the listed network WI_COOP/);
+    expect(text).toBe(committedText);
+    expect(EMPTY_NETWORKS).toEqual([]);
+  });
+});
+
+describe('the engine path writes the bytes the capture script wrote: later dates, a second run and a first capture', () => {
   it('on a later date changes only the capturedOn line', async () => {
     const { byUrl } = answers(committed);
     const { out, text } = await run(byUrl, '2026-12-06');

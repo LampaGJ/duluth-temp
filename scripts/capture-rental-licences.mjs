@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @manipulation capture-rental-licences
-//   in:     the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 500 a page, read with the
+//   in:     the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 1,000 a page, read with the
 //           portal's own search request (see scripts/lib/rental-roster.mjs) through the fetch engine of the data updater, scripts/update.mjs; the rental licences
 //           (CaseType starting with "Rental License") are kept
 //   out:    data/cache/rental-licences.json (an array of the portal's licence records as returned, in the order returned; a local cache of a public

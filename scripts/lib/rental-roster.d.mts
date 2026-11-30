@@ -2,7 +2,7 @@
 import type { z } from 'zod';
 
 export const ROSTER_BASE_URL: string;
-export const ROSTER_PAGE_SIZE: 500;
+export const ROSTER_PAGE_SIZE: 1000;
 export const ROSTER_HEADERS: Record<string, string>;
 export const ROSTER_REQUEST_TEXT: string;
 

@@ -1,7 +1,7 @@
 /** Types for scripts/lib/city-records.mjs. */
 import type { z } from 'zod';
 
-export const CITY_PAGE_SIZE: 500;
+export const CITY_PAGE_SIZE: 1000;
 
 export interface CityRecord {
   CaseId: string;

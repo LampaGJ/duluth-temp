@@ -48,8 +48,8 @@ describe('the search body', () => {
 
   it('sets the paging inside the model and inside the licence criteria, and the type filters to none', () => {
     const b = searchBody(criteria, 3);
-    expect(b).toMatchObject({ Keyword: '', SearchModule: 1, FilterModule: 10, PageNumber: 3, PageSize: 500, SortBy: 'LicenseNumber.keyword', SortAscending: true });
-    expect(b.LicenseCriteria).toMatchObject({ LicenseTypeId: 'none', PageNumber: 3, PageSize: 500, SortBy: 'LicenseNumber.keyword', SortAscending: true });
+    expect(b).toMatchObject({ Keyword: '', SearchModule: 1, FilterModule: 10, PageNumber: 3, PageSize: 1000, SortBy: 'LicenseNumber.keyword', SortAscending: true });
+    expect(b.LicenseCriteria).toMatchObject({ LicenseTypeId: 'none', PageNumber: 3, PageSize: 1000, SortBy: 'LicenseNumber.keyword', SortAscending: true });
   });
 
   it('does not change the model it was given', () => {

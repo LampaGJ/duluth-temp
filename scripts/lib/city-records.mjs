@@ -2,12 +2,13 @@
 // the answer's schema and the client-side keep rule. Shared by scripts/capture-inspections.mjs, scripts/capture-demolition-permits.mjs and their tests.
 // The portal and its headers are the ones the rental roster uses (scripts/lib/rental-roster.mjs). No clock, no Math.random, no I/O.
 //
-// The portal's type filter does not work, only the keyword does. So each source is read by a list of keywords, 500 a page, the answers are de-duplicated
+// The portal's type filter does not work, only the keyword does. So each source is read by a list of keywords, 1,000 a page (the page the portal's own export
+// uses; the first capture used 500), the answers are de-duplicated
 // by CaseId, and the records whose CaseType is one the status rule reads are kept here (`keepRecord`). The request body is the blank search model the
 // portal returns from GET /energov/search/criteria with the keyword, the module and the paging set, and every type and status filter set to "none".
 import { z } from 'zod';
 
-export const CITY_PAGE_SIZE = 500;
+export const CITY_PAGE_SIZE = 1000;
 
 const Str = z.string().nullable();
 

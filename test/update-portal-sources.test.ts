@@ -402,8 +402,8 @@ describe('a changed or incomplete answer stops the source, naming it, and pins n
       none(run);
     }
     expect(seen).toEqual({
-      'inspections-city': ['stopped', 'inspections-city: batch N ("condemnation" page 1): the plan stopped: "condemnation" needs 21 pages (more than 20): too broad to read politely', 2],
-      'demolition-permits-city': ['stopped', 'demolition-permits-city: batch N ("wrecking" page 1): the plan stopped: "wrecking" needs 21 pages (more than 20): too broad to read politely', 2],
+      'inspections-city': ['stopped', 'inspections-city: batch N ("condemnation" page 1): the plan stopped: "condemnation" needs 21 pages (more than 10): too broad to read politely', 2],
+      'demolition-permits-city': ['stopped', 'demolition-permits-city: batch N ("wrecking" page 1): the plan stopped: "wrecking" needs 21 pages (more than 10): too broad to read politely', 2],
     });
   });
 
@@ -710,5 +710,129 @@ describe('the capture scripts are thin wrappers over the updater', () => {
         if (re.test(code)) offenders.push(`${script}: ${re.source}`);
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+// ---- the page of 1,000 (issue #59: the bulk-route probe found the search call accepts a larger page; the portal export itself uses 1,000) ----------------------
+
+const PAGE = 1000;
+const synthetic = {
+  rental: (n: number) => ({
+    CaseId: `syn-rl-${String(n).padStart(5, '0')}`,
+    CaseType: 'Rental License - Long Term',
+    CaseStatus: 'Active',
+    IssueDate: '2099-01-02T00:00:00',
+    MainParcel: `010-0000-${String(n).padStart(5, '0')}`,
+    AddressDisplay: `${n} Example St`,
+    Address: { FullAddress: `${n} Example St`, AddressLine1: `${n} Example St` },
+    CompanyName: 'SYNTHETIC HOLDER',
+    HolderCompanyName: 'SYNTHETIC HOLDER',
+  }),
+  inspection: (n: number) => ({
+    CaseId: `syn-in-${String(n).padStart(5, '0')}`,
+    CaseNumber: `SYN-IN-${n}`,
+    CaseType: 'LS Condemnation Inspection',
+    CaseStatus: 'Open',
+    RequestDate: '2099-01-02T00:00:00',
+    ScheduleDate: null,
+    MainParcel: `010-0000-${String(n).padStart(5, '0')}`,
+    AddressDisplay: `${n} Example St`,
+    Address: { FullAddress: `${n} Example St`, AddressLine1: `${n} Example St` },
+  }),
+};
+const pageJson = (rows: unknown[], totalPages: number, totalFound: number) => ({ status: 200, json: { Result: { EntityResults: rows, TotalPages: totalPages, TotalFound: totalFound } } });
+const criteriaAnswer = () => single(loadRecording('portal-rental'), 'criteria');
+/** `total` synthetic records served in pages of `served` rows, announcing `announcedPages` pages: a portal that gives what was asked has served = 1000 and announcedPages = ceil(total / 1000). */
+function rentalAtSize(total: number, served: number, announcedPages: number): Recording {
+  const answers: Recording['answers'] = { criteria: criteriaAnswer() };
+  const rows = Array.from({ length: total }, (_, i) => synthetic.rental(i + 1));
+  for (let p = 1; p <= Math.max(announcedPages, Math.ceil(total / served)); p++) answers[`page ${p}`] = pageJson(rows.slice((p - 1) * served, p * served), announcedPages, total);
+  return { note: 'synthetic: invented licence holders and addresses only', answers };
+}
+/** The inspection source's first keyword holds `total` records in pages of `served`; every other keyword is empty. */
+function inspectionsAtSize(total: number, served: number, announcedPages: number): Recording {
+  const answers: Recording['answers'] = { criteria: criteriaAnswer() };
+  const rows = Array.from({ length: total }, (_, i) => synthetic.inspection(i + 1));
+  const keywords = CITY_SOURCES.inspections.keywords;
+  for (const [k, keyword] of keywords.entries()) {
+    if (k > 0) answers[`"${keyword}" page 1`] = pageJson([], 1, 0);
+    else for (let p = 1; p <= Math.max(announcedPages, Math.ceil(total / served)); p++) answers[`"${keyword}" page ${p}`] = pageJson(rows.slice((p - 1) * served, p * served), announcedPages, total);
+  }
+  return { note: 'synthetic: invented inspections and addresses only', answers };
+}
+const searchBodies = (log: TransportRequest[]) => log.filter((q) => q.request.method === 'POST').map((q) => JSON.parse(q.request.body ?? '{}') as Record<string, unknown>);
+
+describe('the page of 1,000', () => {
+  it('is the page size of the three registry entries and of every search body they send, at the top of the body and inside its criteria block', async () => {
+    const seen: Record<string, unknown> = {};
+    for (const c of CASES) {
+      const s = sourceByKey(real, c.key);
+      const log: TransportRequest[] = [];
+      await runOnce(s, reader(loadRecording(c.recording), log), await finishOf(s));
+      const bodies = searchBodies(log);
+      const block = c.key === 'rental-licences-city' ? 'LicenseCriteria' : c.key === 'inspections-city' ? 'InspectionCriteria' : 'PermitCriteria';
+      seen[c.key] = [
+        s.request.kind === 'counted-paged' || s.request.kind === 'keyword-fanout' ? s.request.pageSize : null,
+        bodies.length > 0,
+        bodies.filter((b) => b.PageSize !== PAGE || (b[block] as { PageSize?: number })?.PageSize !== PAGE).length,
+      ];
+    }
+    expect(seen).toEqual(Object.fromEntries(CASES.map((c) => [c.key, [PAGE, true, 0]])));
+  });
+
+  it('gives each source a run budget that covers its page cap and stays inside the portal host budget, and the page cap keeps the record ceiling of the page of 500', () => {
+    const host = real.hosts['duluth-portal']?.budgetPerRun ?? 0;
+    const rental = sourceByKey(real, 'rental-licences-city');
+    if (rental.request.kind !== 'counted-paged') throw new Error('rental is counted-paged');
+    expect([rental.budget >= 1 + rental.request.maxPages, rental.budget <= host, rental.request.maxPages * rental.request.pageSize]).toEqual([true, true, 15_000]);
+    for (const key of ['inspections-city', 'demolition-permits-city'] as const) {
+      const s = sourceByKey(real, key);
+      if (s.request.kind !== 'keyword-fanout') throw new Error(`${key} is keyword-fanout`);
+      expect([key, s.budget >= 1 + s.request.maxPagesPerKeyword, s.budget <= host, s.request.maxPagesPerKeyword * s.request.pageSize]).toEqual([key, true, true, 10_000]);
+    }
+  });
+
+  it('reads a roster of 2,300 licences in 3 pages and pins every one of them (the criteria call and 3 searches: 4 requests)', async () => {
+    const source = sourceByKey(real, 'rental-licences-city');
+    const log: TransportRequest[] = [];
+    const run = await runOnce(source, reader(rentalAtSize(2300, PAGE, 3), log), await finishOf(source));
+    expect([run.outcome.outcome, run.outcome.error, run.outcome.records, log.length]).toEqual(['pinned', null, 2300, 4]);
+    expect(JSON.parse(run.pinned ?? '[]').length).toBe(2300);
+    expect(JSON.parse(run.pinned ?? '[]')[0]).toMatchObject({ CompanyName: 'SYNTHETIC HOLDER', AddressDisplay: '1 Example St' });
+  });
+
+  it('reads an inspection keyword of 1,350 records in 2 pages', async () => {
+    const source = sourceByKey(real, 'inspections-city');
+    const log: TransportRequest[] = [];
+    const run = await runOnce(source, reader(inspectionsAtSize(1350, PAGE, 2), log), await finishOf(source));
+    expect([run.outcome.outcome, run.outcome.error, run.outcome.records]).toEqual(['pinned', null, 1350]);
+    expect(log.length).toBe(1 + 2 + (CITY_SOURCES.inspections.keywords.length - 1));
+  });
+});
+
+describe('a portal that silently caps the page below what was asked (asked 1,000, served 500, 1,200 found)', () => {
+  it('stops as incomplete, pinning nothing, when it still announces the pages of 1,000 (2 pages of 500 hold 1,000 of the 1,200)', async () => {
+    const source = sourceByKey(real, 'rental-licences-city');
+    const run = await runOnce(source, reader(rentalAtSize(1200, 500, 2)), await finishOf(source));
+    expect(run.outcome.outcome).not.toBe('pinned');
+    expect(run.outcome.error ?? '').toMatch(/1000 unique CaseIds came back, the portal reports 1200 found/);
+    none(run);
+  });
+
+  it('keeps paging to completeness when it announces the pages of 500 it really serves (3 pages: 500, 500, 200), and pins all 1,200', async () => {
+    const source = sourceByKey(real, 'rental-licences-city');
+    const run = await runOnce(source, reader(rentalAtSize(1200, 500, 3)), await finishOf(source));
+    expect([run.outcome.outcome, run.outcome.records]).toEqual(['pinned', 1200]);
+    expect(JSON.parse(run.pinned ?? '[]').length).toBe(1200);
+  });
+
+  it('stops an inspection keyword as incomplete in the same way, and keeps paging when the pages are announced as served', async () => {
+    const source = sourceByKey(real, 'inspections-city');
+    const short = await runOnce(source, reader(inspectionsAtSize(1200, 500, 2)), await finishOf(source));
+    expect(short.outcome.outcome).not.toBe('pinned');
+    expect(short.outcome.error ?? '').toMatch(/keyword "condemnation" returned 1000 records, the portal reports 1200 found/);
+    none(short);
+    const whole = await runOnce(source, reader(inspectionsAtSize(1200, 500, 3)), await finishOf(source));
+    expect([whole.outcome.outcome, whole.outcome.records]).toEqual(['pinned', 1200]);
   });
 });

@@ -2,18 +2,18 @@
   "format": "duluth-updater-inputs",
   "version": 1,
   "source": "demolition-permits-city",
-  "planSha256": "1fadaf5fc807031ec127ce9783f82c2e4bdb18c88570aa62acb9266d0881512e",
-  "requestsSha256": "e9e4474d0f9d86b9d1c89d116eef124d6ef0875873e5715d0d23000b6a7d1b52",
+  "planSha256": "1bc4160ea81fc438ecf916a397066303255bab614778ff2c4de7e0fcc954cb5a",
+  "requestsSha256": "def8b891e52f38d7541c699aea2d34ff090e29a6f0df2d20d7448ac46e3b2661",
   "capturedOn": "2026-11-30",
   "file": "data/cache/demolition-permits.json",
-  "batches": 10,
+  "batches": 6,
   "records": 4319,
   "bytes": 7683740,
   "sha256": "1cca1a7f7523f09f9360a4aa79b78ce017a55e17a0a7448bec2cbf3c8af73f05",
   "code": {
-    "planner": "9e1f3d28b1dcb0f66e420a5b689245b1a88866d821bb6c3b68f9d47c4800ad5a",
-    "schema": "6b742a00a6aa16563f597ebdc230a9e69990d1fc5794154bcf3703fec8492fd3",
-    "assembler": "9d5bc43e7ead82024a467d44772048f1d8f6c7a3f1add913a5bd7cd72bbc28b0"
+    "planner": "77825e351d4c008d44bec27865edd56c422101205f5a8e92fb1c1bb213ec93e5",
+    "schema": "07a4a6bd9fb2c2f7ef6a083f0eb8c239eb8dd3043f9bef9252915343276d1f76",
+    "assembler": "c67f915a1869a9a9b25fa58548c180b14e407c174c0622fc37e83c5024bfc11f"
   },
   "credit": "City of Duluth, MN (licence and permit portal, wrecking and demolition permits)"
 }

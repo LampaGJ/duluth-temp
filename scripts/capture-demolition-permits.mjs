@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @manipulation capture-demolition-permits
 //   in:     the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its permit search (FilterModule 2), read by the keywords
-//           wrecking and demolition, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater,
+//           wrecking and demolition, 1,000 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater,
 //           scripts/update.mjs; the answers are de-duplicated by CaseId and the records whose permit type names a wrecking or a demolition are kept
 //   out:    data/cache/demolition-permits.json (an array of the portal's permit records as returned, in the order first seen; a local cache of a public record, NOT
 //           committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again)
