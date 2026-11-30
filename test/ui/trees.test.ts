@@ -296,7 +296,7 @@ describe('TreeLayer', () => {
     expect(vs).toContain(`#define ${TREE_SHADER_MARKER} 1`);
     expect(vs).toMatch(/min\(1\.3, 0\.3 \+ aInfo\.r\)/);
     expect(vs).toMatch(/hoodAt\(base\.xz\)/);
-    expect(vs).toMatch(/treeFieldAt\(base\.xz\)/);
+    expect(vs).toMatch(/fieldAt\(base\.xz\)/); // the ground stage's own field sampler (hoodOverlay.ts), not a copy
     expect(vs).toMatch(/uniform sampler2D uFieldMap;/);
   });
 

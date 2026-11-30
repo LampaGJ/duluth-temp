@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD_STRENGTH, HOOD_STAGE, makeHoodUniforms } from '../src/scene/hoodOverlay';
+import { FIELD_STRENGTH, HOOD_FIELD_GLSL, HOOD_STAGE, makeHoodUniforms } from '../src/scene/hoodOverlay';
 
 describe('the field in the neighborhood ground stage', () => {
   it('starts off, so a page without the outer grid looks as before', () => {
@@ -14,7 +14,9 @@ describe('the field in the neighborhood ground stage', () => {
     expect(body).toContain('fieldAt(vHoodWorld.xz)');
     const fieldBranch = body.slice(body.indexOf('fieldA > 0.003'));
     expect(fieldBranch).toMatch(/amount \*= 1\.0 - water/);
-    expect(fieldBranch).toContain('1.0 - filled');
+    // The field's weight is the shared sum's second part, which holds it under every real fill (hoodOverlay.ts, HOOD_FIELD_GLSL).
+    expect(fieldBranch).toContain('float amount = share.y;');
+    expect(HOOD_FIELD_GLSL).toContain('HOOD_FIELD_STRENGTH * fieldA * (1.0 - filled)');
     expect(fieldBranch).toContain('hoodTint(');
   });
 

@@ -41,16 +41,7 @@ import {
 import type { TerrainFrame } from '../geo';
 import type { GridIdentity } from './photo';
 import { FOREST_COMMON_GLSL, SPRITE_FADE_FROM_PX, SPRITE_FADE_TO_PX } from './forest';
-import {
-  FIELD_EDGE_KM,
-  FIELD_STRENGTH,
-  FILL_ALPHA,
-  FILL_STRENGTH,
-  HOOD_SPRITE_DECL,
-  NO_DATA_ALPHA,
-  makeHoodUniforms,
-  type HoodUniforms,
-} from './hoodOverlay';
+import { HOOD_SPRITE_FIELD_BODY, HOOD_SPRITE_FIELD_DECL, makeHoodUniforms, type HoodUniforms } from './hoodOverlay';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from './shade';
 import { structureExaggeration } from './structures';
 import {
@@ -219,11 +210,7 @@ const VERTEX_SHADER = /* glsl */ `
 #define ${TREE_SHADER_MARKER} 1
 const float SPRITE_FOREST_GAIN = ${glsl(SPRITE_FOREST_GAIN)};
 ${FOREST_COMMON_GLSL}
-${HOOD_SPRITE_DECL}
-uniform sampler2D uFieldMap;
-uniform float uFieldOn;
-uniform vec2 uFieldOrigin;
-uniform vec2 uFieldSpan;
+${HOOD_SPRITE_FIELD_DECL}
 const float TREE_SIZE_BOOST = ${glsl(TREE_SIZE_BOOST)};
 const float REFERENCE_BLOCK_KM = ${glsl(REFERENCE_BLOCK_KM)};
 const float REFERENCE_PATCH_KM = ${glsl(REFERENCE_PATCH_KM)};
@@ -258,17 +245,6 @@ float treeCrown(float hM, float patchKm, float ratio) {
   float real = hM / 1000.0 * ratio * sqrt(uStructExag);
   float coarse = hM / 1000.0 * TREE_SIZE_BOOST * uExag * (patchKm / REFERENCE_BLOCK_KM) * ratio;
   return min(max(real, coarse), max(patchKm, real));
-}
-vec4 treeFieldAt(vec2 p) {
-  vec2 uv = (p - uFieldOrigin) / uFieldSpan;
-  vec4 v = texture2D(uFieldMap, clamp(uv, 0.0, 1.0));
-  float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-  return vec4(v.rgb, v.a * inside * uFieldOn);
-}
-float treeHoodEdge(vec2 p) {
-  vec2 uv = (p - uHoodOrigin) / uHoodSpan;
-  vec2 km = min(uv, 1.0 - uv) * uHoodSpan;
-  return smoothstep(0.0, ${glsl(FIELD_EDGE_KM)}, min(km.x, km.y));
 }
 void main() {
   float type = floor(aPos.w / 256.0);
@@ -331,16 +307,8 @@ void main() {
   }
   lin *= SPRITE_FOREST_GAIN;
   // The temperature tint the ground under the foot has: a filled neighborhood (outlines left out, so a sprite on a boundary keeps
-  // its colour), and outside the areas the continuous field when it is drawn. The same sums as the ground's neighborhood stage.
-  if (uHoodOn > 0.5) {
-    vec4 hs = hoodAt(base.xz);
-    vec4 fld = treeFieldAt(base.xz);
-    float withField = step(0.003, fld.a);
-    float filled = smoothstep(${glsl(NO_DATA_ALPHA)} + 0.02, ${glsl(FILL_ALPHA)} * 0.7, hs.a) * mix(1.0, treeHoodEdge(base.xz), withField);
-    float fillA = hs.a <= ${glsl(FILL_ALPHA)} + 0.05 ? min(hs.a / ${glsl(FILL_ALPHA)}, 1.0) : 0.0;
-    if (fillA > 0.003) lin = mix(lin, hoodTint(lin, pow(hs.rgb, vec3(2.2))), ${glsl(FILL_STRENGTH)} * fillA * mix(1.0, filled, withField));
-    if (fld.a > 0.003) lin = mix(lin, hoodTint(lin, pow(fld.rgb, vec3(2.2))), ${glsl(FIELD_STRENGTH)} * fld.a * (1.0 - filled));
-  }
+  // its colour), and outside the areas the continuous field when it is drawn. One sum with the ground's neighborhood stage (hoodOverlay.ts).
+${HOOD_SPRITE_FIELD_BODY}
   vTint = pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2));
 }
 `;

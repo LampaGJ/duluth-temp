@@ -146,6 +146,43 @@ vec3 hoodTint(vec3 base, vec3 hood) {
 `;
 
 /**
+ * The continuous temperature field and how it shares the land with the area fills, written once. The ground's neighborhood stage
+ * (`HOOD_STAGE`) and the tree sprites (`HOOD_SPRITE_FIELD_DECL`, in trees.ts) both include it, so a sprite and the ground under its
+ * foot take the same sum and cannot drift apart. It reads the overlay uniforms and constants of `COMMON_GLSL`, which come first.
+ */
+export const HOOD_FIELD_GLSL = /* glsl */ `
+uniform sampler2D uFieldMap;
+uniform float uFieldOn;
+uniform vec2 uFieldOrigin;
+uniform vec2 uFieldSpan;
+const float HOOD_NO_DATA_ALPHA = ${f(NO_DATA_ALPHA_VALUE)};
+const float HOOD_FIELD_STRENGTH = ${f(FIELD_STRENGTH)};
+// The field at a world position: sRGB colour and strength; strength 0 outside its square.
+vec4 fieldAt(vec2 p) {
+  vec2 uv = (p - uFieldOrigin) / uFieldSpan;
+  vec4 v = texture2D(uFieldMap, clamp(uv, 0.0, 1.0));
+  float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  return vec4(v.rgb, v.a * inside * uFieldOn);
+}
+// 0 at the inner overlay's edge, 1 from FIELD_EDGE_KM inside it (and outside it, where there is no fill anyway).
+float hoodEdge(vec2 p) {
+  vec2 uv = (p - uHoodOrigin) / uHoodSpan;
+  vec2 km = min(uv, 1.0 - uv) * uHoodSpan;
+  return smoothstep(0.0, ${f(FIELD_EDGE_KM)}, min(km.x, km.y));
+}
+// How an area's fill and the field share a point p. hoodA is the overlay's alpha there (hoodAt(p).a), fieldA the field's strength
+// there (fieldAt(p).a). Where the field shows, the no-data wash is not needed, and an area's fill fades into the field over the last
+// FIELD_EDGE_KM of the inner overlay, so the edge draws no line.
+//   x: what the area fill's weight is multiplied by (1 with no field; else 1 on an area's real fill, 0 on the wash and empty canvas)
+//   y: the field's weight (strength, under every real fill), before water or snow take their share
+vec2 hoodFieldShare(float hoodA, float fieldA, vec2 p) {
+  float withField = step(0.003, fieldA);
+  float filled = smoothstep(HOOD_NO_DATA_ALPHA + 0.02, HOOD_FILL_ALPHA * 0.7, hoodA) * mix(1.0, hoodEdge(p), withField);
+  return vec2(mix(1.0, filled, withField), HOOD_FIELD_STRENGTH * fieldA * (1.0 - filled));
+}
+`;
+
+/**
  * Comment lines that bracket every chunk of the stage in a composed program. A compile log names a line, not a stage, so
  * `hoodBlockHasError` looks the line up between these markers to tell this stage's failure from the forest's or the weather's.
  */
@@ -190,27 +227,9 @@ ${HOOD_BLOCK_BEGIN}
 varying vec3 vHoodWorld;
 uniform float uHoodLakeY;
 uniform float uHoodExag;
-uniform sampler2D uFieldMap;
-uniform float uFieldOn;
-uniform vec2 uFieldOrigin;
-uniform vec2 uFieldSpan;
-const float HOOD_NO_DATA_ALPHA = ${f(NO_DATA_ALPHA_VALUE)};
-const float HOOD_FIELD_STRENGTH = ${f(FIELD_STRENGTH)};
 ${COMMON_GLSL}
+${HOOD_FIELD_GLSL}
 ${WATER_GLSL}
-// The field at a world position: sRGB colour and strength; strength 0 outside its square.
-vec4 fieldAt(vec2 p) {
-  vec2 uv = (p - uFieldOrigin) / uFieldSpan;
-  vec4 v = texture2D(uFieldMap, clamp(uv, 0.0, 1.0));
-  float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-  return vec4(v.rgb, v.a * inside * uFieldOn);
-}
-// 0 at the inner overlay's edge, 1 from FIELD_EDGE_KM inside it (and outside it, where there is no fill anyway).
-float hoodEdge(vec2 p) {
-  vec2 uv = (p - uHoodOrigin) / uHoodSpan;
-  vec2 km = min(uv, 1.0 - uv) * uHoodSpan;
-  return smoothstep(0.0, ${f(FIELD_EDGE_KM)}, min(km.x, km.y));
-}
 ${HOOD_BLOCK_END}
 `,
   fragmentBody: /* glsl */ `
@@ -223,13 +242,11 @@ ${HOOD_BLOCK_BEGIN}
   // The pixel footprint (km per pixel), likewise outside the branches: close up the fill's relief range widens (\`reliefNearWeight\`).
   vec2 hoodFw = fwidth(vHoodWorld.xz);
   float nearW = 1.0 - smoothstep(${f(RELIEF_NEAR_FOOT_KM)}, ${f(RELIEF_FAR_FOOT_KM)}, max(max(hoodFw.x, hoodFw.y), 1e-6));
-  // The continuous field (when loaded): land outside every area takes its colour. Where it shows, the no-data wash is not
-  // needed, and an area's fill fades into it over the last FIELD_EDGE_KM of the inner overlay, so the edge draws no line.
+  // The continuous field (when loaded): land outside every area takes its colour. The weights are the shared sum of
+  // \`hoodFieldShare\` (HOOD_FIELD_GLSL), the one the tree sprites use too.
   vec4 fld = fieldAt(vHoodWorld.xz);
   float fieldA = fld.a;
-  float withField = step(0.003, fieldA);
-  // 1 on an area's real fill, 0 on the wash and on empty canvas.
-  float filled = smoothstep(HOOD_NO_DATA_ALPHA + 0.02, HOOD_FILL_ALPHA * 0.7, h.a) * mix(1.0, hoodEdge(vHoodWorld.xz), withField);
+  vec2 share = hoodFieldShare(h.a, fieldA, vHoodWorld.xz);
   if (uHoodOn > 0.5 && h.a > 0.003) {
     vec3 hc = pow(h.rgb, vec3(2.2));
     float line = smoothstep(HOOD_FILL_ALPHA + 0.1, 0.95, h.a);
@@ -240,13 +257,13 @@ ${HOOD_BLOCK_BEGIN}
     paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
     amount *= 1.0 - 0.3 * gWxSnow;
 #endif
-    amount *= mix(1.0, filled, withField);
+    amount *= share.x;
     amount *= 1.0 - water;
     diffuseColor.rgb = mix(diffuseColor.rgb, paint, amount);
   }
   if (uHoodOn > 0.5 && fieldA > 0.003) {
     vec3 paint = hoodTint(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)), nearW);
-    float amount = HOOD_FIELD_STRENGTH * fieldA * (1.0 - filled);
+    float amount = share.y;
 #ifdef DULUTH_WX_GROUND
     paint = mix(paint, mix(paint, vec3(1.0), 0.3), gWxSnow);
     amount *= 1.0 - 0.3 * gWxSnow;
@@ -273,6 +290,27 @@ export const HOOD_SPRITE_BODY = /* glsl */ `
       vec3 t = hoodTint(lin, pow(hs.rgb, vec3(2.2)));
       vTint = pow(mix(lin, t, HOOD_FILL_STRENGTH * fillA), vec3(1.0 / 2.2));
     }
+  }
+`;
+
+/**
+ * For the tree sprite vertex shader, which also has the continuous field: the declarations of `HOOD_SPRITE_DECL` plus the shared
+ * field sum (`HOOD_FIELD_GLSL`). The buildings take the plain `HOOD_SPRITE_*` pair: they have no field.
+ */
+export const HOOD_SPRITE_FIELD_DECL = `${HOOD_SPRITE_DECL}\n${HOOD_FIELD_GLSL}`;
+/**
+ * The sprite tint with the field: the area fill under the sprite's foot (outlines left out), and outside the areas the continuous
+ * field when it is drawn, with the weights the ground's neighborhood stage uses (`hoodFieldShare`). Expects `lin` (linear colour)
+ * and `base` in scope.
+ */
+export const HOOD_SPRITE_FIELD_BODY = /* glsl */ `
+  if (uHoodOn > 0.5) {
+    vec4 hs = hoodAt(base.xz);
+    vec4 fld = fieldAt(base.xz);
+    vec2 share = hoodFieldShare(hs.a, fld.a, base.xz);
+    float fillA = hs.a <= HOOD_FILL_ALPHA + 0.05 ? min(hs.a / HOOD_FILL_ALPHA, 1.0) : 0.0;
+    if (fillA > 0.003) lin = mix(lin, hoodTint(lin, pow(hs.rgb, vec3(2.2))), HOOD_FILL_STRENGTH * fillA * share.x);
+    if (fld.a > 0.003) lin = mix(lin, hoodTint(lin, pow(fld.rgb, vec3(2.2))), share.y);
   }
 `;
 
