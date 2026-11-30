@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "765bc2ca569e6653d61cf44aa08a37be4f9f2b9e8b065e0f2737d6c269480010",
+    "hash": "beffea5326e5c254b4b6610472d403b19f6cd09a337cd995853807c93dca6bfb",
     "fileCount": 73,
     "files": [
       "scripts/build-airports.mjs",
@@ -1360,7 +1360,7 @@
       "schemaName": "LinesJsonSchema",
       "parseSite": "scripts/build-lines.mjs:275",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
-      "schemaDeclaration": "src/scene/lineData.ts:103",
+      "schemaDeclaration": "src/scene/lineData.ts:116",
       "ciBackstop": "test/lines-asset.test.ts:15",
       "volume": {
         "observed": false,
@@ -1378,11 +1378,11 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "input",
-      "citation": "src/scene/lineData.ts:141",
+      "citation": "src/scene/lineData.ts:154",
       "schemaName": "LinesJsonSchema",
-      "parseSite": "src/scene/lineData.ts:143",
+      "parseSite": "src/scene/lineData.ts:156",
       "failureBranch": "src/main.ts:462",
-      "schemaDeclaration": "src/scene/lineData.ts:103",
+      "schemaDeclaration": "src/scene/lineData.ts:116",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -3931,8 +3931,8 @@
         "state": "covered",
         "status": "gated",
         "note": "A bad file throws; main.ts sets linesStatus `failed` and turns the Roads switch off with the reason.",
-        "citation": "src/scene/lineData.ts:141",
-        "parseSite": "src/scene/lineData.ts:143",
+        "citation": "src/scene/lineData.ts:154",
+        "parseSite": "src/scene/lineData.ts:156",
         "failureBranch": "src/main.ts:462"
       },
       "failure": "The Roads switch is disabled with the reason; no roads, rail or bridges.",

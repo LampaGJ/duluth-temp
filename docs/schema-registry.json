@@ -12,10 +12,10 @@
     ]
   },
   "coverage": {
-    "total": 103,
-    "annotated": 83,
-    "gaps": 20,
-    "percent": 80.6,
+    "total": 107,
+    "annotated": 107,
+    "gaps": 0,
+    "percent": 100,
     "buildingBlocks": 107,
     "byKind": {
       "external response": {
@@ -25,8 +25,8 @@
       },
       "raw capture": {
         "total": 29,
-        "annotated": 14,
-        "gaps": 15
+        "annotated": 29,
+        "gaps": 0
       },
       "authored input": {
         "total": 2,
@@ -40,13 +40,13 @@
       },
       "baked artifact": {
         "total": 14,
-        "annotated": 11,
-        "gaps": 3
+        "annotated": 14,
+        "gaps": 0
       },
       "module contract": {
-        "total": 6,
-        "annotated": 4,
-        "gaps": 2
+        "total": 10,
+        "annotated": 10,
+        "gaps": 0
       },
       "storage value": {
         "total": 2,
@@ -65,148 +65,7 @@
       }
     }
   },
-  "gaps": [
-    {
-      "id": "scripts/capture-parcels.mjs#expected",
-      "kind": "module contract",
-      "path": "scripts/capture-parcels.mjs",
-      "line": 116,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/capture-parcels.mjs#ids",
-      "kind": "module contract",
-      "path": "scripts/capture-parcels.mjs",
-      "line": 115,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/city-records.mjs#CityPageSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/city-records.mjs",
-      "line": 78,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/city-records.mjs#InspectionRecord",
-      "kind": "raw capture",
-      "path": "scripts/lib/city-records.mjs",
-      "line": 28,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/city-records.mjs#PermitRecord",
-      "kind": "raw capture",
-      "path": "scripts/lib/city-records.mjs",
-      "line": 39,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/openspace-capture.mjs#collectionSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/openspace-capture.mjs",
-      "line": 107,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/property.mjs#ParcelRowSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/property.mjs",
-      "line": 86,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/rental-roster.mjs#RosterPageSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/rental-roster.mjs",
-      "line": 39,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/rental-roster.mjs#RosterRecordSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/rental-roster.mjs",
-      "line": 26,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/tax-forfeit.mjs#FeaturePageSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 41,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/tax-forfeit.mjs#ForfeitFeatureSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 36,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/tax-forfeit.mjs#TaxFeatureSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 38,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/tax-forfeit.mjs#TaxForfeitFileSchema",
-      "kind": "raw capture",
-      "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 47,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "scripts/lib/ways.mjs#OverpassAnswer",
-      "kind": "raw capture",
-      "path": "scripts/lib/ways.mjs",
-      "line": 73,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/ways.mjs#PinnedStreams",
-      "kind": "raw capture",
-      "path": "scripts/lib/ways.mjs",
-      "line": 161,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/ways.mjs#PinnedTrails",
-      "kind": "raw capture",
-      "path": "scripts/lib/ways.mjs",
-      "line": 156,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "scripts/lib/ways.mjs#PinnedWays",
-      "kind": "raw capture",
-      "path": "scripts/lib/ways.mjs",
-      "line": 77,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "src/scene/extraLineData.ts#fileSchema",
-      "kind": "baked artifact",
-      "path": "src/scene/extraLineData.ts",
-      "line": 43,
-      "reason": "no TSDoc block directly above the declaration"
-    },
-    {
-      "id": "src/scene/lineData.ts#FlatPointsSchema",
-      "kind": "baked artifact",
-      "path": "src/scene/lineData.ts",
-      "line": 24,
-      "reason": "the TSDoc block lacks @displayName, @strategicPurpose, @tacticalObjective"
-    },
-    {
-      "id": "src/scene/lineData.ts#SourceSchema",
-      "kind": "baked artifact",
-      "path": "src/scene/lineData.ts",
-      "line": 82,
-      "reason": "no TSDoc block directly above the declaration"
-    }
-  ],
+  "gaps": [],
   "pinnedCodeFiles": [
     {
       "file": "scripts/build-airports.mjs",
@@ -1020,7 +879,7 @@
     {
       "id": "scripts/lib/ways.mjs#LineGeometry",
       "path": "scripts/lib/ways.mjs",
-      "line": 126,
+      "line": 140,
       "name": "LineGeometry",
       "partOf": [
         "page"
@@ -1038,7 +897,7 @@
     {
       "id": "scripts/lib/ways.mjs#Position",
       "path": "scripts/lib/ways.mjs",
-      "line": 75,
+      "line": 82,
       "name": "Position",
       "partOf": [
         "LineGeometry",
@@ -1050,7 +909,7 @@
     {
       "id": "scripts/lib/ways.mjs#WayTags",
       "path": "scripts/lib/ways.mjs",
-      "line": 76,
+      "line": 83,
       "name": "WayTags",
       "partOf": [
         "PinnedWays"
@@ -1210,7 +1069,7 @@
     {
       "id": "src/scene/lineData.ts#BridgeSchema",
       "path": "src/scene/lineData.ts",
-      "line": 67,
+      "line": 73,
       "name": "BridgeSchema",
       "partOf": [
         "LinesJsonSchema"
@@ -1229,7 +1088,7 @@
     {
       "id": "src/scene/lineData.ts#RailSchema",
       "path": "src/scene/lineData.ts",
-      "line": 59,
+      "line": 65,
       "name": "RailSchema",
       "partOf": [
         "LinesJsonSchema"
@@ -1238,7 +1097,7 @@
     {
       "id": "src/scene/lineData.ts#RoadSchema",
       "path": "src/scene/lineData.ts",
-      "line": 49,
+      "line": 55,
       "name": "RoadSchema",
       "partOf": [
         "LinesJsonSchema"
@@ -1247,7 +1106,7 @@
     {
       "id": "src/scene/lineData.ts#WaterSchema",
       "path": "src/scene/lineData.ts",
-      "line": 30,
+      "line": 36,
       "name": "WaterSchema",
       "partOf": [
         "RailSchema",
@@ -2164,9 +2023,9 @@
       "path": "scripts/build-property.mjs",
       "line": 2,
       "annotated": true,
-      "in": "data/cache/parcels-stlouis.ndjson (the county lot capture; not committed; its sha256 is checked against data/raw/parcels-inputs.json first), data/cache/rental-licences.json (the city's rental licence roster, when present; checked against data/raw/rental-licences-inputs.json), data/cache/inspections.json, data/cache/demolition-permits.json (the city's inspection and wrecking permit records) and data/cache/tax-forfeit.json (the county's tax forfeit, delinquent and projected-forfeiture lots): all three, each checked against its data/raw/*-inputs.json, or none (then no status is made), public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar), public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema), the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS)",
-      "out": "public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and the day the copy stops being fresh), the two other files with bytes and sha256, input and code hashes), public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns), public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff); the sidecar and the table are parsed with the page's own schemas (src/property/contract.ts) before either is written. ALL THREE ARE A LOCAL CACHE OF PUBLIC RECORDS, git-ignored (.gitignore) and never committed: the table carries owner and taxpayer names, mailing addresses and values. They are rebuilt on each machine by `npm run refresh:property`",
-      "effect": "expands (every county feature becomes one table row; about 69,000 lots collapse into fewer owners by taxpayer name and mailing address; every building record gains the index of the lot that holds its centre, or none)",
+      "in": "data/cache/parcels-stlouis.ndjson (the county lot capture; not committed; its sha256 is checked against data/raw/parcels-inputs.json first), data/cache/rental-licences.json (the city's rental licence roster, when present; checked against data/raw/rental-licences-inputs.json), data/cache/inspections.json, data/cache/demolition-permits.json (the city's inspection and wrecking permit records) and data/cache/tax-forfeit.json (the county's tax forfeit, delinquent and projected-forfeiture lots): all three, each checked against its data/raw/*-inputs.json, or none (then no status is made), public/terrain/duluth-buildings.bin + duluth-buildings.json (the building records, in file order; the sidecar is parsed with the page's BuildingsJsonSchema and the bin is read with the page's decodeBuildings, and its sha256 is checked against the sidecar), public/terrain/duluth.json (the inner elevation grid the positions refer to; parsed with the page's TerrainJsonSchema), the cache interval in scripts/lib/cache-policy.mjs (PROPERTY_CACHE_MAX_AGE_DAYS), the baked files of the previous bake (public/property/parcels.json and parcels-table.json, when present; the table's sha256 is checked against the sidecar) and data/cache/property-history.jsonl (the detected changes so far, when present; every line parsed with the contract's HistoryLineSchema)",
+      "out": "data/cache/property-history.jsonl (APPENDED, never rewritten: one `run` line and one `change` line per change when the new captures are newer than the baked files being replaced; see CHANGES below), public/property/changes.json (git-ignored: the detected changes of the newest comparison, the last 2,000 across all comparisons, and the dated source records of the 90 days before the newest capture; validated with the page's ChangesJsonSchema before it is written), public/property/parcels.json (sidecar: counts, rental basis, credits, the cache block (interval and, per source, publisher, capture date and the day the copy stops being fresh), the two other files with bytes and sha256, input and code hashes), public/property/parcels-table.json (one columnar table of every lot, and the grouped owners; with the three status sources present, also the status columns status, statusDate, statusNote, flags, forfeitYear, statuses, after all the older columns), public/property/building-parcels.bin (one little-endian Uint32 per building record: the lot it stands on, or 0xffffffff); the sidecar and the table are parsed with the page's own schemas (src/property/contract.ts) before either is written. ALL FOUR ARE BUILT FROM PUBLIC RECORDS, git-ignored (.gitignore) and not stored in this repository: the table carries owner and taxpayer names, mailing addresses and values. They are built by `npm run refresh:property`, locally or by the deploy workflow",
+      "effect": "expands (every county feature becomes one table row; a lot number on several features keeps one primary row and marks the others as pieces, and every count and total is over lots; about 68,000 lots collapse into fewer owners by taxpayer name and mailing address; every building record gains the index of the lot that holds its centre, or none)",
       "effectKind": "expands",
       "reads": [
         "data/cache/parcels-stlouis.ndjson",
@@ -2179,9 +2038,13 @@
         "data/raw/*-inputs.json",
         "public/terrain/duluth-buildings.bin",
         "public/terrain/duluth.json",
-        "scripts/lib/cache-policy.mjs"
+        "scripts/lib/cache-policy.mjs",
+        "public/property/parcels.json",
+        "data/cache/property-history.jsonl"
       ],
       "writes": [
+        "data/cache/property-history.jsonl",
+        "public/property/changes.json",
         "public/property/parcels.json",
         "public/property/parcels-table.json",
         "public/property/building-parcels.bin",
@@ -2193,14 +2056,19 @@
         "scripts/lib/city-records.mjs",
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/page-schemas.mjs",
+        "scripts/lib/property-changes.mjs",
+        "scripts/lib/property-report.mjs",
         "scripts/lib/property-status.mjs",
         "scripts/lib/property.mjs",
         "scripts/lib/tax-forfeit.mjs",
         "scripts/lib/vector.mjs",
         "src/property/contract.ts"
       ],
-      "producesSchemas": [],
+      "producesSchemas": [
+        "src/property/contract.ts#ChangesJsonSchema"
+      ],
       "consumesSchemas": [
+        "src/property/contract.ts#HistoryLineSchema",
         "src/scene/buildingData.ts#BuildingsJsonSchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
@@ -2841,12 +2709,12 @@
       "name": "expected",
       "exported": false,
       "path": "scripts/capture-parcels.mjs",
-      "line": 116,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 131,
+      "annotated": true,
+      "displayName": "County lot expected count",
+      "strategicPurpose": "A capture that writes fewer or more rows than the service lists is a truncated or duplicated copy and must not reach the cache.",
+      "tacticalObjective": "Holds the length of the id list; the page loop and the final row count are compared with it.",
+      "description": "The number of features the capture must write.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -2864,12 +2732,12 @@
       "name": "ids",
       "exported": false,
       "path": "scripts/capture-parcels.mjs",
-      "line": 115,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 123,
+      "annotated": true,
+      "displayName": "County lot id list",
+      "strategicPurpose": "The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.",
+      "tacticalObjective": "Parses the answer of the id-only query as `{ objectIds: positive integers }` and sorts the ids ascending; any other shape stops the capture.",
+      "description": "The county service's list of feature ids inside the map rectangle, ascending.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -3247,11 +3115,11 @@
       "name": "CityPageSchema",
       "exported": true,
       "path": "scripts/lib/city-records.mjs",
-      "line": 78,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 98,
+      "annotated": true,
+      "displayName": "City portal search page",
+      "strategicPurpose": "The capture walks the portal page by page, and a page with no record list or no page count must stop the walk instead of looking like the last page.",
+      "tacticalObjective": "Checks the envelope `Result.EntityResults` (each record needs a `CaseId`), `Result.TotalPages` and `Result.TotalFound`; the records are checked one by one with the source's own record schema.",
       "description": "One page of the portal's answer, for either source (each record keeps the keys it came with).",
       "files": [],
       "producedBy": [],
@@ -3282,12 +3150,12 @@
       "name": "InspectionRecord",
       "exported": false,
       "path": "scripts/lib/city-records.mjs",
-      "line": 28,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 35,
+      "annotated": true,
+      "displayName": "City inspection record",
+      "strategicPurpose": "The property status reads a placard or an open vacant-building result from these records, so a record without its key must fail the capture and not be skipped.",
+      "tacticalObjective": "Requires `CaseId` and reads `CaseNumber`, `CaseType`, `CaseStatus`, `RequestDate`, `ScheduleDate`, `MainParcel`, `AddressDisplay` and `Address`; the portal's other keys are kept as they came.",
+      "description": "One inspection record of the city's permit and inspection portal.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -3317,12 +3185,12 @@
       "name": "PermitRecord",
       "exported": false,
       "path": "scripts/lib/city-records.mjs",
-      "line": 39,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 53,
+      "annotated": true,
+      "displayName": "City wrecking permit record",
+      "strategicPurpose": "The property status marks a lot demolished only from a finished whole-building permit, so the fields that say what the permit is and how it ended must be present and checked.",
+      "tacticalObjective": "Requires `CaseId` and reads `CaseNumber`, `CaseType`, `CaseStatus`, `ApplyDate`, `IssueDate`, `FinalDate`, `MainParcel`, `AddressDisplay` and `Address`; the portal's other keys are kept as they came.",
+      "description": "One wrecking or demolition permit record of the city's permit portal.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -3995,12 +3863,12 @@
       "name": "collectionSchema",
       "exported": false,
       "path": "scripts/lib/openspace-capture.mjs",
-      "line": 107,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 114,
+      "annotated": true,
+      "displayName": "County open-space layer answer",
+      "strategicPurpose": "The request names exactly the fields the bake reads, so an attribute nobody asked for (an editor account, an edit date) must fail the capture instead of reaching a committed file.",
+      "tacticalObjective": "Takes a layer spec and returns a strict FeatureCollection schema: a polygon or line geometry as the spec says, and properties holding exactly `spec.fields` with their field schemas.",
+      "description": "The strict schema of one county open-space layer's GeoJSON answer, built from that layer's spec.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -4030,11 +3898,11 @@
       "name": "ParcelRowSchema",
       "exported": true,
       "path": "scripts/lib/property.mjs",
-      "line": 86,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 90,
+      "annotated": true,
+      "displayName": "County lot feature",
+      "strategicPurpose": "The lot cache holds personal fields on purpose (owner, taxpayer, mailing address), so only the named fields may enter it and a county editing field must fail the capture.",
+      "tacticalObjective": "One county map feature: the 26 requested attributes (lot number, address parts, names, mailing lines, values, year built, units, use class, sale) and the lot's polygon rings, or null.",
       "description": "One line of data/cache/parcels-stlouis.ndjson: a county feature as the service returned it (attributes and polygon rings in lon, lat degrees). Strict on both levels, so an unexpected attribute or geometry key fails the capture instead of reaching the cache.",
       "files": [],
       "producedBy": [],
@@ -4053,11 +3921,11 @@
       "name": "RosterPageSchema",
       "exported": true,
       "path": "scripts/lib/rental-roster.mjs",
-      "line": 39,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 51,
+      "annotated": true,
+      "displayName": "City rental licence search page",
+      "strategicPurpose": "The capture pages through the roster, and a page with no record list or no page count must stop the walk so a short roster is never mistaken for the whole one.",
+      "tacticalObjective": "Checks `Result.EntityResults` (each record with the roster record schema), `Result.TotalPages` and `Result.TotalFound`.",
       "description": "One page of the portal's answer.",
       "files": [],
       "producedBy": [],
@@ -4076,11 +3944,11 @@
       "name": "RosterRecordSchema",
       "exported": true,
       "path": "scripts/lib/rental-roster.mjs",
-      "line": 26,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 32,
+      "annotated": true,
+      "displayName": "City rental licence record",
+      "strategicPurpose": "The rental mark on the map comes from this roster, so a record that lacks the keys the bake reads must fail the capture and not become a lot with no licence.",
+      "tacticalObjective": "Requires `CaseId` and reads `CaseType`, `CaseStatus`, `IssueDate`, `MainParcel`, `AddressDisplay`, `Address` and the company names of the holder; the portal's other keys are kept unchanged.",
       "description": "One licence record: the keys the property bake reads are required; the portal's other keys are kept as they came (the record is written unchanged).",
       "files": [],
       "producedBy": [],
@@ -4111,11 +3979,11 @@
       "name": "FeaturePageSchema",
       "exported": true,
       "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 41,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 59,
+      "annotated": true,
+      "displayName": "County tax layer answer page",
+      "strategicPurpose": "The capture pages through the layer until the service stops saying more follow, so the envelope's list and its transfer-limit flag must be read, not assumed.",
+      "tacticalObjective": "Checks that `features` is an array and reads the optional `exceededTransferLimit` flag; the features are checked one by one with their own schemas.",
       "description": "One answer of the layer's query operation: the features, and whether more follow. The envelope's other keys (field lists, aliases) are not kept.",
       "files": [],
       "producedBy": [],
@@ -4134,11 +4002,11 @@
       "name": "ForfeitFeatureSchema",
       "exported": true,
       "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 36,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 42,
+      "annotated": true,
+      "displayName": "County tax forfeit lot",
+      "strategicPurpose": "A lot the county lists as tax forfeit land is marked county-held on the map, so the record must carry a real lot number and that ownership and nothing else.",
+      "tacticalObjective": "One feature with the attributes `PRCL_NBR` (a lot number starting with the three-digit tax district) and `Ownership` (the text `Tax Forfeit`).",
       "description": "A forfeit feature as the service returns it: strict on both levels, so an attribute nobody asked for fails the capture.",
       "files": [],
       "producedBy": [],
@@ -4163,11 +4031,11 @@
       "name": "TaxFeatureSchema",
       "exported": true,
       "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 38,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 50,
+      "annotated": true,
+      "displayName": "County tax mark on a lot",
+      "strategicPurpose": "The delinquent and projected-forfeiture flags of a lot come from this record, and an attribute nobody asked for must fail the capture.",
+      "tacticalObjective": "One feature with `PRCL_NBR` (lot number), `DELINQUENT` (text or null) and `PRJ_FORF_YR` (integer year or null), each as the service returned it.",
       "description": "A tax feature: the delinquent flag (null when the county has none) and the projected forfeiture year (null when none).",
       "files": [],
       "producedBy": [],
@@ -4192,11 +4060,11 @@
       "name": "TaxForfeitFileSchema",
       "exported": true,
       "path": "scripts/lib/tax-forfeit.mjs",
-      "line": 47,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 69,
+      "annotated": true,
+      "displayName": "County tax records cache file",
+      "strategicPurpose": "The bake reads the county's tax records from one pinned file, and a file that does not fit must stop the bake instead of leaving every lot unmarked.",
+      "tacticalObjective": "Holds two lists in service order: the forfeited lots (`PRCL_NBR`, `Ownership`) and the delinquent or projected-forfeiture lots (`PRCL_NBR`, `DELINQUENT`, `PRJ_FORF_YR`).",
       "description": "The cache file data/cache/tax-forfeit.json: `{ forfeited: [{ PRCL_NBR, Ownership }], tax: [{ PRCL_NBR, DELINQUENT, PRJ_FORF_YR }] }`, each in OBJECTID order, each record as the service returned it.",
       "files": [],
       "producedBy": [],
@@ -4221,12 +4089,12 @@
       "name": "OverpassAnswer",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 73,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 80,
+      "annotated": true,
+      "displayName": "Overpass ways answer",
+      "strategicPurpose": "A query that returns no way, or a node where a way was asked for, means the capture was wrong, and nothing may be pinned from it.",
+      "tacticalObjective": "Requires at least one element; each is a way with a positive id, at least two nodes (latitude and longitude inside the globe) and its tags, which default to none.",
+      "description": "The Overpass answer of the ways query: a list of ways with their geometry and tags.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -4250,12 +4118,12 @@
       "name": "PinnedStreams",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 161,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 189,
+      "annotated": true,
+      "displayName": "Pinned city streams",
+      "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
+      "tacticalObjective": "Format `duluth-ways-streams` version 1: a non-empty list of features, each with the stream properties and one or more parts of at least two positions.",
+      "description": "The pinned streams file: the stream features of the city's map service with the fields the bake reads, and their parts as positions.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -4285,12 +4153,12 @@
       "name": "PinnedTrails",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 156,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 177,
+      "annotated": true,
+      "displayName": "Pinned city trails",
+      "strategicPurpose": "The bake reads only this pinned file, and the strict field list keeps any attribute nobody asked for out of a committed file.",
+      "tacticalObjective": "Format `duluth-ways-trails` version 1: a non-empty list of features, each with the trail properties and one or more parts of at least two positions.",
+      "description": "The pinned trails file: the trail features of the city's trails service with the fields the bake reads, and their parts as positions.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -4320,12 +4188,12 @@
       "name": "PinnedWays",
       "exported": false,
       "path": "scripts/lib/ways.mjs",
-      "line": 77,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 91,
+      "annotated": true,
+      "displayName": "Pinned OpenStreetMap ways",
+      "strategicPurpose": "The bake reads only this pinned file, and the strict tag list keeps addresses, notes and editor tags out of a committed file.",
+      "tacticalObjective": "Format `duluth-ways-osm` version 1: a non-empty list of ways, each with a positive id, the kept tags and at least two positions in longitude and latitude.",
+      "description": "The pinned ways file: the OpenStreetMap ways the bake reads, with only the tags in `WAY_TAG_KEYS`.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -5185,12 +5053,100 @@
       ]
     },
     {
+      "id": "src/property/contract.ts#ChangeRecordSchema",
+      "kind": "module contract",
+      "name": "ChangeRecordSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 341,
+      "annotated": true,
+      "displayName": "Detected property change",
+      "strategicPurpose": "Says what changed on one lot between two captures of the public records, in plain words, so the page can list it and the map can mark where.",
+      "tacticalObjective": "One record per changed thing: the kind, the lot number and street address, plain-text before and after, a short note (for a status change both evidence notes) and the capture date it was detected on.",
+      "description": null,
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "src/property/contract.ts#ChangesJsonSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        },
+        {
+          "ref": "src/property/contract.ts#HistoryLineSchema",
+          "via": [
+            "extended or contained by it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "src/property/contract.ts#ChangesJsonSchema",
+      "kind": "module contract",
+      "name": "ChangesJsonSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 374,
+      "annotated": true,
+      "displayName": "Property changes file",
+      "strategicPurpose": "Tells the page which lots changed status, licence, homestead, tax mark, taxpayer or value between two captures, and which dated entries the records carry for the last 90 days, without a request to the city or county.",
+      "tacticalObjective": "Carries the two capture dates compared, the count per kind and the records of the newest comparison, the last 2,000 detected records newest first, and the dated source records of the 90 days before the newest capture with their counts and what was left out.",
+      "description": null,
+      "files": [],
+      "producedBy": [
+        {
+          "ref": "manipulation:build-property",
+          "via": [
+            "named in header out"
+          ]
+        }
+      ],
+      "consumedBy": [
+        {
+          "ref": "src/property/contract.ts",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "src/property/contract.ts#HistoryLineSchema",
+      "kind": "module contract",
+      "name": "HistoryLineSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 402,
+      "annotated": true,
+      "displayName": "Property history line",
+      "strategicPurpose": "Keeps every detected change for good in an append-only file, and records every comparison (also one that found nothing), so a refresh run twice never counts a change twice.",
+      "tacticalObjective": "One line of `data/cache/property-history.jsonl`: either a `run` line (the two capture dates compared and how many changes were found) or a `change` line (one change record), each carrying the run key of the comparison.",
+      "description": null,
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "manipulation:build-property",
+          "via": [
+            "named in header in"
+          ]
+        },
+        {
+          "ref": "src/property/contract.ts",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
       "id": "src/property/contract.ts#OwnerSchema",
       "kind": "module contract",
       "name": "OwnerSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 125,
+      "line": 134,
       "annotated": true,
       "displayName": "Grouped property owner",
       "strategicPurpose": "Lets the page rank owners and light up everything one owner holds, although the public record writes the same owner in several spellings.",
@@ -5213,7 +5169,7 @@
       "name": "ParcelTableSchema",
       "exported": true,
       "path": "src/property/contract.ts",
-      "line": 148,
+      "line": 158,
       "annotated": true,
       "displayName": "Lot table",
       "strategicPurpose": "The public record of every lot in the map box in one download, so a click and the owner ranking need no request to the county.",
@@ -5249,6 +5205,29 @@
           "ref": "src/property/contract.ts",
           "via": [
             "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "src/property/contract.ts#RecentRecordSchema",
+      "kind": "module contract",
+      "name": "RecentRecordSchema",
+      "exported": true,
+      "path": "src/property/contract.ts",
+      "line": 359,
+      "annotated": true,
+      "displayName": "Dated source record",
+      "strategicPurpose": "Shows the dated entries the city and county records already hold for a lot (a placard, an open vacant-building result, a finished demolition, a licence issued or ended), so the page is useful before a second capture exists, and never as a detected change.",
+      "tacticalObjective": "One entry: the kind, the lot, a short description, the date the record carries and the source it came from.",
+      "description": null,
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "src/property/contract.ts#ChangesJsonSchema",
+          "via": [
+            "extended or contained by it"
           ]
         }
       ]
@@ -5335,12 +5314,12 @@
       "name": "fileSchema",
       "exported": false,
       "path": "src/scene/extraLineData.ts",
-      "line": 43,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 50,
+      "annotated": true,
+      "displayName": "Extra line layer file",
+      "strategicPurpose": "The four extra line layers share one baked shape, so one builder keeps them identical and a file of the wrong format or class fails on load instead of drawing wrong lines.",
+      "tacticalObjective": "Returns a schema for a file carrying the format and version, the grid, the quantum, the simplification tolerances, its sources and code hashes, its counts and its lines (class, optional name, flat points).",
+      "description": "Builds the schema of one baked line file (streets, ways, trails or streams) for its `format` and its list of classes.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
@@ -5474,11 +5453,11 @@
       "name": "FlatPointsSchema",
       "exported": true,
       "path": "src/scene/lineData.ts",
-      "line": 24,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
+      "line": 30,
+      "annotated": true,
+      "displayName": "Flat line points",
+      "strategicPurpose": "Every baked line is stored as one flat list of integers to keep the files small, so a list with an odd count or fewer than two points must be refused on load.",
+      "tacticalObjective": "Checks integers, at least four of them, and an even count (x, y pairs in 1/8 pixel of the inner grid).",
       "description": "A flat `[x0, y0, x1, y1, ...]` polyline of integer quanta: an even count, at least two points.",
       "files": [],
       "producedBy": [],
@@ -5497,7 +5476,7 @@
       "name": "LinesJsonSchema",
       "exported": true,
       "path": "src/scene/lineData.ts",
-      "line": 103,
+      "line": 116,
       "annotated": true,
       "displayName": "Baked roads, rails and bridges file",
       "strategicPurpose": "The map draws its highways, railroads and bridge decks from one baked file, and a file for another grid, with water spans outside their line or counts that disagree with its lists, would draw ribbons in the wrong place without any error.",
@@ -5543,12 +5522,12 @@
       "name": "SourceSchema",
       "exported": true,
       "path": "src/scene/lineData.ts",
-      "line": 82,
-      "annotated": false,
-      "displayName": null,
-      "strategicPurpose": null,
-      "tacticalObjective": null,
-      "description": null,
+      "line": 95,
+      "annotated": true,
+      "displayName": "Line file source",
+      "strategicPurpose": "A drawn line must say where its geometry came from and under what terms, so every baked line file lists its sources and the page can credit them.",
+      "tacticalObjective": "Carries an id, the request (`url` or `query`, at least one), the capture date, the sha256 of the raw capture, the credit line and the licence.",
+      "description": "One source record of a baked line file.",
       "files": [],
       "producedBy": [],
       "consumedBy": [
