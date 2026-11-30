@@ -109,6 +109,21 @@ export function errorReport(source: SourceId, now: Date, error: string, stations
   };
 }
 
+/** A source that has not answered yet (partial snapshots only): no readings, zero counts, no error. */
+export function pendingReport(source: SourceId, now: Date): SourceReport {
+  const meta = SOURCE_META[source];
+  return {
+    source,
+    label: meta.label,
+    homepage: meta.homepage,
+    status: 'pending',
+    error: null,
+    fetchedAt: now.toISOString(),
+    counts: emptyCounts(),
+    readings: [],
+  };
+}
+
 /** errorReport from a thrown value. */
 export function failureReport(source: SourceId, now: Date, e: unknown, stationsInArea = 0): SourceReport {
   return errorReport(source, now, describeError(e), stationsInArea);

@@ -7,15 +7,19 @@ import { meanFromDeg } from '../scene/hoods';
 import { toLevel, type Weather } from '../scene/weather';
 import { formatClock, formatTemp, type Unit } from './format';
 import type { Layers } from './state';
-import { POSITION_SHORT_NOTE } from './summary';
+import { POSITION_SHORT_NOTE, stillReadingCount, stillReadingNote } from './summary';
 
-/** `130 live · 1 stale · updated 7:33 PM CST`; the stale part only when there is one. */
+/**
+ * `130 live · 1 stale · updated 7:33 PM CST`; the stale part only when there is one. While a first load is still waiting for
+ * feeds it reads `82 live so far · still reading 2 feeds` instead, so a partial count is not taken for the full one.
+ */
 export function statusLine(snapshot: Snapshot): string {
   const stale = snapshot.stations.filter((s) => s.stale).length;
   const live = snapshot.stations.length - stale;
-  const parts = [`${live} live`];
+  const reading = stillReadingNote(snapshot.sources);
+  const parts = [reading ? `${live} live so far` : `${live} live`];
   if (stale > 0) parts.push(`${stale} stale`);
-  parts.push(`updated ${formatClock(snapshot.generatedAt, true)}`);
+  parts.push(reading ?? `updated ${formatClock(snapshot.generatedAt, true)}`);
   return parts.join(' · ');
 }
 
@@ -55,7 +59,9 @@ export function lowHighCard(snapshot: Snapshot | null, unit: Unit, loading: bool
   };
   const low = half('Coldest', summary.minAirC, summary.minAirStationKey);
   const high = half('Warmest', summary.maxAirC, summary.maxAirStationKey);
-  return { state: low || high ? 'ready' : 'empty', low, high };
+  // A partial snapshot with no reading yet still waits for feeds: "no reading" would be wrong until they have answered.
+  const waiting = loading && stillReadingCount(snapshot.sources) > 0;
+  return { state: low || high ? 'ready' : waiting ? 'loading' : 'empty', low, high };
 }
 
 /** Where the coldest and warmest live readings sit on the ramp (0..1), or null without readings. Values in the display unit. */

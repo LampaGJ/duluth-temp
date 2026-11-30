@@ -48,7 +48,7 @@ export interface AppState {
   field: ModelField | null;
   fieldStatus: FieldStatus;
   fieldError: string | null;
-  /** The outer model grid behind the continuous temperature field (fetched hourly while the Areas layer is on). */
+  /** The outer model grid behind the continuous temperature field (fetched about every 90 minutes while the Areas layer is on). */
   outerField: OuterModelField | null;
   outerFieldStatus: FieldStatus;
   outerFieldError: string | null;

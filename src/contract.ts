@@ -146,7 +146,12 @@ export interface SourceReport {
   label: string;
   /** The source's own public page. */
   homepage: string;
-  status: 'ok' | 'error';
+  /**
+   * `ok`: the feed answered. `error`: it failed. `pending`: it has not answered yet; only a partial snapshot (see
+   * `SnapshotProgress`) carries one, with no readings and zero counts, so "not answered yet" is never read as "answered with
+   * nothing". A final snapshot has no `pending` report.
+   */
+  status: 'ok' | 'error' | 'pending';
   /** The failure in one sentence when status is `error`, else null. */
   error: string | null;
   fetchedAt: string;
@@ -215,6 +220,13 @@ export interface Snapshot {
   stations: Station[];
   summary: SnapshotSummary;
 }
+
+/**
+ * Called by `loadSnapshot` each time a feed answers before the last one has: a normal Snapshot built from the reports so far
+ * by the same merge rules, with a `pending` report for every feed still being waited for. The final snapshot is the promise's
+ * value, not a call of this function.
+ */
+export type SnapshotProgress = (partial: Snapshot) => void;
 
 /**
  * A gridded model estimate of air temperature over the map area. This is a
@@ -303,7 +315,7 @@ export const SUSPECT_RADIUS_KM = 10;
  * status `error`. The other two reject with an Error on failure.
  */
 export interface DataApi {
-  loadSnapshot(now?: Date): Promise<Snapshot>;
+  loadSnapshot(now?: Date, outerAmbient?: Promise<SourceReport | null> | SourceReport | null, onProgress?: SnapshotProgress): Promise<Snapshot>;
   loadModelField(): Promise<ModelField>;
   loadPointEstimate(lat: number, lon: number): Promise<PointEstimate>;
 }

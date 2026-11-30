@@ -1,9 +1,9 @@
-// loadSnapshot: read all five station sources at once and merge them.
-import type { SourceCounts, SourceId, SourceReport, Snapshot, WindCounts } from '../contract';
+// loadSnapshot: read all five station sources at once and merge them, reporting a partial snapshot as each one answers.
+import type { SourceCounts, SourceId, SourceReport, Snapshot, SnapshotProgress, WindCounts } from '../contract';
 import { buildStations, summarise } from './merge';
 import { withPositionCounts } from './position';
 import { fetchAmbient } from './sources/ambient';
-import { failureReport } from './sources/common';
+import { failureReport, pendingReport } from './sources/common';
 import { fetchCoops } from './sources/coops';
 import { fetchIem } from './sources/iem';
 import { fetchNws } from './sources/nws';
@@ -35,22 +35,72 @@ export function combineAmbient(inner: SourceReport, outer: SourceReport | null):
   return { ...inner, counts, ...(windCounts ? { windCounts } : {}), readings: [...inner.readings, ...outer.readings] };
 }
 
+const FEEDS: readonly ((now: Date) => Promise<SourceReport>)[] = [fetchNws, fetchIem, fetchAmbient, fetchCoops, fetchUsgs];
+const AMBIENT_AT = SOURCE_ORDER.indexOf('ambient');
+
 /**
- * Read every source in parallel and merge. Never rejects: a source that fails (or, against its own
- * promise, rejects) becomes a report with status `error` and no readings. `outerAmbient`, when given, is the outer Ambient
- * box's report (a fresh request or the last one kept); its devices join the Ambient report.
+ * Merge the reports that have answered into a Snapshot, by the one set of rules a final snapshot uses (`buildStations`,
+ * `withPositionCounts`, `summarise`). A feed in `answered` that is null has not answered: it gets a `pending` report.
+ *
+ * A partial snapshot (some feed still pending) can mark a station `suspect` differently from the final one, because the
+ * suspect rule compares a station with its nearest neighbours and a feed that has not answered holds some of them. That is
+ * accepted for the few seconds of a first load: the final snapshot replaces every partial and is exactly the all-at-once result.
  */
-export async function loadSnapshot(now: Date = new Date(), outerAmbient?: Promise<SourceReport | null> | SourceReport | null): Promise<Snapshot> {
-  const [settled, outer] = await Promise.all([
-    Promise.allSettled([fetchNws(now), fetchIem(now), fetchAmbient(now), fetchCoops(now), fetchUsgs(now)]),
-    Promise.resolve(outerAmbient ?? null).catch(() => null),
-  ]);
-  const reports = settled.map((result, i) =>
-    result.status === 'fulfilled' ? result.value : failureReport(SOURCE_ORDER[i]!, now, result.reason),
-  );
-  const ambientAt = SOURCE_ORDER.indexOf('ambient');
-  reports[ambientAt] = combineAmbient(reports[ambientAt]!, outer);
+function assemble(answered: readonly (SourceReport | null)[], outer: SourceReport | null, now: Date): Snapshot {
+  const reports = SOURCE_ORDER.map((id, i) => answered[i] ?? pendingReport(id, now));
+  // combineAmbient leaves a pending or failed inner report as it is, so a partial never waits for the outer report.
+  reports[AMBIENT_AT] = combineAmbient(reports[AMBIENT_AT]!, outer);
   const stations = buildStations(reports, now);
   const sources = withPositionCounts(reports, stations);
   return { generatedAt: now.toISOString(), sources, stations, summary: summarise(stations) };
+}
+
+/**
+ * Read every source in parallel and merge. Never rejects: a source that fails (or, against its own
+ * promise, rejects) becomes a report with status `error` and no readings. `outerAmbient`, when given, is the outer Ambient
+ * box's report (a fresh request or the last one kept); its devices join the Ambient report when both are ok.
+ *
+ * `onProgress`, when given, is called with a partial snapshot each time a feed answers (and each time the outer Ambient
+ * report joins an answered Ambient report), except for the last answer: the returned snapshot stands for that one. A partial
+ * lists all five feeds, those still waited for as `pending`. A callback that throws is logged and ignored, so it cannot
+ * break the load.
+ */
+export async function loadSnapshot(
+  now: Date = new Date(),
+  outerAmbient?: Promise<SourceReport | null> | SourceReport | null,
+  onProgress?: SnapshotProgress,
+): Promise<Snapshot> {
+  const answered: (SourceReport | null)[] = SOURCE_ORDER.map(() => null);
+  let outer: SourceReport | null = null;
+  let waiting = FEEDS.length + 1; // five feeds and the outer Ambient report
+
+  const report = (): void => {
+    if (!onProgress || waiting === 0) return;
+    try {
+      onProgress(assemble(answered, outer, now));
+    } catch (err) {
+      console.error('loadSnapshot: the progress callback threw; the load goes on.', err);
+    }
+  };
+
+  const feeds = FEEDS.map(async (fetchFeed, i) => {
+    try {
+      answered[i] = await fetchFeed(now);
+    } catch (err) {
+      answered[i] = failureReport(SOURCE_ORDER[i]!, now, err);
+    }
+    waiting -= 1;
+    report();
+  });
+  const outerDone = Promise.resolve(outerAmbient ?? null)
+    .catch(() => null)
+    .then((r) => {
+      outer = r;
+      waiting -= 1;
+      // Only an outer report that joins an Ambient report already in changes what is on screen.
+      if (r?.status === 'ok' && answered[AMBIENT_AT]?.status === 'ok') report();
+    });
+
+  await Promise.all([...feeds, outerDone]);
+  return assemble(answered, outer, now);
 }

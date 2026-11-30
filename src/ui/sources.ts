@@ -3,12 +3,15 @@ import { formatClock } from './format';
 import { icon } from './icons';
 import { outerFieldLine } from './outerFieldStatus';
 import type { AppState, AppStore } from './state';
-import { positionCountsSentence, sourcesSummary, windCountsSentence } from './summary';
+import { positionCountsSentence, sourceCountsLine, sourcesSummary, windCountsSentence } from './summary';
 
 /** The sources panel: one row per source, the model provider, and the attributions. */
 /** Working and failed differ in shape (circle with a tick, triangle with a mark), not only in colour. */
 const statusMark = (ok: boolean) =>
   el('span', { class: `status ${ok ? 'ok' : 'error'}`, role: 'img', 'aria-label': ok ? 'working' : 'failed' }, icon(ok ? 'check_circle' : 'warning'));
+
+/** A feed that has not answered yet (first load only): a turning mark, so it is not mistaken for working or failed. */
+const readingMark = () => el('span', { class: 'status', role: 'img', 'aria-label': 'still reading' }, icon('progress_activity', 'spin'));
 
 /** The credit for the aerial photo draped on the land; shown in the Sources list. */
 export const IMAGERY_CREDIT = 'Aerial imagery: USGS National Agriculture Imagery Program (NAIP), public domain.';
@@ -45,19 +48,14 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
     clear(body);
 
     for (const src of sources) {
-      const c = src.counts;
       const positionCount = positionCountsSentence(src.positionCounts);
       body.appendChild(
         el(
           'div',
           { class: 'source-row' },
-          statusMark(src.status === 'ok'),
+          src.status === 'pending' ? readingMark() : statusMark(src.status === 'ok'),
           el('a', { href: src.homepage, target: '_blank', rel: 'noopener noreferrer' }, src.label),
-          el(
-            'span',
-            { class: 'detail-line' },
-            `${src.readings.length} readings · ${c.withoutTemperature} without temperature · ${c.unreachable} unreachable · ${c.expired} expired`,
-          ),
+          el('span', { class: 'detail-line' }, sourceCountsLine(src)),
           src.windCounts ? el('span', { class: 'detail-line' }, windCountsSentence(src.windCounts)) : null,
           positionCount ? el('span', { class: 'detail-line' }, positionCount) : null,
           src.error ? el('span', { class: 'error-line' }, src.error) : null,

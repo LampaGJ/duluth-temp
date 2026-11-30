@@ -2,7 +2,7 @@ import { STALE_AFTER_MIN } from '../contract';
 import { byId, clear, el } from './dom';
 import { formatClock, formatCoords, formatTemp, formatWindCompact } from './format';
 import type { AppState, AppStore } from './state';
-import { POSITION_SHORT_NOTE } from './summary';
+import { POSITION_SHORT_NOTE, tableCaption } from './summary';
 
 const OPERATOR = { government: 'Government', research: 'Research', citizen: 'Citizen' } as const;
 
@@ -47,7 +47,7 @@ export function bindTable(store: AppStore, selectStation: (key: string) => void)
       el(
         'table',
         { class: 'readings-table' },
-        el('caption', { class: 'muted' }, `${rows.length} stations, coldest first. Click a row to select it.`),
+        el('caption', { class: 'muted' }, tableCaption(rows.length, s.snapshot?.sources ?? [])),
         el(
           'thead',
           null,

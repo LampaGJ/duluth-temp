@@ -38,6 +38,8 @@ export function titleLine(snapshot: Snapshot, unit: Unit, placeOf?: (station: St
   const old = snapshot.stations.length - live;
   const parts = [`${live} live reading${live === 1 ? '' : 's'}`];
   if (old > 0) parts.push(`${old} older than ${STALE_AFTER_MIN} min`);
+  const reading = stillReadingNote(snapshot.sources);
+  if (reading) parts.push(reading);
   const { summary } = snapshot;
   const whereOf = (key: string | null): string => {
     const st = snapshot.stations.find((s) => s.key === key);
@@ -52,12 +54,41 @@ export function titleLine(snapshot: Snapshot, unit: Unit, placeOf?: (station: St
   return parts.join(' · ');
 }
 
-/** `5 sources · 1 failed`. */
+/** How many feeds of a partial snapshot have not answered yet (0 for a final snapshot). */
+export function stillReadingCount(sources: readonly SourceReport[]): number {
+  return sources.filter((s) => s.status === 'pending').length;
+}
+
+/** `still reading 2 feeds`, or null once every feed has answered. Keeps a partial count from being read as the full one. */
+export function stillReadingNote(sources: readonly SourceReport[]): string | null {
+  const n = stillReadingCount(sources);
+  return n > 0 ? `still reading ${n} feed${n === 1 ? '' : 's'}` : null;
+}
+
+/** The readings table's caption. While feeds are still pending the count is "so far", so it is not read as the full one. */
+export function tableCaption(rows: number, sources: readonly SourceReport[]): string {
+  const reading = stillReadingNote(sources);
+  return reading
+    ? `${rows} station${rows === 1 ? '' : 's'} so far, ${reading}, coldest first. Click a row to select it.`
+    : `${rows} stations, coldest first. Click a row to select it.`;
+}
+
+/** The count line of one row in the sources panel. A feed not answered yet says so instead of showing zeros. */
+export function sourceCountsLine(src: Pick<SourceReport, 'status' | 'readings' | 'counts'>): string {
+  if (src.status === 'pending') return 'Still reading this feed…';
+  const c = src.counts;
+  return `${src.readings.length} readings · ${c.withoutTemperature} without temperature · ${c.unreachable} unreachable · ${c.expired} expired`;
+}
+
+/** `5 sources · 2 still reading · 1 failed`. */
 export function sourcesSummary(sources: readonly SourceReport[]): string {
   if (sources.length === 0) return 'No sources';
   const failed = sources.filter((s) => s.status === 'error').length;
-  const base = `${sources.length} source${sources.length === 1 ? '' : 's'}`;
-  return failed > 0 ? `${base} · ${failed} failed` : base;
+  const reading = stillReadingCount(sources);
+  const parts = [`${sources.length} source${sources.length === 1 ? '' : 's'}`];
+  if (reading > 0) parts.push(`${reading} still reading`);
+  if (failed > 0) parts.push(`${failed} failed`);
+  return parts.join(' · ');
 }
 
 /** The short note in the readings table's name cell for a station with no set position. */

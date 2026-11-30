@@ -96,7 +96,13 @@ async function main(): Promise<void> {
           return outerAmbient;
         });
       }
-      const snapshot = await loadSnapshot(undefined, outer);
+      const snapshot = await loadSnapshot(undefined, outer, (partial) => {
+        // First load: show each feed as it answers. A later refresh keeps the full picture on screen until the new one is
+        // complete, so stations do not vanish and come back every five minutes.
+        if (!showPartialSnapshot(store.get().snapshot)) return;
+        store.set({ snapshot: partial, now: new Date() });
+        if (partial.stations.length > 0) veil.settle('snapshot');
+      });
       store.set({ snapshot, loading: false, refreshError: null, now: new Date() });
     } catch (err) {
       // loadSnapshot should not reject, but if it does the old snapshot stays on screen.
