@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { bakesFor, buildGraph, CADENCE_CLASSES, decideFreshness, loadRegistry, readBakeSources, type DiskFacts } from '../scripts/lib/update/index.mjs';
 import { estimateRun, estimateSource, explainLines, formatDuration, lastCapture, nearestKeys, shorten, sourceStatus, statusLines } from '../scripts/lib/update/operator.mjs';
 import { buildReport, summaryText, type ReportSource } from '../scripts/lib/update/report.mjs';
@@ -66,7 +67,7 @@ describe('--status', () => {
     expect(of('districts-authored-v3')).toMatch(/^authored/);
   });
 
-  it('marks the two sources still on their old path with the reason from the registry note, and a shared source with its owner', () => {
+  it('marks the one source still on its old path with the reason from the registry note, and a shared source with its owner', () => {
     const ds = decisions('2026-11-30', '2026-11-30');
     const of = (k: string) =>
       sourceStatus(
@@ -75,8 +76,7 @@ describe('--status', () => {
       );
     expect(of('ways-osm')).toMatch(/^not migrated: /);
     expect(of('ways-osm')).toContain(byKey('ways-osm').note ?? 'missing note');
-    expect(of('aerodrome-osm')).toMatch(/^held: /);
-    expect(of('aerodrome-osm')).not.toMatch(/HELD/);
+    expect(of('aerodrome-osm')).toBe('fresh until 2027-02-28');
     expect(of('streams-osm')).toMatch(/^with ways-osm: /);
   });
 });
@@ -315,22 +315,49 @@ describe('the registry has what --explain reads', () => {
   });
 });
 
+// The hold mechanism is tested on a SYNTHETIC held source, never on a real one: no source of the real registry is held (the aerodrome was, until the fresh capture of
+// 2026-11-30 was accepted). The pure parts run on a clone of the registry with one entry held; the command line runs from a copy of the scripts whose registry holds that entry.
 describe('a held source', () => {
-  const REASON = "a fresh capture moves 3 of the 102 boundary points and would shift the baked Airport area; held for the maintainer's decision";
-  const run = (args: string[]) => spawnSync(process.execPath, ['scripts/update.mjs', ...args], { cwd: repo, encoding: 'utf8' });
+  const HELD = 'airports-osm';
+  const REASON = 'held for a test: a fresh capture would shift a baked area';
+  const heldRegistry = structuredClone(registry);
+  const heldEntry = heldRegistry.sources.find((s) => s.key === HELD)!;
+  heldEntry.hold = { reason: REASON };
+  const heldByKey = (key: string) => heldRegistry.sources.find((s) => s.key === key)!;
 
-  it('is declared by an explicit `hold` field of its registry entry, on the aerodrome only, with the real reason', () => {
-    expect(registry.sources.filter((s) => s.hold).map((s) => s.key)).toEqual(['aerodrome-osm']);
-    expect(byKey('aerodrome-osm').hold).toEqual({ reason: REASON });
-    expect(registry.sources.filter((s) => !s.hold && s.key !== 'aerodrome-osm').every((s) => s.hold === null)).toBe(true);
+  // A copy of what scripts/update.mjs needs (the scripts, the page code the registry imports, the authored district file, the manifests), with the hold added to the entry.
+  const copy = mkdtempSync(join(tmpdir(), 'duluth-held-'));
+  const copyTree = (from: string, to: string, keep: (name: string) => boolean = () => true) => {
+    mkdirSync(to, { recursive: true });
+    for (const e of readdirSync(from, { withFileTypes: true })) {
+      if (e.isDirectory()) copyTree(join(from, e.name), join(to, e.name), keep);
+      else if (keep(e.name)) writeFileSync(join(to, e.name), readFileSync(join(from, e.name)));
+    }
+  };
+  for (const dir of ['scripts', 'src', 'data/authored']) copyTree(join(repo, dir), join(copy, dir));
+  copyTree(join(repo, 'data/raw'), join(copy, 'data/raw'), (n) => n.endsWith('-inputs.json'));
+  copyTree(join(repo, 'public/terrain'), join(copy, 'public/terrain'), (n) => n === 'duluth.json' || n === 'duluth-outer.json');
+  spawnSync('ln', ['-s', join(repo, 'node_modules'), join(copy, 'node_modules')], { cwd: copy, encoding: 'utf8' });
+  const registryPath = join(copy, 'scripts/lib/update/registry.mjs');
+  const marker = `key: '${HELD}',`;
+  const registryText = readFileSync(registryPath, 'utf8');
+  if (registryText.split(marker).length !== 2) throw new Error(`the registry holds ${marker} other than once`);
+  writeFileSync(registryPath, registryText.replace(marker, `${marker}\n    hold: { reason: ${JSON.stringify(REASON)} },`));
+  afterAll(() => rmSync(copy, { recursive: true, force: true }));
+  const run = (args: string[]) => spawnSync(process.execPath, [join(copy, 'scripts/update.mjs'), ...args], { cwd: copy, encoding: 'utf8' });
+
+  it('is declared by an explicit `hold` field of its registry entry, and no source of the real registry carries one', () => {
+    expect(registry.sources.filter((s) => s.hold).map((s) => s.key)).toEqual([]);
+    expect(registry.sources.every((s) => s.hold === null)).toBe(true);
+    expect(run(['--status', '--only', HELD, '--date', '2026-11-30']).stdout).toContain(REASON);
   });
 
   it('is never due, whatever the date, however it is forced, and says held with its reason', () => {
     const states: string[] = [];
-    for (const force of [false, true, ['aerodrome-osm']]) {
-      const d = decideFreshness(registry, disk('2026-01-01'), '2027-03-15', { force }).find((x) => x.key === 'aerodrome-osm')!;
+    for (const force of [false, true, [HELD]]) {
+      const d = decideFreshness(heldRegistry, disk('2026-01-01'), '2027-03-15', { force }).find((x) => x.key === HELD)!;
       states.push(`${d.state}/${d.due}/${d.reason}`);
-      expect(sourceStatus(byKey('aerodrome-osm'), d)).toBe(`held: ${REASON}`);
+      expect(sourceStatus(heldByKey(HELD), d)).toBe(`held: ${REASON}`);
     }
     expect(states).toEqual(['held/false/null', 'held/false/null', 'held/false/null']);
   });
@@ -338,18 +365,18 @@ describe('a held source', () => {
   it('plans no fetch and no delegated command for it in a quarterly run that is past its interval, and still exits 0', () => {
     const out = run(['--date', '2027-03-15', '--class', 'quarterly', '--plan']);
     expect(out.status).toBe(0);
-    expect(out.stdout).toContain(`aerodrome-osm: held: ${REASON}`);
-    expect(out.stdout).toMatch(/held aerodrome-osm: .*no fetch, no delegated command/);
-    expect(out.stdout).not.toMatch(/delegated [^\n]*aerodrome-osm/);
-    expect(out.stdout).not.toContain('--only aerodrome-osm');
+    expect(out.stdout).toContain(`${HELD}: held: ${REASON}`);
+    expect(out.stdout).toMatch(new RegExp(`held ${HELD}: .*no fetch, no delegated command`));
+    expect(out.stdout).not.toMatch(new RegExp(`delegated [^\\n]*${HELD}`));
+    expect(out.stdout).not.toContain(`--only ${HELD}`);
     expect(out.stdout).toMatch(/ways-osm/);
   });
 
   it('refuses --only naming it, with and without --force, exit 2, and says the hold is lifted in the registry', () => {
     for (const extra of [[], ['--force']]) {
-      const out = run(['--only', 'aerodrome-osm', '--date', '2027-03-15', '--plan', ...extra]);
+      const out = run(['--only', HELD, '--date', '2027-03-15', '--plan', ...extra]);
       expect(out.status).toBe(2);
-      expect(out.stderr).toContain('aerodrome-osm is held');
+      expect(out.stderr).toContain(`${HELD} is held`);
       expect(out.stderr).toContain(REASON);
       expect(out.stderr).toContain('--force does not override a hold');
       expect(out.stderr).toContain('registry');
@@ -357,12 +384,12 @@ describe('a held source', () => {
   });
 
   it('is read-only friendly: --status and --explain show the hold', () => {
-    expect(run(['--status', '--date', '2026-11-30']).stdout).toMatch(new RegExp(`^quarterly +aerodrome-osm .*held: ${REASON.slice(0, 30)}`, 'm'));
-    const explain = run(['--explain', 'aerodrome-osm', '--date', '2026-11-30']);
+    expect(run(['--status', '--date', '2026-11-30']).stdout).toMatch(new RegExp(`^quarterly +${HELD} .*held: ${REASON.slice(0, 30)}`, 'm'));
+    const explain = run(['--explain', HELD, '--date', '2026-11-30']);
     expect(explain.status).toBe(0);
     expect(explain.stdout).toMatch(/^hold: /m);
     expect(explain.stdout).toContain(REASON);
-    expect(run(['--status', '--only', 'aerodrome-osm', '--date', '2026-11-30']).status).toBe(0);
+    expect(run(['--status', '--only', HELD, '--date', '2026-11-30']).status).toBe(0);
   });
 
   it('is recorded in the run report as held, not failed or stopped, and does not change the exit code', () => {
@@ -386,21 +413,21 @@ describe('a held source', () => {
       delegated: null,
       ...over,
     });
-    const held = entry({ key: 'aerodrome-osm', state: 'held', due: false, reason: null, route: 'none', outcome: 'held', requests: null, reused: null, bytes: null, records: null, changed: false });
+    const held = entry({ key: HELD, state: 'held', due: false, reason: null, route: 'none', outcome: 'held', requests: null, reused: null, bytes: null, records: null, changed: false });
     const report = buildReport({ runKey: 'k', date: '2027-03-15', selection: {}, sources: [entry({ key: 'a' }), held], bakes: [], generators: [], exitCode: 0 });
-    expect(report.totals.held).toEqual(['aerodrome-osm']);
-    expect(summaryText(report)).toContain('held (never run by a class run): aerodrome-osm');
+    expect(report.totals.held).toEqual([HELD]);
+    expect(summaryText(report)).toContain(`held (never run by a class run): ${HELD}`);
     expect(report.exitCode).toBe(0);
     // the real command writes the same record (the plan writes the report too)
     const out = run(['--date', '2027-03-15', '--class', 'quarterly', '--plan']);
     const key = /--plan \(run key ([^)]+)\)/.exec(out.stdout)?.[1];
-    const written = JSON.parse(readFileSync(join(repo, 'reports/update', `${key}.json`), 'utf8')) as {
+    const written = JSON.parse(readFileSync(join(copy, 'reports/update', `${key}.json`), 'utf8')) as {
       exitCode: number;
       sources: { key: string; outcome: string; state: string }[];
       totals: { held: string[] };
     };
-    expect(written.sources.find((s) => s.key === 'aerodrome-osm')).toMatchObject({ state: 'held', outcome: 'held' });
-    expect(written.totals.held).toEqual(['aerodrome-osm']);
+    expect(written.sources.find((s) => s.key === HELD)).toMatchObject({ state: 'held', outcome: 'held' });
+    expect(written.totals.held).toEqual([HELD]);
     expect(written.exitCode).toBe(0);
   });
 

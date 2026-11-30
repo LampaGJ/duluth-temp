@@ -562,10 +562,10 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/scene/extraLineData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
-    note: 'the public map server answered HTTP 502 on both attempts on 2026-11-30, so scripts/capture-ways.mjs still fetches it (one answer carries the streams-osm ways as well)',
-    // NOT MIGRATED YET. Two real runs through the engine on 2026-11-30 (the first wave's, then a second one at the end of the vector-sources wave) stopped:
-    // Overpass (overpass-api.de) answered 502 twice each time, the host's declared single retry after 60 s included, so nothing was written and the pinned file
-    // and manifest are the ones captured earlier that day. The rule is no third try, so this stays `false`, with the manifest of the old capture
+    note: 'the public map server answered HTTP 502 on both attempts in each of three engine runs on 2026-11-30, so scripts/capture-ways.mjs still fetches it (one answer carries the streams-osm ways as well)',
+    // NOT MIGRATED YET. Three real runs through the engine on 2026-11-30 (the first wave's, a second at the end of the vector-sources wave, a third in the
+    // last wave of the updater build) stopped: Overpass (overpass-api.de) answered 502 twice each time, the host's declared single retry after 60 s included,
+    // so nothing was written and the pinned file and manifest are the ones captured earlier that day. The rule is no fourth try today, so this stays `false`, with the manifest of the old capture
     // (scripts/capture-ways.mjs still fetches this one answer itself). The assembly below, its `finishWaysOsm` and the recording test
     // (test/update-light-sources.test.ts) are ready: to migrate, make one real run (`node scripts/update.mjs --date <day> --only ways-osm --force --no-bake`),
     // compare its sha256 with the pinned file, set this to `true`, and give the entry and streams-osm the manifest `data/raw/ways-osm-inputs.json` (form
@@ -935,26 +935,21 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: ['the aerodrome way: tags and geometry'],
     outputs: [{ path: 'data/raw/areas-airport-osm.json', store: 'committed' }],
-    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    manifest: { path: 'data/raw/aerodrome-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-areas.mjs',
     bakes: ['scripts/build-neighborhoods.mjs'],
     readBy: ['src/scene/neighborhoodData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
-    note: 'the pinned file keeps the elements of the answer and not its header (the header carries the database time); the committed file came from the second server, from an older snapshot (2026-06-01). HELD, see the comment below: not fetched by the updater yet',
-    // NOT FLIPPED YET: the capture is held. The one real run through the engine on 2026-11-30 (`node scripts/update.mjs --date 2026-11-30 --only aerodrome-osm
-    // --force --no-bake --hold-changes`, one Overpass request, 102 nodes, way 300587367) answered the same way, tags and bounds as the committed file but with
-    // three of the 102 nodes moved (a newer map snapshot than 2026-06-01). Baked, that moves the Airport area of public/terrain/duluth-neighborhoods.json (area
-    // 4.196 to 4.193 km2, length 3.184 to 3.181 km), and every other layer is drawn against that outline, so the new capture was not kept: the pinned file and the
-    // old manifest (data/raw/areas-inputs.json, whose other five entries are superseded by the manifests of their own sources and not read) are the ones
-    // captured before, and scripts/build-neighborhoods.mjs still reads that manifest for this file. The assembly below, its `finishAerodrome` and the recording
-    // test (test/update-vector-sources.test.ts) are ready. To migrate once the maintainer accepts the new outline: run
-    // `node scripts/update.mjs --date <day> --only aerodrome-osm --force --no-bake`, set `viaUpdater` to `true`, give the entry the manifest
-    // `data/raw/aerodrome-osm-inputs.json` (form `duluth-updater-inputs`), add the key to KEYS of scripts/capture-areas.mjs, move airportSource of
-    // scripts/build-neighborhoods.mjs to `readSourcePin`, delete data/raw/areas-inputs.json and re-bake.
-    // `hold` is what keeps every run off it: it is never due, `--only` naming it is refused, and no capture script is delegated to for it. Remove it with the migration.
-    hold: { reason: "a fresh capture moves 3 of the 102 boundary points and would shift the baked Airport area; held for the maintainer's decision" },
-    viaUpdater: false,
+    note: 'the pinned file keeps the elements of the answer and not its header (the header carries the database time); an earlier capture came from the second server, from an older snapshot (2026-06-01). The fresh capture of 2026-11-30 moved 3 of the 102 boundary nodes (33 m at most), the baked Airport area by 0.09 percent and no station, label or lot onto another area, so it was accepted',
+    // The one real run through the engine on 2026-11-30 (`node scripts/update.mjs --date 2026-11-30 --only aerodrome-osm --force --no-bake --hold-changes`, one Overpass
+    // request, 102 nodes, way 300587367) answered with the same tags and bounds as the capture of 2026-06-01 and three nodes moved (a newer map snapshot). It was held
+    // for a decision; the coordinator's rule decided it: accept when every moved node moved under 60 m, the airport outline's area changed under 2 percent and no
+    // station changes its area. Measured: nodes 13, 14 and 15 moved 32.7 m, 2.5 m and 23.3 m, the outline's area changed by -0.087 percent (largest distance
+    // between the two outlines 25.4 m), and 0 of 61 stations, 0 of 84 label anchors and 0 of 69,214 lots fall on another area. The fresh answer was re-pinned from
+    // the kept staging without a second request, the bake `scripts/build-neighborhoods.mjs` reads it through `readSourcePin`, and the old manifest
+    // data/raw/areas-inputs.json (its other five entries belong to the manifests of their own sources) is gone.
+    viaUpdater: true,
     // `finishAerodrome` of the capture's lib writes the file: the elements written by `reducedAirportText`, read back with the strict file schema.
     assembly: {
       records: 'overpass-elements',

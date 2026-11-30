@@ -11,17 +11,11 @@ const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('he
 const bytes = readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'));
 const data = NeighborhoodsJsonSchema.parse(JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth-neighborhoods.json'), 'utf8')));
 const grid = JSON.parse(readFileSync(join(root, 'public', 'terrain', 'duluth.json'), 'utf8')) as { zoom: number; originPx: { x: number; y: number }; width: number; height: number };
-// The pins the bake reads: the updater manifest of each source (scripts/lib/update/pinned.mjs), and for the aerodrome, which is still pinned by the old areas manifest
-// (its capture through the updater was not kept), that manifest's entry for it.
+// The pins the bake reads: the updater manifest of each source (scripts/lib/update/pinned.mjs).
 const readPinText = (rel: string) => readFileSync(join(root, rel), 'utf8');
 const manifest = readSourcePin('neighborhoods-city', { readText: readPinText });
 const areasManifest = {
-  files: [
-    ...['places-census', 'neighborhoods-superior', 'district-streets-osm'].flatMap((key) => readSourcePin(key, { readText: readPinText }).files),
-    ...(JSON.parse(readFileSync(join(root, 'data', 'raw', 'areas-inputs.json'), 'utf8')) as { files: { file: string; sha256: string; bytes: number }[] }).files.filter(
-      (f) => f.file === 'data/raw/areas-airport-osm.json',
-    ),
-  ],
+  files: ['places-census', 'neighborhoods-superior', 'district-streets-osm', 'aerodrome-osm'].flatMap((key) => readSourcePin(key, { readText: readPinText }).files),
 };
 const ofKind = (kind: string) => data.neighborhoods.filter((n) => n.kind === kind);
 const official = ofKind('official');
@@ -205,7 +199,7 @@ describe('which area owns a known point (the baked file)', () => {
 describe('files added under data/', () => {
   // The repo is public: no account name, email address or edit record may be in any captured or authored file.
   const files = [
-    'data/raw/areas-inputs.json',
+    'data/raw/aerodrome-osm-inputs.json',
     'data/raw/areas-airport-osm.json',
     'data/raw/areas-towns-places.geojson',
     'data/raw/areas-towns-cdp.geojson',

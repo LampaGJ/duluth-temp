@@ -226,7 +226,7 @@ describe('the sources are registered as migrated, with the one assembly option',
     expect(wrong).toEqual([]);
   });
 
-  it('keeps ways-osm on its capture: the one real run stopped (Overpass answered 502), so it has the finish function ready and viaUpdater false', async () => {
+  it('keeps ways-osm on its capture: its real runs stopped (Overpass answered 502), so it has the finish function ready and viaUpdater false', async () => {
     const s = sourceByKey(real, 'ways-osm');
     expect([s.viaUpdater, s.manifest?.path, s.manifest?.form]).toEqual([false, 'data/raw/ways-inputs.json', 'duluth-ways-inputs']);
     await expect(finishOf(s)).resolves.toBeTypeOf('function');

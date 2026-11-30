@@ -12,7 +12,8 @@ import { OPEN_SPACE_LAYERS } from '../scripts/lib/openspace-capture.mjs';
 import { placesQuery } from '../scripts/lib/places.mjs';
 import { trailsUrl, waysQuery } from '../scripts/lib/ways.mjs';
 import { AIRPORTS_QUERY } from '../scripts/lib/airports-capture.mjs';
-import { AERODROME_QUERY, SUPERIOR_URL, tigerAreaUrl } from '../scripts/lib/areas-capture.mjs';
+import { AERODROME_QUERY, STREET_BOX, SUPERIOR_URL, tigerAreaUrl } from '../scripts/lib/areas-capture.mjs';
+import { definitionStreetNames, parseDistrictDefinition, streetQuery } from '../scripts/lib/districts.mjs';
 import { tigerLinesUrl } from '../scripts/lib/geojson.mjs';
 import { BRIDGES_QUERY, streetsUrl as lakeAvenueUrl } from '../scripts/lib/lines-capture.mjs';
 import { NEIGHBORHOODS_URL } from '../scripts/lib/neighborhoods-capture.mjs';
@@ -247,16 +248,13 @@ describe('the request parameters are those the scripts send today', () => {
     expect(asked.filter((a) => !recorded.has(a.url) && !(fromLib[a.key] ?? []).includes(a.url)).map((a) => a.key)).toEqual([]);
   });
 
-  it('the district street query is what capture-areas.mjs builds from areas-v3 today; the pinned capture asked for one more street', () => {
-    // A known disagreement, reported: data/raw/areas-inputs.json records the query of an earlier version of the district file. A re-capture removes it.
-    const m = JSON.parse(read('data/raw/areas-inputs.json')) as { files: { file: string; query?: string }[] };
+  it('the district street query is what capture-areas.mjs builds from areas-v3 today, and it names more than fifty streets', () => {
     const e = src('district-streets-osm');
     if (e.request.kind !== 'overpass') throw new Error('overpass');
     const names = (q: string) => (/\["name"~"\^\(([^)]*)\)\$"\]/.exec(q)?.[1] ?? '').split('|');
-    const pinned = names(m.files.find((f) => f.file === 'data/raw/areas-streets-osm.json')?.query ?? '');
-    const now = names(e.request.query);
-    expect(now.length).toBeGreaterThan(50);
-    expect({ onlyPinned: pinned.filter((n) => !now.includes(n)), onlyNow: now.filter((n) => !pinned.includes(n)) }).toEqual({ onlyPinned: ['North 17th Avenue West'], onlyNow: [] });
+    const fromDefinition = streetQuery(definitionStreetNames(parseDistrictDefinition(read('data/authored/areas-v3.json'))), STREET_BOX);
+    expect(e.request.query).toBe(fromDefinition);
+    expect(names(e.request.query).length).toBeGreaterThan(50);
   });
 
   it('a literal URL in a capture lib is the URL the registry holds', () => {

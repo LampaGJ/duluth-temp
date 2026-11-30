@@ -102,11 +102,6 @@ function streetSource(): Source {
   return s;
 }
 
-function aerodromeFlipped(): Source {
-  const s = structuredClone(sourceByKey(real, 'aerodrome-osm'));
-  return { ...s, viaUpdater: true, manifest: { path: 'data/raw/aerodrome-osm-inputs.json', form: 'duluth-updater-inputs' } };
-}
-
 type Case = { key: string; recording: string; source: () => Source; expected: (rec: Recording) => Record<string, string>; records: number };
 const lines = (rec: Recording) => LINES_TIGER_FILES.map((_, i) => answerText(rec, `document ${i + 1} of 4`));
 const CASES: Case[] = [
@@ -170,8 +165,7 @@ const CASES: Case[] = [
   {
     key: 'aerodrome-osm',
     recording: 'areas-aerodrome',
-    // The entry is held (see below): the test runs it as it will be once flipped, with the manifest the flip gives it.
-    source: aerodromeFlipped,
+    source: () => sourceByKey(real, 'aerodrome-osm'),
     // capture-areas.mjs: the elements of the answer without its header, written by reducedAirportText and read back.
     expected: (rec) => {
       const { elements } = parseOverpassAirport(answerText(rec, 'overpass attempt 1'));
@@ -202,7 +196,7 @@ const CASES: Case[] = [
 describe('the seven flipped vector sources are registered as migrated, each with an updater manifest of its own', () => {
   it('declares viaUpdater, a manifest data/raw/<key>-inputs.json of the updater form and a finish function that exists', async () => {
     const wrong: string[] = [];
-    for (const c of CASES.filter((x) => x.key !== 'aerodrome-osm')) {
+    for (const c of CASES) {
       const s = sourceByKey(real, c.key);
       if (!s.viaUpdater) wrong.push(`${c.key}: viaUpdater`);
       if (s.manifest?.form !== 'duluth-updater-inputs' || s.manifest.path !== `data/raw/${c.key}-inputs.json`) wrong.push(`${c.key}: manifest ${s.manifest?.path}`);
@@ -211,17 +205,16 @@ describe('the seven flipped vector sources are registered as migrated, each with
     expect(wrong).toEqual([]);
   });
 
-  it('keeps the aerodrome held: its assembly and finish function are ready, but the entry stays on the old areas manifest and the pinned file is the earlier capture', async () => {
+  it('holds nothing back on the aerodrome: no hold, the fresh capture of 2026-11-30 pinned by an updater manifest, and the old areas manifest gone', () => {
     const s = sourceByKey(real, 'aerodrome-osm');
-    expect([s.viaUpdater, s.manifest?.path, s.manifest?.form]).toEqual([false, 'data/raw/areas-inputs.json', 'duluth-areas-inputs']);
-    await expect(finishOf(s)).resolves.toBeTypeOf('function');
-    // The committed file is the one the old manifest pinned (the capture through the updater moved three nodes of the outline and was not kept).
-    const old = parseInputsManifest(readRepo('data/raw/areas-inputs.json') ?? '', 'areas-inputs.json', 'duluth-areas-inputs').files.find((f) => f.file === 'data/raw/areas-airport-osm.json');
-    expect(sha(readRepo('data/raw/areas-airport-osm.json') ?? '')).toBe(old?.sha256);
-    expect(readRepo('data/raw/aerodrome-osm-inputs.json')).toBe(null);
+    expect(s.hold).toBe(null);
+    expect(readRepo('data/raw/areas-inputs.json')).toBe(null);
+    const pin = readSourcePin('aerodrome-osm', { readText: (rel) => readRepo(rel) });
+    expect([pin.file, pin.capturedOn, pin.records]).toEqual(['data/raw/areas-airport-osm.json', '2026-11-30', 1]);
+    expect(sha(readRepo(pin.file) ?? '')).toBe(pin.sha256);
   });
 
-  it('keeps ways-osm on its capture: two real runs stopped on an Overpass 502, so it has the finish function ready and viaUpdater false', async () => {
+  it('keeps ways-osm on its capture: its real runs stopped on an Overpass 502, so it has the finish function ready and viaUpdater false', async () => {
     const s = sourceByKey(real, 'ways-osm');
     expect([s.viaUpdater, s.manifest?.path, s.fetchedWith]).toEqual([false, 'data/raw/ways-inputs.json', null]);
     expect(sourceByKey(real, 'streams-osm').fetchedWith).toBe('ways-osm');
@@ -550,7 +543,7 @@ describe('the pins the bakes read for the migrated sources', () => {
 
   it('are the updater manifests of the sources, of the files that are on disk, byte for byte', () => {
     const wrong: string[] = [];
-    for (const c of CASES.filter((x) => x.key !== 'aerodrome-osm')) {
+    for (const c of CASES) {
       const pin = readSourcePin(c.key, { readText });
       for (const f of pin.files) {
         const text = readRepo(f.file);

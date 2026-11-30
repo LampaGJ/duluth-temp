@@ -25,7 +25,7 @@ export interface FileEntry {
 }
 
 export interface FilesManifest {
-  format: 'duluth-areas-inputs' | 'duluth-ways-inputs';
+  format: 'duluth-ways-inputs';
   version: 1;
   capturedOn: string;
   box: Box;
@@ -225,7 +225,7 @@ export interface CanopyInputs {
 export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-areas-inputs' | 'duluth-ways-inputs'): FilesManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-ways-inputs'): FilesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-parcels-inputs'): ParcelsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;

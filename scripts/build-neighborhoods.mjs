@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @manipulation build-neighborhoods
 //   in:     the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-city-inputs.json),
-//           the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/areas-inputs.json, the old areas manifest: only its aerodrome entry is read now) and
+//           the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/aerodrome-osm-inputs.json) and
 //           data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/places-census-inputs.json),
 //           the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/neighborhoods-superior-inputs.json),
 //           the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street
@@ -59,7 +59,6 @@ import { clipRingToRect, landRemainder, parseAirportFile, parseSuperiorNeighborh
 import { overlapAreaKm2, parseDistrictDefinition, parseStreetFile, resolveRing, ringSelfIntersects } from './lib/districts.mjs';
 import { assertPageCanRead, parseTerrainSidecar } from './lib/bake-gate.mjs';
 import { parseNeighborhoodsGeoJson } from './lib/geojson.mjs';
-import { parseInputsManifest } from './lib/inputs-manifest.mjs';
 import { NeighborhoodsJsonSchema, TerrainJsonSchema } from './lib/page-schemas.mjs';
 import { terrariumMetres } from './lib/terrarium.mjs';
 import { readSourcePin } from './lib/update/pinned.mjs';
@@ -196,17 +195,14 @@ function officialSource() {
   return { source, drafts };
 }
 
-// The aerodrome is the one area source still pinned by the old areas manifest: its capture through the updater found the outline moved by three nodes (the
-// Airport area is a baked neighborhood), so the pinned file and this manifest were kept and the registry entry is not flipped (see `aerodrome-osm` in
-// scripts/lib/update/registry.mjs).
+// The airport outline is the pinned way of the registry source aerodrome-osm (its updater manifest, scripts/lib/update/pinned.mjs). A fresh capture on 2026-11-30
+// moved 3 of its 102 nodes (by 33 m at most, the Airport area by 0.09 percent, no station, label or lot onto another area), and was accepted.
 function airportSource() {
-  const manifest = parseInputsManifest(readFileSync(here('data/raw/areas-inputs.json'), 'utf8'), 'data/raw/areas-inputs.json', 'duluth-areas-inputs');
-  const entry = manifest.files.find((e) => e.file === 'data/raw/areas-airport-osm.json');
-  if (!entry) throw new Error('data/raw/areas-inputs.json has no entry for the airport file');
+  const entry = pinOf('aerodrome-osm');
   const way = parseAirportFile(pinned(entry.file, entry).toString('utf8')).elements[0];
   const ring = way.geometry.map((g) => [g.lon, g.lat]);
   const drafts = [{ id: UNOFFICIAL_IDS.get('airport'), name: 'Airport', label: 'Airport', kind: 'unofficial', prep: 'at the', geoPolys: [[ring]] }];
-  const source = { name: 'airport', kind: 'unofficial', inputs: [{ file: entry.file, sha256: entry.sha256 }], capturedOn: manifest.capturedOn, credit: entry.credit, licence: entry.licence };
+  const source = { name: 'airport', kind: 'unofficial', inputs: [{ file: entry.file, sha256: entry.sha256 }], capturedOn: entry.capturedOn, credit: entry.credit, licence: entry.licence };
   return { source, drafts };
 }
 

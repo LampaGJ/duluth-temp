@@ -549,7 +549,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 268,
+      "line": 267,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -558,7 +558,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 264,
+      "line": 263,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -567,7 +567,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 265,
+      "line": 264,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -614,7 +614,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 266,
+      "line": 265,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -650,7 +650,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 263,
+      "line": 262,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -659,7 +659,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 262,
+      "line": 261,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -1582,6 +1582,18 @@
       ]
     },
     {
+      "file": "data/raw/aerodrome-osm-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-areas"
+      ],
+      "readBy": [
+        "manipulation:build-neighborhoods"
+      ]
+    },
+    {
       "file": "data/raw/airports-osm-inputs.json",
       "schemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
@@ -1614,17 +1626,9 @@
         "scripts/lib/areas.mjs#AirportBody",
         "scripts/lib/areas.mjs#AirportFile"
       ],
-      "writtenBy": [],
-      "readBy": [
-        "manipulation:build-neighborhoods"
-      ]
-    },
-    {
-      "file": "data/raw/areas-inputs.json",
-      "schemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      "writtenBy": [
+        "manipulation:capture-areas"
       ],
-      "writtenBy": [],
       "readBy": [
         "manipulation:build-neighborhoods"
       ]
@@ -2389,7 +2393,7 @@
       "path": "scripts/build-neighborhoods.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-city-inputs.json), the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/areas-inputs.json, the old areas manifest: only its aerodrome entry is read now) and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/places-census-inputs.json), the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/neighborhoods-superior-inputs.json), the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is resolved against (sha256 checked against data/raw/district-streets-osm-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in the repository unedited and are no longer read, public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water) (the manifests are updater manifests, parsed with their schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-city-inputs.json), the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/aerodrome-osm-inputs.json) and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/places-census-inputs.json), the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/neighborhoods-superior-inputs.json), the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is resolved against (sha256 checked against data/raw/district-streets-osm-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in the repository unedited and are no longer read, public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water) (the manifests are updater manifests, parsed with their schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each; parsed with the page's own NeighborhoodsJsonSchema before it is written, and nothing is written if the page could not read it)",
       "effect": "reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are dropped, holes are kept; the area of an official or unofficial area is measured on the sphere from the raw outline, before any clipping or simplification, and the area of a town from its clipped outline in pixels; a town under MIN_TOWN_KM2 inside the grid is left out; a town that another source's areas replace is left out when under KEEP_REMAINDER_KM2 of land is left of it, the numbers going in the header as `replaced`)",
       "effectKind": "reduces",
@@ -2397,7 +2401,7 @@
         "data/raw/neighborhoods.geojson",
         "data/raw/neighborhoods-city-inputs.json",
         "data/raw/areas-airport-osm.json",
-        "data/raw/areas-inputs.json",
+        "data/raw/aerodrome-osm-inputs.json",
         "data/raw/areas-towns-{places",
         "data/raw/places-census-inputs.json",
         "data/raw/areas-superior-neighborhoods.geojson",
@@ -2420,7 +2424,6 @@
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/districts.mjs",
         "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
         "scripts/lib/update/pinned.mjs",
@@ -2739,9 +2742,9 @@
       "path": "scripts/capture-areas.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three US Census TIGERweb responses (incorporated places, census designated places, county subdivisions: NAME and GEOID only), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, one City of Superior and Douglas County, Wisconsin GIS response (the 9 official neighborhoods of Superior: OBJECTID and NBRHOOD only), and one OpenStreetMap Overpass response: exactly the named highway ways that the district definition data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX (scripts/lib/areas-capture.mjs), tags and geometry only. All of them go through the fetch engine of the data updater (scripts/update.mjs, registry sources places-census, neighborhoods-superior and district-streets-osm), one request at a time, TIGERweb 1 s apart and Overpass as its host declares",
-      "out": "data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the response bytes, unchanged) and data/raw/areas-streets-osm.json (the answer's elements only; see below) + one `duluth-updater-inputs` manifest per source: data/raw/places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json (scripts/lib/inputs-manifest.mjs; each written with its files or not at all)",
-      "effect": "preserves for the TIGERweb and Superior files (written exactly as received, parsed with a Zod 4 schema first); reduces for the street file (the Overpass header, which carries the database snapshot time, is dropped, and every tag but `name` and `highway`, which `out tags` sends along; ways sorted by id)",
+      "in": "three US Census TIGERweb responses (incorporated places, census designated places, county subdivisions: NAME and GEOID only), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, one City of Superior and Douglas County, Wisconsin GIS response (the 9 official neighborhoods of Superior: OBJECTID and NBRHOOD only), and one OpenStreetMap Overpass response: exactly the named highway ways that the district definition data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX (scripts/lib/areas-capture.mjs), tags and geometry only, and one more Overpass response: the airport boundary way (aeroway=aerodrome, icao=KDLH) in the map box. All of them go through the fetch engine of the data updater (scripts/update.mjs, registry sources places-census, neighborhoods-superior, district-streets-osm and aerodrome-osm), one request at a time, TIGERweb 1 s apart and Overpass as its host declares",
+      "out": "data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the response bytes, unchanged), data/raw/areas-streets-osm.json and data/raw/areas-airport-osm.json (the answers' elements only; see below) + one `duluth-updater-inputs` manifest per source: data/raw/places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json, aerodrome-osm-inputs.json (scripts/lib/inputs-manifest.mjs; each written with its files or not at all)",
+      "effect": "preserves for the TIGERweb and Superior files (written exactly as received, parsed with a Zod 4 schema first); reduces for the street and airport files (the Overpass header, which carries the database snapshot time, is dropped, and for the streets every tag but `name` and `highway`, which `out tags` sends along; ways sorted by id)",
       "effectKind": "preserves",
       "reads": [
         "data/authored/areas-v3.json",
@@ -2751,6 +2754,7 @@
       "writes": [
         "data/raw/areas-towns-places.geojson",
         "data/raw/areas-streets-osm.json",
+        "data/raw/areas-airport-osm.json",
         "data/raw/places-census-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
@@ -2758,6 +2762,8 @@
         "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
+        "scripts/lib/areas.mjs#AirportBody",
+        "scripts/lib/areas.mjs#AirportFile",
         "scripts/lib/areas.mjs#SuperiorNeighborhoodCollection",
         "scripts/lib/areas.mjs#TigerAreaCollection",
         "scripts/lib/districts.mjs#OverpassStreetBody",
@@ -3203,7 +3209,7 @@
       "path": "scripts/capture-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95: 1. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs), fetched through the fetch engine of the data updater (scripts/update.mjs, registry source trails-city); 2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS), fetched through the engine (registry source streams-city); 3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`), still fetched by this script (registry source ways-osm, `viaUpdater` false: its one real run through the engine stopped on an Overpass 502)",
+      "in": "three public answers for the map box west -92.45, east -91.85, south 46.60, north 46.95: 1. the City of Duluth trails layer (Parks / TrailsDuluthService, layer 14), one query, with ONLY the fields the bake reads (TRAIL_FIELDS in scripts/lib/ways.mjs), fetched through the fetch engine of the data updater (scripts/update.mjs, registry source trails-city); 2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS), fetched through the engine (registry source streams-city); 3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`), still fetched by this script (registry source ways-osm, `viaUpdater` false: its three real runs through the engine on 2026-11-30 each stopped on an Overpass 502)",
       "out": "data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals), each with its `duluth-updater-inputs` manifest (data/raw/trails-city-inputs.json, data/raw/streams-city-inputs.json), written by the updater; data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id) + data/raw/ways-inputs.json (the pin of that file: server and query, bytes, sha256, way count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
       "effect": "reduces (every OpenStreetMap tag outside WAY_TAG_KEYS, the answer header and any meta are dropped; positions of the city layers are rounded to six decimals; each answer is parsed with a strict Zod 4 schema first, so an attribute nobody reads fails the capture, and nothing is written if any answer does not fit)",
       "effectKind": "reduces",
@@ -3338,7 +3344,14 @@
       "files": [
         "data/raw/areas-airport-osm.json"
       ],
-      "producedBy": [],
+      "producedBy": [
+        {
+          "ref": "manipulation:capture-areas",
+          "via": [
+            "writes data/raw/areas-airport-osm.json"
+          ]
+        }
+      ],
       "consumedBy": [
         {
           "ref": "manipulation:build-neighborhoods",
@@ -3369,7 +3382,14 @@
       "files": [
         "data/raw/areas-airport-osm.json"
       ],
-      "producedBy": [],
+      "producedBy": [
+        {
+          "ref": "manipulation:capture-areas",
+          "via": [
+            "writes data/raw/areas-airport-osm.json"
+          ]
+        }
+      ],
       "consumedBy": [
         {
           "ref": "manipulation:build-neighborhoods",
@@ -4206,7 +4226,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 297,
+      "line": 296,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -4250,10 +4270,10 @@
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
-      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/{areas,ways}-inputs.json (the two sources still captured by their own scripts), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.",
+      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/ways-inputs.json (the one source still captured by its own script), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.",
       "description": "Every data/raw manifest that carries a `format`: the pins of the captures.",
       "files": [
-        "data/raw/areas-inputs.json",
+        "data/raw/aerodrome-osm-inputs.json",
         "data/raw/airports-osm-inputs.json",
         "data/raw/bridges-osm-inputs.json",
         "data/raw/buildings-inputs.json",
@@ -4273,6 +4293,7 @@
         {
           "ref": "manipulation:capture-areas",
           "via": [
+            "writes data/raw/aerodrome-osm-inputs.json",
             "writes data/raw/district-streets-osm-inputs.json",
             "writes data/raw/neighborhoods-superior-inputs.json",
             "writes data/raw/places-census-inputs.json"
@@ -4325,7 +4346,7 @@
         {
           "ref": "manipulation:build-neighborhoods",
           "via": [
-            "reads data/raw/areas-inputs.json",
+            "reads data/raw/aerodrome-osm-inputs.json",
             "reads data/raw/district-streets-osm-inputs.json",
             "reads data/raw/neighborhoods-city-inputs.json",
             "reads data/raw/neighborhoods-superior-inputs.json",

@@ -6,7 +6,7 @@
 //           2. the City of Duluth stream segments (TrakIT layer 1), pages of 1000 in a fixed order, with ONLY the fields the bake reads (STREAM_FIELDS), fetched
 //              through the engine (registry source streams-city);
 //           3. OpenStreetMap through Overpass: every `highway` way and every `waterway` stream or river way (one request, `out tags geom;`, never `out meta`),
-//              still fetched by this script (registry source ways-osm, `viaUpdater` false: its one real run through the engine stopped on an Overpass 502)
+//              still fetched by this script (registry source ways-osm, `viaUpdater` false: its three real runs through the engine on 2026-11-30 each stopped on an Overpass 502)
 //   out:    data/raw/ways-trails.json and data/raw/ways-streams.json (per feature the asked-for properties and the line parts, positions to six decimals),
 //           each with its `duluth-updater-inputs` manifest (data/raw/trails-city-inputs.json, data/raw/streams-city-inputs.json), written by the updater;
 //           data/cache/ways-osm.json (git-ignored cache, over 5 MB: per way the id, the tags in WAY_TAG_KEYS only and the node positions; sorted by id)

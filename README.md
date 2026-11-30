@@ -107,7 +107,7 @@ npm run build:canopy-map                       # public/terrain/duluth-canopy.pn
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
 npm run capture:neighborhoods -- --date YYYY-MM-DD # data/raw/neighborhoods.geojson + neighborhoods-city-inputs.json (City of Duluth neighborhood outlines, through the updater)
-npm run capture:areas     -- --date YYYY-MM-DD # data/raw/areas-*.json|geojson + one manifest per source (towns, Superior neighborhoods and street geometry for the unofficial districts, through the updater; the airport outline is held); add --only <source keys> to re-capture some
+npm run capture:areas     -- --date YYYY-MM-DD # data/raw/areas-*.json|geojson + one manifest per source (towns, Superior neighborhoods and street geometry for the unofficial districts and the airport outline, through the updater); add --only <source keys> to re-capture some
 npm run build:neighborhoods                    # public/terrain/duluth-neighborhoods.json (all 84 areas in grid pixels, with label placement)
 npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json + roads-rail-tiger-inputs.json, bridges-osm-inputs.json (TIGER roads, rail and Lake Avenue, OpenStreetMap bridges, through the updater); add --only <source keys> (roads-rail-tiger, bridges-osm) to re-capture one
 npm run build:lines                            # public/terrain/duluth-lines.json (highways, rail by operator, bridges, water spans)

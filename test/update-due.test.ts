@@ -114,16 +114,16 @@ describe('diskFacts', () => {
     expect(facts.present['data/raw/lines-rail.geojson']).toBe(true);
   });
   it('gives a source captured alone (a capture with --only) the date its own file entry records', () => {
-    // The aerodrome is the one source still pinned by a manifest of per-file entries (data/raw/areas-inputs.json): its own entry's date wins over the manifest's,
+    // The ways are the one source still pinned by a manifest of per-file entries (data/raw/ways-inputs.json): its own entry's date wins over the manifest's,
     // and the entry of a file that is another source's is not read for it.
     const manifest = JSON.stringify({
       capturedOn: '2026-11-01',
       files: [
-        { file: 'data/raw/areas-airport-osm.json', capturedOn: '2026-11-20' },
-        { file: 'data/raw/areas-streets-osm.json', capturedOn: '2026-11-02' },
+        { file: 'data/cache/ways-osm.json', capturedOn: '2026-11-20' },
+        { file: 'data/raw/ways-trails.json', capturedOn: '2026-11-02' },
       ],
     });
-    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/areas-inputs.json' ? manifest : null), exists: () => true });
-    expect(facts.capturedOn['aerodrome-osm']).toBe('2026-11-20');
+    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/ways-inputs.json' ? manifest : null), exists: () => true });
+    expect(facts.capturedOn['ways-osm']).toBe('2026-11-20');
   });
 });

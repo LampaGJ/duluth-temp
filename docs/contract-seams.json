@@ -7,7 +7,7 @@
   },
   "sourceSet": {
     "algorithm": "sha256",
-    "hash": "583db57fa29790c0a2802ea100c655f1a6a265f68bb77ce9c077b5467dbe6f9c",
+    "hash": "2ca1d046873fd1fe701c0bbb9a85291e9d95ac27e8f9712e838c81f55812582e",
     "fileCount": 86,
     "files": [
       "scripts/build-airports.mjs",
@@ -292,7 +292,7 @@
     {
       "kind": "module",
       "id": "f-raw-areas",
-      "module": "data/raw/areas-*.json|geojson + places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json and areas-inputs.json (the held aerodrome)",
+      "module": "data/raw/areas-*.json|geojson + places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json and aerodrome-osm-inputs.json",
       "group": "data file"
     },
     {
@@ -424,7 +424,7 @@
       "effectDeclared": "preserves for the TIGERweb and Superior files; reduces for the street file (header, scripts/capture-areas.mjs:13-15)",
       "replay": {
         "status": "unverified",
-        "reason": "No replay was run: this survey executes no capture or bake (they write into data/raw and public/terrain in a working tree other agents edit, and captures need the network). Where the record is kept: One duluth-updater-inputs manifest per source records the plan hash (which covers the exact addresses and the street query), the date, bytes, sha256 (the census places also list their two further files) and the code hashes of the planner, the assembly and scripts/lib/areas-capture.mjs. Replayed through the engine on 2026-11-30: the census places and the Superior neighborhoods gave the same sha256; the street file lost the two ways of a street the district file no longer uses. The aerodrome is still pinned by data/raw/areas-inputs.json (url or query, date, bytes, sha256 per file, no code hash): its capture through the engine moved three nodes and was not kept."
+        "reason": "No replay was run: this survey executes no capture or bake (they write into data/raw and public/terrain in a working tree other agents edit, and captures need the network). Where the record is kept: One duluth-updater-inputs manifest per source records the plan hash (which covers the exact addresses and the street query), the date, bytes, sha256 (the census places also list their two further files) and the code hashes of the planner, the assembly and scripts/lib/areas-capture.mjs. Replayed through the engine on 2026-11-30: the census places and the Superior neighborhoods gave the same sha256; the street file lost the two ways of a street the district file no longer uses. The aerodrome gave one record from a fresh capture on 2026-11-30 that moved three of its 102 nodes (32.7 m at most) and was accepted."
       },
       "hazards": []
     },
@@ -1320,9 +1320,9 @@
       "seam": "1-artifact-contract",
       "status": "gated",
       "direction": "output",
-      "citation": "scripts/build-neighborhoods.mjs:592",
+      "citation": "scripts/build-neighborhoods.mjs:588",
       "schemaName": "NeighborhoodsJsonSchema",
-      "parseSite": "scripts/build-neighborhoods.mjs:591",
+      "parseSite": "scripts/build-neighborhoods.mjs:587",
       "failureBranch": "scripts/lib/bake-gate.mjs:31",
       "schemaDeclaration": "src/scene/neighborhoodData.ts:78",
       "ciBackstop": "test/neighborhoods-asset.test.ts:12",
@@ -1513,9 +1513,9 @@
       "seam": "7-inter-tool-file-handoff",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/build-neighborhoods.mjs:177",
+      "citation": "scripts/build-neighborhoods.mjs:176",
       "schemaName": "NeighborhoodCollection",
-      "parseSite": "scripts/build-neighborhoods.mjs:177",
+      "parseSite": "scripts/build-neighborhoods.mjs:176",
       "failureBranch": "scripts/lib/geojson.mjs:65",
       "schemaDeclaration": "scripts/lib/geojson.mjs:29",
       "volume": {
@@ -1555,16 +1555,16 @@
       "seam": "7-inter-tool-file-handoff",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/build-neighborhoods.mjs:173",
+      "citation": "scripts/build-neighborhoods.mjs:172",
       "schemaName": "parseTigerAreas, parseSuperiorNeighborhoods, parseAirportFile, parseStreetFile",
-      "parseSite": "scripts/build-neighborhoods.mjs:260",
+      "parseSite": "scripts/build-neighborhoods.mjs:256",
       "failureBranch": "scripts/lib/areas.mjs:27",
       "schemaDeclaration": "scripts/lib/areas.mjs:170",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
       },
-      "note": "The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw); the aerodrome is read through the old areas manifest the same way. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.",
+      "note": "The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw), the aerodrome included. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.",
       "instance": "hand-raw-areas",
       "side": "consumer",
       "owner": "m-build-neighborhoods"
@@ -1744,8 +1744,8 @@
       "citation": "scripts/build-canopy.mjs:580",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy.mjs:578",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:297",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:296",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1765,8 +1765,8 @@
       "citation": "scripts/build-canopy-map.mjs:66",
       "schemaName": "CanopyInputsSchema",
       "parseSite": "scripts/build-canopy-map.mjs:144",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
-      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:297",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
+      "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:296",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1786,9 +1786,9 @@
       "citation": "scripts/lib/update/run.mjs:104",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/lib/update/assemble.mjs:247",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
       "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
-      "ciBackstop": "test/inputs-manifest.test.ts:62",
+      "ciBackstop": "test/inputs-manifest.test.ts:61",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -1808,7 +1808,7 @@
       "citation": "scripts/lib/update/pinned.mjs:21",
       "schemaName": "InputsManifestSchema",
       "parseSite": "scripts/build-lines.mjs:63",
-      "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
+      "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
       "schemaDeclaration": "scripts/lib/inputs-manifest.mjs:245",
       "volume": {
         "observed": false,
@@ -2158,9 +2158,9 @@
       "seam": "8-llm-subagent-output",
       "status": "gated",
       "direction": "input",
-      "citation": "scripts/build-neighborhoods.mjs:219",
+      "citation": "scripts/build-neighborhoods.mjs:215",
       "schemaName": "DistrictFile (strict)",
-      "parseSite": "scripts/build-neighborhoods.mjs:220",
+      "parseSite": "scripts/build-neighborhoods.mjs:216",
       "failureBranch": "scripts/lib/districts.mjs:22",
       "schemaDeclaration": "scripts/lib/districts.mjs:55",
       "volume": {
@@ -2489,7 +2489,7 @@
       "seam": "5-ui-type-mirror",
       "status": "gap",
       "direction": "output",
-      "citation": "scripts/lib/inputs-manifest.mjs:266",
+      "citation": "scripts/lib/inputs-manifest.mjs:265",
       "volume": {
         "observed": false,
         "reason": "No run of this survey counted items at this seam: the generator reads files and runs no feed, capture or bake, so the link is drawn at the minimum width and hatched."
@@ -2860,8 +2860,9 @@
           "reason": "neighborhoods has a capture or bake script that names it; not on disk"
         },
         {
-          "present": true,
-          "path": "data/raw/areas-inputs.json"
+          "present": false,
+          "pattern": "data/raw/${source}-inputs.json",
+          "reason": "areas has a capture or bake script that names it; not on disk"
         },
         {
           "present": false,
@@ -3899,8 +3900,8 @@
         "state": "covered",
         "status": "gated",
         "note": "The bake parses the text it is about to write with the page's own schema (assertPageCanRead, scripts/lib/bake-gate.mjs) before any file is written. A parse failure throws, or in build-airports and build-buildings is caught and sent to fail(), which prints the message and calls process.exit(1), so a file the page would refuse is never written and the script ends non-zero. The page schemas drop unknown keys, so the bake writes its own bytes and the parse only proves the page can read them. The CI parse of the committed file stays as a second check. The bake also throws on its own invariants (duplicate ids, a crossing outline, an anchor outside its polygon).",
-        "citation": "scripts/build-neighborhoods.mjs:592",
-        "parseSite": "scripts/build-neighborhoods.mjs:591",
+        "citation": "scripts/build-neighborhoods.mjs:588",
+        "parseSite": "scripts/build-neighborhoods.mjs:587",
         "failureBranch": "scripts/lib/bake-gate.mjs:31",
         "ciBackstop": "test/neighborhoods-asset.test.ts:12"
       },
@@ -4031,8 +4032,8 @@
         "state": "covered",
         "status": "gated",
         "note": "The manifest is parsed with its schema (readSourcePin, which calls parseInputsManifest), sha256 and byte count are checked against it (STOP and process.exit(1)), then the file is parsed (a throw).",
-        "citation": "scripts/build-neighborhoods.mjs:177",
-        "parseSite": "scripts/build-neighborhoods.mjs:177",
+        "citation": "scripts/build-neighborhoods.mjs:176",
+        "parseSite": "scripts/build-neighborhoods.mjs:176",
         "failureBranch": "scripts/lib/geojson.mjs:65"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
@@ -4060,9 +4061,9 @@
       "consumer_gate": {
         "state": "covered",
         "status": "gated",
-        "note": "The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw); the aerodrome is read through the old areas manifest the same way. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.",
-        "citation": "scripts/build-neighborhoods.mjs:173",
-        "parseSite": "scripts/build-neighborhoods.mjs:260",
+        "note": "The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw), the aerodrome included. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.",
+        "citation": "scripts/build-neighborhoods.mjs:172",
+        "parseSite": "scripts/build-neighborhoods.mjs:256",
         "failureBranch": "scripts/lib/areas.mjs:27"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
@@ -4203,7 +4204,7 @@
         "note": "The manifest is checked against a strict schema before any output is written; a failure throws and the PNGs and the manifest stay as they were. The two PNGs have no schema: their size is checked and their sha256 is pinned in the manifest, and a changed bake stops the script (build-canopy.mjs STOP, exit 1) unless the bytes are identical. The two chunk lists are sorted in code-unit order (scripts/lib/order.mjs). The bake downloads its input and was not re-run after the gate was added.",
         "citation": "scripts/build-canopy.mjs:580",
         "parseSite": "scripts/build-canopy.mjs:578",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4211,7 +4212,7 @@
         "note": "The manifest is parsed with the same strict schema (an uncaught throw), then the PNG is checked against its pinned sha256 and byte count and decoded. The PNG pixel values have no schema.",
         "citation": "scripts/build-canopy-map.mjs:66",
         "parseSite": "scripts/build-canopy-map.mjs:144",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
       },
       "failure": "The bake stops with a plain message and writes nothing.",
       "lands": "public/terrain/duluth-canopy.png and the outer canopy PNG",
@@ -4233,8 +4234,8 @@
         "note": "The assembly of the updater (every source it fetches: the buildings, the terrain tiles, the lines, the neighborhoods, the airports and the rest; scripts/capture-ways.mjs still writes the ways manifest itself, and the aerodrome is pinned by the old areas manifest) calls serialiseInputsManifest, which parses the object against a strict schema and throws before any file is written, so a renamed or extra field stops the script that made it. The canopy manifest is the previous entry. test/inputs-manifest.test.ts parses every committed manifest and checks that writing one back gives the committed bytes.",
         "citation": "scripts/lib/update/run.mjs:104",
         "parseSite": "scripts/lib/update/assemble.mjs:247",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:340",
-        "ciBackstop": "test/inputs-manifest.test.ts:62"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:339",
+        "ciBackstop": "test/inputs-manifest.test.ts:61"
       },
       "consumer_gate": {
         "state": "covered",
@@ -4242,7 +4243,7 @@
         "note": "Every bake that reads a manifest (build-lines, build-neighborhoods, build-airports, build-buildings) parses it with parseInputsManifest (the updater manifests through readSourcePin), which also stops a reader handed another source's manifest (its `format` must be the one the script reads); the capture scripts parse it back on an --only run. The credit, licence and capturedOn fields that are copied into the baked header and reach the page are required, non-empty fields of the schema, so an undefined credit can no longer be copied.",
         "citation": "scripts/lib/update/pinned.mjs:21",
         "parseSite": "scripts/build-lines.mjs:63",
-        "failureBranch": "scripts/lib/inputs-manifest.mjs:340"
+        "failureBranch": "scripts/lib/inputs-manifest.mjs:339"
       },
       "failure": "The script that wrote or read the manifest stops with a message that names the file and the keys that arrived.",
       "lands": "the source credits in the baked artifact header (DOM text in the sources panel)",
@@ -4615,8 +4616,8 @@
         "state": "covered",
         "status": "gated",
         "note": "The file is a captured model answer (its `author` field is a dated model id; the schema requires it). The bake parses it with a strict schema and throws on a wrong shape, a repeated key or label. No model call runs inside the bake or the page. The same file is read by capture-areas.mjs to learn the street names (capture-areas.mjs parseDistrictDefinition).",
-        "citation": "scripts/build-neighborhoods.mjs:219",
-        "parseSite": "scripts/build-neighborhoods.mjs:220",
+        "citation": "scripts/build-neighborhoods.mjs:215",
+        "parseSite": "scripts/build-neighborhoods.mjs:216",
         "failureBranch": "scripts/lib/districts.mjs:22"
       },
       "failure": "The bake stops with a plain message.",
@@ -5063,7 +5064,7 @@
         "state": "not covered",
         "status": "gap",
         "note": "A second declaration of the same four fields, new with the manifest schemas: zoom and the positive width and height match GridSchema, but originPx must be an integer pair and the object is strict (GridSchema accepts any numbers and drops unknown keys). build-canopy writes the copy from the sidecar it parsed with the page schema (build-canopy.mjs elevationGrid line), so the two agree today; nothing makes the copy follow a change to GridSchema. The page file src/scene/gridSchema.ts is the canonical declaration.",
-        "citation": "scripts/lib/inputs-manifest.mjs:266"
+        "citation": "scripts/lib/inputs-manifest.mjs:265"
       },
       "consumer_gate": {
         "state": "not applicable",
@@ -5082,7 +5083,7 @@
         },
         "right": {
           "title": "ElevationGrid (manifest)",
-          "citation": "scripts/lib/inputs-manifest.mjs:266"
+          "citation": "scripts/lib/inputs-manifest.mjs:265"
         },
         "rows": [
           {
@@ -5864,7 +5865,7 @@
     {
       "rank": 6,
       "text": "data/authored/areas-v1.geojson is no longer read by any script (only the schema and a unit test remain); which version the bake and the capture read is one constant in each script (AUTHORED_FILE, DISTRICT_FILE), and the generator reads both constants from the code each time it runs (see the authored-files family: at the last run both named the same file). The two constants are separate declarations of one choice.",
-      "citation": "scripts/build-neighborhoods.mjs:145",
+      "citation": "scripts/build-neighborhoods.mjs:144",
       "changedAnyStatus": false
     },
     {

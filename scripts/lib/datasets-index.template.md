@@ -148,8 +148,7 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `data/raw/areas-towns-places.geojson`, `areas-towns-cdp.geojson`, `areas-towns-cousub.geojson`, `data/raw/places-census-inputs.json`; seam node `x-tiger` | `places-census` |
 | `data/authored/areas-v3.json` (v1 and v2 not read); seam node `x-model` | `districts-authored-v3` |
 | `data/raw/areas-streets-osm.json`, `data/raw/district-streets-osm-inputs.json` | `district-streets-osm` |
-| `data/raw/areas-airport-osm.json` | `aerodrome-osm` |
-| `data/raw/areas-inputs.json` (the old areas manifest, read for the aerodrome only) | `aerodrome-osm` |
+| `data/raw/areas-airport-osm.json`, `data/raw/aerodrome-osm-inputs.json`; seam node `x-overpass` | `aerodrome-osm` |
 | `data/raw/canopy-inputs.json`, `canopy-inner.png`, `canopy-outer.png`; seam node `x-lidar` | `canopy-lidar` |
 | `data/raw/terrain-tiles-inputs.json` (cache `data/cache/terrain-tiles`), `public/terrain/duluth.json`, `duluth-outer.json`; seam node `x-terrarium` | `elevation-terrarium` |
 | `public/terrain/duluth-photo.jpg`, `duluth-photo.json`, `duluth-outer-photo.jpg`, `duluth-outer-photo.json`; seam node `x-naip` | `imagery-naip` |

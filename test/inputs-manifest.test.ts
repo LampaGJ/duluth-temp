@@ -14,7 +14,6 @@ const manifestFiles = readdirSync(raw)
 const text = (name: string) => readFileSync(join(raw, name), 'utf8');
 /** A manifest file stem and the form its committed file is in now (the buildings one moved to the updater form when the updater took the source over). */
 const FORMATTED = [
-  ['areas', 'duluth-areas-inputs'],
   ['buildings', 'duluth-updater-inputs'],
   ['ways', 'duluth-ways-inputs'],
 ] as const;
@@ -31,8 +30,8 @@ const parseAny = (name: string, body: string) => (name === 'canopy-inputs.json' 
 describe('the committed data/raw/*-inputs.json manifests', () => {
   it('are the twenty-five this repository declares a form for (a new one needs a schema)', () => {
     expect(manifestFiles).toEqual([
+      'aerodrome-osm-inputs.json',
       'airports-osm-inputs.json',
-      'areas-inputs.json',
       'bridges-osm-inputs.json',
       'buildings-inputs.json',
       'canopy-inputs.json',
@@ -110,9 +109,9 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
     ).toThrow(/created_user/);
     expect(() =>
       parseInputsManifest(
-        edited('areas-inputs.json', (v) => (v.files[1].editor = 'someone')),
-        'areas-inputs.json',
-        'duluth-areas-inputs',
+        edited('ways-inputs.json', (v) => (v.files[1].editor = 'someone')),
+        'ways-inputs.json',
+        'duluth-ways-inputs',
       ),
     ).toThrow(/editor/);
     expect(() =>
@@ -159,7 +158,7 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   });
 
   it('refuses a manifest of another form than the one the reader asked for', () => {
-    expect(() => parseInputsManifest(text('ways-inputs.json'), 'ways-inputs.json', 'duluth-areas-inputs')).toThrow(/duluth-ways-inputs/);
+    expect(() => parseInputsManifest(text('ways-inputs.json'), 'ways-inputs.json', 'duluth-updater-inputs')).toThrow(/duluth-ways-inputs/);
   });
 
   it('refuses a malformed hash, a negative size and a date that is not a date', () => {
@@ -189,22 +188,22 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   it('refuses a file entry that names neither a url nor a server and a query', () => {
     expect(() =>
       parseInputsManifest(
-        edited('areas-inputs.json', (v) => {
-          delete v.files[0].url;
+        edited('ways-inputs.json', (v) => {
+          delete v.files[1].url;
         }),
-        'areas-inputs.json',
-        'duluth-areas-inputs',
+        'ways-inputs.json',
+        'duluth-ways-inputs',
       ),
     ).toThrow(/url|server/);
   });
 
   it('refuses a body that is not JSON and one with no files', () => {
-    expect(() => parseInputsManifest('<html>', 'areas-inputs.json', 'duluth-areas-inputs')).toThrow(/not JSON/);
+    expect(() => parseInputsManifest('<html>', 'ways-inputs.json', 'duluth-ways-inputs')).toThrow(/not JSON/);
     expect(() =>
       parseInputsManifest(
-        edited('areas-inputs.json', (v) => (v.files = [])),
-        'areas-inputs.json',
-        'duluth-areas-inputs',
+        edited('ways-inputs.json', (v) => (v.files = [])),
+        'ways-inputs.json',
+        'duluth-ways-inputs',
       ),
     ).toThrow(/files/);
   });
@@ -230,10 +229,10 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
 
 describe('the writer validates before it serialises', () => {
   it('throws for a manifest that does not fit, and never returns text for it', () => {
-    const value = JSON.parse(text('areas-inputs.json'));
+    const value = JSON.parse(text('ways-inputs.json'));
     delete value.capturedOn;
-    expect(() => serialiseInputsManifest(value, 'areas-inputs.json')).toThrow(/capturedOn/);
-    expect(() => serialiseInputsManifest({ format: 'duluth-areas-inputs' }, 'areas-inputs.json')).toThrow();
+    expect(() => serialiseInputsManifest(value, 'ways-inputs.json')).toThrow(/capturedOn/);
+    expect(() => serialiseInputsManifest({ format: 'duluth-ways-inputs' }, 'ways-inputs.json')).toThrow();
     expect(() => serialiseCanopyInputs({}, 'canopy-inputs.json')).toThrow();
   });
 });

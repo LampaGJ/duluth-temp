@@ -87,7 +87,7 @@ export const ARTIFACTS = {
   'src/ui/exaggeration.ts#StoredExaggeration': ['localStorage duluth-temp:exaggeration'],
   'src/ui/theme.ts#StoredTheme': ['localStorage duluth-temp:theme'],
   'scripts/lib/inputs-manifest.mjs#InputsManifestSchema': [
-    'data/raw/areas-inputs.json',
+    'data/raw/aerodrome-osm-inputs.json',
     'data/raw/airports-osm-inputs.json',
     'data/raw/bridges-osm-inputs.json',
     'data/raw/buildings-inputs.json',

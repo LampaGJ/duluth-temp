@@ -638,15 +638,15 @@ const NOTES = {
     coverage: 'One airport.',
     limits: "One airport, a contributor-drawn boundary. Not the airport authority's legal boundary.",
     additions: {
-      publisher: ' (the mirror `overpass.kumi.systems`).',
-      source: '; the way `aeroway=aerodrome` with `icao=KDLH` in the map box (`data/raw/areas-inputs.json`).',
+      publisher: ' (the main server `overpass-api.de`; the earlier capture of 2026-06-01 used the mirror `overpass.kumi.systems`).',
+      source: '; the way `aeroway=aerodrome` with `icao=KDLH` in the map box (`data/raw/aerodrome-osm-inputs.json`).',
       access:
-        '. `out tags geom;`, never `out meta`. No key or account. The source is registered with its assembly and fetched through the updater, but NOT flipped yet (`viaUpdater` false): a capture through the updater on 2026-11-30 (main server) found the same way with three of its 102 nodes moved, which would move the baked Airport outline (area 4.196 to 4.193 km2), so the committed capture below was kept; the steps to migrate are in the registry entry.',
-      count: ', database snapshot 2026-06-01T08:52:28Z (about six months older than the other OpenStreetMap captures; the manifest does not say why, and this capture used the mirror).',
-      fieldsKept: '. In detail: Tags and geometry for the single way (the Overpass header is dropped and the snapshot time goes in the manifest).',
-      freshness: '. Database snapshot 2026-06-01.',
+        '. `out tags geom;`, never `out meta`. No key or account. Fetched through the updater (`node scripts/update.mjs --only aerodrome-osm`; `scripts/capture-areas.mjs` is a wrapper over it). A capture on 2026-11-30 found the same way with three of its 102 nodes moved (32.7 m at most), the baked Airport area changed by 0.09 percent (4.196 to 4.193 km2) and no station, label or lot fell on another area, so it was accepted and replaced the capture of 2026-06-01.',
+      count: ', database snapshot 2026-11-30T22:09:06Z (the capture it replaced was of 2026-06-01).',
+      fieldsKept: '. In detail: Tags and geometry for the single way (the Overpass header, which carries the database time, is dropped).',
+      freshness: '. Database snapshot 2026-11-30T22:09:06Z.',
       terms: ' (the page shows "Airport outline: OpenStreetMap contributors (ODbL)").',
-      inThisRepo: '; the manifest is the old areas manifest, of which only the aerodrome entry is read; registry assembly `finishAerodrome` (`scripts/lib/areas-capture.mjs`).',
+      inThisRepo: '; the manifest is `data/raw/aerodrome-osm-inputs.json`; registry assembly `finishAerodrome` (`scripts/lib/areas-capture.mjs`).',
     },
   },
   'elevation-terrarium': {

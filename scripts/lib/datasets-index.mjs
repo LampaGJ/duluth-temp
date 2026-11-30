@@ -125,8 +125,7 @@ export function readCapture(source, readText) {
       return { capturedOn: m.capturedOn, records: m.records, bytes: m.bytes, sha256: m.sha256, recordWord: 'records' };
     case 'duluth-tile-store-inputs':
       return { capturedOn: m.capturedOn, records: m.tiles.length, bytes: m.bytes, sha256: m.sha256, recordWord: 'tiles' };
-    case 'duluth-ways-inputs':
-    case 'duluth-areas-inputs': {
+    case 'duluth-ways-inputs': {
       const f = m.files.find((x) => x.file === first);
       if (f === undefined) return { capturedOn: m.capturedOn, records: null, bytes: null, sha256: null, recordWord: 'records' };
       return { capturedOn: m.capturedOn, records: f.features ?? null, bytes: f.bytes ?? null, sha256: f.sha256 ?? null, recordWord: 'features' };

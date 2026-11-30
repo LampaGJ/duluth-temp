@@ -545,18 +545,18 @@ How the joins work, and where they are weak:
 
 - **Key:** aerodrome-osm
 - **What it is for here:** The outline of Duluth International Airport, drawn as an area of its own (an `unofficial` area that takes precedence over Duluth Heights).
-- **Publisher:** OpenStreetMap contributors, read through the Overpass API (the mirror `overpass.kumi.systems`).
-- **Source:** `https://overpass-api.de/api/interpreter` and `https://overpass.kumi.systems/api/interpreter`; the way `aeroway=aerodrome` with `icao=KDLH` in the map box (`data/raw/areas-inputs.json`).
-- **Access:** Kind `overpass`; host `overpass-main`: one request at a time, at least 5 s between requests, a failed request asked once more after 60 s, stops at once on 403 or 429; host `overpass-kumi`: one request at a time, at least 5 s between requests, a failed request not repeated, stops at once on 403 or 429; at most 3 requests in a full run; no key or account. `out tags geom;`, never `out meta`. No key or account. The source is registered with its assembly and fetched through the updater, but NOT flipped yet (`viaUpdater` false): a capture through the updater on 2026-11-30 (main server) found the same way with three of its 102 nodes moved, which would move the baked Airport outline (area 4.196 to 4.193 km2), so the committed capture below was kept; the steps to migrate are in the registry entry.
+- **Publisher:** OpenStreetMap contributors, read through the Overpass API (the main server `overpass-api.de`; the earlier capture of 2026-06-01 used the mirror `overpass.kumi.systems`).
+- **Source:** `https://overpass-api.de/api/interpreter` and `https://overpass.kumi.systems/api/interpreter`; the way `aeroway=aerodrome` with `icao=KDLH` in the map box (`data/raw/aerodrome-osm-inputs.json`).
+- **Access:** Kind `overpass`; host `overpass-main`: one request at a time, at least 5 s between requests, a failed request asked once more after 60 s, stops at once on 403 or 429; host `overpass-kumi`: one request at a time, at least 5 s between requests, a failed request not repeated, stops at once on 403 or 429; at most 3 requests in a full run; no key or account. `out tags geom;`, never `out meta`. No key or account. Fetched through the updater (`node scripts/update.mjs --only aerodrome-osm`; `scripts/capture-areas.mjs` is a wrapper over it). A capture on 2026-11-30 found the same way with three of its 102 nodes moved (32.7 m at most), the baked Airport area changed by 0.09 percent (4.196 to 4.193 km2) and no station, label or lot fell on another area, so it was accepted and replaced the capture of 2026-06-01.
 - **Unit of record:** One OpenStreetMap way (the aerodrome polygon).
-- **Count:** 1 feature captured 2026-11-29 (`data/raw/areas-inputs.json`), database snapshot 2026-06-01T08:52:28Z (about six months older than the other OpenStreetMap captures; the manifest does not say why, and this capture used the mirror).
-- **Fields kept:** the aerodrome way: tags and geometry. In detail: Tags and geometry for the single way (the Overpass header is dropped and the snapshot time goes in the manifest).
+- **Count:** 1 record captured 2026-11-30 (`data/raw/aerodrome-osm-inputs.json`), database snapshot 2026-11-30T22:09:06Z (the capture it replaced was of 2026-06-01).
+- **Fields kept:** the aerodrome way: tags and geometry. In detail: Tags and geometry for the single way (the Overpass header, which carries the database time, is dropped).
 - **Field notes:** The airport takes its readings from Duluth Heights because the airport is a smaller area of higher precedence over it.
 - **Join keys:** baked `id` of the airport area (an unofficial id); by position.
 - **Coverage:** One airport.
-- **Freshness:** Captured 2026-11-29. Declared interval 90 days (cadence `quarterly`), due again after 2027-02-27. Database snapshot 2026-06-01.
+- **Freshness:** Captured 2026-11-30. Declared interval 90 days (cadence `quarterly`), due again after 2027-02-28. Database snapshot 2026-11-30T22:09:06Z.
 - **Terms:** ODbL; credit "OpenStreetMap contributors" (the page shows "Airport outline: OpenStreetMap contributors (ODbL)").
-- **In this repo:** Capture `scripts/capture-areas.mjs` (`npm run capture:areas`); pinned `data/raw/areas-airport-osm.json` (committed, 8,473 bytes, sha256 `be36737bb888404f5d6366f47b37db4a4b656ed063c35d47a309c4d91c231711`); manifest `data/raw/areas-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; read by `src/scene/neighborhoodData.ts`; the manifest is the old areas manifest, of which only the aerodrome entry is read; registry assembly `finishAerodrome` (`scripts/lib/areas-capture.mjs`).
+- **In this repo:** Capture `scripts/capture-areas.mjs` (`npm run capture:areas`); fetched through the updater (`node scripts/update.mjs --only aerodrome-osm`); pinned `data/raw/areas-airport-osm.json` (committed, 8,475 bytes, sha256 `d5951aa3835e7a3ed0db1730edf55de06245643da66aae91b735ac32ecb73cbb`); manifest `data/raw/aerodrome-osm-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; read by `src/scene/neighborhoodData.ts`; the manifest is `data/raw/aerodrome-osm-inputs.json`; registry assembly `finishAerodrome` (`scripts/lib/areas-capture.mjs`).
 - **Limits:** One airport, a contributor-drawn boundary. Not the airport authority's legal boundary.
 
 ---
@@ -836,8 +836,7 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `data/raw/areas-towns-places.geojson`, `areas-towns-cdp.geojson`, `areas-towns-cousub.geojson`, `data/raw/places-census-inputs.json`; seam node `x-tiger` | `places-census` |
 | `data/authored/areas-v3.json` (v1 and v2 not read); seam node `x-model` | `districts-authored-v3` |
 | `data/raw/areas-streets-osm.json`, `data/raw/district-streets-osm-inputs.json` | `district-streets-osm` |
-| `data/raw/areas-airport-osm.json` | `aerodrome-osm` |
-| `data/raw/areas-inputs.json` (the old areas manifest, read for the aerodrome only) | `aerodrome-osm` |
+| `data/raw/areas-airport-osm.json`, `data/raw/aerodrome-osm-inputs.json`; seam node `x-overpass` | `aerodrome-osm` |
 | `data/raw/canopy-inputs.json`, `canopy-inner.png`, `canopy-outer.png`; seam node `x-lidar` | `canopy-lidar` |
 | `data/raw/terrain-tiles-inputs.json` (cache `data/cache/terrain-tiles`), `public/terrain/duluth.json`, `duluth-outer.json`; seam node `x-terrarium` | `elevation-terrarium` |
 | `public/terrain/duluth-photo.jpg`, `duluth-photo.json`, `duluth-outer-photo.jpg`, `duluth-outer-photo.json`; seam node `x-naip` | `imagery-naip` |

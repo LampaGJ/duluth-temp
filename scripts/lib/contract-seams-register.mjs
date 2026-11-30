@@ -82,7 +82,7 @@ export const NODES = [
   file('f-inventory', 'src/data/inventory.json'),
   file('f-fixtures', 'test/fixtures/*.json'),
   file('f-raw-hoods', 'data/raw/neighborhoods.geojson + neighborhoods-city-inputs.json'),
-  file('f-raw-areas', 'data/raw/areas-*.json|geojson + places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json and areas-inputs.json (the held aerodrome)'),
+  file('f-raw-areas', 'data/raw/areas-*.json|geojson + places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json and aerodrome-osm-inputs.json'),
   file('f-raw-lines', 'data/raw/lines-*.json|geojson + roads-rail-tiger-inputs.json, bridges-osm-inputs.json'),
   file('f-raw-buildings', 'data/cache/buildings-overture.ndjson (not committed) + data/raw/buildings-inputs.json'),
   file('f-raw-airports', 'data/raw/airports-osm.json + airports-osm-inputs.json'),
@@ -128,7 +128,7 @@ export const NODES = [
     effectDeclared: 'preserves for the TIGERweb and Superior files; reduces for the street file (header, scripts/capture-areas.mjs:13-15)',
     captureFetch: true,
     replayKept:
-      'One duluth-updater-inputs manifest per source records the plan hash (which covers the exact addresses and the street query), the date, bytes, sha256 (the census places also list their two further files) and the code hashes of the planner, the assembly and scripts/lib/areas-capture.mjs. Replayed through the engine on 2026-11-30: the census places and the Superior neighborhoods gave the same sha256; the street file lost the two ways of a street the district file no longer uses. The aerodrome is still pinned by data/raw/areas-inputs.json (url or query, date, bytes, sha256 per file, no code hash): its capture through the engine moved three nodes and was not kept.',
+      'One duluth-updater-inputs manifest per source records the plan hash (which covers the exact addresses and the street query), the date, bytes, sha256 (the census places also list their two further files) and the code hashes of the planner, the assembly and scripts/lib/areas-capture.mjs. Replayed through the engine on 2026-11-30: the census places and the Superior neighborhoods gave the same sha256; the street file lost the two ways of a street the district file no longer uses. The aerodrome gave one record from a fresh capture on 2026-11-30 that moved three of its 102 nodes (32.7 m at most) and was accepted.',
   }),
   man('m-capture-lines', 'scripts/capture-lines.mjs', '// @manipulation capture-lines', 'scripts/capture-*', {
     inSchema:
@@ -858,7 +858,7 @@ export const INSTANCES = [
       parse: c(`${SC}/build-neighborhoods.mjs`, 'features: parseTigerAreas(pinned(file, entry)'),
       fail: c(`${SL}/areas.mjs`, 'if (!parsed.success) throw new Error(`${what} is not what the script expects'),
       cite: c(`${SC}/build-neighborhoods.mjs`, 'const pinOf = (key) => readSourcePin(key, { readText:'),
-      note: 'The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw); the aerodrome is read through the old areas manifest the same way. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.',
+      note: 'The manifest of each source is parsed with its schema every time a source reads it (pinOf, which calls readSourcePin), sha256 and byte count are checked first (STOP and process.exit(1)), then each file is parsed (a throw), the aerodrome included. The updater checks every manifest with serialiseInputsManifest before any file is moved into place.',
     }),
     failure: 'The bake stops with a plain message and writes nothing.',
     lands: 'public/terrain/duluth-neighborhoods.json',

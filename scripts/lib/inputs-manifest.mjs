@@ -3,7 +3,7 @@
 // what it reads (`parseInputsManifest`), and a test parses every committed manifest, so a renamed or extra field fails at the script that made it.
 //
 // Every manifest that carries a `format` is one discriminated union: the updater's two forms (`duluth-updater-inputs`, `duluth-tile-store-inputs`, which every
-// source the engine fetches writes), the two files forms the two sources not yet migrated still write (`duluth-areas-inputs`, `duluth-ways-inputs`), and the
+// source the engine fetches writes), the one files form the one source not yet migrated still writes (`duluth-ways-inputs`), and the
 // seven old property forms that only scripts/lib/property-manifests.mjs reads, because a deploy cache may still hold them (`PROPERTY_OLD_FORMS` there). The
 // canopy manifest has no `format` (build-canopy writes a lidar processing record, not a capture) and has its own schema. Every object is strict: a field
 // nobody reads is never pinned. Nothing here reads the clock or the network.
@@ -17,7 +17,7 @@ const Day = z.iso.date({ error: 'a date is YYYY-MM-DD' });
 const Box = z.strictObject({ west: z.number(), east: z.number(), south: z.number(), north: z.number() });
 const RawPath = z.string().regex(/^data\/(raw|cache)\/[^/]+$/, { error: 'a pinned file lives directly under data/raw or data/cache' });
 
-/** One pinned response in a multi-file manifest (lines, areas): a TIGERweb or other URL, or an Overpass server and query. */
+/** One pinned response in a multi-file manifest (the ways): a city or other URL, or an Overpass server and query. */
 const FileEntry = z
   .strictObject({
     file: RawPath,
@@ -240,10 +240,9 @@ const TileStoreManifest = z.strictObject({
  *
  * @displayName Raw capture hash manifest
  * @strategicPurpose A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.
- * @tacticalObjective Declares, per `format`, the strict shape of data/raw/{areas,ways}-inputs.json (the two sources still captured by their own scripts), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.
+ * @tacticalObjective Declares, per `format`, the strict shape of data/raw/ways-inputs.json (the one source still captured by its own script), of every updater manifest (file, bytes, sha256, source, credit, licence), and of the seven old property forms a deploy cache may still hold; every committed manifest parses unchanged.
  */
 export const InputsManifestSchema = z.discriminatedUnion('format', [
-  FilesManifest('duluth-areas-inputs'),
   FilesManifest('duluth-ways-inputs'),
   ParcelsManifest,
   RentalLicencesManifest,
