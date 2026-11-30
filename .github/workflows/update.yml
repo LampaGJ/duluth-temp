@@ -1,0 +1,365 @@
+name: Update data
+
+# The one scheduled job of this site (issue #58, item scheduled-update-workflow). It replaces the old station inventory workflow and the refresh step the
+# deploy used to run.
+#
+# - The schedule checks the WEEKLY class every day: the seven property sources (cached, never committed) and the station inventory (committed). The
+#   schedule is daily, not weekly, because the 7 day rule counts a copy as fresh through its seventh day, so a weekly run would refresh every second
+#   week, and because a daily run reads the property cache every day, so the cache is never evicted for being idle. A day on which nothing is due
+#   makes no request to any publisher.
+# - The QUARTERLY class (roads, parks, streets and the like) is never scheduled. Those are committed files whose change can move map geometry, so a
+#   person starts it by hand (Run workflow, class quarterly). In that mode this workflow does NOT commit or push anything: it uploads the run report
+#   as an artifact and lists the pinned files that changed, for a person to review and commit.
+# - A push made with this workflow's own token does not start other workflows, so the weekly job starts the deploy itself (workflow_dispatch of
+#   pages.yml) when the baked property files changed, when a real inventory change was committed, or when the run was started by hand.
+on:
+  schedule:
+    - cron: '43 6 * * *'
+  workflow_dispatch:
+    inputs:
+      class:
+        description: 'Cadence class to run: weekly (property records and station inventory) or quarterly (no commit; review the artifact)'
+        type: choice
+        options: [weekly, quarterly]
+        default: weekly
+      only:
+        description: 'Quarterly only: source keys, comma separated (empty means every due source of the class)'
+        type: string
+        required: false
+        default: ''
+      force:
+        description: 'Fetch again whatever the age of the copy'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.class == 'weekly')
+    runs-on: ubuntu-latest
+    # A cold refresh reads seven sources one request at a time and stops itself after 20 minutes; the inventory and its tests take a few minutes.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - id: install
+        run: npm ci
+
+      # The station inventory runs first, on a clean checkout, so its tests and its commit never see the property manifests the cache brings back.
+      # It goes through the updater's own freshness decision: the capture date is the capturedOn inside src/data/inventory.json and the interval is
+      # the registry's 7 days, so on most days nothing is due and no request is made. --force only when a person started the run with force.
+      # The registry guard runs inside the updater (the rule of scripts/lib/inventory-diff.mjs), so no second guard runs here.
+      # Exit status: 0 not due, fetched and unchanged, or fetched and pinned; 1 the guard refused; 3 a publisher or the budget stopped it; 4 a schema
+      # or completeness failure. On 1, 3 or 4 the file is untouched, this step fails, nothing is committed, and the property steps below still run.
+      - name: Update the station inventory
+        id: capture
+        shell: bash
+        env:
+          INVENTORY_FLAGS: ${{ inputs.force && '--force' || '' }}
+        run: |
+          set -o pipefail
+          if npm run update -- --date "$(date -u +%F)" --only station-inventory --no-bake $INVENTORY_FLAGS 2>&1 | tee "$RUNNER_TEMP/inventory-update.log"; then
+            status=0
+          else
+            status=$?
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      # No change: not due, or nothing at all moved. Capture date only: a fetch found the same stations; this is still committed, because the file is
+      # its own manifest and an uncommitted date would make the source due again on every following day. Real change: anything else differs.
+      - name: Decide whether the inventory file changed
+        id: diff
+        shell: bash
+        run: |
+          if git diff --quiet -- src/data/inventory.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "real=false" >> "$GITHUB_OUTPUT"
+            echo "The station inventory is unchanged: nothing to commit."
+          elif git diff --quiet -I'"capturedOn"' -- src/data/inventory.json; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "real=false" >> "$GITHUB_OUTPUT"
+            echo "Only capturedOn differs: the capture date is committed, no station changed."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "real=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test with the new inventory
+        id: test
+        if: steps.diff.outputs.real == 'true'
+        run: npm test
+
+      - name: Commit the inventory
+        id: commit
+        if: steps.diff.outputs.changed == 'true'
+        shell: bash
+        env:
+          REAL: ${{ steps.diff.outputs.real }}
+        run: |
+          line="$(grep -m 1 '^- station-inventory: ' "$RUNNER_TEMP/inventory-update.log" || echo '- station-inventory: see the run log')"
+          {
+            if [ "$REAL" = "true" ]; then
+              echo "Refresh station inventory: ${line#- station-inventory: }"
+            else
+              echo "Refresh station inventory: capture date only, no station changed"
+            fi
+            echo
+            grep -E '^(update |- station-inventory: |  )' "$RUNNER_TEMP/inventory-update.log" | head -n 20
+            echo
+            echo "Captured by the scheduled update workflow on $(date -u +%F)."
+          } > "$RUNNER_TEMP/inventory-message.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/data/inventory.json
+          git commit -F "$RUNNER_TEMP/inventory-message.txt" -- src/data/inventory.json
+          git push origin HEAD:main
+
+      # A failed inventory step does not stop the property refresh; this names it in the job summary, and the job ends failed (the last step).
+      - name: Report a station inventory that was not committed
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (steps.capture.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
+        env:
+          STATUS: ${{ steps.capture.outputs.status }}
+          TESTS: ${{ steps.test.outcome }}
+          COMMIT: ${{ steps.commit.outcome }}
+        run: |
+          case "$STATUS" in
+            1) why="the updater guard refused the new capture" ;;
+            3) why="a publisher or the request budget stopped the capture" ;;
+            4) why="the capture failed its schema or completeness check" ;;
+            0) why="the capture finished; tests $TESTS, commit and push $COMMIT" ;;
+            *) why="the updater exited with status ${STATUS:-unknown}" ;;
+          esac
+          echo "::warning title=Station inventory not committed::station-inventory: $why. The committed inventory stays as it was."
+          {
+            echo "### Station inventory: not committed"
+            echo
+            echo "- Source: **station-inventory**"
+            echo "- Why: $why (updater exit ${STATUS:-unknown})"
+            echo "- The committed src/data/inventory.json stays as it was. The property records below are refreshed as usual."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The newest property cache. The key changes on every run and the restore takes the newest cache whose key starts with the prefix, so the
+      # latest copy always comes back and this run saves a new one (a cache with an exact key is never overwritten).
+      # The seven manifests must travel with the cache: the refresh decides by each manifest's capturedOn, and a fresh checkout holds the older
+      # committed copies, which would make every run fetch everything again. The baked files are kept so a failed refresh can still serve the last good data.
+      # WARNING: the cache action keys a cache on this path list as well as on the key. Editing the list (in any restore or save step, in this file or in
+      # pages.yml) drops every earlier cache, so the next run fetches all sources again, and if one source fails the site has no property records. This
+      # happened on 2026-11-30. test/update-workflow.test.ts holds every copy of the list to the same bytes.
+      - name: Restore the property cache
+        id: restore
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache/
+            data/raw/parcels-inputs.json
+            data/raw/rental-licences-inputs.json
+            data/raw/inspections-inputs.json
+            data/raw/demolition-permits-inputs.json
+            data/raw/tax-forfeit-inputs.json
+            data/raw/liquor-licences-inputs.json
+            data/raw/places-inputs.json
+            public/property/parcels.json
+            public/property/parcels-table.json
+            public/property/building-parcels.bin
+            public/property/changes.json
+            public/property/premises.json
+          key: property-records-${{ github.run_id }}
+          restore-keys: |
+            property-records-
+
+      # File names and sha256 only, never contents; the refresh is compared against this to decide whether the deploy is needed.
+      - name: Fingerprint the baked property files before the refresh
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        shell: bash
+        run: |
+          for f in public/property/parcels.json public/property/parcels-table.json public/property/building-parcels.bin public/property/changes.json public/property/premises.json; do
+            if [ -f "$f" ]; then sha256sum "$f"; else echo "absent $f"; fi
+          done > "$RUNNER_TEMP/property-before.txt"
+
+      # Courtesy to the publishers: it asks a publisher for a record set only when the cached copy is missing or more than 7 days old, so most runs
+      # make no request at all. The date comes from this shell, so the script itself reads no clock.
+      # A failed refresh must not take the site down. The whole output stays in this step's log (tee). If the refresh fails, this step still
+      # succeeds: the cache is saved with whatever pinned, and the deploy builds from the baked files the cache holds. The warning and the job summary
+      # name the step that failed. REFRESH_FLAGS is empty, or --force when the run was started by hand with force.
+      - name: Refresh the property records
+        id: refresh
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        shell: bash
+        env:
+          REFRESH_FLAGS: ${{ inputs.force && '--force' || '' }}
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/refresh-property.log"
+          if timeout --kill-after=60 20m npm run refresh:property -- --date "$(date -u +%F)" $REFRESH_FLAGS 2>&1 | tee "$log"; then
+            {
+              echo "### Property records: refresh finished"
+              echo
+              awk '/^[a-z ]+: (captured|no local cache)/ { print "- " $0 }' "$log"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            step="$(awk '/^== / { s = substr($0, 4) } END { print s }' "$log")"
+            first="$(awk '/^STOP: / { print substr($0, 1, 300); exit }' "$log")"
+            case "$status" in
+              124|137) why="the refresh ran past its 20 minute limit and was stopped" ;;
+              *) why="the refresh exited with status $status" ;;
+            esac
+            echo "::warning title=Property records not refreshed::Stopped at: ${step:-before the first source} ($why). The site is built with the last good copy of the records, if there is one."
+            {
+              echo "### Property records: refresh failed"
+              echo
+              echo "- Stopped at: **${step:-before the first source}**"
+              echo "- Why: $why"
+              if [ -n "$first" ]; then
+                echo "- First error line: $first"
+              fi
+              for f in parcels.json parcels-table.json building-parcels.bin; do
+                if [ -f "public/property/$f" ]; then
+                  echo "- public/property/$f: present, kept from the last good build"
+                else
+                  echo "- public/property/$f: not built, so the panel shows its not-built note"
+                fi
+              done
+              echo "- The full output is in the log of the step Refresh the property records."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Saved right after the refresh, whatever its result, so partial progress is kept (each source pins all-or-nothing).
+      - name: Save the property cache
+        if: ${{ always() && steps.restore.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/cache/
+            data/raw/parcels-inputs.json
+            data/raw/rental-licences-inputs.json
+            data/raw/inspections-inputs.json
+            data/raw/demolition-permits-inputs.json
+            data/raw/tax-forfeit-inputs.json
+            data/raw/liquor-licences-inputs.json
+            data/raw/places-inputs.json
+            public/property/parcels.json
+            public/property/parcels-table.json
+            public/property/building-parcels.bin
+            public/property/changes.json
+            public/property/premises.json
+          key: property-records-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # The baked files changed (or appeared) when their fingerprints differ from the ones taken before the refresh.
+      - name: Decide whether the property records changed
+        id: property
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        shell: bash
+        run: |
+          for f in public/property/parcels.json public/property/parcels-table.json public/property/building-parcels.bin public/property/changes.json public/property/premises.json; do
+            if [ -f "$f" ]; then sha256sum "$f"; else echo "absent $f"; fi
+          done > "$RUNNER_TEMP/property-after.txt"
+          if cmp -s "$RUNNER_TEMP/property-before.txt" "$RUNNER_TEMP/property-after.txt"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The baked property files are unchanged."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "The baked property files changed."
+          fi
+
+      # Deploy only when something changed or a person asked for the run; a day on which nothing changed is not redeployed.
+      - name: Decide whether the deploy is needed
+        id: deploy
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          PROPERTY_CHANGED: ${{ steps.property.outputs.changed }}
+          INVENTORY_COMMITTED: ${{ steps.commit.outcome }}
+          INVENTORY_REAL: ${{ steps.diff.outputs.real }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$PROPERTY_CHANGED" = "true" ] || { [ "$INVENTORY_COMMITTED" = "success" ] && [ "$INVENTORY_REAL" = "true" ]; } || [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "Deploy needed: property records changed $PROPERTY_CHANGED, inventory commit $INVENTORY_COMMITTED (real change $INVENTORY_REAL), event $EVENT."
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "No deploy: nothing changed on this run."
+          fi
+
+      - name: Start the Pages workflow
+        if: ${{ !cancelled() && steps.deploy.outputs.needed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
+
+      - name: Fail the run when the station inventory was not committed
+        if: ${{ !cancelled() && (steps.capture.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
+        run: |
+          echo "The station inventory was not committed; see the job summary."
+          exit 1
+
+  quarterly:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.class == 'quarterly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+
+      # The date comes from this shell. A source that stops keeps its previous pinned file; the status is reported, the report is still uploaded.
+      - name: Run the quarterly sources through the updater
+        id: update
+        shell: bash
+        env:
+          ONLY: ${{ inputs.only }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -o pipefail
+          flags=()
+          if [ -n "$ONLY" ]; then flags+=(--only "$ONLY"); fi
+          if [ "$FORCE" = "true" ]; then flags+=(--force); fi
+          if npm run update -- --date "$(date -u +%F)" --class quarterly "${flags[@]}" 2>&1 | tee "$RUNNER_TEMP/update.log"; then
+            echo "### Quarterly update: finished" >> "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            echo "::warning title=Quarterly update stopped::The updater exited with status $status (1 a guard refused, 3 stopped by a publisher or a budget, 4 a schema or completeness failure). See the run report artifact."
+            {
+              echo "### Quarterly update: stopped"
+              echo
+              echo "- The updater exited with status $status. A stopped source kept its previous pinned file."
+              awk '/^STOP: / { print "- " substr($0, 1, 300) }' "$RUNNER_TEMP/update.log"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Names only, for a person to review and commit by hand; nothing is staged, committed or pushed here.
+      - name: List the pinned files that changed
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          {
+            echo "### Pinned files changed by this run (review, then commit by hand)"
+            echo
+            git status --short -- data/ public/ src/ docs/ | awk '{ print "- " $0 }'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git status --short -- data/ public/ src/ docs/
+
+      - name: Upload the run report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-report-${{ github.run_id }}
+          path: reports/update/
+          if-no-files-found: warn

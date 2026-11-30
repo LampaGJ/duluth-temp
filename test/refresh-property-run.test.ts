@@ -33,8 +33,8 @@ const stepOf = (log: string[]) => {
   return s;
 };
 const firstOf = (log: string[]) => log.find((l) => new RegExp(FIRST).test(l))?.slice(0, 300) ?? '';
-it('the patterns copied here are the ones in .github/workflows/pages.yml', () => {
-  const pages = readFileSync(join(repo, '.github/workflows/pages.yml'), 'utf8');
+it('the patterns copied here are the ones in .github/workflows/update.yml', () => {
+  const pages = readFileSync(join(repo, '.github/workflows/update.yml'), 'utf8');
   expect([`/${SUMMARY}/`, `/${STEP}/`, `/${FIRST}/`].filter((p) => !pages.includes(p))).toEqual([]);
 });
 

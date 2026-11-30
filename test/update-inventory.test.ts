@@ -208,14 +208,14 @@ describe('the guard of the registry refuses what the workflow guard refused', ()
 });
 
 describe('the capture script and the workflow', () => {
-  const workflow = readFileSync(join(repo, '.github/workflows/inventory.yml'), 'utf8');
+  const workflow = readFileSync(join(repo, '.github/workflows/update.yml'), 'utf8');
   const commands = [...workflow.matchAll(/node (scripts\/[a-z-]+\.mjs)([^\n>]*)/g)].map((m) => ({ script: m[1] as string, args: (m[2] ?? '').trim() }));
 
   it('runs commands whose scripts exist, with the arguments the scripts take', () => {
-    expect(commands.map((c) => c.script)).toEqual(['scripts/capture-inventory.mjs', 'scripts/check-inventory-change.mjs']);
-    for (const c of commands) expect(existsSync(join(repo, c.script))).toBe(true);
-    expect(commands[0]?.args).toBe('--date "$(date -u +%F)"');
-    expect(commands[1]?.args).toBe('"$RUNNER_TEMP/inventory-old.json" src/data/inventory.json');
+    // The workflow goes through the updater (its freshness decision and its registry guard), not the always-forcing capture wrapper.
+    expect(commands).toEqual([]);
+    expect(workflow).toMatch(/npm run update -- --date "\$\(date -u \+%F\)" --only station-inventory --no-bake \$INVENTORY_FLAGS/);
+    expect(existsSync(join(repo, 'scripts/update.mjs'))).toBe(true);
   });
 
   it('keeps the capture script usage: a date is required, and a missing or malformed one exits 2 before any request', () => {

@@ -1,8 +1,9 @@
 // Not a manipulation: this check reads two inventory files and writes nothing, so it carries no @manipulation block.
 //
-// Says whether a fresh station capture may replace the committed one. The scheduled workflow
-// (.github/workflows/inventory.yml) runs it between the capture and the commit; the rule itself is in
-// scripts/lib/inventory-diff.mjs (refuse when NWS or IEM loses more than 20 percent of its stations, or a network drops to zero).
+// Says whether a fresh station capture may replace the committed one. It is a check a person runs by hand on two files: the scheduled
+// workflow (.github/workflows/update.yml) does not call it, because the updater's own guard for `station-inventory` applies the same rule
+// before it pins. The rule itself is in scripts/lib/inventory-diff.mjs (refuse when NWS or IEM loses more than 20 percent of its stations,
+// or a network drops to zero).
 //
 //   node scripts/check-inventory-change.mjs <old.json> <new.json>
 //

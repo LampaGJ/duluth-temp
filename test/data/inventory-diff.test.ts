@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { diffInventory, formatDiff, MAX_LOSS_FRACTION } from '../../scripts/lib/inventory-diff.mjs';
 import type { InventoryLike } from '../../scripts/lib/inventory-diff.mjs';
 import { InventorySchema } from '../../src/data/schemas';
@@ -140,55 +138,5 @@ describe('formatDiff', () => {
     const next = inv(['A', ...ids('NEW', 40)], [['B', 'MN_ASOS']]);
     const text = formatDiff(diffInventory(old, next));
     expect(text).toContain('and 15 more');
-  });
-});
-
-describe('.github/workflows/inventory.yml', () => {
-  const yml = readFileSync(join(__dirname, '..', '..', '.github', 'workflows', 'inventory.yml'), 'utf8');
-  const lines = yml.split('\n').filter((l) => !l.trimStart().startsWith('#'));
-  const code = lines.join('\n');
-
-  it('runs weekly and on demand, off the hour', () => {
-    expect(code).toMatch(/^\s*schedule:/m);
-    expect(code).toMatch(/^\s*workflow_dispatch:/m);
-    const cron = /cron:\s*'(\d+) [^']*\* \* \d'/.exec(code);
-    expect(cron).not.toBeNull();
-    expect(cron?.[1]).not.toBe('0');
-  });
-
-  it('stages only src/data/inventory.json, by explicit path', () => {
-    const adds = lines.filter((l) => /\bgit add\b/.test(l));
-    expect(adds).toHaveLength(1);
-    expect(adds[0]?.trim()).toBe('git add -- src/data/inventory.json');
-    expect(code).not.toMatch(/git add (-A|--all|\.|-u|--update)(\s|$)/);
-    expect(code).not.toMatch(/git commit [^\n]*(-a\b|--all)/);
-  });
-
-  it('passes the date to the capture and never lets a failure pass', () => {
-    expect(code).toMatch(/node scripts\/capture-inventory\.mjs --date "\$\(date -u \+%F\)"/);
-    expect(code).not.toMatch(/continue-on-error/);
-    expect(code).not.toMatch(/\|\|\s*true/);
-  });
-
-  it('guards the change before it tests and commits, and starts the Pages workflow afterwards', () => {
-    const at = (s: string) => code.indexOf(s);
-    expect(at('scripts/check-inventory-change.mjs')).toBeGreaterThan(at('capture-inventory.mjs'));
-    expect(at('npm test')).toBeGreaterThan(at('scripts/check-inventory-change.mjs'));
-    expect(at('git commit')).toBeGreaterThan(at('npm test'));
-    expect(at('git push')).toBeGreaterThan(at('git commit'));
-    expect(at('gh workflow run pages.yml --ref main')).toBeGreaterThan(at('git push'));
-  });
-
-  it('takes the least permission it needs and has its own concurrency group', () => {
-    expect(code).toMatch(/permissions:\s*\n\s+contents: write\s*\n\s+actions: write\s*\n/);
-    expect(code).toMatch(/concurrency:\s*\n\s+group: inventory\s*\n/);
-    expect(code).not.toMatch(/\bpages: write|id-token/);
-  });
-
-  it('uses the same action and Node versions as the Pages workflow', () => {
-    const pages = readFileSync(join(__dirname, '..', '..', '.github', 'workflows', 'pages.yml'), 'utf8');
-    for (const re of [/actions\/checkout@v\d+/, /actions\/setup-node@v\d+/, /node-version: \d+/]) {
-      expect(re.exec(code)?.[0]).toBe(re.exec(pages)?.[0]);
-    }
   });
 });

@@ -3,7 +3,7 @@
 // Pure: no file, clock or network access. The caller parses both inventories with InventorySchema first
 // (scripts/check-inventory-change.mjs does), so this file reads only the fields the schema guarantees.
 //
-// Why it exists: the scheduled capture (.github/workflows/inventory.yml) commits to `main`, and a partial outage
+// Why it exists: the scheduled capture (.github/workflows/update.yml) commits to `main`, and a partial outage
 // at NWS or IEM returns a short list with no error. A short list must not empty the public map, so a change that
 // loses more than MAX_LOSS_FRACTION of a network's stations, or leaves a network with none, is refused.
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The deploy builds the property layer's data (decision of 2026-11-30: publish all, data live). The workflow is read as text with the whole-line
-// comments stripped, the way test/data/inventory-diff.test.ts reads the inventory workflow, so a comment cannot satisfy a rule.
+// The deploy publishes the property layer's data (decision of 2026-11-30: publish all, data live) from the cache the update workflow saves
+// (test/update-workflow.test.ts). The workflow is read as text with the whole-line comments stripped, so a comment cannot satisfy a rule.
 
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 const code = (text: string) =>
@@ -13,7 +13,6 @@ const code = (text: string) =>
     .join('\n');
 
 const pages = code(read('.github/workflows/pages.yml'));
-const inventory = code(read('.github/workflows/inventory.yml'));
 const at = (s: string) => pages.indexOf(s);
 
 const MANIFESTS = [
@@ -27,71 +26,36 @@ const MANIFESTS = [
 ];
 const BAKED = ['public/property/parcels.json', 'public/property/parcels-table.json', 'public/property/building-parcels.bin', 'public/property/changes.json', 'public/property/premises.json'];
 
-describe('.github/workflows/pages.yml: the refresh step', () => {
-  it('runs the property refresh with the date from the workflow shell, so the script reads no clock', () => {
-    expect(pages).toMatch(/npm run refresh:property -- --date "\$\(date -u \+%F\)"/);
-  });
-
-  it('runs after the tests and before the site build', () => {
-    expect(at('npm run refresh:property')).toBeGreaterThan(at('npm test'));
-    expect(at('npm run build')).toBeGreaterThan(at('npm run refresh:property'));
-  });
-
-  it('tests the refresh result with an explicit if and else, never with continue-on-error or a swallowed exit', () => {
-    expect(pages).not.toMatch(/continue-on-error/);
-    expect(pages).not.toMatch(/\|\|\s*true/);
-    expect(pages).not.toMatch(/\bset \+e\b/);
-    expect(pages).toMatch(/if [^\n]*npm run refresh:property[^\n]*; then/);
-    expect(pages).toMatch(/^\s+else\s*$/m);
-  });
-
-  it('shows the whole refresh output in the job log, and writes a warning and a summary line when the refresh fails', () => {
-    expect(pages).toMatch(/npm run refresh:property[^\n]*\|\s*tee "\$log"/);
-    expect(pages).toMatch(/set -o pipefail/);
-    expect(pages).toMatch(/::warning/);
-    const elseAt = pages.search(/^\s+else\s*$/m);
-    const failure = pages.slice(elseAt);
-    expect(failure).toContain('$GITHUB_STEP_SUMMARY');
-    expect(failure).toMatch(/refresh failed/i);
-  });
-
-  it('bounds the refresh with its own deadline, so a hung publisher fails the refresh and not the whole deploy', () => {
-    expect(pages).toMatch(/timeout [^\n]*npm run refresh:property/);
-  });
-
-  it('says in a comment that a deploy makes at most one refresh and most make no request', () => {
-    const raw = read('.github/workflows/pages.yml');
-    expect(raw).toMatch(/#[^\n]*no request/i);
-  });
-});
-
-describe('.github/workflows/pages.yml: the property cache', () => {
+describe('.github/workflows/pages.yml: the deploy restores the property cache and never refreshes it', () => {
   const restore = pages.slice(at('actions/cache/restore'), at('actions/cache/restore') + 1200);
-  const save = pages.slice(at('actions/cache/save'), at('actions/cache/save') + 1200);
 
-  it('restores the cache before the refresh and saves it after, with the actions/cache restore and save actions', () => {
+  it('has no refresh step, no cache save and no request of its own', () => {
+    expect(pages).not.toMatch(/refresh:property|scripts\/update\.mjs|npm run update|capture-/);
+    expect(pages).not.toMatch(/actions\/cache\/save|actions\/cache@/);
     expect(pages).toMatch(/uses: actions\/cache\/restore@v\d+/);
-    expect(pages).toMatch(/uses: actions\/cache\/save@v\d+/);
   });
 
-  it('keeps data/cache, the seven source manifests and the baked files (premises.json included), in both the restore and the save', () => {
-    for (const block of [restore, save]) {
-      expect(block).toContain('data/cache/');
-      for (const f of [...MANIFESTS, ...BAKED]) expect(block).toContain(f);
-    }
+  it('keeps data/cache, the seven source manifests and the baked files (premises.json included) in the restore', () => {
+    expect(restore).toContain('data/cache/');
+    expect([...MANIFESTS, ...BAKED].filter((f) => !restore.includes(f))).toEqual([]);
   });
 
-  it('uses a key that changes on every run and a restore prefix, so the newest cache comes back and a new one is saved', () => {
+  it('uses the key that changes on every run and the restore prefix, so the newest cache comes back', () => {
     expect(restore).toMatch(/key: property-records-\$\{\{ github\.run_id \}\}/);
     expect(restore).toMatch(/restore-keys: \|\s*\n\s+property-records-\s*\n/);
-    expect(save).toMatch(/key: property-records-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
   });
 
-  it('restores before the refresh and saves after it, both before the site build', () => {
+  it('restores after the tests and before the site build', () => {
     expect(at('actions/cache/restore')).toBeGreaterThan(at('npm test'));
-    expect(at('npm run refresh:property')).toBeGreaterThan(at('actions/cache/restore'));
-    expect(at('actions/cache/save')).toBeGreaterThan(at('npm run refresh:property'));
-    expect(at('npm run build')).toBeGreaterThan(at('actions/cache/save'));
+    expect(at('npm run build')).toBeGreaterThan(at('actions/cache/restore'));
+  });
+
+  it('goes on without a cache, and says in the summary that the records are absent until the next update run', () => {
+    const missing = pages.slice(at("steps.cache.outputs.cache-matched-key == ''"), at('npm run build'));
+    expect(missing).toMatch(/::warning/);
+    expect(missing).toMatch(/\$GITHUB_STEP_SUMMARY/);
+    expect(missing).toMatch(/absent until the next run of the update workflow/);
+    expect(pages).not.toMatch(/continue-on-error/);
   });
 });
 
@@ -104,26 +68,15 @@ describe('.github/workflows/pages.yml: the rest of the deploy', () => {
     expect(pages).not.toMatch(/\bcat dist\/property|\bhead [^\n]*dist\/property|\bgrep [^\n]*dist\/property/);
   });
 
-  it('runs on a schedule with an off-peak minute that is not the inventory workflow minute, as well as on push and on demand', () => {
-    expect(pages).toMatch(/^\s*schedule:/m);
+  it('runs on push and on demand, and has no schedule (the update workflow owns the schedule and starts this deploy)', () => {
+    expect(pages).not.toMatch(/^\s*schedule:/m);
+    expect(pages).not.toMatch(/cron:/);
     expect(pages).toMatch(/^\s*workflow_dispatch:/m);
-    expect(pages).toMatch(/^\s*push:/m);
-    const cron = /cron:\s*'(\d+) (\d+) [^']*'/.exec(pages);
-    expect(cron).not.toBeNull();
-    expect(cron?.[1]).not.toBe('0');
-    const inventoryCron = /cron:\s*'(\d+) (\d+) [^']*'/.exec(inventory);
-    expect(`${cron?.[1]} ${cron?.[2]}`).not.toBe(`${inventoryCron?.[1]} ${inventoryCron?.[2]}`);
+    expect(pages).toMatch(/^\s*push:\s*\n\s+branches: \[main\]/m);
   });
 
-  it('refreshes often enough for the 7 day rule: the cache counts as fresh through its seventh day, so a weekly run would refresh every second week', () => {
-    // the cron's day-of-week field is every day: `* * *` after the hour
-    expect(/cron:\s*'\d+ \d+ \* \* \*'/.test(pages)).toBe(true);
-  });
-
-  it('gives the job room for a full cold refresh', () => {
-    const minutes = /timeout-minutes:\s*(\d+)/.exec(pages);
-    expect(minutes).not.toBeNull();
-    expect(Number(minutes?.[1])).toBeGreaterThanOrEqual(25);
+  it('keeps its concurrency group', () => {
+    expect(pages).toMatch(/concurrency:\s*\n\s+group: pages\s*\n/);
   });
 
   it('never stages, commits or pushes anything, and keeps the read-only contents permission', () => {
