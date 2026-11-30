@@ -2,7 +2,7 @@
 
 **TL;DR.** The first version of the site was built in one working session on 2026-11-28 by an AI coding assistant, working for the project's owner (called "the maintainer" here). The assistant first tested which weather data feeds actually work, then wrote one shared contract, then handed two helper agents (extra copies of the assistant, each given one narrow job) separate halves of the work. It checked the finished page in a real browser, fixed what it found, and published the site. The repository held five commits (saved versions of the project) before these pages were added, and 281 automated tests. A second round on 2026-11-29 is described near the end. Several small things went wrong along the way; they are listed below.
 
-Last updated 2026-11-29
+Last updated 2026-11-30
 
 Related pages: [What it does](what-it-does.md) · [The Claude Code setup behind it](claude-code-setup.md) · [Back to the README](../../README.md)
 
@@ -25,7 +25,7 @@ What it found:
 - The National Weather Service listed 28 stations in the area, and the Iowa Environmental Mesonet about 20.
 - The Ambient Weather Network, a group of backyard stations, listed 148 devices; about 105 were fresh.
 - The harbor gauge of the National Oceanic and Atmospheric Administration (NOAA) and one river site of the United States Geological Survey also answered.
-- Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic refused requests without a private key. They were left out and written up as an open decision (issue #3).
+- Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic refused requests without a private key. They were left out and written up as a decision for the maintainer (issue #3), who later chose to keep them out.
 - Two feeds had zero sensors in the area, and others did not allow browser access. All were dropped.
 
 The result is five live station feeds plus one weather-model feed.
@@ -72,7 +72,7 @@ The assistant made these calls for the maintainer, and each can be reversed.
 
 A git-guardian agent, a helper that handles git (the tool that records every version of the project), made the commits: four for the first build, then one for the icons. It ran a secret scan first (a check for passwords or keys committed by accident) and found nothing, then pushed to the public repository. A GitHub Actions workflow (an automatic checklist that GitHub runs on every push) tests the code, builds the site and deploys it. It worked on the first try.
 
-The first build was tracked in four GitHub issues (tracked tasks on the project's GitHub page). Issue #3 is the open decision on feeds that need keys.
+The first build was tracked in four GitHub issues (tracked tasks on the project's GitHub page). Issue #3 held the decision on feeds that need keys. The maintainer closed it on 2026-11-30: those feeds stay out.
 
 ## The 2026-11-29 round
 

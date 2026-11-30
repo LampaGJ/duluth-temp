@@ -67,7 +67,7 @@ Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache Lice
 
 ### What is not included, and why
 
-Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic each refuse a request without a private key, and a static public page cannot keep a key secret. See [issue #3](https://github.com/LampaGJ/duluth-temp/issues/3).
+Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic each refuse a request without a private key, and a static public page cannot keep a key secret. The maintainer decided on 2026-11-30 to keep them out. See [issue #3](https://github.com/LampaGJ/duluth-temp/issues/3).
 
 ## Run it
 
