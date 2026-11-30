@@ -967,8 +967,11 @@ export class MapScene {
     this.requestRender();
   }
 
-  /** Frame a box of inner-grid pixels: the target to its centre, the distance to fit it, the view direction kept. */
-  frameGridBox(minX: number, minY: number, maxX: number, maxY: number, leftInsetPx = 0): void {
+  /**
+   * Frame a box of inner-grid pixels: the target to its centre, the distance to fit it, the view direction kept. `bottomInsetPx` (default none) is the height of a
+   * card covering the bottom of the screen: the box is moved up into the free part (the phone's lot card).
+   */
+  frameGridBox(minX: number, minY: number, maxX: number, maxY: number, leftInsetPx = 0, bottomInsetPx = 0): void {
     if (this.disposed) return;
     // A panel covering the left `leftInsetPx`: fit the box to the free part and centre it there.
     const free = Math.min(1, Math.max(0.3, (this.width - leftInsetPx) / Math.max(1, this.width)));
@@ -987,8 +990,19 @@ export class MapScene {
     // Shift the target left by half the panel's width (in world km at that distance), so the box sits in the free part.
     const right = new Vector3().crossVectors(this.camera.up, dir).normalize();
     const shift = ((leftInsetPx / 2) * (2 * dist * tanHalf)) / Math.max(1, this.height);
-    const tx = cx - right.x * shift;
-    const tz = cz - right.z * shift;
+    let tx = cx - right.x * shift;
+    let tz = cz - right.z * shift;
+    if (bottomInsetPx > 0) {
+      // A card over the bottom: aim a little nearer the camera than the box, so the box appears above the screen's centre, in the free part. The ground shift
+      // for a screen shift is divided by the sine of the view's elevation (a ground step shows foreshortened), floored so a low view does not fly off.
+      const toward = new Vector3(dir.x, 0, dir.z);
+      if (toward.lengthSq() > 1e-6) {
+        toward.normalize();
+        const lift = ((bottomInsetPx / 2) * (2 * dist * tanHalf)) / Math.max(1, this.height) / Math.max(0.35, Math.abs(dir.y));
+        tx += toward.x * lift;
+        tz += toward.z * lift;
+      }
+    }
     this.controls.target.set(tx, ground, tz);
     this.camera.position.set(tx + dir.x * dist, ground + dir.y * dist, tz + dir.z * dist);
     this.controls.update();

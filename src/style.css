@@ -1573,6 +1573,120 @@ div.prop-owner {
   box-shadow: inset 3px 0 0 #f28e1c;
 }
 
+/* Detected changes and dated source records (issue #56): the two sections of the Property panel, their rows and chips, the card's History block. */
+.prop-section {
+  border-top: 1px solid var(--line);
+  padding: 6px 0 4px;
+}
+.prop-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+.prop-section > p {
+  margin: 4px 0;
+}
+.prop-badge.prop-badge-changes,
+.prop-badge.prop-badge-recent {
+  grid-row: auto;
+  background: #2f4bff;
+}
+.prop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.prop-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.prop-chip[aria-pressed='true'] {
+  border-color: #2f4bff;
+  background: rgba(47, 75, 255, 0.14);
+  font-weight: 700;
+}
+.prop-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.prop-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40vh;
+  overflow: auto;
+}
+.prop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.prop-row:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.prop-row .prop-what {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.prop-date {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.prop-history {
+  margin: 4px 0 8px;
+}
+.prop-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 22vh;
+  overflow: auto;
+  font-size: 13px;
+}
+.prop-history-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+  margin: 3px 0;
+  padding-left: 8px;
+  box-shadow: inset 3px 0 0 var(--mut);
+}
+.prop-history-list li.prop-hist-detected {
+  box-shadow: inset 3px 0 0 #2f4bff;
+}
+.prop-hist-src {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--mut);
+}
+
 /* Parks and paper lanes (issue #55): the legend swatches, in the colours the ribbons use (src/scene/openSpace.ts). */
 .swatch-park {
   height: 9px;
