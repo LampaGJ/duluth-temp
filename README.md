@@ -101,6 +101,8 @@ npm run capture:airports   -- --date YYYY-MM-DD # data/raw/airports-osm.json + a
 npm run build:airports                         # public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings)
 ```
 
+The station list refreshes itself. `.github/workflows/inventory.yml` runs `capture:inventory` every Monday (and on demand from the Actions tab). If only the capture date changed, it stops without a commit. Otherwise `scripts/check-inventory-change.mjs` compares the new list with the committed one and refuses the change when NWS or IEM loses more than 20 percent of its stations, or a network is left with none, because a partial outage upstream must not empty the map. A refusal fails the job and commits nothing. An accepted change runs the tests, commits only `src/data/inventory.json` as `github-actions[bot]` with the counts added and removed, pushes to `main` and starts the Pages workflow.
+
 ## How it is put together
 
 - `src/contract.ts` is the one shared contract between the data layer and the map.
