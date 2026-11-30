@@ -65,6 +65,21 @@ export async function updateViaEngine({ engine, source, io, runKey, date, record
   const previous = files === null && existsSync(join(root, out)) ? new Uint8Array(readFileSync(join(root, out))) : null;
   const previousSha256 = files === null ? (previous === null ? null : sha256(previous)) : previousStoreSha256(root, source);
   const facts = { records: assembled.records, bytes: assembled.manifest.bytes, sha256: assembled.manifest.sha256, previousSha256 };
+  // A source with several outputs (assembly `finish` returning `files`): `sha256` is the digest of every output's sha256 in registry order, `previousSha256`
+  // the same digest of what is pinned now (null while any output is missing, a first capture), and `differing` names each output whose bytes would change.
+  const extra = assembled.extraFiles ?? [];
+  let differing = [];
+  if (extra.length > 0) {
+    const outputs = [
+      { path: out, was: previous === null ? null : sha256(previous), now: assembled.manifest.sha256 },
+      ...extra.map((f) => ({ path: f.path, was: existsSync(join(root, f.path)) ? sha256(readFileSync(join(root, f.path))) : null, now: sha256(f.bytes) })),
+    ];
+    const digest = (shas) => sha256(shas.join('\n'));
+    facts.previousSha256 = outputs.every((o) => o.was !== null) ? digest(outputs.map((o) => o.was)) : null;
+    facts.sha256 = digest(outputs.map((o) => o.now));
+    facts.bytes = assembled.manifest.bytes + extra.reduce((n, f) => n + f.bytes.length, 0);
+    differing = outputs.filter((o) => o.was !== null && o.was !== o.now);
+  }
   let guard = null;
   if (source.guard !== null) {
     try {
@@ -81,9 +96,12 @@ export async function updateViaEngine({ engine, source, io, runKey, date, record
       ...facts,
       guard,
       outcome: 'refused',
-      error: `${source.key}: the new capture differs from the pinned file (pinned sha256 ${facts.previousSha256}, fetched ${facts.sha256}); nothing was written. Look at the difference, then pass --update to re-pin.`,
+      error:
+        extra.length === 0
+          ? `${source.key}: the new capture differs from the pinned file (pinned sha256 ${facts.previousSha256}, fetched ${facts.sha256}); nothing was written. Look at the difference, then pass --update to re-pin.`
+          : `${source.key}: the new capture differs from the pinned files (${differing.map((o) => `${o.path}: pinned sha256 ${o.was}, fetched ${o.now}`).join('; ')}); nothing was written. Look at the difference, then pass --update to re-pin.`,
     };
-  pinAtomically(root, [...(files ?? [{ path: out, bytes: assembled.pinned }]), ...(assembled.manifestText === null ? [] : [{ path: source.manifest.path, bytes: assembled.manifestText }])]);
+  pinAtomically(root, [...(files ?? [{ path: out, bytes: assembled.pinned }, ...extra]), ...(assembled.manifestText === null ? [] : [{ path: source.manifest.path, bytes: assembled.manifestText }])]);
   io.remove(`${runKey}/${source.key}`);
   const changed = facts.previousSha256 !== facts.sha256;
   return { ...base, ...facts, guard, changed, outcome: changed ? 'pinned' : 'unchanged' };

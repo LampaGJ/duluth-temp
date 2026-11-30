@@ -19,7 +19,7 @@ Last updated 2026-11-30
 - **Facts that come only from the maintainer's source inventory and probes of 2026-11-30** are marked "(from the 2026-11-30 inventory)". Nothing else in the file depends on that inventory. Where a number was counted from a local cache file by hand for this index, the block says "counted from" the file.
 - **Liquor licences (issue #57).** The council's liquor licence list and the named OpenStreetMap places were wired into the property bake on 2026-11-30, after the first five sources. Their numbers come from `data/raw/liquor-licences-inputs.json`, `data/raw/places-inputs.json` and the sidecar `public/property/parcels.json` (`liquor`).
 - **Newest sources.** City inspections, city demolition permits and county tax-forfeit lots were captured and wired into the property bake on 2026-11-30, the day this index was written. Their numbers come from their manifests (`data/raw/inspections-inputs.json`, `data/raw/demolition-permits-inputs.json`, `data/raw/tax-forfeit-inputs.json`) and from the baked sidecar `public/property/parcels.json`, which is git-ignored and built by the refresh command.
-- **The cache rule.** The seven property sources (county lots, city rental licences, city inspections, city demolition permits, county tax records, the council's liquor licence list, the named OpenStreetMap places) and the derived property files are a cached copy of public records, not stored in the repository. The live site shows them. The copy is fetched from its publisher, kept `PROPERTY_CACHE_MAX_AGE_DAYS` = 7 days (`scripts/lib/cache-policy.mjs:15`), then fetched again. `npm run refresh:property -- --date YYYY-MM-DD` (`scripts/refresh-property.mjs`) decides what to fetch and then runs the bake. On a machine you run it by hand. On the live site the deploy workflow (`.github/workflows/pages.yml`) restores the last cache, runs the same command, saves the cache and builds the site from the baked files; it runs on every push to `main` and once a day, and a day with nothing due makes no request to any publisher. If a refresh fails, the deploy goes on with the last baked files it has. Git ignores `data/cache/`, `public/property/parcels.json`, `public/property/parcels-table.json`, `public/property/building-parcels.bin`, `public/property/changes.json` and `public/property/premises.json` (`.gitignore`). The manifests in `data/raw/` hold no name, address or value.
+- **The cache rule.** The seven property sources (county lots, city rental licences, city inspections, city demolition permits, county tax records, the council's liquor licence list, the named OpenStreetMap places) and the derived property files are a cached copy of public records, not stored in the repository. The live site shows them. The copy is fetched from its publisher, kept `PROPERTY_CACHE_MAX_AGE_DAYS` = 7 days (`scripts/lib/cache-policy.mjs:15`), then fetched again. `npm run refresh:property -- --date YYYY-MM-DD` (`scripts/refresh-property.mjs`) decides what to fetch, fetches each due source through the updater engine (the city portal sources last), and then runs the bake. A source that fails keeps its last pinned copy and the others still run; the bake is skipped only when a source has no copy at all (`scripts/lib/update/property-refresh.mjs`). On a machine you run it by hand. On the live site the deploy workflow (`.github/workflows/pages.yml`) restores the last cache, runs the same command, saves the cache and builds the site from the baked files; it runs on every push to `main` and once a day, and a day with nothing due makes no request to any publisher. If a refresh fails, the deploy goes on with the last baked files it has. Git ignores `data/cache/`, `public/property/parcels.json`, `public/property/parcels-table.json`, `public/property/building-parcels.bin`, `public/property/changes.json` and `public/property/premises.json` (`.gitignore`). The manifests in `data/raw/` hold no name, address or value.
 - **Grid.** Every baked file that is drawn on the map is cut to the inner elevation grid (zoom 11, `originPx` 127503, 184512, 875 by 745 pixels; `public/terrain/duluth.json`). Its identity is declared once in `src/scene/gridSchema.ts`. The map box is west -92.45, east -91.85, south 46.60, north 46.95 (WGS84 degrees; `src/contract.ts:13`).
 - **Page and capture are separate.** A capture script reads a publisher, pins the answer and writes a manifest with a sha256. A bake script reads only pinned inputs. The page reads only baked files, except the weather feeds, which the browser reads live.
 
@@ -209,17 +209,17 @@ How the joins work, and where they are weak:
 - **Key:** roads-rail-tiger
 - **What it is for here:** Draws the interstates, US and state highways and the railroads, and Lake Avenue to the Aerial Lift Bridge, as the map's main road and rail lines.
 - **Publisher:** US Census Bureau, TIGER/Line, through the TIGERweb service.
-- **Source:** `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer`, layer 2 (primary roads), layer 6 (secondary roads), layer 9 (railroads) and layer 8 (local roads, Lake Avenue only) (`data/raw/lines-inputs.json`).
-- **Access:** Captured by `scripts/capture-lines.mjs`: one GET per layer, the map box as an envelope, `outFields` limited to what the bake reads, `f=geojson`. Layer 8 is asked for a small box round the Aerial Lift Bridge and the names `Lake Ave S` and `S Lake Ave`. No key or account.
+- **Source:** `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer`, layer 2 (primary roads), layer 6 (secondary roads), layer 9 (railroads) and layer 8 (local roads, Lake Avenue only) (`data/raw/roads-rail-tiger-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only roads-rail-tiger`; `scripts/capture-lines.mjs` is a wrapper over it): one GET per layer, one request at a time and 1 s apart, no repeat of a failed request, the map box as an envelope, `outFields` limited to what the bake reads, `f=geojson`. Layer 8 is asked for a small box round the Aerial Lift Bridge and the names `Lake Ave S` and `S Lake Ave`. No key or account.
 - **Unit of record:** One road or rail segment (a line feature).
-- **Count:** Captured 2026-11-30 (layer 8 on 2026-11-28): layer 2, 14 features; layer 6, 103; layer 9, 583; layer 8, 3. Baked (`public/terrain/duluth-lines.json`): 61 roads, 570 rail lines, 304 bridges.
+- **Count:** Captured 2026-11-30 (all four layers; the answers were byte for byte those of the earlier captures): layer 2, 14 features; layer 6, 103; layer 9, 583; layer 8, 3. Baked (`public/terrain/duluth-lines.json`): 61 roads, 570 rail lines, 304 bridges.
 - **Fields kept:** Roads `NAME`, `RTTYP`, `MTFCC`; railroads `NAME`, `MTFCC`. Baked: a road's `ref` (for example "I-35", "US 53", "MN 61") and `class` (`interstate`, `us`, `state`, `street`); a rail line's `operator` (BNSF, CN, CPKC, UP, North Shore Scenic, other) from its `NAME` (`railOperator`, `scripts/lib/lines.mjs`).
 - **Field notes:** `RTTYP` is the route type; only type I, U and S roads are kept, and a state route number is mapped to its state by a committed table (an unknown number stops the bake). County and municipal roads are dropped. Where two kept routes run on identical geometry only the higher class is kept (I-535 and US 53 over the Blatnik Bridge). The request asks for no generalisation; the bake simplifies to 10 m.
 - **Join keys:** none; by position only.
 - **Coverage:** The map box, roads and rail that meet it. Not covered: local streets (`ways-osm` covers them).
-- **Freshness:** Captured 2026-11-30 and 2026-11-28. The page does not refresh it; it changes when the capture is run again.
-- **Terms:** Public domain (`data/raw/lines-inputs.json`). Credit line: "Highways and railroads: US Census Bureau TIGER/Line." (`src/ui/sources.ts`, `LINES_CREDIT`).
-- **In this repo:** Capture `scripts/capture-lines.mjs` (`npm run capture:lines`); pinned raw `data/raw/lines-roads-primary.geojson`, `data/raw/lines-roads-secondary.geojson`, `data/raw/lines-rail.geojson`, `data/raw/lines-streets-local.geojson`; manifest `data/raw/lines-inputs.json`; bake `scripts/build-lines.mjs`; baked `public/terrain/duluth-lines.json`; page-side schema `src/scene/lineData.ts` (`LinesJsonSchema`).
+- **Freshness:** Captured 2026-11-30. The page does not refresh it; it changes when the capture is run again.
+- **Terms:** Public domain (`data/raw/roads-rail-tiger-inputs.json`). Credit line: "Highways and railroads: US Census Bureau TIGER/Line." (`src/ui/sources.ts`, `LINES_CREDIT`).
+- **In this repo:** Capture `scripts/capture-lines.mjs` (`npm run capture:lines`); pinned raw `data/raw/lines-roads-primary.geojson`, `data/raw/lines-roads-secondary.geojson`, `data/raw/lines-rail.geojson`, `data/raw/lines-streets-local.geojson`; manifest `data/raw/roads-rail-tiger-inputs.json`; bake `scripts/build-lines.mjs`; baked `public/terrain/duluth-lines.json`; page-side schema `src/scene/lineData.ts` (`LinesJsonSchema`).
 - **Limits:** A drawing layer, not a road inventory: generalised, clipped to the grid, no street names for local roads. It cannot say who maintains a road.
 
 ## OpenStreetMap bridges
@@ -227,17 +227,17 @@ How the joins work, and where they are weak:
 - **Key:** bridges-osm
 - **What it is for here:** Draws road and rail bridges, including the five named landmark bridges (Aerial Lift, Blatnik, Bong, Oliver and Grassy Point), and says which cross water.
 - **Publisher:** OpenStreetMap contributors (the OpenStreetMap Foundation project), read through the Overpass API.
-- **Source:** `https://overpass-api.de/api/interpreter`. The query asks for ways with a `bridge` tag other than `no` that are `highway` motorway, motorway_link, trunk, trunk_link, primary, secondary or tertiary, or `railway` rail, narrow_gauge or preserved, inside the map box, with `out geom tags;` (`data/raw/lines-inputs.json`).
-- **Access:** Captured by `scripts/capture-lines.mjs`; one Overpass request; at most 3 attempts, alternating the main server and one mirror, 5 s apart. Never `out meta`, so no user, uid, changeset or timestamp is received. No key or account.
+- **Source:** `https://overpass-api.de/api/interpreter`. The query asks for ways with a `bridge` tag other than `no` that are `highway` motorway, motorway_link, trunk, trunk_link, primary, secondary or tertiary, or `railway` rail, narrow_gauge or preserved, inside the map box, with `out geom tags;` (`data/raw/bridges-osm-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only bridges-osm`; `scripts/capture-lines.mjs` is a wrapper over it); one Overpass request to the main server, asked once more after 60 s when it is refused or fails, then the source stops. Never `out meta`, so no user, uid, changeset or timestamp is received. No key or account.
 - **Unit of record:** One OpenStreetMap way (a bridge segment).
-- **Count:** 327 ways captured (`data/raw/lines-inputs.json`); the answer's database snapshot time is not recorded in this entry. Baked: 304 bridges, 41 over water (`public/terrain/duluth-lines.json`).
+- **Count:** 327 ways captured 2026-11-30 (`data/raw/bridges-osm-inputs.json`); the file is the answer as received, header included, so it records the server's database time (2026-11-30T20:47:38Z) and its bytes differ on every capture although the ways did not (the same 327 ways as the capture of 2026-11-28). Baked: 304 bridges, 41 over water (`public/terrain/duluth-lines.json`).
 - **Fields kept:** The capture pins every tag of every way (108 distinct tag keys in the committed file, counted from it) and the geometry. The bake reads `highway`, `bridge`, `bridge:name`, `name` (`scripts/lib/lines.mjs`). Baked: `kind`, `name`, `movable`, `lengthKm`, `overWater`, `landmark`, `ways` (the OpenStreetMap way ids), `points`.
 - **Field notes:** A bridge with a deck per direction has an entry per deck. `overWater` is true when any vertex sits on a cell at or below the water level plus 1 m. Free-text tags such as `note` and `fixme` are pinned as received (the seams manifest lists this as an open gap, `docs/contract-seams.json`, `hand-raw-bridges`).
 - **Join keys:** none; the baked bridge keeps the OpenStreetMap way ids it was chained from. By position otherwise.
 - **Coverage:** Major road and rail bridges in the map box. Not covered: bridges of local streets, pedestrian bridges.
-- **Freshness:** Captured 2026-11-28 (the manifest's `capturedOn`). OpenStreetMap is edited continuously.
-- **Terms:** ODbL; credit "OpenStreetMap contributors" (`data/raw/lines-inputs.json`). The page credit: "Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL)."
-- **In this repo:** Capture `scripts/capture-lines.mjs`; pinned raw `data/raw/lines-bridges-osm.json` (sha256 `57d25b6843e3f2ee1bb93c8826f0d5170a659647be13c49da34d5e7f3079e05a`); manifest `data/raw/lines-inputs.json`; bake `scripts/build-lines.mjs`; baked `public/terrain/duluth-lines.json`; page-side schema `src/scene/lineData.ts`.
+- **Freshness:** Captured 2026-11-30 (the manifest's `capturedOn`). OpenStreetMap is edited continuously.
+- **Terms:** ODbL; credit "OpenStreetMap contributors" (`data/raw/bridges-osm-inputs.json`). The page credit: "Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL)."
+- **In this repo:** Capture `scripts/capture-lines.mjs`; pinned raw `data/raw/lines-bridges-osm.json` (sha256 `caa8a24717788f5aec1132cf96554895c50210bb105de2a3d15f7d7d2b4248d1`); manifest `data/raw/bridges-osm-inputs.json`; bake `scripts/build-lines.mjs`; baked `public/terrain/duluth-lines.json`; page-side schema `src/scene/lineData.ts`.
 - **Limits:** Whatever contributors have tagged; completeness and the `bridge` and `name` tags vary by place. Not a bridge inspection record.
 
 ## OpenStreetMap ways: streets, alleys and paths
@@ -433,17 +433,17 @@ How the joins work, and where they are weak:
 - **Key:** airports-osm
 - **What it is for here:** Draws the runways, taxiways and aprons of Duluth International, Sky Harbor and Richard I. Bong airports, and models 12 Duluth International buildings.
 - **Publisher:** OpenStreetMap contributors, read through the Overpass API.
-- **Source:** `https://overpass-api.de/api/interpreter`; ways with `aeroway` runway, taxiway, apron, terminal or hangar in the map box, and building ways inside a small box round Duluth International (`data/raw/airports-inputs.json`).
-- **Access:** Captured by `scripts/capture-airports.mjs`; one Overpass request, at most 3 attempts alternating the main server and one mirror, 5 s apart; `out tags geom;`, never `out meta`. No key or account.
+- **Source:** `https://overpass-api.de/api/interpreter`; ways with `aeroway` runway, taxiway, apron, terminal or hangar in the map box, and building ways inside a small box round Duluth International (`data/raw/airports-osm-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only airports-osm`; `scripts/capture-airports.mjs` is a wrapper over it); one Overpass request to the main server, asked once more after 60 s when it is refused or fails, then the source stops; `out tags geom;`, never `out meta`. No key or account.
 - **Unit of record:** One OpenStreetMap way.
-- **Count:** 400 ways captured 2026-11-29: apron 13; building 278; hangar 38; runway 10; taxiway 60; terminal 1. Baked (`public/terrain/duluth-airports.json`): 5 runways, 59 taxiways, 13 aprons, 12 models, 3 airports.
+- **Count:** 401 ways captured 2026-11-30 (400 on 2026-11-29: the one new way is a building): apron 13; building 279; hangar 38; runway 10; taxiway 60; terminal 1. Baked (`public/terrain/duluth-airports.json`): 5 runways, 59 taxiways, 13 aprons, 12 models, 3 airports.
 - **Fields kept:** The tags `aeroway`, `building`, `building:levels`, `height`, `military`, `name`, `ref`, `roof:shape`, `surface`, `width` (`AIRPORT_TAG_KEYS`, `scripts/lib/airports.mjs:12`) and node positions.
 - **Field notes:** A runway is drawn straight between its first and last node, `width` metres wide (default 23 m), with the painted numbers from `ref`. Features farther than 3 km from the three airports, unpaved runways and aprons that are not closed rings are dropped (`counts.dropped`). Airport building sizes are mostly estimates.
 - **Join keys:** none; by position only. `buildings-overture` leaves out the generic boxes under a modelled airport building.
 - **Coverage:** The three airports named; other airfields are dropped as far away.
-- **Freshness:** Captured 2026-11-29.
+- **Freshness:** Captured 2026-11-30.
 - **Terms:** ODbL; credit "OpenStreetMap contributors". Page credit: "Bridges, airport runways, taxiways and aprons: OpenStreetMap contributors (ODbL)."
-- **In this repo:** Capture `scripts/capture-airports.mjs` (`npm run capture:airports`); pinned raw `data/raw/airports-osm.json` (sha256 `040f0c4035d403bf82b39098bc3318ebef797b7503bf870298d33b35fe0e71a3`); manifest `data/raw/airports-inputs.json`; bake `scripts/build-airports.mjs`; baked `public/terrain/duluth-airports.json`; page-side schema `src/scene/airportData.ts` (`AirportsJsonSchema`).
+- **In this repo:** Capture `scripts/capture-airports.mjs` (`npm run capture:airports`); pinned raw `data/raw/airports-osm.json` (sha256 `1bd7b4cf68695e3b18a433e6e0a7edd8ebee7e7a755b19635c7e54bf388793e2`); manifest `data/raw/airports-osm-inputs.json`; bake `scripts/build-airports.mjs`; baked `public/terrain/duluth-airports.json`; page-side schema `src/scene/airportData.ts` (`AirportsJsonSchema`).
 - **Limits:** Contributor-mapped. Not an airport authority's survey; not an airspace or procedure source.
 
 ---
@@ -455,17 +455,17 @@ How the joins work, and where they are weak:
 - **Key:** neighborhoods-city
 - **What it is for here:** The 31 official Duluth neighborhoods: shaded by the average of the readings inside each and used to name the place a point is in.
 - **Publisher:** City of Duluth, Planning Division, through ArcGIS Online.
-- **Source:** `https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0` (`data/raw/neighborhoods-inputs.json`).
-- **Access:** Captured by `scripts/capture-neighborhoods.mjs`: one response with `outFields=NAME,ID`, `outSR=4326`, `f=geojson`; the bytes are written as received. No key or account.
+- **Source:** `https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0` (`data/raw/neighborhoods-city-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only neighborhoods-city`; `scripts/capture-neighborhoods.mjs` is a wrapper over it): one response with `outFields=NAME,ID`, `outSR=4326`, `f=geojson`; the bytes are written as received. No key or account.
 - **Unit of record:** One neighborhood (a polygon).
-- **Count:** 31 features captured 2026-11-28 (`data/raw/neighborhoods-inputs.json`); 31 baked as `official` areas of 84 in all (`public/terrain/duluth-neighborhoods.json`).
+- **Count:** 31 features captured 2026-11-30 (`data/raw/neighborhoods-city-inputs.json`; the answer was byte for byte that of 2026-11-28); 31 baked as `official` areas of 84 in all (`public/terrain/duluth-neighborhoods.json`).
 - **Fields kept:** `NAME`, `ID`. Baked: `name`, `id`, plus `label`, `kind`, `rank`, `prep`, `polygons`, `areaKm2`, `anchor`, `angleDeg`, `lengthKm`, `widthKm`.
 - **Field notes:** `ID` runs 1 to 31. The layer also carries edit-tracking fields (`created_user`, `last_edited_user`, dates) that hold account names and an email address; the capture never requests them and its schema refuses a response that holds them. The area is measured on the sphere from the raw outline before any clipping or simplification. The bake simplifies to 12 m and rounds to 1/8 pixel.
 - **Join keys:** baked `id` (1 to 31); a point belongs to the area of the lowest `rank` holding it (`KIND_PRECEDENCE`, `scripts/build-neighborhoods.mjs:89`: unofficial, official, town-neighborhood, town). Not joined to lots in the lot table.
 - **Coverage:** The City of Duluth, Minnesota.
-- **Freshness:** Captured 2026-11-28.
-- **Terms:** The ArcGIS Online item's licence field reads "CC BY-NC-ND" (recorded as found, `data/raw/neighborhoods-inputs.json`). Credit: "Neighborhood boundaries: City of Duluth Planning Division."
-- **In this repo:** Capture `scripts/capture-neighborhoods.mjs` (`npm run capture:neighborhoods`); pinned raw `data/raw/neighborhoods.geojson` (sha256 `1f4a24de27a9aa786ffdc956bc7a64ddda1f9fb622abec51316e3cefcd821de0`); manifest `data/raw/neighborhoods-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts` (`NeighborhoodsJsonSchema`).
+- **Freshness:** Captured 2026-11-30.
+- **Terms:** The ArcGIS Online item's licence field reads "CC BY-NC-ND" (recorded as found, in the registry entry `neighborhoods-city`). Credit: "Neighborhood boundaries: City of Duluth Planning Division."
+- **In this repo:** Capture `scripts/capture-neighborhoods.mjs` (`npm run capture:neighborhoods`); pinned raw `data/raw/neighborhoods.geojson` (sha256 `1f4a24de27a9aa786ffdc956bc7a64ddda1f9fb622abec51316e3cefcd821de0`); manifest `data/raw/neighborhoods-city-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts` (`NeighborhoodsJsonSchema`).
 - **Limits:** The licence field forbids commercial use and derivatives as stated on the item; this project gives no legal advice. Official neighborhood boundaries are the planning division's, not a postal or school boundary.
 
 ## Superior neighborhoods
@@ -473,17 +473,17 @@ How the joins work, and where they are weak:
 - **Key:** neighborhoods-superior
 - **What it is for here:** The 9 official neighborhoods of Superior, Wisconsin, drawn and shaded in place of the single Census outline of Superior.
 - **Publisher:** City of Superior and Douglas County, Wisconsin GIS.
-- **Source:** `https://portal.superiordcgis.org/server/rest/services/Superior_Neighborhoods/FeatureServer/2` (`data/raw/areas-inputs.json`).
-- **Access:** Captured by `scripts/capture-areas.mjs --only superior-neighborhoods`; one read-only query, `outFields=OBJECTID,NBRHOOD`, `outSR=4326`, `f=geojson`. The service advertises editing; no request here uses it. No key or account.
+- **Source:** `https://portal.superiordcgis.org/server/rest/services/Superior_Neighborhoods/FeatureServer/2` (`data/raw/neighborhoods-superior-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only neighborhoods-superior`; `scripts/capture-areas.mjs` is a wrapper over it); one read-only query, `outFields=OBJECTID,NBRHOOD`, `outSR=4326`, `f=geojson`. The service advertises editing; no request here uses it. No key or account.
 - **Unit of record:** One neighborhood (a polygon).
-- **Count:** 9 features captured 2026-11-29.
+- **Count:** 9 features captured 2026-11-30 (the answer was byte for byte that of 2026-11-29).
 - **Fields kept:** `OBJECTID`, `NBRHOOD`. Baked: `id` is 2000 plus `OBJECTID` (2001 to 2009); `name` is `NBRHOOD`; `label` comes from an explicit table (`NorthEnd`, `SouthEnd` and `Allouez\Itasca` get clean labels; an unknown name stops the bake).
 - **Field notes:** `NBRHOOD` values in this capture: CBD, Wade Bowl, Central Park, East End, Pattison School, NorthEnd, SouthEnd, Billings Park, Allouez\Itasca. After the nine are cut out of the Census outline of Superior under 3 km2 of land is left, so the bake drops that single area and records the measure as `replaced`.
 - **Join keys:** baked `id`; by position.
 - **Coverage:** The City of Superior, Wisconsin.
-- **Freshness:** Captured 2026-11-29.
-- **Terms:** None published (`data/raw/areas-inputs.json`); the server publishes no robots.txt (404) and no licence. Credit: "City of Superior and Douglas County, Wisconsin GIS".
-- **In this repo:** Capture `scripts/capture-areas.mjs`; pinned raw `data/raw/areas-superior-neighborhoods.geojson` (sha256 `38bbbc55df113f323f0823b5c4503147f7f9d6128096c5953d7369db925ed190`); manifest `data/raw/areas-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
+- **Freshness:** Captured 2026-11-30.
+- **Terms:** None published (`data/raw/neighborhoods-superior-inputs.json`); the server publishes no robots.txt (404) and no licence. Credit: "City of Superior and Douglas County, Wisconsin GIS".
+- **In this repo:** Capture `scripts/capture-areas.mjs`; pinned raw `data/raw/areas-superior-neighborhoods.geojson` (sha256 `38bbbc55df113f323f0823b5c4503147f7f9d6128096c5953d7369db925ed190`); manifest `data/raw/neighborhoods-superior-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
 - **Limits:** No lot, owner or licence data exists for Superior in this project.
 
 ## Census places, county subdivisions and census designated places
@@ -491,17 +491,17 @@ How the joins work, and where they are weak:
 - **Key:** places-census
 - **What it is for here:** Draws the towns and townships around Duluth (Hermantown, Proctor, Rice Lake, Oliver, Esko, Cloquet and the townships) as one area each.
 - **Publisher:** US Census Bureau, through the TIGERweb service (Places_CouSub_ConCity_SubMCD).
-- **Source:** `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer`: layer 4 (incorporated places), layer 5 (census designated places), layer 1 (county subdivisions: townships and Wisconsin towns) (`data/raw/areas-inputs.json`).
-- **Access:** Captured by `scripts/capture-areas.mjs`; one GET per layer, the map box as an envelope, `outFields=NAME,GEOID`, `maxAllowableOffset=0.00005` (about 5 m), `geometryPrecision=5`, `f=geojson`. No key or account.
+- **Source:** `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer`: layer 4 (incorporated places), layer 5 (census designated places), layer 1 (county subdivisions: townships and Wisconsin towns) (`data/raw/places-census-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only places-census`; `scripts/capture-areas.mjs` is a wrapper over it); one GET per layer, one request at a time and 1 s apart, the map box as an envelope, `outFields=NAME,GEOID`, `maxAllowableOffset=0.00005` (about 5 m), `geometryPrecision=5`, `f=geojson`. No key or account.
 - **Unit of record:** One place, census designated place or county subdivision (a polygon).
-- **Count:** Captured 2026-11-29: layer 4, 11 features; layer 5, 1 (Esko CDP); layer 1, 32. Baked: 29 `town` areas of 84 (`public/terrain/duluth-neighborhoods.json`).
+- **Count:** Captured 2026-11-30 (the answers were byte for byte those of 2026-11-29): layer 4, 11 features; layer 5, 1 (Esko CDP); layer 1, 32. Baked: 29 `town` areas of 84 (`public/terrain/duluth-neighborhoods.json`).
 - **Fields kept:** `NAME`, `GEOID`. Baked: `id` is the `GEOID` (7 digits for a place, 10 for a county subdivision).
 - **Field notes:** The City of Duluth itself and the "not defined" water subdivisions are left out. Where a place and a county subdivision overlap, the place wins; a subdivision with a place's name is dropped; a place inside another subdivision is cut out of it as a hole; a partial overlap stops the bake. An area under 1 km2 inside the frame is dropped.
 - **Join keys:** baked `id` (the `GEOID`); by position.
 - **Coverage:** The map box, both sides of the state line.
-- **Freshness:** Captured 2026-11-29.
-- **Terms:** Public domain (`data/raw/areas-inputs.json`). Credit: "Town and township boundaries: US Census Bureau TIGERweb (public domain)."
-- **In this repo:** Capture `scripts/capture-areas.mjs` (`npm run capture:areas`); pinned raw `data/raw/areas-towns-places.geojson`, `data/raw/areas-towns-cdp.geojson`, `data/raw/areas-towns-cousub.geojson`; manifest `data/raw/areas-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
+- **Freshness:** Captured 2026-11-30.
+- **Terms:** Public domain (`data/raw/places-census-inputs.json`). Credit: "Town and township boundaries: US Census Bureau TIGERweb (public domain)."
+- **In this repo:** Capture `scripts/capture-areas.mjs` (`npm run capture:areas`); pinned raw `data/raw/areas-towns-places.geojson`, `data/raw/areas-towns-cdp.geojson`, `data/raw/areas-towns-cousub.geojson`; manifest `data/raw/places-census-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
 - **Limits:** Generalised outlines. A Census place is a statistical or incorporated area, not a neighborhood. No neighborhood layer exists for the towns (Hermantown and the others stay one area each).
 
 ## Authored districts, version 3
@@ -527,17 +527,17 @@ How the joins work, and where they are weak:
 - **Key:** district-streets-osm
 - **What it is for here:** The street geometry from which the bake resolves the crossings that make up the authored district outlines.
 - **Publisher:** OpenStreetMap contributors, read through the Overpass API.
-- **Source:** `https://overpass-api.de/api/interpreter`; named `highway` ways whose names match the district file's 67 street names, inside a box of west -92.215, east -92.08, south 46.70, north 46.845 (`data/raw/areas-inputs.json`).
-- **Access:** Captured by `scripts/capture-areas.mjs --only streets-osm`; one request, tags `name` and `highway` and geometry only. No key or account.
+- **Source:** `https://overpass-api.de/api/interpreter`; named `highway` ways whose names match the district file's 66 street names, inside a box of west -92.215, east -92.08, south 46.70, north 46.845 (`data/raw/district-streets-osm-inputs.json`).
+- **Access:** Captured through the updater (`node scripts/update.mjs --only district-streets-osm`; `scripts/capture-areas.mjs` is a wrapper over it); one request to the main server, tags `name` and `highway` and geometry only; the source stops when a street name of the district file has no way in the answer. No key or account.
 - **Unit of record:** One OpenStreetMap way.
-- **Count:** 648 ways captured 2026-11-30 (database snapshot 2026-11-30T14:24:21Z).
+- **Count:** 646 ways captured 2026-11-30 (648 on the earlier capture of the same day, which also asked for "North 17th Avenue West"; the two ways of that street are the only difference).
 - **Fields kept:** `id`, `name`, `highway` and geometry.
-- **Field notes:** The pinned query names 67 streets; the district definition now yields 66, so the pinned file holds ways of "North 17th Avenue West" that the bake never resolves (`scripts/capture-areas.mjs` header; `test/areas-capture.test.ts` pins the difference). The bake stops when a street pair does not meet within 15 m.
+- **Field notes:** The query names the 66 streets the district definition yields (`streetQuery`, `scripts/lib/districts.mjs`); the earlier pinned capture asked for 67 and held two ways of "North 17th Avenue West", which the bake never resolved and a fresh capture does not return (`test/areas-capture.test.ts`). The baked districts did not change. The bake stops when a street pair does not meet within 15 m.
 - **Join keys:** none; by position.
 - **Coverage:** The streets named in the district file, inside the box.
 - **Freshness:** Captured 2026-11-30.
 - **Terms:** ODbL; credit "OpenStreetMap contributors".
-- **In this repo:** Capture `scripts/capture-areas.mjs`; pinned raw `data/raw/areas-streets-osm.json` (sha256 `a6ee2fe0b9e525cc02a18a4adddac552cc267e133ee3eb8dc34af2c300f986bf`); manifest `data/raw/areas-inputs.json`; bake `scripts/build-neighborhoods.mjs`. No page file of its own.
+- **In this repo:** Capture `scripts/capture-areas.mjs`; pinned raw `data/raw/areas-streets-osm.json` (sha256 `52fb0c15bb9db18493449f6e78625a8051d05302e6504e0672c0d01a1dc46798`); manifest `data/raw/district-streets-osm-inputs.json`; bake `scripts/build-neighborhoods.mjs`. No page file of its own.
 - **Limits:** Only the named streets, not the street network. See `ways-osm` for the street network.
 
 ## OpenStreetMap aerodrome boundary
@@ -546,7 +546,7 @@ How the joins work, and where they are weak:
 - **What it is for here:** The outline of Duluth International Airport, drawn as an area of its own (an `unofficial` area that takes precedence over Duluth Heights).
 - **Publisher:** OpenStreetMap contributors, read through the Overpass API (the mirror `overpass.kumi.systems`).
 - **Source:** `https://overpass.kumi.systems/api/interpreter`; the way `aeroway=aerodrome` with `icao=KDLH` in the map box (`data/raw/areas-inputs.json`).
-- **Access:** Captured by `scripts/capture-areas.mjs --only airport-osm`; `out tags geom;`, never `out meta`. No key or account.
+- **Access:** `out tags geom;`, never `out meta`. No key or account. The source is registered with its assembly and fetched through the updater, but NOT flipped yet (`viaUpdater` false): a capture through the updater on 2026-11-30 (main server) found the same way with three of its 102 nodes moved, which would move the baked Airport outline (area 4.196 to 4.193 km2), so the committed capture below was kept; the steps to migrate are in the registry entry.
 - **Unit of record:** One OpenStreetMap way (the aerodrome polygon).
 - **Count:** 1 way, database snapshot 2026-06-01T08:52:28Z (about six months older than the other OpenStreetMap captures; the manifest does not say why, and this capture used the mirror).
 - **Fields kept:** Tags and geometry for the single way (the Overpass header is dropped and the snapshot time goes in the manifest).
@@ -555,7 +555,7 @@ How the joins work, and where they are weak:
 - **Coverage:** One airport.
 - **Freshness:** Captured 2026-11-29, database snapshot 2026-06-01.
 - **Terms:** ODbL; credit "Airport outline: OpenStreetMap contributors (ODbL)".
-- **In this repo:** Capture `scripts/capture-areas.mjs`; pinned raw `data/raw/areas-airport-osm.json` (sha256 `be36737bb888404f5d6366f47b37db4a4b656ed063c35d47a309c4d91c231711`); manifest `data/raw/areas-inputs.json`; bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
+- **In this repo:** Pinned raw `data/raw/areas-airport-osm.json` (sha256 `be36737bb888404f5d6366f47b37db4a4b656ed063c35d47a309c4d91c231711`); manifest `data/raw/areas-inputs.json` (the old areas manifest; only its aerodrome entry is read); registry assembly `finishAerodrome` (`scripts/lib/areas-capture.mjs`); bake `scripts/build-neighborhoods.mjs`; baked `public/terrain/duluth-neighborhoods.json`; page-side schema `src/scene/neighborhoodData.ts`.
 - **Limits:** One airport, a contributor-drawn boundary. Not the airport authority's legal boundary.
 
 ---
@@ -818,8 +818,8 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `data/raw/liquor-licences-inputs.json` (cache `data/cache/liquor-licences.json`) | `liquor-council-list` |
 | `data/raw/places-inputs.json` (cache `data/cache/places-osm.json`) | `places-osm` |
 | `public/property/parcels.json`, `parcels-table.json`, `building-parcels.bin`, `changes.json`, `premises.json` | `property-table-derived` |
-| `data/raw/lines-roads-primary.geojson`, `lines-roads-secondary.geojson`, `lines-rail.geojson`, `lines-streets-local.geojson`; seam node `x-tiger` | `roads-rail-tiger` |
-| `data/raw/lines-bridges-osm.json`; seam node `x-overpass` | `bridges-osm` |
+| `data/raw/lines-roads-primary.geojson`, `lines-roads-secondary.geojson`, `lines-rail.geojson`, `lines-streets-local.geojson`, `data/raw/roads-rail-tiger-inputs.json`; seam node `x-tiger` | `roads-rail-tiger` |
+| `data/raw/lines-bridges-osm.json`, `data/raw/bridges-osm-inputs.json`; seam node `x-overpass` | `bridges-osm` |
 | `data/raw/ways-inputs.json` (cache `data/cache/ways-osm.json`) | `ways-osm`, `streams-osm` |
 | `data/raw/ways-trails.json`, `data/raw/trails-city-inputs.json` | `trails-city` |
 | `data/raw/ways-streams.json`, `data/raw/streams-city-inputs.json` | `streams-city` |
@@ -829,14 +829,14 @@ Every file in `data/raw/` and every external source in `docs/contract-seams.json
 | `data/raw/openspace-centrelines.geojson`, `data/raw/road-centrelines-county-inputs.json` | `road-centrelines-county` |
 | `public/property/paper-lanes.json` | `paper-lanes-derived` |
 | `data/raw/buildings-inputs.json` (cache `data/cache/buildings-overture.ndjson`); seam node `x-overture` | `buildings-overture` |
-| `data/raw/airports-inputs.json`, `airports-osm.json`; seam node `x-overpass` | `airports-osm` |
-| `data/raw/neighborhoods-inputs.json`, `neighborhoods.geojson`; seam node `x-duluthgis` | `neighborhoods-city` |
-| `data/raw/areas-superior-neighborhoods.geojson`; seam node `x-superiorgis` | `neighborhoods-superior` |
-| `data/raw/areas-towns-places.geojson`, `areas-towns-cdp.geojson`, `areas-towns-cousub.geojson`; seam node `x-tiger` | `places-census` |
+| `data/raw/airports-osm-inputs.json`, `airports-osm.json`; seam node `x-overpass` | `airports-osm` |
+| `data/raw/neighborhoods-city-inputs.json`, `neighborhoods.geojson`; seam node `x-duluthgis` | `neighborhoods-city` |
+| `data/raw/areas-superior-neighborhoods.geojson`, `data/raw/neighborhoods-superior-inputs.json`; seam node `x-superiorgis` | `neighborhoods-superior` |
+| `data/raw/areas-towns-places.geojson`, `areas-towns-cdp.geojson`, `areas-towns-cousub.geojson`, `data/raw/places-census-inputs.json`; seam node `x-tiger` | `places-census` |
 | `data/authored/areas-v3.json` (v1 and v2 not read); seam node `x-model` | `districts-authored-v3` |
-| `data/raw/areas-streets-osm.json` | `district-streets-osm` |
+| `data/raw/areas-streets-osm.json`, `data/raw/district-streets-osm-inputs.json` | `district-streets-osm` |
 | `data/raw/areas-airport-osm.json` | `aerodrome-osm` |
-| `data/raw/areas-inputs.json` | `neighborhoods-superior`, `places-census`, `district-streets-osm`, `aerodrome-osm` |
+| `data/raw/areas-inputs.json` (the old areas manifest, read for the aerodrome only) | `aerodrome-osm` |
 | `data/raw/canopy-inputs.json`, `canopy-inner.png`, `canopy-outer.png`; seam node `x-lidar` | `canopy-lidar` |
 | `public/terrain/duluth.json`, `duluth-outer.json`; seam node `x-terrarium` | `elevation-terrarium` |
 | `public/terrain/duluth-photo.json`, `duluth-outer-photo.json`; seam node `x-naip` | `imagery-naip` |

@@ -33,6 +33,12 @@
         "agent-duluth-civic-data-expert"
       ],
       "when": "a question answered from the project’s property, rental licence, land, street or licensed-premises datasets (docs/datasets.md), across one or several of them"
+    },
+    "bulk-route-probe": {
+      "agents": [
+        "agent-feed-first-cms-fingerprint-scraper"
+      ],
+      "when": "before writing or changing a capture: check whether the publisher offers a bulk or batch route (a file download or export, a feed, a larger page size, a multi-id call)"
     }
   },
   "defaults": [

@@ -69,7 +69,8 @@ describe('update decisions equal refresh:property decisions for the seven proper
 describe('migration state', () => {
   it('fetches a source through the engine only when its entry declares an assembly, a manifest and one output (the migrated ones are listed in their own tests); every other source delegates', () => {
     const engine = registry.sources.filter((s) => s.viaUpdater);
-    expect(engine.filter((s) => s.assembly === null || s.manifest === null || s.outputs.length !== 1).map((s) => s.key)).toEqual([]);
+    // One output, or several only for a source whose `finish` function returns the further files (the lines and the census places).
+    expect(engine.filter((s) => s.assembly === null || s.manifest === null || s.outputs.length < 1 || (s.outputs.length > 1 && s.assembly.finish === null)).map((s) => s.key)).toEqual([]);
     expect(engine.map((s) => s.key)).toContain('station-inventory');
     const delegated = registry.sources.filter((s) => !s.viaUpdater && s.fetchedWith === null && s.kind !== 'browser-live' && s.capture !== null);
     expect(delegated.length).toBeGreaterThan(0);

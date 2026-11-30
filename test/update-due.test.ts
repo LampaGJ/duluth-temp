@@ -108,14 +108,22 @@ describe('diskFacts', () => {
     const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : null);
     const facts = diskFacts(registry, { readText: read, exists: (p) => existsSync(join(root, p)) });
     const manifestDay = (p: string) => (JSON.parse(readFileSync(join(root, p), 'utf8')) as { capturedOn: string }).capturedOn;
-    expect(facts.capturedOn['roads-rail-tiger']).toBe(manifestDay('data/raw/lines-inputs.json'));
+    expect(facts.capturedOn['roads-rail-tiger']).toBe(manifestDay('data/raw/roads-rail-tiger-inputs.json'));
     expect(facts.capturedOn['station-inventory']).toBe(manifestDay('src/data/inventory.json'));
     expect(facts.capturedOn['canopy-lidar']).toBe(manifestDay('data/raw/canopy-inputs.json'));
     expect(facts.present['data/raw/lines-rail.geojson']).toBe(true);
   });
   it('gives a source captured alone (a capture with --only) the date its own file entry records', () => {
-    const manifest = JSON.stringify({ capturedOn: '2026-11-01', files: [{ file: 'data/raw/lines-bridges-osm.json', capturedOn: '2026-11-20' }] });
-    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/lines-inputs.json' ? manifest : null), exists: () => true });
-    expect([facts.capturedOn['bridges-osm'], facts.capturedOn['roads-rail-tiger']]).toEqual(['2026-11-20', '2026-11-01']);
+    // The aerodrome is the one source still pinned by a manifest of per-file entries (data/raw/areas-inputs.json): its own entry's date wins over the manifest's,
+    // and the entry of a file that is another source's is not read for it.
+    const manifest = JSON.stringify({
+      capturedOn: '2026-11-01',
+      files: [
+        { file: 'data/raw/areas-airport-osm.json', capturedOn: '2026-11-20' },
+        { file: 'data/raw/areas-streets-osm.json', capturedOn: '2026-11-02' },
+      ],
+    });
+    const facts = diskFacts(registry, { readText: (p) => (p === 'data/raw/areas-inputs.json' ? manifest : null), exists: () => true });
+    expect(facts.capturedOn['aerodrome-osm']).toBe('2026-11-20');
   });
 });

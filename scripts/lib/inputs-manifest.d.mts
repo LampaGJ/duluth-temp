@@ -25,26 +25,12 @@ export interface FileEntry {
 }
 
 export interface FilesManifest {
-  format: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs';
+  format: 'duluth-areas-inputs' | 'duluth-ways-inputs';
   version: 1;
   capturedOn: string;
   box: Box;
   userAgent: string;
   files: FileEntry[];
-}
-
-export interface NeighborhoodsManifest {
-  format: 'duluth-neighborhoods-inputs';
-  version: 1;
-  url: string;
-  capturedOn: string;
-  file: string;
-  bytes: number;
-  sha256: string;
-  features: number;
-  credit: string;
-  licence: string;
-  userAgent: string;
 }
 
 export interface BuildingsManifest {
@@ -61,26 +47,6 @@ export interface BuildingsManifest {
   rows: number;
   bytes: number;
   sha256: string;
-  credit: string;
-  licence: string;
-}
-
-export interface AirportsManifest {
-  format: 'duluth-airports-inputs';
-  version: 1;
-  capturedOn: string;
-  box: Box;
-  buildingsBox: Box;
-  userAgent: string;
-  server: string;
-  query: string;
-  keptTags: string[];
-  answer: { bytes: number; sha256: string; committed: boolean };
-  file: string;
-  bytes: number;
-  sha256: string;
-  ways: number;
-  counts: Record<string, number>;
   credit: string;
   licence: string;
 }
@@ -208,9 +174,7 @@ export interface PlacesManifest {
 
 export type InputsManifest =
   | FilesManifest
-  | NeighborhoodsManifest
   | BuildingsManifest
-  | AirportsManifest
   | ParcelsManifest
   | RentalLicencesManifest
   | CityRecordsManifest
@@ -251,6 +215,8 @@ export interface UpdaterManifest {
   records: number;
   bytes: number;
   sha256: string;
+  /** A source with several outputs: the further files pinned with `file`, in the registry's order. */
+  alsoPinned?: { file: string; bytes: number; sha256: string }[];
   code: { planner: string; schema: string | null; assembler: string };
   credit: string;
 }
@@ -286,10 +252,8 @@ export interface CanopyInputs {
 export const InputsManifestSchema: z.ZodType<InputsManifest>;
 export const CanopyInputsSchema: z.ZodType<CanopyInputs>;
 
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-lines-inputs' | 'duluth-areas-inputs' | 'duluth-ways-inputs'): FilesManifest;
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-neighborhoods-inputs'): NeighborhoodsManifest;
+export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-areas-inputs' | 'duluth-ways-inputs'): FilesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-buildings-inputs'): BuildingsManifest;
-export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-airports-inputs'): AirportsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-parcels-inputs'): ParcelsManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-rental-licences-inputs'): RentalLicencesManifest;
 export function parseInputsManifest(text: string, what: string, expectedFormat: 'duluth-inspections-inputs' | 'duluth-demolition-permits-inputs'): CityRecordsManifest;

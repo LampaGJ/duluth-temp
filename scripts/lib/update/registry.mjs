@@ -15,9 +15,13 @@ import { CITY_PAGE_SIZE, CITY_SOURCES } from '../city-records.mjs';
 import { definitionStreetNames, parseDistrictDefinition, streetQuery } from '../districts.mjs';
 import { TIGER_LINE_LAYERS, tigerLinesUrl } from '../geojson.mjs';
 import { AIRPORT_TAG_KEYS } from '../airports.mjs';
+import { AIRPORTS_QUERY } from '../airports-capture.mjs';
+import { AERODROME_QUERY, DISTRICT_FILE, STREET_BOX, SUPERIOR_URL, tigerAreaUrl } from '../areas-capture.mjs';
 import { BUILDINGS_TMP, OVERTURE_RELEASE, buildingsSql } from '../buildings-capture.mjs';
 import { imageryRequests } from '../imagery.mjs';
+import { BRIDGES_QUERY, streetsUrl } from '../lines-capture.mjs';
 import { ATTACHMENT_FIELDS, MATTERS_LIMIT, MATTER_FIELDS, mattersSinceUrl, renewalSearchUrl } from '../liquor-licences.mjs';
+import { NEIGHBORHOODS_URL } from '../neighborhoods-capture.mjs';
 import { OPEN_SPACE_LAYERS, openSpaceBaseUrl, openSpaceCountUrl } from '../openspace-capture.mjs';
 import { PLACE_TAG_KEYS, placesQuery } from '../places.mjs';
 import { PARCELS_LAYER_URL, PARCEL_OUT_FIELDS } from '../property.mjs';
@@ -84,51 +88,20 @@ const PARCEL_FIXED = [
 export const PARCEL_ID_QUERY_KEYS = Object.freeze(['where', 'geometry', 'geometryType', 'inSR', 'spatialRel', 'f']);
 const PARCEL_IDS = [...PARCEL_FIXED.filter(([k]) => PARCEL_ID_QUERY_KEYS.includes(k)), ['returnIdsOnly', 'true']];
 
-const bboxText = (b) => `${b.south},${b.west},${b.north},${b.east}`;
-/** scripts/capture-lines.mjs OVERPASS_QUERY. */
-const BRIDGES_QUERY = `[out:json][timeout:90];
-(
-  way["bridge"]["bridge"!="no"]["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|secondary|tertiary)$"](${bboxText(MAP_BOX)});
-  way["bridge"]["bridge"!="no"]["railway"~"^(rail|narrow_gauge|preserved)$"](${bboxText(MAP_BOX)});
-);
-out geom tags;
-`;
+// The bridges, airports and aerodrome queries, the Lake Avenue and census places addresses and the district street box live in the capture libs of the lines,
+// airports and areas (scripts/lib/lines-capture.mjs, airports-capture.mjs, areas-capture.mjs), since their capture scripts became wrappers over the updater.
 /** scripts/lib/ways.mjs `waysQuery()`: the highway ways and the stream and river ways in one answer (the query lives in the lib since the capture became a wrapper). */
 const WAYS_QUERY = waysQuery();
-/** scripts/capture-airports.mjs: the airport ways in the map box and the buildings inside the small box round Duluth International. */
-const KDLH_BOX = { west: -92.225, east: -92.165, south: 46.828, north: 46.858 };
-const AIRPORTS_QUERY = `[out:json][timeout:120];
-(
-  way["aeroway"~"^(runway|taxiway|apron|terminal|hangar)$"](${bboxText(MAP_BOX)});
-  way["building"](${bboxText(KDLH_BOX)});
-);
-out tags geom;
-`;
-/** scripts/capture-areas.mjs OVERPASS_QUERY: the aerodrome way. */
-const AERODROME_QUERY = `[out:json][timeout:90];
-way["aeroway"="aerodrome"]["icao"="KDLH"](${MAP_BOX.south},${MAP_BOX.west},${MAP_BOX.north},${MAP_BOX.east});
-out tags geom;
-`;
-/** scripts/capture-areas.mjs: the district file and the street box; the query is built from the file's street names with the lib's builder. */
-const DISTRICT_FILE = 'data/authored/areas-v3.json';
-const STREET_BOX = { west: -92.215, east: -92.08, south: 46.7, north: 46.845 };
 /** The two exportImage requests of scripts/build-imagery.mjs from the committed elevation sidecars: what a manual run would fetch (scripts/lib/imagery.mjs). */
 const imageryRequestList = () => {
   const grid = (name) => JSON.parse(readFileSync(new URL(`../../../public/terrain/${name}.json`, import.meta.url), 'utf8'));
   return imageryRequests({ inner: grid('duluth'), outer: grid('duluth-outer') }).map((r) => ({ method: 'GET', url: r.url, body: null }));
 };
+/** The district street query: built from the street names of the authored district file (DISTRICT_FILE) with the lib's builder. */
 const districtStreetsQuery = () => {
   const definition = parseDistrictDefinition(readFileSync(new URL(`../../../${DISTRICT_FILE}`, import.meta.url), 'utf8'));
   return streetQuery(definitionStreetNames(definition), STREET_BOX);
 };
-
-/** scripts/capture-areas.mjs `tigerUrl(layer)`. */
-const TIGER_AREAS_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer';
-const tigerAreaUrl = (layer) =>
-  `${TIGER_AREAS_BASE}/${layer}/query?geometry=${MAP_BOX.west},${MAP_BOX.south},${MAP_BOX.east},${MAP_BOX.north}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,GEOID&outSR=4326&maxAllowableOffset=0.00005&geometryPrecision=5&f=geojson`;
-/** scripts/capture-lines.mjs `streetsUrl()`: Lake Avenue on TIGERweb layer 8. */
-const TIGER_LINES_BASE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer';
-const LAKE_AVE_URL = `${TIGER_LINES_BASE}/8/query?where=${encodeURIComponent("NAME IN ('Lake Ave S','S Lake Ave')")}&geometry=-92.105,46.767,-92.081,46.791&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,MTFCC&outSR=4326&f=geojson`;
 
 /** The Overture buildings query: the SQL, release and scratch output name are those of scripts/lib/buildings-capture.mjs (the capture script's own). */
 const BUILDINGS_SQL = buildingsSql(MAP_BOX);
@@ -207,7 +180,7 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
     cadence: 'weekly',
     freshness: days(INTERVAL_DAYS.property),
     hosts: ['duluth-portal'],
-    budget: 1 + CITY_SOURCES[citySource].keywords.length * 3,
+    budget: Math.min(40, 1 + CITY_SOURCES[citySource].keywords.length * 20), // the page cap of one keyword (maxPagesPerKeyword) plus the criteria request; a real permits run needed more than 7
     request: {
       kind: 'keyword-fanout',
       url: ROSTER_BASE_URL,
@@ -230,6 +203,17 @@ const portalRecords = (key, citySource, title, refreshKey, cacheFile, manifestFi
     terms: 'not stated by the portal; public records of the city',
     credit,
     note: 'the portal ignores type filters: every keyword answer is read and the kept types are chosen after reading (CITY_SOURCES keep rule)',
+    viaUpdater: true,
+    // One pinned cache file, as the capture wrote it: `finishCityRecords` of the city lib parses every page, de-duplicates by CaseId, keeps the source's types, parses
+    // those with the source's record schema and writes one compact JSON array. The manifest is the updater's form since the real run of 2026-11-30.
+    assembly: {
+      records: 'portal',
+      schema: { name: 'finishCityRecords', path: 'scripts/lib/city-records.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishCityRecords', path: 'scripts/lib/city-records.mjs' },
+    },
   });
 
 const CAPTURED_SOURCES = () => [
@@ -257,7 +241,7 @@ const CAPTURED_SOURCES = () => [
     schemas: [{ name: 'ParcelRowSchema', path: 'scripts/lib/property.mjs' }],
     fieldsKept: [...PARCEL_OUT_FIELDS],
     outputs: [{ path: 'data/cache/parcels-stlouis.ndjson', store: 'cache' }],
-    manifest: { path: 'data/raw/parcels-inputs.json', form: 'duluth-parcels-inputs' },
+    manifest: { path: 'data/raw/parcels-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-parcels.mjs',
     bakes: ['scripts/build-property.mjs'],
     readBy: ['src/property/contract.ts'],
@@ -265,6 +249,17 @@ const CAPTURED_SOURCES = () => [
     terms: 'not stated on the layer (its copyright text is empty); published by the county as Open Data',
     credit: 'St. Louis County, MN - Enterprise GIS (Open Data service, Parcels State Standard layer)',
     note: 'returnCountOnly reports one feature more than the service returns, so the ids-only list is the completeness check',
+    viaUpdater: true,
+    // The pinned file keeps the capture's own bytes (one strict county feature per line in OBJECTID order), so `finishParcels` of the lot lib writes it, with the
+    // capture's floor of 50,000 rows. The manifest is the updater's form since the real run of 2026-11-30 (scripts/lib/property-manifests.mjs still reads the old form).
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishParcels', path: 'scripts/lib/property.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'ndjson',
+      finish: { name: 'finishParcels', path: 'scripts/lib/property.mjs' },
+    },
   }),
   source({
     key: 'rental-licences-city',
@@ -293,7 +288,7 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: ['CaseId', 'CaseType', 'CaseStatus', 'IssueDate', 'MainParcel', 'AddressDisplay', 'Address', 'CompanyName', 'HolderCompanyName', 'records as returned'],
     outputs: [{ path: 'data/cache/rental-licences.json', store: 'cache' }],
-    manifest: { path: 'data/raw/rental-licences-inputs.json', form: 'duluth-rental-licences-inputs' },
+    manifest: { path: 'data/raw/rental-licences-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-rental-licences.mjs',
     bakes: ['scripts/build-property.mjs'],
     readBy: ['src/property/contract.ts'],
@@ -301,6 +296,17 @@ const CAPTURED_SOURCES = () => [
     terms: 'not stated by the portal; public records of the city',
     credit: 'City of Duluth, MN (licence portal, rental licences)',
     note: 'the server ignores the licence-type filter: every licence is read and the rental ones are kept after reading (isRental)',
+    viaUpdater: true,
+    // One pinned cache file, as the capture wrote it: `finishRentalLicences` of the roster lib parses every page, checks the unique CaseIds against the reported total
+    // and writes the rental licences as one compact JSON array. The manifest is the updater's form since the real run of 2026-11-30.
+    assembly: {
+      records: 'portal',
+      schema: { name: 'finishRentalLicences', path: 'scripts/lib/rental-roster.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishRentalLicences', path: 'scripts/lib/rental-roster.mjs' },
+    },
   }),
   portalRecords(
     'inspections-city',
@@ -309,7 +315,7 @@ const CAPTURED_SOURCES = () => [
     'inspections',
     'data/cache/inspections.json',
     'data/raw/inspections-inputs.json',
-    'duluth-inspections-inputs',
+    'duluth-updater-inputs',
     'scripts/capture-inspections.mjs',
     'City of Duluth, MN (licence and permit portal, inspections)',
   ),
@@ -320,7 +326,7 @@ const CAPTURED_SOURCES = () => [
     'permits',
     'data/cache/demolition-permits.json',
     'data/raw/demolition-permits-inputs.json',
-    'duluth-demolition-permits-inputs',
+    'duluth-updater-inputs',
     'scripts/capture-demolition-permits.mjs',
     'City of Duluth, MN (licence and permit portal, wrecking and demolition permits)',
   ),
@@ -353,13 +359,24 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: [...new Set([...FORFEIT_FIELDS, ...TAX_FIELDS])],
     outputs: [{ path: 'data/cache/tax-forfeit.json', store: 'cache' }],
-    manifest: { path: 'data/raw/tax-forfeit-inputs.json', form: 'duluth-tax-forfeit-inputs' },
+    manifest: { path: 'data/raw/tax-forfeit-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-tax-forfeit.mjs',
     bakes: ['scripts/build-property.mjs'],
     readBy: ['src/property/contract.ts'],
     refreshKey: 'tax',
     terms: 'not stated on the layer; published by the county as Open Data',
     credit: 'St. Louis County, MN - Enterprise GIS (Open Data service, Parcels layer)',
+    viaUpdater: true,
+    // One pinned file `{ forfeited, tax }` in service order, as the capture wrote it: `finishTaxForfeit` of the tax lib cuts the pages into the two queries,
+    // parses each feature with its strict schema and keeps the floor of 500 forfeited lots. The manifest is the updater's form since the real run of 2026-11-30.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishTaxForfeit', path: 'scripts/lib/tax-forfeit.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'groups',
+      finish: { name: 'finishTaxForfeit', path: 'scripts/lib/tax-forfeit.mjs' },
+    },
   }),
   source({
     key: 'liquor-council-list',
@@ -377,7 +394,7 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: [...MATTER_FIELDS, ...ATTACHMENT_FIELDS],
     outputs: [{ path: 'data/cache/liquor-licences.json', store: 'cache' }],
-    manifest: { path: 'data/raw/liquor-licences-inputs.json', form: 'duluth-liquor-licences-inputs' },
+    manifest: { path: 'data/raw/liquor-licences-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-liquor-licences.mjs',
     bakes: ['scripts/build-property.mjs'],
     readBy: ['src/property/contract.ts', 'src/property/premises.ts'],
@@ -385,6 +402,17 @@ const CAPTURED_SOURCES = () => [
     terms: 'public record published by the city council; no licence text is stated by the service',
     credit: 'City of Duluth city council (Legistar)',
     note: `interval kept at ${INTERVAL_DAYS.property} days while the source is in REFRESH_SOURCES; the proposed interval once it leaves is ${INTERVAL_DAYS.rare}`,
+    viaUpdater: true,
+    // One cache file, as the capture wrote it: `finishLiquor` of the council lib reads the workbook from the staged bytes of its answer (an .xlsx is binary,
+    // so its text is empty), keeps the floor of 50 licences and writes the renewal matter, the licences and the liquor matters. The manifest is the updater's form since the real run of 2026-11-30.
+    assembly: {
+      records: 'json-array',
+      schema: { name: 'finishLiquor', path: 'scripts/lib/liquor-licences.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishLiquor', path: 'scripts/lib/liquor-licences.mjs' },
+    },
   }),
   source({
     key: 'places-osm',
@@ -402,7 +430,7 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: [...PLACE_TAG_KEYS],
     outputs: [{ path: 'data/cache/places-osm.json', store: 'cache' }],
-    manifest: { path: 'data/raw/places-inputs.json', form: 'duluth-places-inputs' },
+    manifest: { path: 'data/raw/places-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-places.mjs',
     bakes: ['scripts/build-property.mjs'],
     readBy: ['scripts/lib/liquor-match.mjs'],
@@ -410,6 +438,17 @@ const CAPTURED_SOURCES = () => [
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
     note: `interval kept at ${INTERVAL_DAYS.property} days while the source is in REFRESH_SOURCES; the proposed interval once it leaves is ${INTERVAL_DAYS.ways}`,
+    viaUpdater: true,
+    // The one Overpass answer pinned as the capture pinned it (`finishPlaces` of the places lib: the kept tags only, nodes before ways, each by id, no answer header
+    // and so no database timestamp). The manifest is the updater's form since the real run of 2026-11-30.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'finishPlaces', path: 'scripts/lib/places.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishPlaces', path: 'scripts/lib/places.mjs' },
+    },
   }),
   source({
     key: 'property-table-derived',
@@ -445,19 +484,30 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.rare),
     hosts: ['tigerweb'],
     budget: 4,
-    request: { kind: 'document', requests: [...[2, 6, 9].map((layer) => ({ method: 'GET', url: tigerLinesUrl(layer, MAP_BOX), body: null })), { method: 'GET', url: LAKE_AVE_URL, body: null }] },
+    request: { kind: 'document', requests: [...[2, 6, 9].map((layer) => ({ method: 'GET', url: tigerLinesUrl(layer, MAP_BOX), body: null })), { method: 'GET', url: streetsUrl(), body: null }] },
     schemas: [
       { name: 'tigerCollectionSchema', path: 'scripts/lib/geojson.mjs' },
       { name: 'StreetCollection', path: 'scripts/lib/lines.mjs' },
     ],
     fieldsKept: [...new Set([...TIGER_LINE_LAYERS[2].fields, ...TIGER_LINE_LAYERS[9].fields])],
     outputs: ['lines-roads-primary.geojson', 'lines-roads-secondary.geojson', 'lines-rail.geojson', 'lines-streets-local.geojson'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
-    manifest: { path: 'data/raw/lines-inputs.json', form: 'duluth-lines-inputs' },
+    manifest: { path: 'data/raw/roads-rail-tiger-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-lines.mjs',
     bakes: ['scripts/build-lines.mjs', 'scripts/build-openspace.mjs'],
     readBy: ['src/scene/lineData.ts'],
     terms: 'public domain',
     credit: 'US Census Bureau TIGER/Line',
+    note: 'four requests, one pinned file each, all pinned together (the manifest lists the first as `file` and the others as `alsoPinned`); the pinned files are the answers as received',
+    viaUpdater: true,
+    // `finishTigerLines` of the capture's lib writes the four files: each answer parsed with the strict schema of its layer, then kept as received.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishTigerLines', path: 'scripts/lib/lines-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishTigerLines', path: 'scripts/lib/lines-capture.mjs' },
+    },
   }),
   source({
     key: 'bridges-osm',
@@ -468,16 +518,27 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.ways),
     hosts: ['overpass-main', 'overpass-kumi'],
     budget: 3,
-    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: BRIDGES_QUERY, queryFrom: 'script', timeoutMs: 120_000 },
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: BRIDGES_QUERY, queryFrom: 'lib', timeoutMs: 120_000 },
     schemas: [{ name: 'OverpassAnswer', path: 'scripts/lib/geojson.mjs' }],
     fieldsKept: ['the answer as returned (out geom tags)'],
     outputs: [{ path: 'data/raw/lines-bridges-osm.json', store: 'committed' }],
-    manifest: { path: 'data/raw/lines-inputs.json', form: 'duluth-lines-inputs' },
+    manifest: { path: 'data/raw/bridges-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-lines.mjs',
     bakes: ['scripts/build-lines.mjs'],
     readBy: ['src/scene/lineData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
+    note: 'the pinned file is the Overpass answer as received, header and all: the header carries the server database time, so the bytes differ whenever the server data does, and a capture needs --update; the engine asks the first server only (a refusal is asked once more after the host wait, then the source stops)',
+    viaUpdater: true,
+    // `finishBridges` of the capture's lib: the answer parsed with the strict bridge schema (a `remark` is refused), kept as received.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'finishBridges', path: 'scripts/lib/lines-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishBridges', path: 'scripts/lib/lines-capture.mjs' },
+    },
   }),
   source({
     key: 'ways-osm',
@@ -502,12 +563,13 @@ const CAPTURED_SOURCES = () => [
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
     note: 'one answer carries the streams-osm ways as well',
-    // NOT MIGRATED YET. The one real run through the engine on 2026-11-30 stopped: Overpass (overpass-api.de) answered 502 twice, the host's declared
-    // single retry after 60 s included, so nothing was written and the pinned file and manifest are the ones captured earlier that day. The rule is no
-    // second try, so this stays `false`, with the manifest of the old capture (scripts/capture-ways.mjs still fetches this one answer itself). The
-    // assembly below, its `finishWaysOsm` and the recording test (test/update-light-sources.test.ts) are ready: to migrate, make one real run
-    // (`node scripts/update.mjs --date <day> --only ways-osm --force --no-bake`), compare its sha256 with the pinned file, set this to `true`, and give
-    // the entry and streams-osm the manifest `data/raw/ways-osm-inputs.json` (form `duluth-updater-inputs`), then move build-ways and build-openspace to it.
+    // NOT MIGRATED YET. Two real runs through the engine on 2026-11-30 (the first wave's, then a second one at the end of the vector-sources wave) stopped:
+    // Overpass (overpass-api.de) answered 502 twice each time, the host's declared single retry after 60 s included, so nothing was written and the pinned file
+    // and manifest are the ones captured earlier that day. The rule is no third try, so this stays `false`, with the manifest of the old capture
+    // (scripts/capture-ways.mjs still fetches this one answer itself). The assembly below, its `finishWaysOsm` and the recording test
+    // (test/update-light-sources.test.ts) are ready: to migrate, make one real run (`node scripts/update.mjs --date <day> --only ways-osm --force --no-bake`),
+    // compare its sha256 with the pinned file, set this to `true`, and give the entry and streams-osm the manifest `data/raw/ways-osm-inputs.json` (form
+    // `duluth-updater-inputs`), then move build-ways and build-openspace to it and make scripts/capture-ways.mjs a pure wrapper.
     viaUpdater: false,
     // `finishWaysOsm` of the capture's lib writes the file: only the kept tags, positions as [lon, lat], ways sorted by id, a header line, one way per line.
     assembly: {
@@ -671,19 +733,30 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.ways),
     hosts: ['overpass-main', 'overpass-kumi'],
     budget: 3,
-    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AIRPORTS_QUERY, queryFrom: 'script', timeoutMs: 150_000 },
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AIRPORTS_QUERY, queryFrom: 'lib', timeoutMs: 150_000 },
     schemas: [
       { name: 'OverpassAnswer', path: 'scripts/lib/airports.mjs' },
       { name: 'AirportsPinnedSchema', path: 'scripts/lib/airports.mjs' },
     ],
     fieldsKept: [...AIRPORT_TAG_KEYS],
     outputs: [{ path: 'data/raw/airports-osm.json', store: 'committed' }],
-    manifest: { path: 'data/raw/airports-inputs.json', form: 'duluth-airports-inputs' },
+    manifest: { path: 'data/raw/airports-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-airports.mjs',
     bakes: ['scripts/build-airports.mjs', 'scripts/build-buildings.mjs'],
     readBy: ['src/scene/airportData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
+    note: 'the pinned file keeps the tags in AIRPORT_TAG_KEYS and the node positions, ways sorted by id, and not the answer header, so the same map data gives the same bytes; the engine asks the first server only',
+    viaUpdater: true,
+    // `finishAirports` of the capture's lib writes the file: the answer pinned by `pinAirportAnswer` and written by `serialisePinned`.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'finishAirports', path: 'scripts/lib/airports-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishAirports', path: 'scripts/lib/airports-capture.mjs' },
+    },
   }),
   source({
     key: 'neighborhoods-city',
@@ -699,7 +772,7 @@ const CAPTURED_SOURCES = () => [
       requests: [
         {
           method: 'GET',
-          url: 'https://services.arcgis.com/DgKyOSWnVuXUe0Jp/arcgis/rest/services/Neighborhoods_Duluth/FeatureServer/0/query?where=1%3D1&outFields=NAME,ID&outSR=4326&f=geojson',
+          url: NEIGHBORHOODS_URL,
           body: null,
         },
       ],
@@ -707,12 +780,23 @@ const CAPTURED_SOURCES = () => [
     schemas: [{ name: 'NeighborhoodCollection', path: 'scripts/lib/geojson.mjs' }],
     fieldsKept: ['NAME', 'ID'],
     outputs: [{ path: 'data/raw/neighborhoods.geojson', store: 'committed' }],
-    manifest: { path: 'data/raw/neighborhoods-inputs.json', form: 'duluth-neighborhoods-inputs' },
+    manifest: { path: 'data/raw/neighborhoods-city-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-neighborhoods.mjs',
     bakes: ['scripts/build-neighborhoods.mjs', 'scripts/build-ways.mjs'],
     readBy: ['src/scene/neighborhoodData.ts'],
-    terms: 'CC BY-NC-ND (the ArcGIS Online item licence field, recorded as found)',
+    terms: 'CC BY-NC-ND',
     credit: 'City of Duluth Planning Division',
+    note: 'the terms are the ArcGIS Online item licence field, recorded as found; the pinned file is the answer as received',
+    viaUpdater: true,
+    // `finishNeighborhoods` of the capture's lib: the answer parsed with the strict schema (NAME and ID only), kept as received.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishNeighborhoods', path: 'scripts/lib/neighborhoods-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishNeighborhoods', path: 'scripts/lib/neighborhoods-capture.mjs' },
+    },
   }),
   source({
     key: 'neighborhoods-superior',
@@ -728,7 +812,7 @@ const CAPTURED_SOURCES = () => [
       requests: [
         {
           method: 'GET',
-          url: 'https://portal.superiordcgis.org/server/rest/services/Superior_Neighborhoods/FeatureServer/2/query?where=1%3D1&outFields=OBJECTID,NBRHOOD&outSR=4326&orderByFields=OBJECTID&f=geojson',
+          url: SUPERIOR_URL,
           body: null,
         },
       ],
@@ -736,12 +820,23 @@ const CAPTURED_SOURCES = () => [
     schemas: [{ name: 'SuperiorNeighborhoodCollection', path: 'scripts/lib/areas.mjs' }],
     fieldsKept: ['OBJECTID', 'NBRHOOD'],
     outputs: [{ path: 'data/raw/areas-superior-neighborhoods.geojson', store: 'committed' }],
-    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    manifest: { path: 'data/raw/neighborhoods-superior-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-areas.mjs',
     bakes: ['scripts/build-neighborhoods.mjs'],
     readBy: ['src/scene/neighborhoodData.ts'],
     terms: 'none published',
     credit: 'City of Superior and Douglas County, Wisconsin GIS',
+    note: 'the pinned file is the answer as received',
+    viaUpdater: true,
+    // `finishSuperiorNeighborhoods` of the capture's lib: the answer parsed with the strict schema (OBJECTID and NBRHOOD only), kept as received.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishSuperiorNeighborhoods', path: 'scripts/lib/areas-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishSuperiorNeighborhoods', path: 'scripts/lib/areas-capture.mjs' },
+    },
   }),
   source({
     key: 'places-census',
@@ -756,12 +851,23 @@ const CAPTURED_SOURCES = () => [
     schemas: [{ name: 'TigerAreaCollection', path: 'scripts/lib/areas.mjs' }],
     fieldsKept: ['NAME', 'GEOID'],
     outputs: ['areas-towns-places.geojson', 'areas-towns-cdp.geojson', 'areas-towns-cousub.geojson'].map((f) => ({ path: `data/raw/${f}`, store: 'committed' })),
-    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    manifest: { path: 'data/raw/places-census-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-areas.mjs',
     bakes: ['scripts/build-neighborhoods.mjs'],
     readBy: ['src/scene/neighborhoodData.ts'],
     terms: 'public domain',
     credit: 'US Census Bureau TIGERweb',
+    note: 'three requests, one pinned file each, all pinned together (the manifest lists the first as `file` and the others as `alsoPinned`); the pinned files are the answers as received',
+    viaUpdater: true,
+    // `finishPlacesCensus` of the capture's lib writes the three files: each answer parsed with the strict schema (NAME and GEOID only), then kept as received.
+    assembly: {
+      records: 'features',
+      schema: { name: 'finishPlacesCensus', path: 'scripts/lib/areas-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishPlacesCensus', path: 'scripts/lib/areas-capture.mjs' },
+    },
   }),
   source({
     key: 'districts-authored-v3',
@@ -795,12 +901,23 @@ const CAPTURED_SOURCES = () => [
     ],
     fieldsKept: ['id', 'name', 'highway', 'geometry'],
     outputs: [{ path: 'data/raw/areas-streets-osm.json', store: 'committed' }],
-    manifest: { path: 'data/raw/areas-inputs.json', form: 'duluth-areas-inputs' },
+    manifest: { path: 'data/raw/district-streets-osm-inputs.json', form: 'duluth-updater-inputs' },
     capture: 'scripts/capture-areas.mjs',
     bakes: ['scripts/build-neighborhoods.mjs'],
     readBy: [],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
+    note: 'the query is built from the street names of data/authored/areas-v3.json; the pinned file keeps each way id, name and highway tag and geometry, sorted by id, and not the answer header; the source stops when a name has no way; the engine asks the first server only',
+    viaUpdater: true,
+    // `finishDistrictStreets` of the capture's lib writes the file: the answer reduced by `reducedStreetElements`, after the check that every asked name has a way.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'finishDistrictStreets', path: 'scripts/lib/areas-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishDistrictStreets', path: 'scripts/lib/areas-capture.mjs' },
+    },
   }),
   source({
     key: 'aerodrome-osm',
@@ -811,7 +928,7 @@ const CAPTURED_SOURCES = () => [
     freshness: days(INTERVAL_DAYS.ways),
     hosts: ['overpass-main', 'overpass-kumi'],
     budget: 3,
-    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AERODROME_QUERY, queryFrom: 'script', timeoutMs: 180_000 },
+    request: { kind: 'overpass', servers: OVERPASS_ROTATION, query: AERODROME_QUERY, queryFrom: 'lib', timeoutMs: 180_000 },
     schemas: [
       { name: 'AirportBody', path: 'scripts/lib/areas.mjs' },
       { name: 'AirportFile', path: 'scripts/lib/areas.mjs' },
@@ -824,6 +941,27 @@ const CAPTURED_SOURCES = () => [
     readBy: ['src/scene/neighborhoodData.ts'],
     terms: OSM_TERMS,
     credit: OSM_CREDIT,
+    note: 'the pinned file keeps the elements of the answer and not its header (the header carries the database time); the committed file came from the second server, from an older snapshot (2026-06-01). HELD, see the comment below: not fetched by the updater yet',
+    // NOT FLIPPED YET: the capture is held. The one real run through the engine on 2026-11-30 (`node scripts/update.mjs --date 2026-11-30 --only aerodrome-osm
+    // --force --no-bake --hold-changes`, one Overpass request, 102 nodes, way 300587367) answered the same way, tags and bounds as the committed file but with
+    // three of the 102 nodes moved (a newer map snapshot than 2026-06-01). Baked, that moves the Airport area of public/terrain/duluth-neighborhoods.json (area
+    // 4.196 to 4.193 km2, length 3.184 to 3.181 km), and every other layer is drawn against that outline, so the new capture was not kept: the pinned file and the
+    // old manifest (data/raw/areas-inputs.json, whose other five entries are superseded by the manifests of their own sources and not read) are the ones
+    // captured before, and scripts/build-neighborhoods.mjs still reads that manifest for this file. The assembly below, its `finishAerodrome` and the recording
+    // test (test/update-vector-sources.test.ts) are ready. To migrate once the maintainer accepts the new outline: run
+    // `node scripts/update.mjs --date <day> --only aerodrome-osm --force --no-bake`, set `viaUpdater` to `true`, give the entry the manifest
+    // `data/raw/aerodrome-osm-inputs.json` (form `duluth-updater-inputs`), add the key to KEYS of scripts/capture-areas.mjs, move airportSource of
+    // scripts/build-neighborhoods.mjs to `readSourcePin`, delete data/raw/areas-inputs.json and re-bake.
+    viaUpdater: false,
+    // `finishAerodrome` of the capture's lib writes the file: the elements written by `reducedAirportText`, read back with the strict file schema.
+    assembly: {
+      records: 'overpass-elements',
+      schema: { name: 'finishAerodrome', path: 'scripts/lib/areas-capture.mjs' },
+      fields: null,
+      sortBy: [],
+      shape: 'array',
+      finish: { name: 'finishAerodrome', path: 'scripts/lib/areas-capture.mjs' },
+    },
   }),
   source({
     key: 'elevation-terrarium',

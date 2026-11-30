@@ -24,12 +24,12 @@ export const HOSTS = Object.freeze({
   // scripts/lib/city-capture.mjs and scripts/capture-rental-licences.mjs: 1.2 s apart, the tenant headers, scripts/lib/portal-retry.mjs.
   'duluth-portal': host({
     baseUrl: 'https://eplace.duluthmn.gov',
-    minIntervalMs: 1200,
+    minIntervalMs: 2000,
     budgetPerRun: 60,
     transientStatuses: [...TRANSIENT_STATUSES],
     retry: { attempts: PORTAL_ATTEMPTS, waitMs: PORTAL_RETRY_WAIT_MS },
     headers: { ...ROSTER_HEADERS },
-    note: 'an answer that is not the portal JSON (a bot check, an error page) stops the source at once',
+    note: 'an answer that is not the portal JSON (a bot check, an error page) stops the source at once; 2 s apart (the old scripts used 1.2 s) because the portal was queried heavily on 2026-11-30 and answered 401 once',
   }),
   // capture-openspace.mjs (parks, 1.5 s, retry after 10 s) and capture-ways.mjs (trails, one request, retry after 5 s).
   'arcgis-utility': host({
@@ -42,14 +42,14 @@ export const HOSTS = Object.freeze({
   }),
   // The city stream pages (streams-city, through the engine): 3 s apart, one repeat after 5 s, as capture-ways.mjs did.
   'duluth-maps': host({ baseUrl: 'https://maps.duluthmn.gov', minIntervalMs: 3000, budgetPerRun: 10, transientStatuses: 'any-failure', retry: { attempts: 2, waitMs: 5000 } }),
-  // capture-lines.mjs and capture-areas.mjs: back to back, no repeat (fetchBytes throws and the capture stops).
+  // capture-lines.mjs and capture-areas.mjs went back to back, no repeat (fetchBytes throws and the capture stops); through the engine: 1 s apart, no repeat.
   tigerweb: host({
     baseUrl: 'https://tigerweb.geo.census.gov',
-    minIntervalMs: 0,
+    minIntervalMs: 1000,
     budgetPerRun: 10,
     transientStatuses: [],
     retry: { attempts: 1, waitMs: 0 },
-    note: 'today the TIGERweb requests go back to back with no pause; the engine should declare a pause before it migrates them',
+    note: 'the old captures asked the TIGERweb layers back to back with no pause; the engine waits 1 s between requests and does not ask a failed request again',
   }),
   // capture-lines.mjs, capture-areas.mjs, capture-airports.mjs: three attempts rotating the two servers, 5 s apart; capture-ways.mjs and capture-places.mjs: two attempts on this server, 60 s apart.
   'overpass-main': host({
@@ -58,7 +58,7 @@ export const HOSTS = Object.freeze({
     budgetPerRun: 12,
     transientStatuses: 'any-failure',
     retry: { attempts: 2, waitMs: 60_000 },
-    note: 'a partial answer (a `remark`) counts as a failed attempt; the line, area and airport captures rotate to overpass-kumi with 5 s between attempts',
+    note: 'a partial answer (a `remark`) counts as a failed attempt; the old line, area and airport captures rotated to overpass-kumi with 5 s between attempts, and through the engine the bridges, airports, aerodrome and district streets ask this server only, once more after the 60 s wait',
   }),
   'overpass-kumi': host({ baseUrl: 'https://overpass.kumi.systems', minIntervalMs: 5000, budgetPerRun: 6, transientStatuses: 'any-failure', retry: { attempts: 1, waitMs: 5000 } }),
   // capture-neighborhoods.mjs: one request, no repeat.

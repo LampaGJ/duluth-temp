@@ -41,6 +41,7 @@ import { CADENCE_CLASSES, bakesFor, buildGraph, dayMs, decideFreshness, diskFact
 import { buildReport, decisionLine, exitCodeFor, summaryText } from './lib/update/report.mjs';
 import { nodeEngineRunner } from './lib/update/runners.mjs';
 import { updateViaEngine } from './lib/update/run.mjs';
+import { heldBackBy, inRunOrder } from './lib/update/property-refresh.mjs';
 
 const USAGE =
   'usage: node scripts/update.mjs --date YYYY-MM-DD [--class now|hourly|daily|weekly|quarterly|manual] [--only key,key] [--plan] [--force] [--resume <run key>] [--max-requests N] [--no-bake] [--instant <ISO time>] [--hold-changes] [--refresh-fixtures] [--only-wind]';
@@ -210,7 +211,9 @@ for (const s of due) {
 // A capture that also serves sources through the engine says in its usage line that `--only` takes `<source keys>` and fetches just the delegated ones
 // (scripts/capture-ways.mjs); other captures use `--only` for their own purposes and are never handed one.
 for (const st of delegatedSteps) if ((readText(st.script) ?? '').includes('--only <source keys>')) st.args.push('--only', st.keys.join(','));
-const engineSources = due.filter((s) => routeOf(s) === 'engine');
+// The seven property sources run in the refresh order (county first, the city portal last) and a stopped portal source holds back the other portal
+// sources, the same rule as npm run refresh:property (scripts/lib/update/property-refresh.mjs), so the two commands take the same decisions in the same order.
+const engineSources = inRunOrder(due.filter((s) => routeOf(s) === 'engine'));
 
 const writeReport = (report, timing) => {
   mkdirSync(here('reports/update'), { recursive: true });
@@ -286,9 +289,16 @@ const engine = createEngine({
 });
 
 const changedKeys = [];
+const stoppedSources = [];
 for (const s of engineSources) {
   const started = performance.now();
   const e = entryOf.get(s.key);
+  const by = heldBackBy(s, stoppedSources);
+  if (by !== null) {
+    Object.assign(e, { outcome: 'stopped', requests: 0, reused: 0, error: `${s.key}: not asked: the city portal stopped ${by} earlier in this run` });
+    stoppedSources.push({ hosts: s.hosts, label: s.key });
+    continue;
+  }
   const schemaRef = s.assembly.schema;
   const finishRef = s.assembly.finish;
   const finish = finishRef ? (await import(pathToFileURL(here(finishRef.path)).href))[finishRef.name] : null;
@@ -307,6 +317,7 @@ for (const s of engineSources) {
     error: out.error,
   });
   if (out.changed) changedKeys.push(s.key);
+  if (out.outcome !== 'pinned' && out.outcome !== 'unchanged') stoppedSources.push({ hosts: s.hosts, label: s.key });
   timing.sources[s.key] = { durationMs: Math.round(performance.now() - started) };
 }
 

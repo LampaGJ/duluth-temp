@@ -23,12 +23,22 @@ export function codeHashes(source: Source, readText: (path: string) => string | 
 export type RecordSchema = z.ZodType | Record<string, z.ZodType> | null;
 
 /** The function an assembly `finish` option names: the staged answers' texts in plan order to the pinned text and its record count. Pure. */
-export type FinishFunction = (answers: readonly string[], context: { source: Source; date: string }) => { text: string; records: number };
+export type FinishFunction = (
+  answers: readonly string[],
+  context: { source: Source; date: string; /** The staged bytes of each answer, in the same order (a binary answer has an empty text). */ bodies?: readonly Uint8Array[] },
+) => { text: string; records: number; /** A source with several outputs: the further outputs' texts, in the registry's order. */ files?: { path: string; text: string }[] };
 
 export function assemble(
   source: Source,
   batches: readonly (JournalLine & { body: Uint8Array })[],
   options: { date: string; recordSchema: RecordSchema; code: CodeHashes; context?: PlanContext; finish?: FinishFunction | null },
-): { pinned: Uint8Array; files?: { path: string; bytes: Uint8Array }[]; manifest: UpdaterManifest | TileStoreManifest; manifestText: string | null; records: number };
+): {
+  pinned: Uint8Array;
+  files?: { path: string; bytes: Uint8Array }[];
+  extraFiles?: { path: string; bytes: Uint8Array }[];
+  manifest: UpdaterManifest | TileStoreManifest;
+  manifestText: string | null;
+  records: number;
+};
 
 export function pinAtomically(root: string, files: { path: string; bytes: Uint8Array | string }[]): void;

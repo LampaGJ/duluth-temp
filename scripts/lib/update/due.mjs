@@ -3,6 +3,8 @@
 // (and the instant, for a sub-daily class) is always an argument. scripts/lib/cache-policy.mjs calls `decideAge` for its seven property sources, so the
 // rule exists once.
 
+import { readPropertyPin } from '../property-manifests.mjs';
+
 const DAY_MS = 86_400_000;
 
 /** Milliseconds at UTC midnight of a `YYYY-MM-DD` day. Throws on text that is not a real calendar day (2026-02-30, 30/11/2026, ''). */
@@ -79,6 +81,11 @@ export function diskFacts(registry, { readText, exists }) {
     const text = readText(s.manifest.path);
     if (text === null) {
       capturedOn[s.key] = null;
+      continue;
+    }
+    if (s.refreshKey !== null) {
+      // A property source: its manifest is the old per-capture form or the updater form, read through the one reader of both.
+      capturedOn[s.key] = readPropertyPin(text, s.key, { registry, what: s.manifest.path }).capturedOn;
       continue;
     }
     const m = JSON.parse(text);

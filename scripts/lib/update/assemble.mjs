@@ -147,7 +147,8 @@ function rawRecords(source, batches) {
 export function assemble(source, batches, { date, recordSchema, code, context = {}, finish = null }) {
   const a = source.assembly;
   if (a === null) throw new AssemblyError(source.key, null, 'assembly', 'the registry declares no assembly rule');
-  if (source.manifest === null || source.outputs.length !== 1) throw new AssemblyError(source.key, null, 'outputs', 'a pinned source has one output and a manifest');
+  if (source.manifest === null || source.outputs.length < 1 || (source.outputs.length > 1 && !a.finish))
+    throw new AssemblyError(source.key, null, 'outputs', 'a pinned source has a manifest and one output (several only with a finish function)');
   if (batches.length === 0) throw new AssemblyError(source.key, null, '(batches)', 'nothing was staged');
 
   // 1. The staged batches are exactly the plan's requests, in order.
@@ -218,9 +219,13 @@ export function assemble(source, batches, { date, recordSchema, code, context = 
   return pinText(source, batches, text, count, { date, code });
 }
 
-/** The pinned bytes and the manifest of a source, from the text its rules produced. */
-function pinText(source, batches, text, count, { date, code }) {
+/**
+ * The pinned bytes and the manifest of a source, from the text its rules produced. `extra` (a source with several outputs): the texts of the further
+ * outputs, `[{ path, text }]` in the registry's order; they are listed in the manifest as `alsoPinned` and returned as `extraFiles` to be pinned with it.
+ */
+function pinText(source, batches, text, count, { date, code, extra = [] }) {
   const pinned = encoder.encode(text);
+  const extraFiles = extra.map((f) => ({ path: f.path, bytes: encoder.encode(f.text) }));
   const manifest = {
     format: 'duluth-updater-inputs',
     version: 1,
@@ -233,13 +238,14 @@ function pinText(source, batches, text, count, { date, code }) {
     records: count,
     bytes: pinned.length,
     sha256: sha256(pinned),
+    ...(extraFiles.length > 0 ? { alsoPinned: extraFiles.map((f) => ({ file: f.path, bytes: f.bytes.length, sha256: sha256(f.bytes) })) } : {}),
     code,
     credit: source.credit,
   };
   // A pinned file that holds its own capture date (the station inventory: `capturedOn` inside the file, in the file's own formatting) is its own manifest:
   // the manifest path is the output path, and no separate manifest is written (`manifestText` is null).
   const manifestText = source.manifest.path === source.outputs[0].path ? null : serialiseInputsManifest(manifest, `${source.key} manifest`);
-  return { pinned, manifest, manifestText, records: count };
+  return { pinned, manifest, manifestText, records: count, ...(extraFiles.length > 0 ? { extraFiles } : {}) };
 }
 
 /**
@@ -254,14 +260,25 @@ function finished(source, batches, responses, { date, code, finish }) {
   try {
     out = finish(
       responses.map((r) => r.text),
-      { source, date },
+      // `bodies`: the staged bytes of each answer, in the same order, for an answer whose text is empty because it is binary (the council's workbook).
+      { source, date, bodies: batches.map((b) => b.body) },
     );
   } catch (err) {
     throw new AssemblyError(source.key, last, '(answers)', err instanceof Error ? err.message : String(err));
   }
   if (out === null || typeof out !== 'object' || typeof out.text !== 'string' || out.text === '' || !Number.isInteger(out.records) || out.records < 0)
     throw new AssemblyError(source.key, last, '(answers)', `${ref.name} did not return { text, records }: a non-empty text and a record count`);
-  return pinText(source, batches, out.text, out.records, { date, code });
+  // The further outputs of a source with several: exactly the registry's, in its order, each a non-empty text.
+  const wanted = source.outputs.slice(1).map((o) => o.path);
+  const given = out.files === undefined ? [] : out.files;
+  if (!Array.isArray(given) || given.length !== wanted.length || !given.every((f, i) => f !== null && typeof f === 'object' && f.path === wanted[i] && typeof f.text === 'string' && f.text !== ''))
+    throw new AssemblyError(
+      source.key,
+      last,
+      '(answers)',
+      `${ref.name} must return files for exactly the further outputs ${wanted.length === 0 ? '(none)' : wanted.join(', ')}, each with a non-empty text`,
+    );
+  return pinText(source, batches, out.text, out.records, { date, code, extra: given });
 }
 
 /**

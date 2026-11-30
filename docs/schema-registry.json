@@ -12,11 +12,11 @@
     ]
   },
   "coverage": {
-    "total": 127,
-    "annotated": 127,
+    "total": 126,
+    "annotated": 126,
     "gaps": 0,
     "percent": 100,
-    "buildingBlocks": 142,
+    "buildingBlocks": 140,
     "byKind": {
       "external response": {
         "total": 18,
@@ -24,8 +24,8 @@
         "gaps": 0
       },
       "raw capture": {
-        "total": 39,
-        "annotated": 39,
+        "total": 40,
+        "annotated": 40,
         "gaps": 0
       },
       "authored input": {
@@ -44,8 +44,8 @@
         "gaps": 0
       },
       "module contract": {
-        "total": 16,
-        "annotated": 16,
+        "total": 14,
+        "annotated": 14,
         "gaps": 0
       },
       "storage value": {
@@ -395,7 +395,7 @@
     {
       "id": "scripts/lib/districts.mjs#Geometry",
       "path": "scripts/lib/districts.mjs",
-      "line": 109,
+      "line": 112,
       "name": "Geometry",
       "partOf": [
         "OverpassWay",
@@ -415,7 +415,7 @@
     {
       "id": "scripts/lib/districts.mjs#OverpassWay",
       "path": "scripts/lib/districts.mjs",
-      "line": 111,
+      "line": 114,
       "name": "OverpassWay",
       "partOf": [
         "OverpassStreetBody"
@@ -435,7 +435,7 @@
     {
       "id": "scripts/lib/districts.mjs#StreetWay",
       "path": "scripts/lib/districts.mjs",
-      "line": 132,
+      "line": 135,
       "name": "StreetWay",
       "partOf": [
         "StreetFile"
@@ -535,21 +535,11 @@
       ]
     },
     {
-      "id": "scripts/lib/inputs-manifest.mjs#AirportsManifest",
-      "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 221,
-      "name": "AirportsManifest",
-      "partOf": [
-        "InputsManifestSchema"
-      ]
-    },
-    {
       "id": "scripts/lib/inputs-manifest.mjs#Box",
       "path": "scripts/lib/inputs-manifest.mjs",
       "line": 15,
       "name": "Box",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "FileEntry",
         "FilesManifest",
@@ -560,7 +550,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#BuildingsManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 63,
+      "line": 49,
       "name": "BuildingsManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -569,7 +559,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#CanopyGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 319,
+      "line": 286,
       "name": "CanopyGrid",
       "partOf": [
         "CanopyInputsSchema"
@@ -578,7 +568,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkBox",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 315,
+      "line": 282,
       "name": "ChunkBox",
       "partOf": [
         "ChunkRecord"
@@ -587,7 +577,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ChunkRecord",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 316,
+      "line": 283,
       "name": "ChunkRecord",
       "partOf": [
         "CanopyInputsSchema"
@@ -599,14 +589,12 @@
       "line": 12,
       "name": "Count",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -621,14 +609,12 @@
       "line": 14,
       "name": "Day",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
         "FilesManifest",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -640,7 +626,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ElevationGrid",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 317,
+      "line": 284,
       "name": "ElevationGrid",
       "partOf": [
         "CanopyGrid"
@@ -658,17 +644,8 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#LiquorLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 177,
+      "line": 163,
       "name": "LiquorLicencesManifest",
-      "partOf": [
-        "InputsManifestSchema"
-      ]
-    },
-    {
-      "id": "scripts/lib/inputs-manifest.mjs#NeighborhoodsManifest",
-      "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 49,
-      "name": "NeighborhoodsManifest",
       "partOf": [
         "InputsManifestSchema"
       ]
@@ -676,7 +653,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#ParcelsManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 83,
+      "line": 69,
       "name": "ParcelsManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -685,7 +662,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalPipeline",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 314,
+      "line": 281,
       "name": "PdalPipeline",
       "partOf": [
         "CanopyInputsSchema"
@@ -694,7 +671,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PdalStage",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 313,
+      "line": 280,
       "name": "PdalStage",
       "partOf": [
         "PdalPipeline"
@@ -703,7 +680,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#PlacesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 199,
+      "line": 185,
       "name": "PlacesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -715,12 +692,10 @@
       "line": 16,
       "name": "RawPath",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CityRecordsManifest",
         "FileEntry",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -731,7 +706,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#RentalLicencesManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 105,
+      "line": 91,
       "name": "RentalLicencesManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -743,14 +718,12 @@
       "line": 10,
       "name": "Sha256",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
         "CityRecordsManifest",
         "FileEntry",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -765,7 +738,6 @@
       "line": 13,
       "name": "Size",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
@@ -774,7 +746,6 @@
         "ElevationGrid",
         "FileEntry",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -786,7 +757,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TaxForfeitManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 151,
+      "line": 137,
       "name": "TaxForfeitManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -798,7 +769,6 @@
       "line": 11,
       "name": "Text",
       "partOf": [
-        "AirportsManifest",
         "BuildingsManifest",
         "CanopyGrid",
         "CanopyInputsSchema",
@@ -807,7 +777,6 @@
         "FileEntry",
         "FilesManifest",
         "LiquorLicencesManifest",
-        "NeighborhoodsManifest",
         "ParcelsManifest",
         "PlacesManifest",
         "RentalLicencesManifest",
@@ -819,7 +788,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#TileStoreManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 267,
+      "line": 237,
       "name": "TileStoreManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -828,7 +797,7 @@
     {
       "id": "scripts/lib/inputs-manifest.mjs#UpdaterManifest",
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 243,
+      "line": 208,
       "name": "UpdaterManifest",
       "partOf": [
         "InputsManifestSchema"
@@ -1123,7 +1092,7 @@
     {
       "id": "scripts/lib/update/schema.mjs#Guard",
       "path": "scripts/lib/update/schema.mjs",
-      "line": 209,
+      "line": 212,
       "name": "Guard",
       "partOf": [
         "SourceSchema"
@@ -1610,7 +1579,7 @@
       ]
     },
     {
-      "file": "data/raw/airports-inputs.json",
+      "file": "data/raw/airports-osm-inputs.json",
       "schemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
@@ -1642,9 +1611,7 @@
         "scripts/lib/areas.mjs#AirportBody",
         "scripts/lib/areas.mjs#AirportFile"
       ],
-      "writtenBy": [
-        "manipulation:capture-areas"
-      ],
+      "writtenBy": [],
       "readBy": [
         "manipulation:build-neighborhoods"
       ]
@@ -1654,9 +1621,7 @@
       "schemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
-      "writtenBy": [
-        "manipulation:capture-areas"
-      ],
+      "writtenBy": [],
       "readBy": [
         "manipulation:build-neighborhoods"
       ]
@@ -1717,6 +1682,18 @@
       "readBy": []
     },
     {
+      "file": "data/raw/bridges-osm-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-lines"
+      ],
+      "readBy": [
+        "manipulation:build-lines"
+      ]
+    },
+    {
       "file": "data/raw/buildings-inputs.json",
       "schemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
@@ -1741,6 +1718,18 @@
       ]
     },
     {
+      "file": "data/raw/district-streets-osm-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-areas"
+      ],
+      "readBy": [
+        "manipulation:build-neighborhoods"
+      ]
+    },
+    {
       "file": "data/raw/lines-bridges-osm.json",
       "schemas": [
         "scripts/lib/geojson.mjs#OverpassAnswer"
@@ -1750,19 +1739,6 @@
       ],
       "readBy": [
         "manipulation:build-lines"
-      ]
-    },
-    {
-      "file": "data/raw/lines-inputs.json",
-      "schemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
-      ],
-      "writtenBy": [
-        "manipulation:capture-lines"
-      ],
-      "readBy": [
-        "manipulation:build-lines",
-        "manipulation:build-openspace"
       ]
     },
     {
@@ -1816,7 +1792,7 @@
       ]
     },
     {
-      "file": "data/raw/neighborhoods-inputs.json",
+      "file": "data/raw/neighborhoods-city-inputs.json",
       "schemas": [
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
@@ -1826,6 +1802,18 @@
       "readBy": [
         "manipulation:build-neighborhoods",
         "manipulation:build-ways"
+      ]
+    },
+    {
+      "file": "data/raw/neighborhoods-superior-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-areas"
+      ],
+      "readBy": [
+        "manipulation:build-neighborhoods"
       ]
     },
     {
@@ -1839,6 +1827,31 @@
       "readBy": [
         "manipulation:build-neighborhoods",
         "manipulation:build-ways"
+      ]
+    },
+    {
+      "file": "data/raw/places-census-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-areas"
+      ],
+      "readBy": [
+        "manipulation:build-neighborhoods"
+      ]
+    },
+    {
+      "file": "data/raw/roads-rail-tiger-inputs.json",
+      "schemas": [
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+      ],
+      "writtenBy": [
+        "manipulation:capture-lines"
+      ],
+      "readBy": [
+        "manipulation:build-lines",
+        "manipulation:build-openspace"
       ]
     },
     {
@@ -2013,16 +2026,16 @@
       "path": "scripts/build-airports.mjs",
       "line": 2,
       "annotated": true,
-      "in": "data/raw/airports-osm.json (OpenStreetMap via Overpass, pinned by scripts/capture-airports.mjs), checked against data/raw/airports-inputs.json first; public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "data/raw/airports-osm.json (OpenStreetMap via Overpass, pinned by scripts/capture-airports.mjs), checked against its updater manifest data/raw/airports-osm-inputs.json first; public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifest is parsed with its schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings, in inner-grid pixel space, 1/64 pixel integers; parsed with the page's own AirportsJsonSchema before it is written, and nothing is written if the page could not read it)",
       "effect": "reduces (features farther than AIRPORT_REACH_KM from Duluth International, Sky Harbor and Bong are dropped, and so are unpaved runways and aprons that are not closed rings; a runway keeps only its two end nodes; taxiways and aprons are simplified with Douglas-Peucker at 1.5 m; every kept coordinate is rounded to 1/64 pixel)",
       "effectKind": "reduces",
       "reads": [
         "data/raw/airports-osm.json",
         "scripts/capture-airports.mjs",
-        "data/raw/airports-inputs.json",
+        "data/raw/airports-osm-inputs.json",
         "public/terrain/duluth.json",
-        "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/bake-gate.mjs"
       ],
       "writes": [
@@ -2031,8 +2044,8 @@
       "imports": [
         "scripts/lib/airports.mjs",
         "scripts/lib/bake-gate.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/page-schemas.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs"
       ],
       "producesSchemas": [
@@ -2041,7 +2054,13 @@
       "consumesSchemas": [
         "scripts/lib/airports.mjs#AirportsPinnedSchema",
         "scripts/lib/airports.mjs#OverpassAnswer",
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
     },
@@ -2053,7 +2072,7 @@
       "path": "scripts/build-buildings.mjs",
       "line": 2,
       "annotated": true,
-      "in": "data/cache/buildings-overture.ndjson (the cached Overture Maps capture; not committed; its sha256 is checked against data/raw/buildings-inputs.json first), public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test), data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against data/raw/airports-inputs.json) (both manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "data/cache/buildings-overture.ndjson (the cached Overture Maps capture; not committed; its sha256 is checked against data/raw/buildings-inputs.json first), public/terrain/duluth.json + duluth.png (the inner elevation grid: zoom, originPx, width, height, waterLevelM, and the Terrarium heights for the water test), data/raw/airports-osm.json (the footprints of the modelled airport buildings, scripts/lib/airports.mjs `MODELS`; checked against its updater manifest data/raw/airports-osm-inputs.json) (both manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/terrain/duluth-buildings.bin (8-byte building records, largest first) + public/terrain/duluth-buildings.json (layout, counts, percentiles, prefix table, source, code hashes; the sidecar is parsed with the page's own BuildingsJsonSchema and the records are read by the page's own decodeBuildings before either is written, and nothing is written if the page could not read them)",
       "effect": "reduces (about 98,000 footprints become one record each: the largest part of a MultiPolygon, a rectangle of the same area; footprints under the minimum area, centres outside the grid and centres on open water are dropped, and so are the boxes whose centre lies under a modelled airport building (inside its footprint or within MODEL_MARGIN_M of it), so the model and a box never draw in one place; the counts of each are recorded)",
       "effectKind": "reduces",
@@ -2063,7 +2082,7 @@
         "public/terrain/duluth.json",
         "data/raw/airports-osm.json",
         "scripts/lib/airports.mjs",
-        "data/raw/airports-inputs.json",
+        "data/raw/airports-osm-inputs.json",
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/bake-gate.mjs"
       ],
@@ -2080,6 +2099,7 @@
         "scripts/lib/lines.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs",
         "src/geo.ts"
       ],
@@ -2090,7 +2110,13 @@
         "scripts/lib/airports.mjs#AirportsPinnedSchema",
         "scripts/lib/airports.mjs#OverpassAnswer",
         "scripts/lib/buildings.mjs#BuildingRowSchema",
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
     },
@@ -2248,15 +2274,16 @@
       "path": "scripts/build-lines.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the four pinned captures data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson (US Census TIGERweb) and lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against data/raw/lines-inputs.json first; public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test) (the manifest is parsed with its schema, scripts/lib/inputs-manifest.mjs; each TIGER file with the strict schema of its layer, scripts/lib/geojson.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the four pinned captures data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson (US Census TIGERweb) and lines-bridges-osm.json (OpenStreetMap via Overpass) and lines-streets-local.geojson (TIGERweb local roads: Lake Avenue), checked against the updater manifests data/raw/roads-rail-tiger-inputs.json (the four TIGERweb files) and data/raw/bridges-osm-inputs.json first; public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test) (the manifests are parsed with their schema through scripts/lib/update/pinned.mjs; each TIGER file with the strict schema of its layer, scripts/lib/geojson.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/terrain/duluth-lines.json (interstates, US and state highways, Lake Avenue as class \"street\", railroads by operator, and bridges, in inner-grid pixel space, 1/8 pixel integers; parsed with the page's own LinesJsonSchema before it is written, and nothing is written if the page could not read it)",
       "effect": "reduces (county and municipal roads are dropped; lines are clipped to the grid, joined where two meet end to end, simplified with Douglas-Peucker at 10 m for roads and bridges and at RAIL_TOLERANCES_M for rail, and rounded to 1/8 pixel; where two kept routes run on identical geometry only the higher class is kept)",
       "effectKind": "reduces",
       "reads": [
         "data/raw/lines-roads-primary.geojson",
-        "data/raw/lines-inputs.json",
+        "data/raw/roads-rail-tiger-inputs.json",
+        "data/raw/bridges-osm-inputs.json",
         "public/terrain/duluth.json",
-        "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/geojson.mjs",
         "scripts/lib/bake-gate.mjs"
       ],
@@ -2266,20 +2293,26 @@
       "imports": [
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/lines.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs"
       ],
       "producesSchemas": [
         "src/scene/lineData.ts#LinesJsonSchema"
       ],
       "consumesSchemas": [
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/geojson.mjs#OverpassAnswer",
         "scripts/lib/geojson.mjs#tigerCollectionSchema",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
         "scripts/lib/lines.mjs#StreetCollection",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
     },
@@ -2316,24 +2349,27 @@
       "path": "scripts/build-neighborhoods.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-inputs.json), the pinned area captures data/raw/areas-airport-osm.json and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/areas-inputs.json), the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/areas-inputs.json), the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is resolved against (sha256 checked against data/raw/areas-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in the repository unedited and are no longer read, public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the pinned City of Duluth response data/raw/neighborhoods.geojson (31 official neighborhoods; sha256 checked against data/raw/neighborhoods-city-inputs.json), the pinned area captures data/raw/areas-airport-osm.json (sha256 checked against data/raw/areas-inputs.json, the old areas manifest: only its aerodrome entry is read now) and data/raw/areas-towns-{places,cdp,cousub}.geojson (sha256 checked against data/raw/places-census-inputs.json), the pinned capture data/raw/areas-superior-neighborhoods.geojson (the 9 official neighborhoods of the City of Superior, WI; sha256 checked against data/raw/neighborhoods-superior-inputs.json), the authored district definition data/authored/areas-v3.json (14 districts, Canal Park and Miller Hill among them, each a ring of street intersections; its sha256 goes into the output header) and the pinned OpenStreetMap street capture data/raw/areas-streets-osm.json it is resolved against (sha256 checked against data/raw/district-streets-osm-inputs.json). data/authored/areas-v2.json (the same 14 districts with the older outlines of Goat Hill, Miller Creek, Rice's Point and Canal Park) and data/authored/areas-v1.geojson (the traced outlines of Miller Hill and Canal Park) stay in the repository unedited and are no longer read, public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height, waterLevelM) and public/terrain/duluth.png (its elevations, to tell land from bay water) (the manifests are updater manifests, parsed with their schema through scripts/lib/update/pinned.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/terrain/duluth-neighborhoods.json (every area in inner-grid pixel space, 1/8 pixel integers, with a label anchor and long axis for each; parsed with the page's own NeighborhoodsJsonSchema before it is written, and nothing is written if the page could not read it)",
       "effect": "reduces (about 40,000 outline points become a few thousand: clip to the grid, Douglas-Peucker at 12 m, then rounding to 1/8 pixel; rings under 3 points are dropped, holes are kept; the area of an official or unofficial area is measured on the sphere from the raw outline, before any clipping or simplification, and the area of a town from its clipped outline in pixels; a town under MIN_TOWN_KM2 inside the grid is left out; a town that another source's areas replace is left out when under KEEP_REMAINDER_KM2 of land is left of it, the numbers going in the header as `replaced`)",
       "effectKind": "reduces",
       "reads": [
         "data/raw/neighborhoods.geojson",
-        "data/raw/neighborhoods-inputs.json",
+        "data/raw/neighborhoods-city-inputs.json",
         "data/raw/areas-airport-osm.json",
-        "data/raw/areas-towns-{places",
         "data/raw/areas-inputs.json",
+        "data/raw/areas-towns-{places",
+        "data/raw/places-census-inputs.json",
         "data/raw/areas-superior-neighborhoods.geojson",
+        "data/raw/neighborhoods-superior-inputs.json",
         "data/authored/areas-v3.json",
         "data/raw/areas-streets-osm.json",
+        "data/raw/district-streets-osm-inputs.json",
         "data/authored/areas-v2.json",
         "data/authored/areas-v1.geojson",
         "public/terrain/duluth.json",
         "public/terrain/duluth.png",
-        "scripts/lib/inputs-manifest.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/bake-gate.mjs"
       ],
       "writes": [
@@ -2347,6 +2383,7 @@
         "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/terrarium.mjs",
+        "scripts/lib/update/pinned.mjs",
         "scripts/lib/vector.mjs"
       ],
       "producesSchemas": [
@@ -2358,11 +2395,16 @@
         "scripts/lib/areas.mjs#AuthoredFile",
         "scripts/lib/areas.mjs#SuperiorNeighborhoodCollection",
         "scripts/lib/areas.mjs#TigerAreaCollection",
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
         "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/districts.mjs#OverpassStreetBody",
         "scripts/lib/districts.mjs#StreetFile",
         "scripts/lib/geojson.mjs#NeighborhoodCollection",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/liquor-licences.mjs#MatterSchema",
+        "scripts/lib/liquor-licences.mjs#RawMatter",
+        "scripts/lib/update/schema.mjs#RegistrySchema",
         "src/scene/terrain.ts#TerrainJsonSchema"
       ]
     },
@@ -2374,7 +2416,7 @@
       "path": "scripts/build-openspace.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against data/raw/lines-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
+      "in": "the pinned captures of scripts/capture-openspace.mjs (data/raw/openspace-parks.geojson, openspace-row-active.geojson, openspace-row-vacated.geojson, openspace-centrelines.geojson; each sha256 checked against its updater manifest: data/raw/parks-city-inputs.json, data/raw/row-active-county-inputs.json, data/raw/row-vacated-county-inputs.json, data/raw/road-centrelines-county-inputs.json), the pinned TIGER road lines of the lines capture (data/raw/lines-roads-primary.geojson and lines-roads-secondary.geojson; sha256 checked against its updater manifest data/raw/roads-rail-tiger-inputs.json), the pinned OpenStreetMap ways of the ways capture (data/cache/ways-osm.json, only when it is there; its sha256 is checked against data/raw/ways-inputs.json and the choice goes into the output header), and public/terrain/duluth.json (the inner elevation grid: zoom, originPx, width, height) (the manifests are parsed with their schemas, scripts/lib/inputs-manifest.mjs; each capture with the strict schema it was written under, scripts/lib/openspace-capture.mjs)",
       "out": "public/property/parks.json (the City's park boundaries) and public/property/paper-lanes.json (the paper lanes this script derives), both in inner-grid pixel space as integers of 1/16 pixel (parks) and 1/64 pixel (lanes); each is parsed with the page's own schema (src/scene/openSpaceData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces for the parks (clip to the grid, Douglas-Peucker at 3 m, then rounding; rings under 3 points dropped); reduces for the lanes: about 5,000 active right-of-way parts become the few hundred that have no built road (the rule and its verdicts: scripts/lib/openspace.mjs; the counts of every verdict go into the header)",
       "effectKind": "reduces",
@@ -2386,7 +2428,7 @@
         "data/raw/row-vacated-county-inputs.json",
         "data/raw/road-centrelines-county-inputs.json",
         "data/raw/lines-roads-primary.geojson",
-        "data/raw/lines-inputs.json",
+        "data/raw/roads-rail-tiger-inputs.json",
         "data/cache/ways-osm.json",
         "data/raw/ways-inputs.json",
         "public/terrain/duluth.json",
@@ -2466,12 +2508,12 @@
         "scripts/lib/bake-gate.mjs",
         "scripts/lib/cache-policy.mjs",
         "scripts/lib/city-records.mjs",
-        "scripts/lib/inputs-manifest.mjs",
         "scripts/lib/liquor-licences.mjs",
         "scripts/lib/liquor-match.mjs",
         "scripts/lib/page-schemas.mjs",
         "scripts/lib/places.mjs",
         "scripts/lib/property-changes.mjs",
+        "scripts/lib/property-manifests.mjs",
         "scripts/lib/property-report.mjs",
         "scripts/lib/property-status.mjs",
         "scripts/lib/property.mjs",
@@ -2562,7 +2604,7 @@
       "path": "scripts/build-ways.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first); data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against data/raw/neighborhoods-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
+      "in": "the three pinned captures data/cache/ways-osm.json (OpenStreetMap highway and waterway ways via Overpass; a git-ignored cache), (checked against data/raw/ways-inputs.json first), data/raw/ways-trails.json and data/raw/ways-streams.json (City of Duluth, each checked against the updater manifest of its source, data/raw/trails-city-inputs.json and data/raw/streams-city-inputs.json, first); data/raw/neighborhoods.geojson (the 31 official neighborhoods, checked against its updater manifest data/raw/neighborhoods-city-inputs.json: the city's outline); public/terrain/duluth.json and duluth.png (the inner elevation grid and its Terrarium heights, for the water test), public/terrain/duluth-lines.json (the baked highway routes, read for the streets' overlap rule only; parsed with the page's LinesJsonSchema) (the manifests are parsed with their schema, scripts/lib/inputs-manifest.mjs; each pinned file with its strict schema, scripts/lib/ways.mjs; the sidecar with the page's TerrainJsonSchema, scripts/lib/bake-gate.mjs)",
       "out": "public/property/streets.json (every ordinary street: residential, unclassified, tertiary, secondary, primary and trunk, links folded in), public/property/ways.json (alleys, service roads, pedestrian and living streets, tracks, footways, paths, steps and cycleways), public/property/trails.json (the city's official trails by main use), public/property/streams.json (the city's streams, and OpenStreetMap's outside the city), each in inner-grid pixel space as 1/8 pixel integers, the record format of duluth-lines.json; each parsed with the page's own schema (src/scene/extraLineData.ts) before it is written, and nothing is written if the page could not read it",
       "effect": "reduces (streets: a motorway is dropped (the lines layer draws the interstates), a tunnel is dropped, and a trunk, primary or secondary way is dropped when 70% of the points sampled every 30 m along it lie within 20 m of a baked highway route, or has the stretch along a route cut out when 30% to under 70% do (scripts/lib/ways.mjs, `isAlreadyDrawn`, `partsAwayFromRoutes`); links fold into their base class; ways: every road class from motorway to residential is dropped as drawn elsewhere (by the streets layer or the lines layer); sidewalks, crossings, tunnels, parking aisles, drive-throughs and driveways are dropped; streams: culverts and tunnels are dropped, OpenStreetMap streams inside the city are dropped, and every stream is cut where it runs over water; all lines are clipped to the grid, joined where exactly two meet end to end, simplified with Douglas-Peucker at TOLERANCES_M and rounded to 1/8 pixel). The kept and dropped counts are printed and stored in the header.",
       "effectKind": "reduces",
@@ -2574,7 +2616,7 @@
         "data/raw/trails-city-inputs.json",
         "data/raw/streams-city-inputs.json",
         "data/raw/neighborhoods.geojson",
-        "data/raw/neighborhoods-inputs.json",
+        "data/raw/neighborhoods-city-inputs.json",
         "public/terrain/duluth.json",
         "public/terrain/duluth-lines.json",
         "scripts/lib/inputs-manifest.mjs",
@@ -2626,31 +2668,28 @@
       "path": "scripts/capture-airports.mjs",
       "line": 2,
       "annotated": true,
-      "in": "one OpenStreetMap Overpass response: aeroway ways (runway, taxiway, apron, terminal, hangar) inside the map box west -92.45, east -91.85, south 46.60, north 46.95, and building ways inside a small box round Duluth International (KDLH_BOX below)",
-      "out": "data/raw/airports-osm.json (per way: id, the tags in AIRPORT_TAG_KEYS only, and the node positions; sorted by id) + data/raw/airports-inputs.json (query, server, date, bytes and sha256 of the received answer and of the pinned file, counts, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before either file is written)",
+      "in": "one OpenStreetMap Overpass response: aeroway ways (runway, taxiway, apron, terminal, hangar) inside the map box west -92.45, east -91.85, south 46.60, north 46.95, and building ways inside a small box round Duluth International (KDLH_BOX in scripts/lib/airports-capture.mjs), through the fetch engine of the data updater (scripts/update.mjs, registry source airports-osm)",
+      "out": "data/raw/airports-osm.json (per way: id, the tags in AIRPORT_TAG_KEYS only, and the node positions; sorted by id) + data/raw/airports-osm-inputs.json (a `duluth-updater-inputs` manifest: date, bytes, sha256, way count, credit; scripts/lib/inputs-manifest.mjs; written with the file or not at all)",
       "effect": "reduces (every tag outside AIRPORT_TAG_KEYS, the answer header and any meta are dropped before writing; ways left with no kept tag are dropped; the answer is parsed with a Zod 4 schema first and the pinned file with a strict one, and nothing is written if either fails)",
       "effectKind": "reduces",
-      "reads": [],
+      "reads": [
+        "scripts/lib/airports-capture.mjs",
+        "scripts/update.mjs"
+      ],
       "writes": [
         "data/raw/airports-osm.json",
-        "data/raw/airports-inputs.json",
+        "data/raw/airports-osm-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/airports.mjs",
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
         "scripts/lib/airports.mjs#AirportsPinnedSchema",
         "scripts/lib/airports.mjs#OverpassAnswer",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
-      "consumesSchemas": [
-        "scripts/lib/airports.mjs#AirportsPinnedSchema",
-        "scripts/lib/airports.mjs#OverpassAnswer",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-areas",
@@ -2660,29 +2699,25 @@
       "path": "scripts/capture-areas.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three US Census TIGERweb responses (incorporated places, census designated places, county subdivisions: NAME and GEOID only), one OpenStreetMap Overpass response (the aerodrome way of Duluth International Airport, ICAO KDLH, tags and geometry only), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, and one City of Superior and Douglas County, Wisconsin GIS response (the 9 official neighborhoods of Superior: OBJECTID and NBRHOOD only), and one more OpenStreetMap Overpass response (streets-osm): exactly the named highway ways that the district definition data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX, tags and geometry only",
-      "out": "data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the response bytes, unchanged), data/raw/areas-airport-osm.json and data/raw/areas-streets-osm.json (the answers' elements only; see below) + data/raw/areas-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before any file is written)",
-      "effect": "preserves for the TIGERweb and Superior files (written exactly as received, parsed with a Zod 4 schema first); reduces for the airport file (the Overpass header, which carries the database snapshot time, is dropped, and the time goes in the manifest as `databaseSnapshot`); reduces for the street file (the header likewise, and every tag but `name` and `highway`, which `out tags` sends along; ways sorted by id)",
+      "in": "three US Census TIGERweb responses (incorporated places, census designated places, county subdivisions: NAME and GEOID only), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, one City of Superior and Douglas County, Wisconsin GIS response (the 9 official neighborhoods of Superior: OBJECTID and NBRHOOD only), and one OpenStreetMap Overpass response: exactly the named highway ways that the district definition data/authored/areas-v3.json uses in its `cross` vertices, inside STREET_BOX (scripts/lib/areas-capture.mjs), tags and geometry only. All of them go through the fetch engine of the data updater (scripts/update.mjs, registry sources places-census, neighborhoods-superior and district-streets-osm), one request at a time, TIGERweb 1 s apart and Overpass as its host declares",
+      "out": "data/raw/areas-towns-places.geojson, areas-towns-cdp.geojson, areas-towns-cousub.geojson, areas-superior-neighborhoods.geojson (the response bytes, unchanged) and data/raw/areas-streets-osm.json (the answer's elements only; see below) + one `duluth-updater-inputs` manifest per source: data/raw/places-census-inputs.json, neighborhoods-superior-inputs.json, district-streets-osm-inputs.json (scripts/lib/inputs-manifest.mjs; each written with its files or not at all)",
+      "effect": "preserves for the TIGERweb and Superior files (written exactly as received, parsed with a Zod 4 schema first); reduces for the street file (the Overpass header, which carries the database snapshot time, is dropped, and every tag but `name` and `highway`, which `out tags` sends along; ways sorted by id)",
       "effectKind": "preserves",
       "reads": [
-        "data/authored/areas-v3.json"
+        "data/authored/areas-v3.json",
+        "scripts/lib/areas-capture.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
         "data/raw/areas-towns-places.geojson",
-        "data/raw/areas-airport-osm.json",
         "data/raw/areas-streets-osm.json",
-        "data/raw/areas-inputs.json",
+        "data/raw/places-census-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/areas.mjs",
-        "scripts/lib/capture.mjs",
-        "scripts/lib/districts.mjs",
-        "scripts/lib/inputs-manifest.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
-        "scripts/lib/areas.mjs#AirportBody",
-        "scripts/lib/areas.mjs#AirportFile",
         "scripts/lib/areas.mjs#SuperiorNeighborhoodCollection",
         "scripts/lib/areas.mjs#TigerAreaCollection",
         "scripts/lib/districts.mjs#OverpassStreetBody",
@@ -2690,14 +2725,7 @@
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
       "consumesSchemas": [
-        "scripts/lib/areas.mjs#AirportBody",
-        "scripts/lib/areas.mjs#AirportFile",
-        "scripts/lib/areas.mjs#SuperiorNeighborhoodCollection",
-        "scripts/lib/areas.mjs#TigerAreaCollection",
-        "scripts/lib/districts.mjs#DistrictFile",
-        "scripts/lib/districts.mjs#OverpassStreetBody",
-        "scripts/lib/districts.mjs#StreetFile",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+        "scripts/lib/districts.mjs#DistrictFile"
       ]
     },
     {
@@ -2739,12 +2767,13 @@
       "path": "scripts/capture-demolition-permits.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its permit search (FilterModule 2), read by the keywords wrecking and demolition, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs); the answers are de-duplicated by CaseId and the records whose permit type names a wrecking or a demolition are kept",
-      "out": "data/cache/demolition-permits.json (an array of the portal's permit records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/demolition-permits-inputs.json (portal, request, keywords, capture date, row count, unique CaseIds, records per type, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its permit search (FilterModule 2), read by the keywords wrecking and demolition, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records whose permit type names a wrecking or a demolition are kept",
+      "out": "data/cache/demolition-permits.json (an array of the portal's permit records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/demolition-permits-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-demolition-permits-inputs` form, with the records per type and provenance `pinned-existing`)",
       "effect": "reduces (the keyword answers include permits of other types; every kept record is written as the portal returned it and parsed with the schema in scripts/lib/city-records.mjs first, and each keyword's record count must equal the portal's own TotalFound)",
       "effectKind": "reduces",
       "reads": [
-        "scripts/lib/city-records.mjs"
+        "scripts/lib/city-records.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
         "data/cache/demolition-permits.json",
@@ -2753,14 +2782,17 @@
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/city-capture.mjs"
+        "scripts/lib/city-capture.mjs",
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
       "consumesSchemas": [
-        "scripts/lib/city-records.mjs#CityPageSchema",
         "scripts/lib/city-records.mjs#InspectionRecord",
         "scripts/lib/city-records.mjs#PermitRecord",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+        "scripts/lib/districts.mjs#DistrictFile",
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/rental-roster.mjs#RosterRecordSchema",
+        "scripts/lib/update/schema.mjs#RegistrySchema"
       ]
     },
     {
@@ -2801,12 +2833,13 @@
       "path": "scripts/capture-inspections.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its inspection search (FilterModule 4), read by the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs); the answers are de-duplicated by CaseId and the records of the nine inspection types the status rule reads are kept",
-      "out": "data/cache/inspections.json (an array of the portal's inspection records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/inspections-inputs.json (portal, request, keywords, capture date, row count, unique CaseIds, records per type, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "in": "the City of Duluth licence and permit portal (Tyler EnerGov self service, eplace.duluthmn.gov): its inspection search (FilterModule 4), read by the keywords condemnation, vacant, placard, secured, occupancy, demo, dilapidated, board, 500 a page, with the portal's own search request (scripts/lib/city-records.mjs) through the fetch engine of the data updater, scripts/update.mjs; the answers are de-duplicated by CaseId and the records of the nine inspection types the status rule reads are kept",
+      "out": "data/cache/inspections.json (an array of the portal's inspection records as returned, in the order first seen; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/inspections-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-inspections-inputs` form, with the records per type and provenance `pinned-existing`)",
       "effect": "reduces (the keyword answers are many more records than the nine kept types; every kept record is written as the portal returned it and parsed with the schema in scripts/lib/city-records.mjs first, and each keyword's record count must equal the portal's own TotalFound)",
       "effectKind": "reduces",
       "reads": [
-        "scripts/lib/city-records.mjs"
+        "scripts/lib/city-records.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
         "data/cache/inspections.json",
@@ -2815,14 +2848,17 @@
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/city-capture.mjs"
+        "scripts/lib/city-capture.mjs",
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
       "consumesSchemas": [
-        "scripts/lib/city-records.mjs#CityPageSchema",
         "scripts/lib/city-records.mjs#InspectionRecord",
         "scripts/lib/city-records.mjs#PermitRecord",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
+        "scripts/lib/districts.mjs#DistrictFile",
+        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
+        "scripts/lib/rental-roster.mjs#RosterRecordSchema",
+        "scripts/lib/update/schema.mjs#RegistrySchema"
       ]
     },
     {
@@ -2863,23 +2899,23 @@
       "path": "scripts/capture-lines.mjs",
       "line": 2,
       "annotated": true,
-      "in": "three US Census TIGERweb responses (primary roads, secondary roads, railroads) and one OpenStreetMap Overpass response (bridge ways: roads from motorway to tertiary, and railways), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, the TIGERweb ones with ONLY the fields the bake reads (`outFields=NAME,RTTYP,MTFCC` for roads, `NAME,MTFCC` for railroads: TIGER_LINE_LAYERS in scripts/lib/geojson.mjs, which also makes the response schema strict); one TIGERweb local-roads response (layer 8: Lake Avenue to the Aerial Lift Bridge, a small box round the bridge, NAME and MTFCC only)",
-      "out": "data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson, lines-bridges-osm.json, lines-streets-local.geojson (the response bytes, unchanged) + data/raw/lines-inputs.json (per file: url or query, date, bytes, sha256, feature count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before it is written)",
+      "in": "three US Census TIGERweb responses (primary roads, secondary roads, railroads) and one OpenStreetMap Overpass response (bridge ways: roads from motorway to tertiary, and railways), all for the map box west -92.45, east -91.85, south 46.60, north 46.95, the TIGERweb ones with ONLY the fields the bake reads (`outFields=NAME,RTTYP,MTFCC` for roads, `NAME,MTFCC` for railroads: TIGER_LINE_LAYERS in scripts/lib/geojson.mjs, which also makes the response schema strict); one TIGERweb local-roads response (layer 8: Lake Avenue to the Aerial Lift Bridge, a small box round the bridge, NAME and MTFCC only). All four registry requests of `roads-rail-tiger` and the one of `bridges-osm` go through the fetch engine of the data updater (scripts/update.mjs), one request at a time, TIGERweb 1 s apart and Overpass as its host declares",
+      "out": "data/raw/lines-roads-primary.geojson, lines-roads-secondary.geojson, lines-rail.geojson, lines-streets-local.geojson (the response bytes, unchanged) + data/raw/roads-rail-tiger-inputs.json, and data/raw/lines-bridges-osm.json (the response bytes, unchanged) + data/raw/bridges-osm-inputs.json: one `duluth-updater-inputs` manifest per source (scripts/lib/inputs-manifest.mjs; each written with its files or not at all)",
       "effect": "preserves (the raw bytes are written exactly as received; each response is parsed with a strict Zod 4 schema first, so an attribute the bake does not read fails the capture, and nothing is written if any response does not fit)",
       "effectKind": "preserves",
       "reads": [
-        "scripts/lib/geojson.mjs"
+        "scripts/lib/geojson.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
         "data/raw/lines-roads-primary.geojson",
-        "data/raw/lines-inputs.json",
+        "data/raw/roads-rail-tiger-inputs.json",
+        "data/raw/lines-bridges-osm.json",
+        "data/raw/bridges-osm-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/lines.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
         "scripts/lib/geojson.mjs#OverpassAnswer",
@@ -2887,12 +2923,7 @@
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
         "scripts/lib/lines.mjs#StreetCollection"
       ],
-      "consumesSchemas": [
-        "scripts/lib/geojson.mjs#OverpassAnswer",
-        "scripts/lib/geojson.mjs#tigerCollectionSchema",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/lines.mjs#StreetCollection"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-liquor-licences",
@@ -2902,30 +2933,23 @@
       "path": "scripts/capture-liquor-licences.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth council's public Legistar web API (https://webapi.legistar.com/v1/duluth-mn), read with GET only and asking for named fields only: 1. the matters whose title holds \"LIQUOR LICENSE RENEWALS\", newest first (the yearly renewal resolution is found by its title, never by a fixed id); 2. the attachments of that matter (the workbook is the .xlsx on the Legistar file host); 3. the workbook itself (about 18 kB: an .xlsx, read here with a small zip and XML reader, scripts/lib/liquor-licences.mjs); 4. the matters whose title holds \"LIQUOR\", introduced since 2025-01-01 (new applications, transfers, temporary licences, expansions)",
-      "out": "data/cache/liquor-licences.json (git-ignored local cache: the renewal matter, one record per licence (category, licensee, trade name, address note, sheet row) and the liquor-titled matters (id, file number, day, title, type, status)) + data/raw/liquor-licences-inputs.json (the matter's file number and day, the workbook's address, size and sha256, counts, the cache's size and sha256, credit; no licensee, trade name or address; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "in": "the City of Duluth council's public Legistar web API (https://webapi.legistar.com/v1/duluth-mn), read with GET only and asking for named fields only, through the fetch engine of the data updater (scripts/update.mjs): 1. the matters whose title holds \"LIQUOR LICENSE RENEWALS\", newest first (the yearly renewal resolution is found by its title, never by a fixed id); 2. the attachments of that matter (the workbook is the .xlsx on the Legistar file host); 3. the workbook itself (about 18 kB: an .xlsx, read with a small zip and XML reader, scripts/lib/liquor-licences.mjs); 4. the matters whose title holds \"LIQUOR\", introduced since 2025-01-01 (new applications, transfers, temporary licences, expansions)",
+      "out": "data/cache/liquor-licences.json (git-ignored local cache: the renewal matter, one record per licence (category, licensee, trade name, address note, sheet row) and the liquor-titled matters (id, file number, day, title, type, status)) + data/raw/liquor-licences-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256 of the cache file, code hashes, credit; no licensee, trade name or address; written with the cache file or not at all)",
       "effect": "reduces (the matter record is cut to six fields by the request and by a strict schema, so the staff e-mail address Legistar keeps on a matter is never read; the workbook is cut to the three columns it holds; its document properties, which name a staff member and a folder, are never read)",
       "effectKind": "reduces",
       "reads": [
+        "scripts/update.mjs",
         "scripts/lib/liquor-licences.mjs"
       ],
       "writes": [
         "data/cache/liquor-licences.json",
-        "data/raw/liquor-licences-inputs.json",
-        "scripts/lib/inputs-manifest.mjs"
+        "data/raw/liquor-licences-inputs.json"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/liquor-licences.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/liquor-licences.mjs#LiquorFileSchema",
-        "scripts/lib/liquor-licences.mjs#MatterSchema",
-        "scripts/lib/liquor-licences.mjs#RawMatter"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-neighborhoods",
@@ -2935,29 +2959,26 @@
       "path": "scripts/capture-neighborhoods.mjs",
       "line": 2,
       "annotated": true,
-      "in": "one response from the City of Duluth ArcGIS Online service Neighborhoods_Duluth (31 polygons, GeoJSON, WGS84)",
-      "out": "data/raw/neighborhoods.geojson (the response bytes, unchanged) + data/raw/neighborhoods-inputs.json (url, date, bytes, sha256, feature count, credit, licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before either file is written)",
+      "in": "one response from the City of Duluth ArcGIS Online service Neighborhoods_Duluth (31 polygons, GeoJSON, WGS84), through the fetch engine of the data updater (scripts/update.mjs, registry source neighborhoods-city)",
+      "out": "data/raw/neighborhoods.geojson (the response bytes, unchanged) + data/raw/neighborhoods-city-inputs.json (a `duluth-updater-inputs` manifest: date, bytes, sha256, feature count, credit; scripts/lib/inputs-manifest.mjs; written with the file or not at all)",
       "effect": "preserves (the raw bytes are written exactly as received; the response is parsed with a Zod 4 schema first, and nothing is written if it does not fit)",
       "effectKind": "preserves",
-      "reads": [],
+      "reads": [
+        "scripts/update.mjs"
+      ],
       "writes": [
         "data/raw/neighborhoods.geojson",
-        "data/raw/neighborhoods-inputs.json",
+        "data/raw/neighborhoods-city-inputs.json",
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/geojson.mjs",
-        "scripts/lib/inputs-manifest.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [
         "scripts/lib/geojson.mjs#NeighborhoodCollection",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
       ],
-      "consumesSchemas": [
-        "scripts/lib/geojson.mjs#NeighborhoodCollection",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-openspace",
@@ -3000,29 +3021,24 @@
       "path": "scripts/capture-parcels.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the St. Louis County (MN) \"Parcels State Standard\" layer, MapServer/6 of the county's Open_Data service, every lot that meets the map rectangle (west -92.45, east -91.85, south 46.60, north 46.95), read with the layer's query operation only (GET, paged by OBJECTID, 2,000 a page)",
-      "out": "data/cache/parcels-stlouis.ndjson (one county feature per line, in OBJECTID order: the attributes below and the lot outline in lon, lat; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/parcels-inputs.json (service URL, the exact query, the fields asked for, capture date, row count, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before the cache is moved into place)",
-      "effect": "preserves (every feature is written as the service returned it; each one is parsed with the strict schema in scripts/lib/property.mjs first, and nothing is kept if a feature does not fit, the OBJECTIDs are not strictly increasing, or the OBJECTIDs differ from the service's own id list)",
+      "in": "the St. Louis County (MN) \"Parcels State Standard\" layer, MapServer/6 of the county's Open_Data service, every lot that meets the map rectangle (west -92.45, east -91.85, south 46.60, north 46.95), read with the layer's query operation only (GET, paged by OBJECTID, 2,000 a page, through the fetch engine of the data updater, scripts/update.mjs): the service's own id list first, then the pages",
+      "out": "data/cache/parcels-stlouis.ndjson (one county feature per line, in OBJECTID order: the attributes in PARCEL_OUT_FIELDS (scripts/lib/property.mjs) and the lot outline in lon, lat; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/parcels-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, row count, bytes, sha256, code hashes, credit; no name, address or value; written with the cache file or not at all)",
+      "effect": "preserves (every feature is written as the service returned it; each one is parsed with the strict schema in scripts/lib/property.mjs first, and nothing is kept if a feature does not fit, the OBJECTIDs are not strictly increasing, the OBJECTIDs differ from the service's own id list, or fewer than 50,000 rows came back)",
       "effectKind": "preserves",
-      "reads": [],
+      "reads": [
+        "scripts/update.mjs"
+      ],
       "writes": [
         "data/cache/parcels-stlouis.ndjson",
+        "scripts/lib/property.mjs",
         "scripts/lib/cache-policy.mjs",
-        "data/raw/parcels-inputs.json",
-        "scripts/lib/inputs-manifest.mjs"
+        "data/raw/parcels-inputs.json"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/property.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/capture-parcels.mjs#expected",
-        "scripts/capture-parcels.mjs#ids",
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/property.mjs#ParcelRowSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-places",
@@ -3032,29 +3048,23 @@
       "path": "scripts/capture-places.mjs",
       "line": 2,
       "annotated": true,
-      "in": "OpenStreetMap through Overpass, one request for the map box west -92.45, east -91.85, south 46.60, north 46.95: every named node and way that is a bar, pub, restaurant, cafe, fast food place, nightclub, biergarten, theatre, cinema, casino or social club (`amenity`), an alcohol, convenience, supermarket, wine or beverages shop (`shop`), a brewery, distillery, winery or cidery (`craft`), anything with a `club` tag, a hotel or motel (`tourism`), or a bowling alley or golf course (`leisure`) (scripts/lib/places.mjs PLACE_QUALIFIERS); `out tags center;`, never `out meta`",
-      "out": "data/cache/places-osm.json (git-ignored cache: per place the type, id, the tag that qualified it, name, alt_name, old_name, brand, addr:housenumber, addr:street and the position or centre; nodes before ways, each by id) + data/raw/places-inputs.json (the server, the query as sent, the database snapshot, counts, bytes, sha256, credit and licence; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "in": "OpenStreetMap through Overpass, one request for the map box west -92.45, east -91.85, south 46.60, north 46.95 (through the fetch engine of the data updater, scripts/update.mjs): every named node and way that is a bar, pub, restaurant, cafe, fast food place, nightclub, biergarten, theatre, cinema, casino or social club (`amenity`), an alcohol, convenience, supermarket, wine or beverages shop (`shop`), a brewery, distillery, winery or cidery (`craft`), anything with a `club` tag, a hotel or motel (`tourism`), or a bowling alley or golf course (`leisure`) (scripts/lib/places.mjs PLACE_QUALIFIERS); `out tags center;`, never `out meta`",
+      "out": "data/cache/places-osm.json (git-ignored cache: per place the type, id, the tag that qualified it, name, alt_name, old_name, brand, addr:housenumber, addr:street and the position or centre; nodes before ways, each by id) + data/raw/places-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; the old manifest's database snapshot is not recorded, as for every Overpass source of the updater; written with the cache file or not at all)",
       "effect": "reduces (every OpenStreetMap tag outside the kept six and the qualifying one, the answer header and any meta are dropped; each element is parsed with a strict Zod 4 schema first, so an attribute nobody asked for fails the capture, and nothing is written if the answer does not fit)",
       "effectKind": "reduces",
       "reads": [
+        "scripts/update.mjs",
         "scripts/lib/places.mjs"
       ],
       "writes": [
         "data/cache/places-osm.json",
-        "data/raw/places-inputs.json",
-        "scripts/lib/inputs-manifest.mjs"
+        "data/raw/places-inputs.json"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/places.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/places.mjs#OverpassAnswer",
-        "scripts/lib/places.mjs#PlacesFileSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-rental-licences",
@@ -3064,12 +3074,13 @@
       "path": "scripts/capture-rental-licences.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 500 a page, read with the portal's own search request (see scripts/lib/rental-roster.mjs); the rental licences (CaseType starting with \"Rental License\") are kept",
-      "out": "data/cache/rental-licences.json (an array of the portal's licence records as returned, in the order returned; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/rental-licences-inputs.json (portal, request, capture date, row count, unique CaseIds, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before anything is written)",
+      "in": "the City of Duluth licence portal (Tyler EnerGov self service, eplace.duluthmn.gov): its search of all licences, 500 a page, read with the portal's own search request (see scripts/lib/rental-roster.mjs) through the fetch engine of the data updater, scripts/update.mjs; the rental licences (CaseType starting with \"Rental License\") are kept",
+      "out": "data/cache/rental-licences.json (an array of the portal's licence records as returned, in the order returned; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/rental-licences-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all. `--verify-only` still writes the old `duluth-rental-licences-inputs` form, with provenance `pinned-existing`)",
       "effect": "preserves (a record is written as the portal returned it; every record is parsed with the schema in scripts/lib/rental-roster.mjs first, the unique CaseId count over ALL answers must equal the portal's own TotalFound, and nothing is kept if it does not)",
       "effectKind": "preserves",
       "reads": [
-        "scripts/lib/rental-roster.mjs"
+        "scripts/lib/rental-roster.mjs",
+        "scripts/update.mjs"
       ],
       "writes": [
         "data/cache/rental-licences.json",
@@ -3078,16 +3089,17 @@
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/portal-retry.mjs",
-        "scripts/lib/rental-roster.mjs"
+        "scripts/lib/city-capture.mjs",
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
       "consumesSchemas": [
+        "scripts/lib/city-records.mjs#InspectionRecord",
+        "scripts/lib/city-records.mjs#PermitRecord",
+        "scripts/lib/districts.mjs#DistrictFile",
         "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/rental-roster.mjs#RosterPageSchema",
-        "scripts/lib/rental-roster.mjs#RosterRecordSchema"
+        "scripts/lib/rental-roster.mjs#RosterRecordSchema",
+        "scripts/lib/update/schema.mjs#RegistrySchema"
       ]
     },
     {
@@ -3098,11 +3110,13 @@
       "path": "scripts/capture-tax-forfeit.mjs",
       "line": 2,
       "annotated": true,
-      "in": "the St. Louis County (MN) \"Parcels\" layer, layer 7 of the county's Open_Data MapServer, read with the layer's query operation only (GET, paged by OBJECTID, 2,000 a page, no geometry): query one, the Duluth lots (lot numbers starting 010-) whose Ownership is Tax Forfeit, two fields (PRCL_NBR, Ownership); query two, the Duluth lots marked delinquent or with a projected forfeiture year, three fields (PRCL_NBR, DELINQUENT, PRJ_FORF_YR)",
-      "out": "data/cache/tax-forfeit.json ({ forfeited: [...], tax: [...] }, each record as the service returned it, in OBJECTID order; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/tax-forfeit-inputs.json (service URL, the exact queries, the fields asked for, capture date, record counts, bytes, sha256, credit; checked against the manifest schema in scripts/lib/inputs-manifest.mjs before the cache is moved into place)",
-      "effect": "preserves (every feature is written as the service returned it; each is parsed with the strict schemas in scripts/lib/tax-forfeit.mjs first, so an attribute nobody asked for, or a geometry, fails the capture, and nothing is kept if a feature does not fit)",
+      "in": "the St. Louis County (MN) \"Parcels\" layer, layer 7 of the county's Open_Data MapServer, read with the layer's query operation only (GET, paged by OBJECTID, 2,000 a page, no geometry, through the fetch engine of the data updater, scripts/update.mjs): query one, the Duluth lots (lot numbers starting 010-) whose Ownership is Tax Forfeit, two fields (PRCL_NBR, Ownership); query two, the Duluth lots marked delinquent or with a projected forfeiture year, three fields (PRCL_NBR, DELINQUENT, PRJ_FORF_YR)",
+      "out": "data/cache/tax-forfeit.json ({ forfeited: [...], tax: [...] }, each record as the service returned it, in OBJECTID order; a local cache of a public record, NOT committed: see .gitignore, kept for the interval in scripts/lib/cache-policy.mjs, then read again) + data/raw/tax-forfeit-inputs.json (one `duluth-updater-inputs` manifest: the plan and request hashes, capture date, record count, bytes, sha256, code hashes, credit; scripts/lib/inputs-manifest.mjs; written with the cache file or not at all)",
+      "effect": "preserves (every feature is written as the service returned it; each is parsed with the strict schemas in scripts/lib/tax-forfeit.mjs first, so an attribute nobody asked for, or a geometry, fails the capture, and nothing is kept if a feature does not fit or fewer than 500 lots are forfeited)",
       "effectKind": "preserves",
-      "reads": [],
+      "reads": [
+        "scripts/update.mjs"
+      ],
       "writes": [
         "data/cache/tax-forfeit.json",
         "scripts/lib/cache-policy.mjs",
@@ -3110,18 +3124,10 @@
         "scripts/lib/inputs-manifest.mjs"
       ],
       "imports": [
-        "scripts/lib/capture.mjs",
-        "scripts/lib/inputs-manifest.mjs",
-        "scripts/lib/tax-forfeit.mjs"
+        "scripts/lib/update/wrapper.mjs"
       ],
       "producesSchemas": [],
-      "consumesSchemas": [
-        "scripts/lib/inputs-manifest.mjs#InputsManifestSchema",
-        "scripts/lib/tax-forfeit.mjs#FeaturePageSchema",
-        "scripts/lib/tax-forfeit.mjs#ForfeitFeatureSchema",
-        "scripts/lib/tax-forfeit.mjs#TaxFeatureSchema",
-        "scripts/lib/tax-forfeit.mjs#TaxForfeitFileSchema"
-      ]
+      "consumesSchemas": []
     },
     {
       "id": "manipulation:capture-terrain-tiles",
@@ -3188,58 +3194,6 @@
       ]
     },
     {
-      "id": "scripts/capture-parcels.mjs#expected",
-      "kind": "module contract",
-      "name": "expected",
-      "exported": false,
-      "path": "scripts/capture-parcels.mjs",
-      "line": 135,
-      "annotated": true,
-      "displayName": "County lot expected count",
-      "strategicPurpose": "A capture that writes fewer or more rows than the service lists is a truncated or duplicated copy and must not reach the cache.",
-      "tacticalObjective": "Holds the length of the id list; the page loop and the final row count are compared with it.",
-      "description": "The number of features the capture must write.",
-      "files": [],
-      "producedBy": [],
-      "consumedBy": [
-        {
-          "ref": "manipulation:capture-parcels",
-          "via": [
-            "used in code (by import)"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "scripts/capture-parcels.mjs#ids",
-      "kind": "module contract",
-      "name": "ids",
-      "exported": false,
-      "path": "scripts/capture-parcels.mjs",
-      "line": 123,
-      "annotated": true,
-      "displayName": "County lot id list",
-      "strategicPurpose": "The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.",
-      "tacticalObjective": "Parses the answer of the id-only query as `{ objectIds: positive integers }` and sorts the ids ascending; any other shape stops the capture.",
-      "description": "The county service's list of feature ids inside the map rectangle, ascending.",
-      "files": [],
-      "producedBy": [],
-      "consumedBy": [
-        {
-          "ref": "manipulation:capture-parcels",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "scripts/capture-parcels.mjs#expected",
-          "via": [
-            "extended or contained by it"
-          ]
-        }
-      ]
-    },
-    {
       "id": "scripts/lib/airports.mjs#AirportsPinnedSchema",
       "kind": "raw capture",
       "name": "AirportsPinnedSchema",
@@ -3274,12 +3228,6 @@
           "ref": "manipulation:build-buildings",
           "via": [
             "reads data/raw/airports-osm.json",
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-airports",
-          "via": [
             "used in code (by import)"
           ]
         },
@@ -3328,12 +3276,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-airports",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/airports.mjs",
           "via": [
             "uses it in code"
@@ -3356,25 +3298,12 @@
       "files": [
         "data/raw/areas-airport-osm.json"
       ],
-      "producedBy": [
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
-            "writes data/raw/areas-airport-osm.json"
-          ]
-        }
-      ],
+      "producedBy": [],
       "consumedBy": [
         {
           "ref": "manipulation:build-neighborhoods",
           "via": [
             "reads data/raw/areas-airport-osm.json"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
-            "used in code (by import)"
           ]
         },
         {
@@ -3400,25 +3329,12 @@
       "files": [
         "data/raw/areas-airport-osm.json"
       ],
-      "producedBy": [
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
-            "writes data/raw/areas-airport-osm.json"
-          ]
-        }
-      ],
+      "producedBy": [],
       "consumedBy": [
         {
           "ref": "manipulation:build-neighborhoods",
           "via": [
             "reads data/raw/areas-airport-osm.json",
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
             "used in code (by import)"
           ]
         },
@@ -3493,12 +3409,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-areas",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/areas.mjs",
           "via": [
             "uses it in code"
@@ -3536,12 +3446,6 @@
       "consumedBy": [
         {
           "ref": "manipulation:build-neighborhoods",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-areas",
           "via": [
             "used in code (by import)"
           ]
@@ -3696,19 +3600,7 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-demolition-permits",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-inspections",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "scripts/lib/city-capture.mjs",
+          "ref": "scripts/lib/city-records.mjs",
           "via": [
             "uses it in code"
           ]
@@ -3731,6 +3623,30 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-neighborhoods",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-openspace",
           "via": [
             "used in code (by import)"
@@ -3750,6 +3666,12 @@
         },
         {
           "ref": "manipulation:capture-inspections",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-rental-licences",
           "via": [
             "used in code (by import)"
           ]
@@ -3778,6 +3700,30 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-neighborhoods",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-openspace",
           "via": [
             "used in code (by import)"
@@ -3797,6 +3743,12 @@
         },
         {
           "ref": "manipulation:capture-inspections",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-rental-licences",
           "via": [
             "used in code (by import)"
           ]
@@ -3828,6 +3780,24 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-neighborhoods",
           "via": [
             "reads data/authored/areas-v2.json",
@@ -3850,7 +3820,24 @@
         {
           "ref": "manipulation:capture-areas",
           "via": [
-            "reads data/authored/areas-v3.json",
+            "reads data/authored/areas-v3.json"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-demolition-permits",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-inspections",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-rental-licences",
+          "via": [
             "used in code (by import)"
           ]
         },
@@ -3868,7 +3855,7 @@
       "name": "OverpassStreetBody",
       "exported": false,
       "path": "scripts/lib/districts.mjs",
-      "line": 125,
+      "line": 128,
       "annotated": true,
       "displayName": "Overpass street answer",
       "strategicPurpose": "A district ring is resolved against real street geometry, and the answer arrives with every tag of each way, so the capture must check the shape and then keep only the name and highway tags before anything is written to the public repository.",
@@ -3893,12 +3880,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-areas",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/districts.mjs",
           "via": [
             "uses it in code"
@@ -3912,7 +3893,7 @@
       "name": "StreetFile",
       "exported": false,
       "path": "scripts/lib/districts.mjs",
-      "line": 145,
+      "line": 148,
       "annotated": true,
       "displayName": "Pinned street capture",
       "strategicPurpose": "The district ring is resolved against a pinned copy of the streets, not the live server, and the copy holds only the name and highway tags, so no other tag of a way can reach the public repository.",
@@ -3934,12 +3915,6 @@
           "ref": "manipulation:build-neighborhoods",
           "via": [
             "reads data/raw/areas-streets-osm.json",
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
             "used in code (by import)"
           ]
         },
@@ -4068,12 +4043,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-neighborhoods",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/geojson.mjs",
           "via": [
             "uses it in code"
@@ -4109,12 +4078,6 @@
           "ref": "manipulation:build-lines",
           "via": [
             "reads data/raw/lines-bridges-osm.json",
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-lines",
-          "via": [
             "used in code (by import)"
           ]
         },
@@ -4172,12 +4135,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-lines",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/geojson.mjs",
           "via": [
             "uses it in code"
@@ -4191,7 +4148,7 @@
       "name": "CanopyInputsSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 348,
+      "line": 315,
       "annotated": true,
       "displayName": "Canopy lidar processing manifest",
       "strategicPurpose": "The canopy rasters are not downloaded as they are; they are a reduction of a lidar read, and the map is only reproducible if this record of what was read, how and with which result survives byte for byte.",
@@ -4231,30 +4188,36 @@
       "name": "InputsManifestSchema",
       "exported": true,
       "path": "scripts/lib/inputs-manifest.mjs",
-      "line": 292,
+      "line": 262,
       "annotated": true,
       "displayName": "Raw capture hash manifest",
       "strategicPurpose": "A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.",
-      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/{airports,areas,buildings,lines,neighborhoods}-inputs.json (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.",
+      "tacticalObjective": "Declares, per `format`, the strict shape of data/raw/{areas,buildings,ways}-inputs.json and of every updater manifest (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.",
       "description": "Every data/raw manifest that carries a `format`: the pins of the captures.",
       "files": [
         "data/raw/areas-inputs.json",
-        "data/raw/airports-inputs.json",
+        "data/raw/airports-osm-inputs.json",
+        "data/raw/bridges-osm-inputs.json",
         "data/raw/buildings-inputs.json",
-        "data/raw/lines-inputs.json",
-        "data/raw/neighborhoods-inputs.json"
+        "data/raw/district-streets-osm-inputs.json",
+        "data/raw/neighborhoods-city-inputs.json",
+        "data/raw/neighborhoods-superior-inputs.json",
+        "data/raw/places-census-inputs.json",
+        "data/raw/roads-rail-tiger-inputs.json"
       ],
       "producedBy": [
         {
           "ref": "manipulation:capture-airports",
           "via": [
-            "writes data/raw/airports-inputs.json"
+            "writes data/raw/airports-osm-inputs.json"
           ]
         },
         {
           "ref": "manipulation:capture-areas",
           "via": [
-            "writes data/raw/areas-inputs.json"
+            "writes data/raw/district-streets-osm-inputs.json",
+            "writes data/raw/neighborhoods-superior-inputs.json",
+            "writes data/raw/places-census-inputs.json"
           ]
         },
         {
@@ -4266,13 +4229,14 @@
         {
           "ref": "manipulation:capture-lines",
           "via": [
-            "writes data/raw/lines-inputs.json"
+            "writes data/raw/bridges-osm-inputs.json",
+            "writes data/raw/roads-rail-tiger-inputs.json"
           ]
         },
         {
           "ref": "manipulation:capture-neighborhoods",
           "via": [
-            "writes data/raw/neighborhoods-inputs.json"
+            "writes data/raw/neighborhoods-city-inputs.json"
           ]
         }
       ],
@@ -4280,14 +4244,14 @@
         {
           "ref": "manipulation:build-airports",
           "via": [
-            "reads data/raw/airports-inputs.json",
+            "reads data/raw/airports-osm-inputs.json",
             "used in code (by import)"
           ]
         },
         {
           "ref": "manipulation:build-buildings",
           "via": [
-            "reads data/raw/airports-inputs.json",
+            "reads data/raw/airports-osm-inputs.json",
             "reads data/raw/buildings-inputs.json",
             "used in code (by import)"
           ]
@@ -4295,7 +4259,8 @@
         {
           "ref": "manipulation:build-lines",
           "via": [
-            "reads data/raw/lines-inputs.json",
+            "reads data/raw/bridges-osm-inputs.json",
+            "reads data/raw/roads-rail-tiger-inputs.json",
             "used in code (by import)"
           ]
         },
@@ -4303,14 +4268,17 @@
           "ref": "manipulation:build-neighborhoods",
           "via": [
             "reads data/raw/areas-inputs.json",
-            "reads data/raw/neighborhoods-inputs.json",
+            "reads data/raw/district-streets-osm-inputs.json",
+            "reads data/raw/neighborhoods-city-inputs.json",
+            "reads data/raw/neighborhoods-superior-inputs.json",
+            "reads data/raw/places-census-inputs.json",
             "used in code (by import)"
           ]
         },
         {
           "ref": "manipulation:build-openspace",
           "via": [
-            "reads data/raw/lines-inputs.json",
+            "reads data/raw/roads-rail-tiger-inputs.json",
             "used in code (by import)"
           ]
         },
@@ -4323,19 +4291,7 @@
         {
           "ref": "manipulation:build-ways",
           "via": [
-            "reads data/raw/neighborhoods-inputs.json",
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-airports",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-areas",
-          "via": [
+            "reads data/raw/neighborhoods-city-inputs.json",
             "used in code (by import)"
           ]
         },
@@ -4352,43 +4308,7 @@
           ]
         },
         {
-          "ref": "manipulation:capture-lines",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-liquor-licences",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-neighborhoods",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-parcels",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-places",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "manipulation:capture-rental-licences",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-tax-forfeit",
           "via": [
             "used in code (by import)"
           ]
@@ -4462,12 +4382,6 @@
           ]
         },
         {
-          "ref": "manipulation:capture-lines",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/lines.mjs",
           "via": [
             "uses it in code"
@@ -4490,12 +4404,6 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-liquor-licences",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/liquor-licences.mjs",
           "via": [
@@ -4520,6 +4428,30 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-neighborhoods",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-openspace",
           "via": [
             "used in code (by import)"
@@ -4527,12 +4459,6 @@
         },
         {
           "ref": "manipulation:build-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-liquor-licences",
           "via": [
             "used in code (by import)"
           ]
@@ -4567,6 +4493,30 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-neighborhoods",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-openspace",
           "via": [
             "used in code (by import)"
@@ -4574,12 +4524,6 @@
         },
         {
           "ref": "manipulation:build-ways",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
-          "ref": "manipulation:capture-liquor-licences",
           "via": [
             "used in code (by import)"
           ]
@@ -4636,12 +4580,6 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-places",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/places.mjs",
           "via": [
@@ -4712,13 +4650,30 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-places",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
-        {
           "ref": "scripts/lib/places.mjs",
+          "via": [
+            "uses it in code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts/lib/property.mjs#ParcelIdListSchema",
+      "kind": "raw capture",
+      "name": "ParcelIdListSchema",
+      "exported": false,
+      "path": "scripts/lib/property.mjs",
+      "line": 107,
+      "annotated": true,
+      "displayName": "County lot id list",
+      "strategicPurpose": "The id list is what every captured page is checked against, id by id, because the service's own count query reports one feature more than it will return.",
+      "tacticalObjective": "Parses the answer of the id-only query as `{ objectIds: positive integers }`; any other shape stops the capture.",
+      "description": "The county service's list of feature ids inside the map rectangle.",
+      "files": [],
+      "producedBy": [],
+      "consumedBy": [
+        {
+          "ref": "scripts/lib/property.mjs",
           "via": [
             "uses it in code"
           ]
@@ -4741,9 +4696,9 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-parcels",
+          "ref": "scripts/lib/property.mjs",
           "via": [
-            "used in code (by import)"
+            "uses it in code"
           ]
         }
       ]
@@ -4764,9 +4719,9 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-rental-licences",
+          "ref": "scripts/lib/rental-roster.mjs",
           "via": [
-            "used in code (by import)"
+            "uses it in code"
           ]
         }
       ]
@@ -4786,6 +4741,18 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
+        {
+          "ref": "manipulation:capture-demolition-permits",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-inspections",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
         {
           "ref": "manipulation:capture-rental-licences",
           "via": [
@@ -4822,9 +4789,9 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-tax-forfeit",
+          "ref": "scripts/lib/tax-forfeit.mjs",
           "via": [
-            "used in code (by import)"
+            "uses it in code"
           ]
         }
       ]
@@ -4845,9 +4812,9 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-tax-forfeit",
+          "ref": "scripts/lib/tax-forfeit.mjs",
           "via": [
-            "used in code (by import)"
+            "uses it in code"
           ]
         },
         {
@@ -4874,9 +4841,9 @@
       "producedBy": [],
       "consumedBy": [
         {
-          "ref": "manipulation:capture-tax-forfeit",
+          "ref": "scripts/lib/tax-forfeit.mjs",
           "via": [
-            "used in code (by import)"
+            "uses it in code"
           ]
         },
         {
@@ -4902,12 +4869,6 @@
       "files": [],
       "producedBy": [],
       "consumedBy": [
-        {
-          "ref": "manipulation:capture-tax-forfeit",
-          "via": [
-            "used in code (by import)"
-          ]
-        },
         {
           "ref": "scripts/lib/tax-forfeit.mjs",
           "via": [
@@ -4968,7 +4929,7 @@
       "name": "RegistrySchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 274,
+      "line": 277,
       "annotated": true,
       "displayName": "Updater source registry",
       "strategicPurpose": "One declaration of every source and host is what the request planner, the freshness policy and the dependency graph read, so a source cannot be fetched, scheduled or baked by rules that disagree.",
@@ -4978,6 +4939,30 @@
       "producedBy": [],
       "consumedBy": [
         {
+          "ref": "manipulation:build-airports",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-buildings",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-lines",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:build-neighborhoods",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
           "ref": "manipulation:build-openspace",
           "via": [
             "used in code (by import)"
@@ -4985,6 +4970,24 @@
         },
         {
           "ref": "manipulation:build-ways",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-demolition-permits",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-inspections",
+          "via": [
+            "used in code (by import)"
+          ]
+        },
+        {
+          "ref": "manipulation:capture-rental-licences",
           "via": [
             "used in code (by import)"
           ]
@@ -5003,7 +5006,7 @@
       "name": "SourceSchema",
       "exported": true,
       "path": "scripts/lib/update/schema.mjs",
-      "line": 222,
+      "line": 225,
       "annotated": true,
       "displayName": "Updater source declaration",
       "strategicPurpose": "A source's address, fields, cadence, pacing and terms used to be spread over a script, a manifest, a workflow and three documents; one strict declaration per source stops them drifting apart.",

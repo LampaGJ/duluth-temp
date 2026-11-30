@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REFRESH_SOURCES, PROPERTY_CACHE_MAX_AGE_DAYS } from '../scripts/lib/cache-policy.mjs';
-import { RegistrySchema, loadRegistry, sourceByKey, SOURCE_KINDS, CADENCE_CLASSES } from '../scripts/lib/update/index.mjs';
+import { RegistrySchema, loadRegistry, sourceByKey, SOURCE_KINDS, CADENCE_CLASSES, MAP_BOX, planHash } from '../scripts/lib/update/index.mjs';
 import { parseManipulationHeader, pathsNamedIn } from '../scripts/lib/schema-registry-scan.mjs';
 import { PARCELS_LAYER_URL, PARCEL_OUT_FIELDS } from '../scripts/lib/property.mjs';
 import { FORFEIT_FIELDS, TAX_FIELDS, FORFEIT_PAGE_SIZE } from '../scripts/lib/tax-forfeit.mjs';
@@ -11,6 +11,11 @@ import { CITY_SOURCES, CITY_PAGE_SIZE } from '../scripts/lib/city-records.mjs';
 import { OPEN_SPACE_LAYERS } from '../scripts/lib/openspace-capture.mjs';
 import { placesQuery } from '../scripts/lib/places.mjs';
 import { trailsUrl, waysQuery } from '../scripts/lib/ways.mjs';
+import { AIRPORTS_QUERY } from '../scripts/lib/airports-capture.mjs';
+import { AERODROME_QUERY, SUPERIOR_URL, tigerAreaUrl } from '../scripts/lib/areas-capture.mjs';
+import { tigerLinesUrl } from '../scripts/lib/geojson.mjs';
+import { BRIDGES_QUERY, streetsUrl as lakeAvenueUrl } from '../scripts/lib/lines-capture.mjs';
+import { NEIGHBORHOODS_URL } from '../scripts/lib/neighborhoods-capture.mjs';
 import { TRANSIENT_STATUSES } from '../scripts/lib/portal-retry.mjs';
 import { ambientUrl } from '../src/data/sources/ambient';
 import { coopsUrl } from '../src/data/sources/coops';
@@ -145,8 +150,10 @@ describe('the request parameters are those the scripts send today', () => {
     expect(lots.request.url).toBe(`${PARCELS_LAYER_URL}/query`);
     expect(lots.fieldsKept).toEqual(PARCEL_OUT_FIELDS);
     expect(lots.request.pageSize).toBe(2000);
-    const manifest = JSON.parse(read('data/raw/parcels-inputs.json')) as { query: string[]; pageSize: number };
-    expect(lots.request.params.map(([k, v]) => `${k}=${v}`)).toEqual(manifest.query);
+    // The old manifest form lists the query; the updater form (the lot manifest since the real run of 2026-11-30) holds the hash of the request plan, which binds the whole request.
+    const manifest = JSON.parse(read('data/raw/parcels-inputs.json')) as { format: string; query?: string[]; planSha256?: string };
+    if (manifest.format === 'duluth-updater-inputs') expect(manifest.planSha256).toBe(planHash(lots));
+    else expect(lots.request.params.map(([k, v]) => `${k}=${v}`)).toEqual(manifest.query);
     expect(read('scripts/capture-parcels.mjs')).toContain(`const PAGE_SIZE = ${lots.request.pageSize};`);
   });
 
@@ -155,9 +162,11 @@ describe('the request parameters are those the scripts send today', () => {
     if (tax.request.kind !== 'paged') throw new Error('tax-forfeit-county is paged');
     expect(tax.request.pageSize).toBe(FORFEIT_PAGE_SIZE);
     expect(tax.fieldsKept).toEqual([...new Set([...FORFEIT_FIELDS, ...TAX_FIELDS])]);
-    const manifest = JSON.parse(read('data/raw/tax-forfeit-inputs.json')) as { queries: string[] };
+    const manifest = JSON.parse(read('data/raw/tax-forfeit-inputs.json')) as { format: string; queries?: string[]; planSha256?: string };
     const asSent = tax.request.queries.map((q) => q.params.map(([k, v]) => `${k}=${v}`).join(' & '));
-    expect(asSent).toEqual(manifest.queries);
+    // As for the lots: the updater form (the tax manifest since the real run of 2026-11-30) holds the request plan's hash instead of the query lines.
+    if (manifest.format === 'duluth-updater-inputs') expect(manifest.planSha256).toBe(planHash(tax));
+    else expect(asSent).toEqual(manifest.queries);
   });
 
   it('the city portal: one host with the tenant headers, the transient statuses of portal-retry, and the roster, inspection and permit searches', () => {
@@ -179,7 +188,9 @@ describe('the request parameters are those the scripts send today', () => {
       expect(entry.request.pageSize).toBe(CITY_PAGE_SIZE);
       expect(entry.request.filterModule).toBe(CITY_SOURCES[source].filterModule);
     }
-    expect(read('scripts/lib/city-capture.mjs')).toContain(`const PAUSE_MS = ${portal?.minIntervalMs};`);
+    // The pause (2 s, raised from 1.2 s on 2026-11-30) lives only in the host entry since the captures became wrappers (test/update-portal-sources.test.ts holds the rest of the policy).
+    expect(portal?.minIntervalMs).toBe(2000);
+    expect(read('scripts/lib/city-capture.mjs')).not.toMatch(/PAUSE_MS/);
   });
 
   it('the open-space layers: one counted entry per layer, with the fields and page size of the lib', () => {
@@ -201,6 +212,12 @@ describe('the request parameters are those the scripts send today', () => {
         if (s.request.query !== placesQuery()) offenders.push(s.key);
       } else if (s.key === 'ways-osm' || s.key === 'streams-osm') {
         if (s.request.query !== waysQuery()) offenders.push(s.key);
+      } else if (s.key === 'bridges-osm') {
+        if (s.request.query !== BRIDGES_QUERY) offenders.push(s.key);
+      } else if (s.key === 'airports-osm') {
+        if (s.request.query !== AIRPORTS_QUERY) offenders.push(s.key);
+      } else if (s.key === 'aerodrome-osm') {
+        if (s.request.query !== AERODROME_QUERY) offenders.push(s.key);
       } else if (s.request.queryFrom === 'script') {
         const script = read(s.capture ?? '');
         const template = s.request.query.split('\n').filter((l) => !/\(\d/.test(l));
@@ -218,10 +235,16 @@ describe('the request parameters are those the scripts send today', () => {
       for (const e of m.files ?? []) if (e.url) recorded.add(e.url);
     }
     // An updater manifest (scripts/lib/update/assemble.mjs) holds the plan's hash and not the address, so the address is checked against the lib that builds it.
-    const fromLib: Record<string, string> = { 'trails-city': trailsUrl() };
+    const fromLib: Record<string, string[]> = {
+      'trails-city': [trailsUrl()],
+      'roads-rail-tiger': ([2, 6, 9] as const).map((layer) => tigerLinesUrl(layer, MAP_BOX)).concat(lakeAvenueUrl()),
+      'neighborhoods-city': [NEIGHBORHOODS_URL],
+      'neighborhoods-superior': [SUPERIOR_URL],
+      'places-census': [4, 5, 1].map((layer) => tigerAreaUrl(layer)),
+    };
     const asked = registry.sources.flatMap((s) => (s.request.kind === 'document' && s.manifest ? s.request.requests.map((r) => ({ key: s.key, url: r.url })) : []));
     expect(asked.length).toBe(10);
-    expect(asked.filter((a) => !recorded.has(a.url) && fromLib[a.key] !== a.url).map((a) => a.key)).toEqual([]);
+    expect(asked.filter((a) => !recorded.has(a.url) && !(fromLib[a.key] ?? []).includes(a.url)).map((a) => a.key)).toEqual([]);
   });
 
   it('the district street query is what capture-areas.mjs builds from areas-v3 today; the pinned capture asked for one more street', () => {
@@ -236,10 +259,11 @@ describe('the request parameters are those the scripts send today', () => {
     expect({ onlyPinned: pinned.filter((n) => !now.includes(n)), onlyNow: now.filter((n) => !pinned.includes(n)) }).toEqual({ onlyPinned: ['North 17th Avenue West'], onlyNow: [] });
   });
 
-  it('a literal URL in a capture script is the URL the registry holds', () => {
+  it('a literal URL in a capture lib is the URL the registry holds', () => {
+    // The capture scripts are wrappers over the updater now; the two literal addresses live in the libs the registry imports them from.
     const literal = [
-      ['neighborhoods-city', 'scripts/capture-neighborhoods.mjs'],
-      ['neighborhoods-superior', 'scripts/capture-areas.mjs'],
+      ['neighborhoods-city', 'scripts/lib/neighborhoods-capture.mjs'],
+      ['neighborhoods-superior', 'scripts/lib/areas-capture.mjs'],
     ] as const;
     const wrong = literal.filter(([key, script]) => {
       const e = src(key);
@@ -274,13 +298,23 @@ describe('the request parameters are those the scripts send today', () => {
   });
 });
 
+/** The property sources whose manifest is the updater's form: the ones whose real run through the engine is pinned (all seven, on 2026-11-30). */
+const UPDATER_FORM_SOURCES = ['county-lots', 'rental-licences-city', 'inspections-city', 'demolition-permits-city', 'tax-forfeit-county', 'liquor-council-list', 'places-osm'];
+
 describe('freshness intervals', () => {
   it('keeps the seven refresh sources on the cache-policy interval and names their scripts and manifests', () => {
     const wrong = REFRESH_SOURCES.filter((r) => {
       const e = registry.sources.find((s) => s.refreshKey === r.key);
-      return !e || e.capture !== r.script || e.manifest?.path !== r.manifest || e.manifest?.form !== r.format || e.freshness.unit !== 'days' || e.freshness.value !== PROPERTY_CACHE_MAX_AGE_DAYS;
+      // `format` is the OLD form the refresh list names; a source the real run of 2026-11-30 pinned has the updater's form in the registry (the check below names which).
+      const form = UPDATER_FORM_SOURCES.includes(e?.key ?? '') ? 'duluth-updater-inputs' : r.format;
+      return !e || e.capture !== r.script || e.manifest?.path !== r.manifest || e.manifest?.form !== form || e.freshness.unit !== 'days' || e.freshness.value !== PROPERTY_CACHE_MAX_AGE_DAYS;
     });
     expect(wrong.map((r) => r.key)).toEqual([]);
+  });
+
+  it('has the updater manifest form for exactly the property sources whose real run is pinned (all seven), in refresh order', () => {
+    const forms = registry.sources.filter((s) => s.refreshKey !== null).map((s) => [s.key, s.manifest?.form]);
+    expect(forms).toEqual(UPDATER_FORM_SOURCES.map((k) => [k, 'duluth-updater-inputs']));
   });
 
   it('makes terrain, imagery and canopy manual only', () => {

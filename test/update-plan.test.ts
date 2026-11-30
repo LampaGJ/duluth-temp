@@ -18,6 +18,8 @@ import {
   type Source,
 } from '../scripts/lib/update/index.mjs';
 import { buildingsSql } from '../scripts/lib/buildings-capture.mjs';
+import { tigerLinesUrl } from '../scripts/lib/geojson.mjs';
+import { streetsUrl as lakeAvenueUrl } from '../scripts/lib/lines-capture.mjs';
 import { planHash } from '../scripts/lib/update/assemble.mjs';
 import { citySearchBody } from '../scripts/lib/city-records.mjs';
 import { searchBody, ROSTER_BASE_URL } from '../scripts/lib/rental-roster.mjs';
@@ -93,8 +95,9 @@ describe('request identity', () => {
 describe('document', () => {
   it('returns the declared requests in order: the TIGERweb roads, railroads and Lake Avenue', () => {
     const plan = planStatic(src('roads-rail-tiger'));
-    const manifest = JSON.parse(readFileSync(join(root, 'data/raw/lines-inputs.json'), 'utf8')) as { files: { url?: string }[] };
-    expect(plan.map((r) => r.url)).toEqual(manifest.files.map((f) => f.url).filter((u): u is string => u !== undefined));
+    // The three layers of the lines capture with the fields the bake reads, then Lake Avenue: the addresses the old capture sent and its manifest recorded.
+    expect(plan.map((r) => r.url)).toEqual(([2, 6, 9] as const).map((layer) => tigerLinesUrl(layer, MAP_BOX)).concat(lakeAvenueUrl()));
+    expect(plan.map((r) => /outFields=([A-Z,]+)&/.exec(r.url)?.[1])).toEqual(['NAME,RTTYP,MTFCC', 'NAME,RTTYP,MTFCC', 'NAME,MTFCC', 'NAME,MTFCC']);
     const done = run(src('roads-rail-tiger'), () => ({ json: { type: 'FeatureCollection', features: [] } }));
     expect(done.asked.length).toBe(4);
     expect(completeness(src('roads-rail-tiger'), done.responses).complete).toBe(true);

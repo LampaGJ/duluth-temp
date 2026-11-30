@@ -104,14 +104,14 @@ npm run build:canopy    -- --date YYYY-MM-DD # data/raw/canopy-*.png (lidar cano
 npm run build:canopy-map                       # public/terrain/duluth-canopy.png + .json, duluth-outer-canopy.png + .json (forest texture; the page also generates its tree sprites from it; the outer map's cover is blended toward the inner map's near the inner map's edge, where the two lidar reads differ by a fifth)
 npm run capture:inventory -- --date YYYY-MM-DD # src/data/inventory.json (which stations exist)
 npm run capture:fixtures  -- --date YYYY-MM-DD # test/fixtures/ (re-running needs matching test updates)
-npm run capture:neighborhoods -- --date YYYY-MM-DD # data/raw/neighborhoods.geojson (City of Duluth neighborhood outlines)
-npm run capture:areas     -- --date YYYY-MM-DD # data/raw/areas-*.json|geojson (the airport, towns, Superior neighborhoods and street geometry for the unofficial districts); add --only <name> to re-capture one file
+npm run capture:neighborhoods -- --date YYYY-MM-DD # data/raw/neighborhoods.geojson + neighborhoods-city-inputs.json (City of Duluth neighborhood outlines, through the updater)
+npm run capture:areas     -- --date YYYY-MM-DD # data/raw/areas-*.json|geojson + one manifest per source (towns, Superior neighborhoods and street geometry for the unofficial districts, through the updater; the airport outline is held); add --only <source keys> to re-capture some
 npm run build:neighborhoods                    # public/terrain/duluth-neighborhoods.json (all 84 areas in grid pixels, with label placement)
-npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json (TIGER roads, rail and Lake Avenue, OpenStreetMap bridges); add --only <name> (e.g. streets-local) to re-capture one file
+npm run capture:lines     -- --date YYYY-MM-DD # data/raw/lines-*.geojson|json + roads-rail-tiger-inputs.json, bridges-osm-inputs.json (TIGER roads, rail and Lake Avenue, OpenStreetMap bridges, through the updater); add --only <source keys> (roads-rail-tiger, bridges-osm) to re-capture one
 npm run build:lines                            # public/terrain/duluth-lines.json (highways, rail by operator, bridges, water spans)
 npm run capture:buildings  -- --date YYYY-MM-DD # data/raw/buildings-inputs.json + data/cache/buildings-overture.ndjson (Overture Maps building footprints; the cache is not committed; needs DuckDB)
 npm run build:buildings                        # public/terrain/duluth-buildings.bin + .json (8-byte building records, largest first)
-npm run capture:airports   -- --date YYYY-MM-DD # data/raw/airports-osm.json + airports-inputs.json (OpenStreetMap runways, taxiways, aprons and airport buildings)
+npm run capture:airports   -- --date YYYY-MM-DD # data/raw/airports-osm.json + airports-osm-inputs.json (OpenStreetMap runways, taxiways, aprons and airport buildings, through the updater)
 npm run build:airports                         # public/terrain/duluth-airports.json (runways, taxiways, aprons and the modelled Duluth International buildings)
 npm run refresh:property -- --date YYYY-MM-DD  # data/cache/ + public/property/parcels*.json, building-parcels.bin, changes.json, premises.json (public property records, only when the cache is missing or older than 7 days; git-ignored)
 npm run capture:liquor-licences -- --date YYYY-MM-DD # data/cache/liquor-licences.json + data/raw/liquor-licences-inputs.json (the council's yearly liquor licence list; the refresh runs it)

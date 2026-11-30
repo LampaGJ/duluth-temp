@@ -190,12 +190,15 @@ const Assembly = z.strictObject({
   sortBy: z.array(Text),
   shape: z.enum(['array', 'groups', 'ndjson', 'store']),
   /**
-   * `finish` (optional): the export `name` of `path`, a pure function `(answers: string[], { source, date }) => { text, records }` that turns the staged
+   * `finish` (optional): the export `name` of `path`, a pure function `(answers: string[], { source, date, bodies }) => { text, records }` (`bodies`: the staged bytes of each answer, for a binary one) that turns the staged
    * answers' texts (every request of the plan, in order) into the pinned file's text and its record count. It owns the strict parse, the reduction
    * and the formatting, so a source whose pinned file keeps its capture's own shape (a FeatureCollection in server order, a header line and one
    * record per line) is written by the capture's own functions, and the bytes are the capture's. The plan, its completeness rule, the manifest and
    * the atomic pin stay the assembler's; `records`, `fields`, `sortBy` and `shape` are not read for such a source. `schema` then names the file
    * whose hash the manifest records (the file that holds `finish`).
+   * A source with several outputs (the lines and the census places: one answer per file) returns the first output's text as `text` and the others as
+   * `files: [{ path, text }]`, one per further output, in the registry's order; the manifest records the first output as `file` and the others as
+   * `alsoPinned`, and all of them are pinned together or not at all.
    */
   finish: z.strictObject({ name: Text, path: Path }).nullable().default(null),
 });
@@ -283,8 +286,12 @@ export const RegistrySchema = z
       keys.add(s.key);
       if (s.request.kind !== s.kind) ctx.addIssue({ code: 'custom', path: ['sources', i, 'request', 'kind'], message: `${s.key}: the request is ${s.request.kind}, the source is ${s.kind}` });
       for (const h of s.hosts) if (!(h in reg.hosts)) ctx.addIssue({ code: 'custom', path: ['sources', i, 'hosts'], message: `${s.key}: no host named ${h}` });
-      if (s.viaUpdater && (s.assembly === null || s.manifest === null || s.outputs.length !== 1))
-        ctx.addIssue({ code: 'custom', path: ['sources', i, 'viaUpdater'], message: `${s.key}: a source the updater fetches needs an assembly rule, a manifest and exactly one output` });
+      if (s.viaUpdater && (s.assembly === null || s.manifest === null || s.outputs.length < 1 || (s.outputs.length > 1 && s.assembly.finish === null)))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sources', i, 'viaUpdater'],
+          message: `${s.key}: a source the updater fetches needs an assembly rule, a manifest and one output (several outputs only with a finish function that returns the further files)`,
+        });
       if (s.manual !== null && s.cadence !== 'manual')
         ctx.addIssue({ code: 'custom', path: ['sources', i, 'manual'], message: `${s.key}: only a source with the manual cadence carries a manual run` });
     }

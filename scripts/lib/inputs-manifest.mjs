@@ -46,20 +46,6 @@ const FilesManifest = (format) =>
     files: z.array(FileEntry).min(1, { error: 'a manifest pins at least one file' }),
   });
 
-const NeighborhoodsManifest = z.strictObject({
-  format: z.literal('duluth-neighborhoods-inputs'),
-  version: z.literal(1),
-  url: z.url(),
-  capturedOn: Day,
-  file: RawPath,
-  bytes: Size,
-  sha256: Sha256,
-  features: Count,
-  credit: Text,
-  licence: Text,
-  userAgent: Text,
-});
-
 const BuildingsManifest = z.strictObject({
   format: z.literal('duluth-buildings-inputs'),
   version: z.literal(1),
@@ -218,28 +204,7 @@ const PlacesManifest = z.strictObject({
   licence: Text,
 });
 
-const AirportsManifest = z.strictObject({
-  format: z.literal('duluth-airports-inputs'),
-  version: z.literal(1),
-  capturedOn: Day,
-  box: Box,
-  buildingsBox: Box,
-  userAgent: Text,
-  server: z.url(),
-  query: Text,
-  keptTags: z.array(Text).min(1),
-  answer: z.strictObject({ bytes: Size, sha256: Sha256, committed: z.boolean() }),
-  file: RawPath,
-  bytes: Size,
-  sha256: Sha256,
-  ways: Count,
-  /** Ways kept, by the `aeroway` value (or `building`). */
-  counts: z.record(z.string(), Count),
-  credit: Text,
-  licence: Text,
-});
-
-/** The pin the data updater writes for a source its fetch engine fetched (scripts/lib/update/assemble.mjs). No source writes it yet: a migration does. */
+/** The pin the data updater writes for a source its fetch engine fetched (scripts/lib/update/assemble.mjs). Every source that went through the engine writes it (the seven property sources among them since 2026-11-30). */
 const UpdaterManifest = z.strictObject({
   format: z.literal('duluth-updater-inputs'),
   version: z.literal(1),
@@ -254,6 +219,11 @@ const UpdaterManifest = z.strictObject({
   records: Count,
   bytes: Size,
   sha256: Sha256,
+  /** A source with several outputs (the lines and the census places): the further files it pins with `file`, in the registry's order. Absent for one output. */
+  alsoPinned: z
+    .array(z.strictObject({ file: RawPath, bytes: Size, sha256: Sha256 }))
+    .min(1)
+    .optional(),
   /** sha256 of the planner, of the file that declares the record schema (null for a source without one) and of the assembler. */
   code: z.strictObject({ planner: Sha256, schema: Sha256.nullable(), assembler: Sha256 }),
   credit: Text,
@@ -287,13 +257,10 @@ const TileStoreManifest = z.strictObject({
  *
  * @displayName Raw capture hash manifest
  * @strategicPurpose A bake trusts a pinned raw file only after the manifest that pins it says what it is; a manifest that lost or renamed a field must stop the script that wrote it, not the bake that reads it a week later.
- * @tacticalObjective Declares, per `format`, the strict shape of data/raw/{airports,areas,buildings,lines,neighborhoods}-inputs.json (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.
+ * @tacticalObjective Declares, per `format`, the strict shape of data/raw/{areas,buildings,ways}-inputs.json and of every updater manifest (file, bytes, sha256, source, credit, licence); every committed manifest parses unchanged.
  */
 export const InputsManifestSchema = z.discriminatedUnion('format', [
-  NeighborhoodsManifest,
   BuildingsManifest,
-  AirportsManifest,
-  FilesManifest('duluth-lines-inputs'),
   FilesManifest('duluth-areas-inputs'),
   FilesManifest('duluth-ways-inputs'),
   ParcelsManifest,

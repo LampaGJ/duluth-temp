@@ -22,16 +22,27 @@ export function readSourcePin(key, { readText, registry = loadRegistry() }) {
   if (manifest.source !== key)
     throw new Error(`${path} is the ${manifest.source} manifest, and this reader asked for ${key}: the ${manifest.source} manifest was found where the ${key} manifest belongs`);
   if (manifest.file !== source.outputs[0].path) throw new Error(`${path} pins ${manifest.file}, and the registry says ${key} writes ${source.outputs[0].path}`);
+  // A source with several outputs pins the further ones in the manifest's `alsoPinned`, in the registry's order; the manifest and the registry must agree.
+  const files = [{ file: manifest.file, bytes: manifest.bytes, sha256: manifest.sha256 }, ...(manifest.alsoPinned ?? [])];
+  if (JSON.stringify(files.map((f) => f.file)) !== JSON.stringify(source.outputs.map((o) => o.path)))
+    throw new Error(`${path} pins ${files.map((f) => f.file).join(', ')}, and the registry says ${key} writes ${source.outputs.map((o) => o.path).join(', ')}`);
   const first = nextStep(source, []);
+  const url = first.type === 'request' ? first.request.url : null;
+  // Each file's own address: the request that produced it when a document source asks one address per output (the lines, the census places), else the first request's.
+  // `query`: the text an Overpass source sends (the old manifests recorded it, and the bakes copy it into their headers), else null.
+  const per = source.request.kind === 'document' && source.request.requests.length === source.outputs.length ? source.request.requests.map((r) => r.url) : null;
+  const query = source.request.kind === 'overpass' ? source.request.query : null;
   return {
     source: key,
     file: manifest.file,
     bytes: manifest.bytes,
     sha256: manifest.sha256,
+    files: files.map((f, i) => ({ ...f, url: per === null ? url : (per[i] ?? null), query })),
     capturedOn: manifest.capturedOn,
     credit: manifest.credit,
     licence: source.terms,
-    url: first.type === 'request' ? first.request.url : null,
+    url,
+    query,
     records: manifest.records,
   };
 }

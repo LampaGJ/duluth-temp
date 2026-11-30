@@ -11,7 +11,7 @@ const manifestFiles = readdirSync(raw)
   .filter((f) => f.endsWith('-inputs.json'))
   .sort();
 const text = (name: string) => readFileSync(join(raw, name), 'utf8');
-const FORMATTED = ['airports', 'areas', 'buildings', 'lines', 'neighborhoods'] as const;
+const FORMATTED = ['areas', 'buildings', 'ways'] as const;
 
 /** The committed manifest with one edit, as text. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the change edits a parsed manifest of any shape
@@ -23,22 +23,26 @@ const edited = (name: string, change: (v: any) => void) => {
 const parseAny = (name: string, body: string) => (name === 'canopy-inputs.json' ? parseCanopyInputs(body, name) : parseInputsManifest(body, name, JSON.parse(body).format));
 
 describe('the committed data/raw/*-inputs.json manifests', () => {
-  it('are the twenty-one this repository declares a form for (a new one needs a schema)', () => {
+  it('are the twenty-five this repository declares a form for (a new one needs a schema)', () => {
     expect(manifestFiles).toEqual([
-      'airports-inputs.json',
+      'airports-osm-inputs.json',
       'areas-inputs.json',
+      'bridges-osm-inputs.json',
       'buildings-inputs.json',
       'canopy-inputs.json',
       'demolition-permits-inputs.json',
+      'district-streets-osm-inputs.json',
       'inspections-inputs.json',
-      'lines-inputs.json',
       'liquor-licences-inputs.json',
-      'neighborhoods-inputs.json',
+      'neighborhoods-city-inputs.json',
+      'neighborhoods-superior-inputs.json',
       'parcels-inputs.json',
       'parks-city-inputs.json',
+      'places-census-inputs.json',
       'places-inputs.json',
       'rental-licences-inputs.json',
       'road-centrelines-county-inputs.json',
+      'roads-rail-tiger-inputs.json',
       'row-active-county-inputs.json',
       'row-vacated-county-inputs.json',
       'streams-city-inputs.json',
@@ -93,44 +97,51 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   it('refuses an extra attribute, so a field nobody reads is never pinned', () => {
     expect(() =>
       parseInputsManifest(
-        edited('neighborhoods-inputs.json', (v) => (v.created_user = 'someone')),
-        'neighborhoods-inputs.json',
-        'duluth-neighborhoods-inputs',
+        edited('neighborhoods-city-inputs.json', (v) => (v.created_user = 'someone')),
+        'neighborhoods-city-inputs.json',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/created_user/);
     expect(() =>
       parseInputsManifest(
-        edited('lines-inputs.json', (v) => (v.files[1].editor = 'someone')),
-        'lines-inputs.json',
-        'duluth-lines-inputs',
+        edited('areas-inputs.json', (v) => (v.files[1].editor = 'someone')),
+        'areas-inputs.json',
+        'duluth-areas-inputs',
+      ),
+    ).toThrow(/editor/);
+    expect(() =>
+      parseInputsManifest(
+        edited('roads-rail-tiger-inputs.json', (v) => (v.alsoPinned[0].editor = 'someone')),
+        'roads-rail-tiger-inputs.json',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/editor/);
   });
 
   it('refuses a manifest of another form than the one the reader asked for', () => {
-    expect(() => parseInputsManifest(text('lines-inputs.json'), 'lines-inputs.json', 'duluth-areas-inputs')).toThrow(/duluth-lines-inputs/);
+    expect(() => parseInputsManifest(text('ways-inputs.json'), 'ways-inputs.json', 'duluth-areas-inputs')).toThrow(/duluth-ways-inputs/);
   });
 
   it('refuses a malformed hash, a negative size and a date that is not a date', () => {
     expect(() =>
       parseInputsManifest(
-        edited('neighborhoods-inputs.json', (v) => (v.sha256 = 'abc')),
+        edited('neighborhoods-city-inputs.json', (v) => (v.sha256 = 'abc')),
         'n',
-        'duluth-neighborhoods-inputs',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/sha256/);
     expect(() =>
       parseInputsManifest(
-        edited('neighborhoods-inputs.json', (v) => (v.bytes = -1)),
+        edited('neighborhoods-city-inputs.json', (v) => (v.bytes = -1)),
         'n',
-        'duluth-neighborhoods-inputs',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/bytes/);
     expect(() =>
       parseInputsManifest(
-        edited('neighborhoods-inputs.json', (v) => (v.capturedOn = '28 Nov')),
+        edited('neighborhoods-city-inputs.json', (v) => (v.capturedOn = '28 Nov')),
         'n',
-        'duluth-neighborhoods-inputs',
+        'duluth-updater-inputs',
       ),
     ).toThrow(/capturedOn/);
   });
@@ -138,22 +149,22 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
   it('refuses a file entry that names neither a url nor a server and a query', () => {
     expect(() =>
       parseInputsManifest(
-        edited('lines-inputs.json', (v) => {
+        edited('areas-inputs.json', (v) => {
           delete v.files[0].url;
         }),
-        'lines-inputs.json',
-        'duluth-lines-inputs',
+        'areas-inputs.json',
+        'duluth-areas-inputs',
       ),
     ).toThrow(/url|server/);
   });
 
   it('refuses a body that is not JSON and one with no files', () => {
-    expect(() => parseInputsManifest('<html>', 'lines-inputs.json', 'duluth-lines-inputs')).toThrow(/not JSON/);
+    expect(() => parseInputsManifest('<html>', 'areas-inputs.json', 'duluth-areas-inputs')).toThrow(/not JSON/);
     expect(() =>
       parseInputsManifest(
-        edited('lines-inputs.json', (v) => (v.files = [])),
-        'lines-inputs.json',
-        'duluth-lines-inputs',
+        edited('areas-inputs.json', (v) => (v.files = [])),
+        'areas-inputs.json',
+        'duluth-areas-inputs',
       ),
     ).toThrow(/files/);
   });
@@ -179,10 +190,10 @@ describe('the manifest gate refuses a manifest that has changed shape', () => {
 
 describe('the writer validates before it serialises', () => {
   it('throws for a manifest that does not fit, and never returns text for it', () => {
-    const value = JSON.parse(text('lines-inputs.json'));
+    const value = JSON.parse(text('areas-inputs.json'));
     delete value.capturedOn;
-    expect(() => serialiseInputsManifest(value, 'lines-inputs.json')).toThrow(/capturedOn/);
-    expect(() => serialiseInputsManifest({ format: 'duluth-lines-inputs' }, 'lines-inputs.json')).toThrow();
+    expect(() => serialiseInputsManifest(value, 'areas-inputs.json')).toThrow(/capturedOn/);
+    expect(() => serialiseInputsManifest({ format: 'duluth-areas-inputs' }, 'areas-inputs.json')).toThrow();
     expect(() => serialiseCanopyInputs({}, 'canopy-inputs.json')).toThrow();
   });
 });
