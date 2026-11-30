@@ -109,6 +109,12 @@ export interface SourceCounts {
   unreachable: number;
   /** Readings older than EXPIRED_AFTER_MIN; left out of `readings`. */
   expired: number;
+  /**
+   * Raw records the feed sent that failed their schema and were left out (the answer had a shape this page does not read).
+   * Absent when none were refused, so a healthy feed carries nothing. A record that stands for a station is also in `unreachable`.
+   * When every record that arrived was refused the report is an error instead (`gateRefusals` in src/data/sources/common.ts).
+   */
+  refused?: number;
 }
 
 /**

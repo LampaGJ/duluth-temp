@@ -2,6 +2,7 @@ import { STALE_AFTER_MIN } from '../contract';
 import { append, byId, clear, el } from './dom';
 import { cToF, formatClock } from './format';
 import { rampTicks } from './chrome';
+import { mapNotes } from './mapNotes';
 import { scaleFor, type AppState, type AppStore } from './state';
 
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -50,6 +51,8 @@ export function bindLegend(store: AppStore): void {
       hoodNote(s),
       linesNote(s),
       modelNote(s),
+      // A map part that failed to load (the land outside the inner map, the airports): said once, in plain words.
+      ...mapNotes(s).map((text) => el('div', { class: 'key-item wide notice' }, text)),
     );
 
     clear(root);
@@ -68,7 +71,9 @@ export function bindLegend(store: AppStore): void {
       n.hoodsStatus !== p.hoodsStatus ||
       n.hoodsNote !== p.hoodsNote ||
       n.layers.lines !== p.layers.lines ||
-      n.linesStatus !== p.linesStatus
+      n.linesStatus !== p.linesStatus ||
+      n.outerTerrainNote !== p.outerTerrainNote ||
+      n.airportNote !== p.airportNote
     ) {
       render(n);
     }

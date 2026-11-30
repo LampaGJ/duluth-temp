@@ -77,7 +77,9 @@ export function tableCaption(rows: number, sources: readonly SourceReport[]): st
 export function sourceCountsLine(src: Pick<SourceReport, 'status' | 'readings' | 'counts'>): string {
   if (src.status === 'pending') return 'Still reading this feed…';
   const c = src.counts;
-  return `${src.readings.length} readings · ${c.withoutTemperature} without temperature · ${c.unreachable} unreachable · ${c.expired} expired`;
+  const line = `${src.readings.length} readings · ${c.withoutTemperature} without temperature · ${c.unreachable} unreachable · ${c.expired} expired`;
+  // Only when some records were refused for their shape, so a healthy feed's line stays as it was.
+  return c.refused ? `${line} · ${c.refused} refused (unexpected shape)` : line;
 }
 
 /** `5 sources · 2 still reading · 1 failed`. */

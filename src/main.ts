@@ -12,6 +12,7 @@ import { byId } from './ui/dom';
 import { hydrateIcons } from './ui/icons';
 import { bindLegend } from './ui/legend';
 import { bindLocateUi } from './ui/locateUi';
+import { airportNote, outerAmbientNote, outerTerrainNote } from './ui/mapNotes';
 import { createLocator, type GeoApi } from './ui/locate';
 import {
   BUDGET_PAUSED_NOTE,
@@ -104,6 +105,9 @@ async function main(): Promise<void> {
         lastOuterAmbientAttempt = Date.now();
         outer = fetchAmbientOuter(new Date()).then((r) => {
           if (r.status === 'ok') outerAmbient = r;
+          // A failed outer request (or an answer of a shape this page does not read) keeps the last good outer report and is
+          // told in the Sources list; the inner map never depends on it.
+          store.set({ outerAmbientNote: r.status === 'error' && r.error ? outerAmbientNote(r.error) : null });
           return outerAmbient;
         });
       }
@@ -271,7 +275,7 @@ async function main(): Promise<void> {
         onLinesShaderError: (reason) => linesFailed(`their shader did not compile on this device: ${reason}`),
         onBuildingsShaderError: (reason) => buildingsFailed(`their shader did not compile on this device: ${reason}`),
         // The roads and buildings switches stay as they are: only the airports are missing (the scene has warned once).
-        onAirportShaderError: () => store.set({ airportStatus: 'failed' }),
+        onAirportShaderError: () => store.set({ airportStatus: 'failed', airportNote: airportNote('their shader did not compile on this device') }),
         // The Neighborhoods switch stays as it is (part of the layer may still draw): the legend says what is missing.
         onHoodShaderError: (note) => store.set({ hoodsNote: note }),
       });
@@ -406,6 +410,7 @@ async function main(): Promise<void> {
         }
       } catch (err) {
         console.warn(`The outer terrain could not be added (${errorText(err)}); showing the map without it.`);
+        store.set({ outerTerrainNote: outerTerrainNote(errorText(err)) });
         veil.settle('outer');
       }
     })();
@@ -465,7 +470,7 @@ async function main(): Promise<void> {
       })
       .catch((err: unknown) => {
         console.warn(`The airports could not be added (${errorText(err)}); showing the map without them.`);
-        store.set({ airportStatus: 'failed' });
+        store.set({ airportStatus: 'failed', airportNote: airportNote(errorText(err)) });
       });
   } else {
     store.set({ hoodsStatus: 'failed', linesStatus: 'failed', buildingsStatus: 'failed', airportStatus: 'failed' });

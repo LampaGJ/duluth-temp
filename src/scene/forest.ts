@@ -16,19 +16,12 @@
 
 import { LinearFilter, NoColorSpace, TextureLoader, Vector2, Vector3, type Texture } from 'three';
 import { z } from 'zod';
-import type { GridIdentity } from './photo';
+import { GridSchema, type GridIdentity } from './gridSchema';
 import { assetUrl } from './terrain';
 
 // ---- the baked file ----------------------------------------------------------------------------
 
 export const CANOPY_MAP_VERSION = 1;
-
-const GridSchema = z.object({
-  zoom: z.int().min(1).max(22),
-  originPx: z.object({ x: z.number(), y: z.number() }),
-  width: z.int().positive(),
-  height: z.int().positive(),
-});
 
 /** The sidecar of a baked canopy map, parsed at the boundary. Unknown keys (input hashes, statistics) are dropped. */
 export const CanopyMapJsonSchema = z.object({

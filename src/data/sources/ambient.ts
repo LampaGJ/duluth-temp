@@ -4,7 +4,18 @@ import { describeError, fetchJson } from '../http';
 import { AmbientDeviceSchema, AmbientResponseSchema, AmbientWindSchema } from '../schemas';
 import { cleanElevation, fToC, inBounds, inOuterDisc, toIsoUtc } from '../util';
 import { checkWind, emptyWindCounts, mphToMs } from '../wind';
-import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import {
+  attachWind,
+  emptyCounts,
+  errorReport,
+  failureReport,
+  gateRefusals,
+  keepOrExpire,
+  makeReading,
+  newTally,
+  okReport,
+  tallyRecord,
+} from './common';
 
 /**
  * Ambient's per-station dashboard page answers 404 for every public slug (checked 2026-11-28), so
@@ -29,7 +40,8 @@ export function ambientUrl(box: Bounds = MAP_BOUNDS): string {
 /**
  * Turn the devices response into a report. A device with no temperature or no time counts as
  * without temperature; a device of the wrong shape counts as unreachable (it was in the map box,
- * but nothing usable came back). The parse keeps only the allow-listed fields, so the MAC address
+ * but nothing usable came back) and is also counted in `refused`; when every device is refused the report is an error
+ * (`gateRefusals`), because the answer no longer has the shape this page reads. The parse keeps only the allow-listed fields, so the MAC address
  * and street address never reach a reading. Wind (`windspeedmph`, `winddir`, `windgustmph`) is read apart from the
  * temperature, so a bad wind cannot drop it.
  */
@@ -40,9 +52,11 @@ export function parseAmbient(json: unknown, now: Date, keep: (lat: number, lon: 
   const counts = emptyCounts();
   const windCounts = emptyWindCounts();
   const readings: SourceReport['readings'] = [];
+  const tally = newTally();
 
   for (const raw of envelope.data.data) {
     const parsed = AmbientDeviceSchema.safeParse(raw);
+    tallyRecord(tally, parsed);
     if (!parsed.success) {
       counts.stationsInArea += 1;
       counts.unreachable += 1;
@@ -81,6 +95,9 @@ export function parseAmbient(json: unknown, now: Date, keep: (lat: number, lon: 
     );
     attachWind(wind, kept, windCounts);
   }
+  // Every device refused: the answer changed shape, which must not read as an area with no stations.
+  const broken = gateRefusals('ambient', now, counts, tally, counts.stationsInArea);
+  if (broken) return broken;
   return okReport('ambient', now, counts, readings, windCounts);
 }
 

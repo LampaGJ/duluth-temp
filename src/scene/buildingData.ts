@@ -14,7 +14,7 @@
  */
 
 import { z } from 'zod';
-import type { GridIdentity } from './photo';
+import { GridSchema, type GridIdentity } from './gridSchema';
 import { gridMismatch } from './neighborhoodData';
 import { assetUrl } from './terrain';
 
@@ -32,13 +32,6 @@ export const BUILDING_ANGLE_STEPS = 256;
 export const BUILDING_HEIGHT_SCALE = 2;
 
 // ---- the baked file ----------------------------------------------------------------------------
-
-const GridSchema = z.object({
-  zoom: z.int().min(1).max(22),
-  originPx: z.object({ x: z.number(), y: z.number() }),
-  width: z.int().positive(),
-  height: z.int().positive(),
-});
 
 const count = () => z.int().min(0);
 

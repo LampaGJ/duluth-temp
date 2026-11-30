@@ -24,8 +24,11 @@ export const AMBIENT_OUTER_EVERY_MS = 15 * 60_000;
  */
 export function combineAmbient(inner: SourceReport, outer: SourceReport | null): SourceReport {
   if (!outer || outer.status !== 'ok' || inner.status !== 'ok') return inner;
-  const counts = { ...inner.counts };
-  for (const k of Object.keys(counts) as (keyof SourceCounts)[]) counts[k] += outer.counts[k];
+  const { refused: innerRefused, ...innerCounts } = inner.counts;
+  const counts: SourceCounts = { ...innerCounts };
+  for (const k of Object.keys(innerCounts) as (Exclude<keyof SourceCounts, 'refused'>)[]) counts[k] += outer.counts[k];
+  const refused = (innerRefused ?? 0) + (outer.counts.refused ?? 0);
+  if (refused > 0) counts.refused = refused;
   let windCounts = inner.windCounts;
   if (inner.windCounts && outer.windCounts) {
     const w = { ...inner.windCounts };

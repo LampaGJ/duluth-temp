@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { GridSchema, type GridIdentity } from './gridSchema';
 import type { PhotoPixels } from './shade';
 import { assetUrl } from './terrain';
 
@@ -17,12 +18,7 @@ export const PhotoJsonSchema = z.object({
   bboxSR: z.literal(3857),
   bbox: z.object({ xmin: z.number(), ymin: z.number(), xmax: z.number(), ymax: z.number() }),
   /** The elevation grid the photo was cut to match. */
-  grid: z.object({
-    zoom: z.int().min(1).max(22),
-    originPx: z.object({ x: z.number(), y: z.number() }),
-    width: z.int().positive(),
-    height: z.int().positive(),
-  }),
+  grid: GridSchema,
   sha256: z.string(),
   bytes: z.int().positive(),
   capturedOn: z.string(),
@@ -37,13 +33,8 @@ export interface PhotoData {
   pixels: PhotoPixels;
 }
 
-/** What the photo needs from the terrain it goes on. */
-export interface GridIdentity {
-  zoom: number;
-  originPx: { x: number; y: number };
-  width: number;
-  height: number;
-}
+/** What the photo needs from the terrain it goes on. Declared once, in gridSchema.ts; re-exported here for the files that import it from the photo. */
+export type { GridIdentity };
 
 /** Null when the photo was cut for exactly this elevation grid; otherwise the first difference found. */
 export function mismatchWithGrid(photo: PhotoJson, grid: GridIdentity): string | null {

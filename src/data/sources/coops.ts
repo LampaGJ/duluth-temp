@@ -4,7 +4,7 @@ import { describeError, fetchOutcome, mapPool, sentence, type Outcome } from '..
 import { CoopsResponseSchema, CoopsWindResponseSchema } from '../schemas';
 import { round2, toIsoUtc } from '../util';
 import { checkWind, emptyWindCounts } from '../wind';
-import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import { attachWind, emptyCounts, errorReport, failureReport, gateRefusals, keepOrExpire, makeReading, newTally, okReport, tallyRecord } from './common';
 
 /**
  * The gauges to read. Add a gauge here (and an alias in src/data/keys.ts if NWS knows it by another id).
@@ -70,7 +70,8 @@ function coopsWind(outcome: Outcome, now: Date, windCounts: WindCounts): Wind | 
 /**
  * Turn the per-product responses into a report. A request that failed, answered with an error
  * envelope or had the wrong shape is a failure; if every request failed the source is an error
- * (the first failure is the explanation). A gauge that answered with an empty value counts as
+ * (the first failure is the explanation); one whose every answer had the wrong shape says so (`gateRefusals`), and a
+ * refused answer beside an answered one is counted in `refused`. A gauge that answered with an empty value counts as
  * without temperature; a gauge with only failures counts as unreachable. A `wind` probe never makes the source
  * fail: it adds a wind to the gauge's air reading, or is counted in `windCounts` (see `coopsWind`).
  */
@@ -78,6 +79,7 @@ export function parseCoops(probes: readonly CoopsProbe[], now: Date): SourceRepo
   const counts = { ...emptyCounts(), stationsInArea: COOPS_STATIONS.length };
   const windCounts = emptyWindCounts();
   const readings: Reading[] = [];
+  const tally = newTally();
   let firstFailure: string | null = null;
   let anyAnswered = false;
 
@@ -95,6 +97,7 @@ export function parseCoops(probes: readonly CoopsProbe[], now: Date): SourceRepo
         continue;
       }
       const parsed = CoopsResponseSchema.safeParse(outcome.json);
+      tallyRecord(tally, parsed);
       if (!parsed.success) {
         firstFailure ??= describeError(parsed.error);
         continue;
@@ -140,6 +143,9 @@ export function parseCoops(probes: readonly CoopsProbe[], now: Date): SourceRepo
     }
   }
 
+  // Every product answer that arrived was refused: the answer changed shape. Some refused: the count reaches the Sources panel.
+  const broken = gateRefusals('coops', now, counts, tally, COOPS_STATIONS.length);
+  if (broken) return broken;
   if (!anyAnswered) {
     return errorReport('coops', now, firstFailure ?? 'No gauge answered.', COOPS_STATIONS.length);
   }

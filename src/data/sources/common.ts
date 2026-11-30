@@ -1,4 +1,5 @@
 // Pieces every source normaliser shares: report construction, the expiry rule, reading ids.
+import type { ZodError } from 'zod';
 import {
   EXPIRED_AFTER_MIN,
   type Reading,
@@ -71,6 +72,48 @@ export function attachWind(wind: Wind | null, carrier: Reading | null, windCount
   }
   carrier.wind = wind;
   windCounts.reporting += 1;
+}
+
+/** What a feed did with the raw records it received: how many arrived, how many failed their schema, and the first reason. */
+export interface RecordTally {
+  received: number;
+  refused: number;
+  firstProblem: string | null;
+}
+
+export const newTally = (): RecordTally => ({ received: 0, refused: 0, firstProblem: null });
+
+/** `path: message` of the first issue of a failed parse (`response` when the issue has no path). */
+function firstIssue(error: ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'invalid';
+  const where = issue.path.length > 0 ? issue.path.join('.') : 'response';
+  return `${where}: ${issue.message.replace(/\.$/, '')}`;
+}
+
+/** Count one raw record that arrived, with the result of parsing it. A failed parse is refused and its first reason is kept. */
+export function tallyRecord(tally: RecordTally, result: { success: true } | { success: false; error: ZodError }): void {
+  tally.received += 1;
+  if (result.success) return;
+  tally.refused += 1;
+  tally.firstProblem ??= firstIssue(result.error);
+}
+
+/**
+ * The one rule for a feed that parses its records one by one (a record that fails is left out, not thrown).
+ * - Every record that arrived was refused: the feed's answer changed shape, so this returns an error report that says so and
+ *   how many records were refused. A zero from a broken instrument must not look like a feed that found nothing.
+ * - Some were refused: returns null (the feed stays ok) and puts the count in `counts.refused` for the Sources panel.
+ * - None arrived (an empty answer is a real answer) or none were refused: returns null and changes nothing.
+ */
+export function gateRefusals(source: SourceId, now: Date, counts: SourceCounts, tally: RecordTally, stationsInArea = 0): SourceReport | null {
+  if (tally.refused === 0) return null;
+  if (tally.refused < tally.received) {
+    counts.refused = tally.refused;
+    return null;
+  }
+  const how = tally.received === 1 ? 'its only record was refused' : `all ${tally.received} records were refused`;
+  return errorReport(source, now, `The answer no longer has the expected shape: ${how} (first problem: ${tally.firstProblem ?? 'unknown'}).`, stationsInArea);
 }
 
 export function okReport(

@@ -1,12 +1,12 @@
 // National Weather Service: one `observations/latest` request per inventory station.
 import type { Operator, SourceReport, Wind, WindCounts } from '../../contract';
-import { describeError, fetchOutcome, mapPool, type Outcome } from '../http';
+import { fetchOutcome, mapPool, type Outcome } from '../http';
 import { getInventory } from '../stationInventory';
 import type { Inventory } from '../schemas';
 import { NWS_DIRECTION_UNIT, NwsObservationSchema, NwsWindSchema } from '../schemas';
 import { round2, toIsoUtc } from '../util';
 import { checkWind, emptyWindCounts, nwsQuantityToMs } from '../wind';
-import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import { attachWind, emptyCounts, errorReport, failureReport, gateRefusals, keepOrExpire, makeReading, newTally, okReport, tallyRecord } from './common';
 
 export type NwsStation = Inventory['nws'][number];
 
@@ -58,12 +58,14 @@ function nwsWind(json: unknown, observedAt: string, now: Date, windCounts: WindC
 /**
  * Turn the probes into a report. Position, name and elevation come from the inventory, because the
  * observation rounds them. A 404 or a failed request counts as unreachable; a null temperature counts
- * as without temperature. The source is an error only when no station returned a usable observation.
+ * as without temperature. The source is an error when no station returned a usable observation, and, with a message that
+ * says the shape changed, when every body that did arrive failed its schema (`gateRefusals`: the 404s are not records).
  */
 export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
   const counts = { ...emptyCounts(), stationsInArea: probes.length };
   const windCounts = emptyWindCounts();
   const readings: SourceReport['readings'] = [];
+  const tally = newTally();
   let answered = 0;
   let firstProblem: string | null = null;
 
@@ -78,9 +80,9 @@ export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
       continue;
     }
     const parsed = NwsObservationSchema.safeParse(outcome.json);
+    tallyRecord(tally, parsed);
     if (!parsed.success) {
       counts.unreachable += 1;
-      firstProblem ??= describeError(parsed.error);
       continue;
     }
     answered += 1;
@@ -114,6 +116,10 @@ export function parseNws(probes: readonly NwsProbe[], now: Date): SourceReport {
     attachWind(wind, kept, windCounts);
   }
 
+  // A record here is an answer that arrived with a body (a 404 or a failed request is not one). When every body that arrived
+  // was refused the answer changed shape; when only some were, the count reaches the Sources panel.
+  const broken = gateRefusals('nws', now, counts, tally, probes.length);
+  if (broken) return broken;
   if (answered === 0) {
     return errorReport('nws', now, firstProblem ?? 'No station returned a recent observation.', probes.length);
   }

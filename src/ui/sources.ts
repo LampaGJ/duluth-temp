@@ -1,6 +1,7 @@
 import { byId, clear, el } from './dom';
 import { formatClock } from './format';
 import { icon } from './icons';
+import { mapNotes } from './mapNotes';
 import { outerFieldLine } from './outerFieldStatus';
 import type { AppState, AppStore } from './state';
 import { positionCountsSentence, sourceCountsLine, sourcesSummary, windCountsSentence } from './summary';
@@ -91,6 +92,12 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
       body.appendChild(el('div', { class: 'source-row' }, statusMark(ok), el('span', { class: ok ? 'detail-line' : 'error-line' }, outerLine)));
     }
 
+    // Map parts that failed to load, each in plain words: the outer Ambient box, the land outside the inner map, the airports.
+    const failedParts = s.outerAmbientNote ? [s.outerAmbientNote, ...mapNotes(s)] : mapNotes(s);
+    for (const note of failedParts) {
+      body.appendChild(el('div', { class: 'source-row' }, statusMark(false), el('span', { class: 'error-line' }, note)));
+    }
+
     body.appendChild(
       el(
         'div',
@@ -113,7 +120,8 @@ export function bindSources(store: AppStore, terrainAttribution: string | null):
   render(store.get());
   store.subscribe((n, p) => {
     const outerChanged =
-      n.outerFieldStatus !== p.outerFieldStatus || n.outerFieldStations !== p.outerFieldStations || n.outerFieldError !== p.outerFieldError || n.layers.hoods !== p.layers.hoods;
+      n.outerFieldStatus !== p.outerFieldStatus || n.outerFieldStations !== p.outerFieldStations || n.outerFieldError !== p.outerFieldError || n.layers.hoods !== p.layers.hoods ||
+      n.outerAmbientNote !== p.outerAmbientNote || n.outerTerrainNote !== p.outerTerrainNote || n.airportNote !== p.airportNote;
     if (n.snapshot !== p.snapshot || n.fieldStatus !== p.fieldStatus || n.field !== p.field || n.fieldError !== p.fieldError || outerChanged) {
       render(n);
     }

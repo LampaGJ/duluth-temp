@@ -7,13 +7,10 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import { z } from 'zod';
 import { createTerrainFrame, type TerrainFrame, type TerrainMeta } from '../geo';
 import { chooseStep, gridIndices } from './grid';
+import { GridSchema } from './gridSchema';
 
 /** The sidecar of a baked terrain PNG, parsed at the boundary. Unknown keys (tile hashes and so on) are dropped. */
-export const TerrainJsonSchema = z.object({
-  zoom: z.int().min(1).max(22),
-  originPx: z.object({ x: z.number(), y: z.number() }),
-  width: z.int().positive(),
-  height: z.int().positive(),
+export const TerrainJsonSchema = GridSchema.extend({
   bounds: z.object({ west: z.number(), east: z.number(), south: z.number(), north: z.number() }),
   waterLevelM: z.number().nullable(),
   encoding: z.literal('terrarium'),
@@ -32,8 +29,18 @@ export const OuterTerrainJsonSchema = TerrainJsonSchema.extend({
   despike: z.object({ window: z.int().positive(), thresholdM: z.number().positive(), replaced: z.int().min(0) }),
 });
 
-export type TerrainJson = z.infer<typeof TerrainJsonSchema> & TerrainMeta;
+/** The sidecar as parsed: derived from the schema, with no second declaration beside it. */
+export type TerrainJson = z.infer<typeof TerrainJsonSchema>;
 export type OuterTerrainJson = z.infer<typeof OuterTerrainJsonSchema>;
+
+/**
+ * src/geo.ts keeps its own structural `TerrainMeta` for the projection. That file cannot change yet: the committed bakes record its
+ * sha256 (`code` in public/terrain/*.json) and test/*-asset.test.ts compare it. Until the bakes are re-run and the interface is
+ * deleted, these lines stop compiling if the parsed sidecar stops fitting it, in either direction, so the two cannot drift.
+ */
+type TerrainMetaKeys = keyof TerrainMeta;
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export const terrainJsonMatchesGeo: Same<Pick<TerrainJson, TerrainMetaKeys>, TerrainMeta> = true;
 
 export interface TerrainData {
   meta: TerrainJson;

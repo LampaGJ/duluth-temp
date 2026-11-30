@@ -11,7 +11,7 @@
  */
 
 import { z } from 'zod';
-import type { GridIdentity } from './photo';
+import { GridSchema, type GridIdentity } from './gridSchema';
 import { gridMismatch } from './neighborhoodData';
 import { assetUrl } from './terrain';
 
@@ -19,13 +19,6 @@ import { assetUrl } from './terrain';
 export const LINE_QUANTUM = 8;
 
 const Hex64 = z.string().regex(/^[0-9a-f]{64}$/, { error: 'expected a sha256 in lower-case hex' });
-
-const GridSchema = z.object({
-  zoom: z.int().min(1).max(22),
-  originPx: z.object({ x: z.number(), y: z.number() }),
-  width: z.int().positive(),
-  height: z.int().positive(),
-});
 
 /** A flat `[x0, y0, x1, y1, ...]` polyline of integer quanta: an even count, at least two points. */
 const FlatPointsSchema = z

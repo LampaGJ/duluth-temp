@@ -74,6 +74,12 @@ export interface AppState {
   buildingsStatus: 'loading' | 'ready' | 'failed';
   /** The airports (runways with the roads, modelled buildings with the buildings): loading, drawn, or failed (the file or their shader). */
   airportStatus: 'loading' | 'ready' | 'failed';
+  /** Plain words (see src/ui/mapNotes.ts) when the airports could not be drawn; null otherwise. */
+  airportNote: string | null;
+  /** Plain words when the land outside the inner map could not be drawn; null while it loads or draws. */
+  outerTerrainNote: string | null;
+  /** Plain words when the last request for the outer Ambient box failed or its answer had the wrong shape; null while it works. */
+  outerAmbientNote: string | null;
   /** "My location": what the device's position is doing. In memory only; never stored or sent. */
   location: LocationState;
   /** The simulated weather set by hand in the sheet (snow, rain, fog, each 0..3). All off at start; not remembered. */
@@ -128,6 +134,9 @@ export function createAppStore(): AppStore {
     linesStatus: 'loading',
     buildingsStatus: 'loading',
     airportStatus: 'loading',
+    airportNote: null,
+    outerTerrainNote: null,
+    outerAmbientNote: null,
     location: { status: 'idle' },
     weather: { ...WEATHER_OFF },
   });

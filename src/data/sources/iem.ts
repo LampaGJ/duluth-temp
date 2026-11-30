@@ -5,7 +5,7 @@ import { getInventory } from '../stationInventory';
 import { IemCurrentsSchema, IemRowSchema, IemWindSchema, type Inventory } from '../schemas';
 import { fToC, toIsoUtc } from '../util';
 import { checkWind, emptyWindCounts, knotsToMs } from '../wind';
-import { attachWind, emptyCounts, errorReport, failureReport, keepOrExpire, makeReading, okReport } from './common';
+import { attachWind, emptyCounts, errorReport, failureReport, gateRefusals, keepOrExpire, makeReading, newTally, okReport, tallyRecord } from './common';
 
 export type IemStation = Inventory['iem'][number];
 
@@ -22,7 +22,8 @@ const pairKey = (station: string, network: string) => `${station}|${network}`;
  * Only rows whose station AND network are in the inventory are used (a station id can exist in
  * another state's network). An RWIS row also yields a pavement reading from its first non-null
  * `tsf0`..`tsf3`. An inventory station with no valid row in the response counts as unreachable.
- * The source is an error when the envelope is wrong or no inventory station came back at all.
+ * The source is an error when the envelope is wrong, when every row fails its schema (`gateRefusals`: the answer changed
+ * shape; a row refused while others pass is counted in `refused`), or when no inventory station came back at all.
  * Wind (`sknt` knots, `drct` degrees, `gust` knots) is read from the same row, apart from the temperature,
  * and rides on the row's air reading.
  */
@@ -35,16 +36,12 @@ export function parseIem(json: unknown, inventory: readonly IemStation[], now: D
   const counts = { ...emptyCounts(), stationsInArea: inventory.length };
   const windCounts = emptyWindCounts();
   const readings: Reading[] = [];
-  let badRows = 0;
-  let firstShapeProblem: string | null = null;
+  const tally = newTally();
 
   for (const raw of envelope.data.data) {
     const parsed = IemRowSchema.safeParse(raw);
-    if (!parsed.success) {
-      badRows += 1;
-      firstShapeProblem ??= describeError(parsed.error);
-      continue;
-    }
+    tallyRecord(tally, parsed);
+    if (!parsed.success) continue;
     const row = parsed.data;
     const key = pairKey(row.station, row.network);
     if (!wanted.has(key) || answered.has(key)) continue;
@@ -82,12 +79,11 @@ export function parseIem(json: unknown, inventory: readonly IemStation[], now: D
     attachWind(iemWind(raw, base.observedAt, now, windCounts), airKept, windCounts);
   }
 
+  // Every row refused: the answer changed shape. Some refused: the count reaches the Sources panel.
+  const broken = gateRefusals('iem', now, counts, tally, inventory.length);
+  if (broken) return broken;
   if (answered.size === 0) {
-    const why =
-      badRows > 0 && badRows === envelope.data.data.length
-        ? `None of the ${badRows} rows had the expected shape (${firstShapeProblem}).`
-        : `The response held none of the ${inventory.length} stations asked for.`;
-    return errorReport('iem', now, why, inventory.length);
+    return errorReport('iem', now, `The response held none of the ${inventory.length} stations asked for.`, inventory.length);
   }
   counts.unreachable = inventory.length - answered.size;
   return okReport('iem', now, counts, readings, windCounts);
