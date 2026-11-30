@@ -1,6 +1,6 @@
 # What the Duluth temperature map does
 
-**TL;DR.** This is one web page. It shows a 3D map of the land around Duluth, Minnesota, and pins the latest temperature from public weather stations onto it. Each pin sits at the station's real position, coloured from blue (cold) to red (hot), so you can see at a glance whether it is colder by the lake or up the hill. The page reports measurements, not forecasts, and it labels every estimate.
+**TL;DR.** This is one web page. It shows a 3D map of the land around Duluth, Minnesota, and pins the latest temperature from public weather stations onto it. Each pin sits at the station's real position, coloured from blue (cold) to red (hot), so you can see at a glance whether it is colder by the lake or up the hill. The page reports measurements, not forecasts, and it labels every estimate. A second switch, Property, colours buildings by public property records. It shows the project's reading of the records, not an official list.
 
 Last updated 2026-11-30
 
@@ -8,53 +8,61 @@ Related pages: [How we built it](how-we-built-it.md) · [The Claude Code setup b
 
 ## Why it exists
 
-Duluth climbs about 250 metres from the Lake Superior shore in under three kilometres, and the lake keeps the shore cooler in summer and milder in winter. One "temperature in Duluth" hides that, so this page shows every reading it can find.
+Duluth climbs about 250 metres from the Lake Superior shore in under three kilometres, and the lake cools the shore in summer and warms it in winter. One "temperature in Duluth" hides that.
 
 ## What you can do
 
 - **Look at the land in 3D.** Drag to turn the map and scroll to zoom. A slider stretches the land's height from 1 to 10 times.
-- **See every station at once.** Each station is a pin at its GPS position (GPS, the Global Positioning System, gives a latitude and longitude). The pin is the temperature, coloured by value. Click it for the time, the height and a link to the source. An underlined value is a government station, a plain value is a private one, and `≈` marks a water temperature.
+- **See every station at once.** Each station is a pin at its GPS position (GPS, the Global Positioning System, gives a latitude and longitude). The pin is the temperature, coloured by value. Click it for the time, the height and a link to the source. An underlined value is a government station, a plain value a private one, and `≈` marks a water temperature.
 - **Ask about a spot with no station.** Click bare ground. A weather model gives an estimate there, beside the three nearest real measurements.
-- **See the coldest and warmest.** A bar at the top names the lowest and highest reading and where each is.
-- **Change the look.** The menu button opens the settings: °F or °C, light or dark, and layer switches. Snow, rain and fog are simulated.
-- **See the land use.** Laser height scans (lidar, a survey from an aircraft) say where trees stand and how tall they are. The page plants simulated trees from that map, up to about 295,000 at once, by a fixed rule. No tree stands in a building or on airport pavement. Far away, the ground itself is drawn as forest. Highways, railroads, bridges and buildings (plain boxes with estimated heights) are drawn too.
-- **See the airport.** Duluth International, Sky Harbor and Richard I. Bong airports come from OpenStreetMap (a public map database). Sky Harbor's runway sits on a sand bank drawn by the page.
-- **See where you are.** A "My location" button asks your device for its position. If you allow it, a blue dot and a card name your area and the nearest reading. Your position is not sent or saved.
-- **Read instead of orbit.** A table lists every reading. A Sources list shows what each feed gave.
+- **Change the look.** The menu button opens the settings: °F or °C, light or dark, and layer switches. A top bar names the coldest and warmest reading. Snow, rain and fog are simulated.
+- **See the land use.** Laser height scans (lidar, a survey from an aircraft) say where trees stand and how tall they are. The page plants simulated trees from that map. Highways, railroads, bridges, airports (from OpenStreetMap, a public map database) and buildings (plain boxes with estimated heights) are drawn too.
+- **See where you are.** A "My location" button shows a blue dot and the nearest reading, if you allow it. Your position is not sent or saved.
+- **Read instead of orbit.** A table lists every reading, and a Sources list shows each feed.
 
 ### Areas
 
-The Areas switch draws 84 named areas: 31 official Duluth neighborhoods, 15 unofficial districts, 9 neighborhoods of Superior, Wisconsin, and 29 towns and townships. Each is shaded with the average of the readings inside it, and its flag carries the name. Zoomed in, the treetops' light and dark show through the colour.
+The Areas switch draws 84 named areas: 31 official Duluth neighborhoods, 15 unofficial districts, 9 neighborhoods of Superior, Wisconsin, and 29 towns and townships. Each is shaded with the average of its readings. An area with no station shows an estimate, written with a `~` (for example `~41°`).
 
-- **Estimates.** An area with no station inside shows an estimate, written with a `~` (for example `~41°`): the weighted average of the 4 nearest stations.
-- **Outside the areas.** The land beyond every area is shaded too, from a weather model pulled toward nearby stations.
+## The Property layer
 
-## One example, start to finish
+The Property switch colours buildings by public records of about 68,000 lots (a lot is one piece of land with its own county number). A lot with no building gets a small marker in some views. There are five views, and a click on a lot opens a record card.
 
-Say you wonder whether it is colder up the hill than by the lake. You click a pin near the water, then one high on the hill, and compare the two cards. Then you click bare ground halfway up and get a labelled model estimate. You now hold two measurements and one labelled guess.
+- **Value.** The county's tax-roll value of each lot.
+- **Rental.** Lots with an active city rental licence, about 3,800 of them.
+- **Owner.** The county publishes no owner identifier, so the page groups lots by the mailing address the county has on record. A ranking lists the largest holders of licensed rentals, by lots, units or value.
+- **Status.** One status per lot: demolished, condemned, vacant, county-held, rental, homestead or unknown. The first rule that matches wins. On 2026-11-30 the counts were 523 demolished, 51 condemned, 33 vacant and 3,703 county-held. Most lots are homestead (about 33,000) or unknown (about 27,000).
+- **Licensed premises** (places with a liquor licence). The city council's liquor licence list, put on lots where a match is found: 91 of 176 licences. The page lists the ones it could not place.
+
+A change feed compares each new table with the last one and lists lots that changed. Its first real comparisons come with a refresh on or after 2026-12-07, because same-day captures are not compared. While the layer is on, the page hides flags, labels and trees, so the buildings show.
+
+**Where the records come from.** They are public records of St. Louis County and the City of Duluth, and they are not stored in the repository. A daily job fetches a source again only when its copy is 7 days old, and the site is built from the saved copy. The maintainer's reason: a courtesy to the public data sources, not a copy of their data. If a copy is past its date, the panel says so.
+
+## Two examples, start to finish
+
+**Temperature.** Say you wonder whether it is colder up the hill than by the lake. You click a pin near the water, then one high on the hill, and compare the cards. A click on bare ground halfway up gives a labelled model estimate. You now hold two measurements and one labelled guess.
+
+**Property.** Say you wonder who holds the most licensed rentals. You switch Property on, choose Owner, and rank by lots. Each row is a group of lots that share a mailing address, with its count.
 
 ## How the page treats the numbers
 
 - **Old readings fade.** A reading over 90 minutes old is dimmed. One over 24 hours old is left out and counted.
-- **Odd readings are flagged, not hidden.** The page compares each station with up to eight fresh neighbours within 10 kilometres, and it needs at least three. A value gets a `?` and loses its colour when it is more than 10 °C from their middle value (the median), or more than 5 °C away with fewer than two neighbours within 3 °C. A marked station counts toward no average or estimate.
+- **Odd readings are flagged, not hidden.** A value gets a `?` and loses its colour when it is far from its nearest neighbours. A marked station counts toward no average or estimate.
 - **One station, one pin.** If two feeds report the same station, one pin lists both readings. A feed that is down says so in the Sources list.
-- **Values appear as each feed answers.** The status line says, for example, "82 live so far · still reading 2 feeds". A later refresh keeps the full picture on screen until the new one is complete.
-- **The page asks the model provider sparingly.** It asks for at most about 8,500 points a day against a limit of 10,000, and keeps the last field with its own time if it must skip a refresh.
-- **The station list updates weekly.** A scheduled job refuses a list that lost over a fifth of a network's stations.
 
 ## What it does not do
 
-- **It is not a forecast.** It shows what instruments read recently.
-- **Citizen readings are unverified, and can lag.** A sensor on a sunny wall reads high.
-- **An estimate is not a measurement.** The click-anywhere number, the Model layer, the `~` area values and the shading outside the areas come from a weather model or a weighted average, not a thermometer.
-- **Some networks are missing.** Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic need a private key, and a public page cannot keep one secret.
-- **The terrain is coarse.** One pixel covers about 50 metres, so small bumps and narrow ravines do not show.
-- **Airport building sizes are mostly estimates**, not surveyed.
-- **The towns around Duluth are one area each.** Hermantown, Proctor, Cloquet and the others have no neighborhood outlines. Three searches found no public ones, the last reading all 1,195 items in two catalogues. One Wisconsin catalogue refused automated search and stays unsearched.
-- **Unofficial district outlines are a believable reading, not a survey.** They follow street crossings, because no public boundary exists. Confidence is low for Goat Hill and Miller Creek.
-- **The aerial photo is sharper inside the inner map than outside**, so a faint change in sharpness can show at the edge. In the Snow effect, the thin wall at that edge takes no snow.
-- **Phone speed was not measured.** Checks ran in a desktop browser at phone size and in a phone simulator. The maintainer confirmed on their own phone that trees show.
-- **The model-request counter belongs to one browser tab.** A reload starts it again.
-- **There is no server behind it.** Your browser asks each feed directly. Only your unit, theme and height choices are saved, in your own browser.
+- **It is not a forecast.** It shows recent readings.
+- **Citizen readings are unverified.** A sensor on a sunny wall reads high.
+- **An estimate is not a measurement.** The click-anywhere number, the `~` area values and the shading outside the areas come from a weather model or a weighted average.
+- **Some networks are missing.** Tempest, Weather Underground, PurpleAir, Netatmo and Synoptic need a private key, which a public page cannot keep secret.
+- **A property status is not an official designation.** It is the project's reading of public records. "Condemned" means the latest city inspection result on record is a placard.
+- **It shows only public records.** That includes the taxpayer names the county publishes. It shows no capacity rating for a licensed premises, because none is published.
+- **Owner groups are a rule, not an identity.** One real owner can appear as several groups, and unrelated parties who share a mailing address fall into one.
+- **Property records are not live.** They are refreshed about weekly.
+- **The terrain is coarse.** One pixel covers about 50 metres. Building sizes are mostly estimates.
+- **The towns around Duluth are one area each.** They have no public neighborhood outlines. Unofficial district outlines follow street crossings: a believable reading, not a survey.
+- **Phone speed is unmeasured.**
+- **There is no server behind it.** Your browser asks each feed. Only your unit, theme and height choices are saved.
 
 For where the data comes from, see the table in the [README](../../README.md). For how the page was made, read [How we built it](how-we-built-it.md).

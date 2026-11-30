@@ -1,6 +1,6 @@
 ---
 type: spec
-status: draft
+status: superseded
 title: One data updater for every fetch
 goal: Every data fetch in the project, from live weather to weekly property records to rarely refreshed base layers, runs through one deterministic, resumable, reporting updater driven by a single declaration of each source.
 items:
@@ -92,6 +92,8 @@ related: [../datasets.md, ../contract-seams.json, ../schema-registry.md, ../../s
 ---
 
 # One data updater for every fetch
+
+**Built.** All 18 items were built and landed on 2026-11-30 (issue #58). This file is the record of the plan: sentences that say "today" describe the state before the build. The current description is the repository `CLAUDE.md` ("Data updater"), `node scripts/update.mjs --status --date YYYY-MM-DD`, `--explain <key>` and the generated [dataset index](../datasets.md).
 
 **TL;DR.** Today each data source has its own capture script, its own paging loop and its own idea of when it is stale. Two scheduled jobs and one deploy step each refresh a different subset. This spec replaces that with one updater. Every source is declared once in a registry. A pure function turns a declaration into a request plan. One engine runs plans politely, journals every batch so an interrupted run resumes, and pins a source only when it is complete and valid. One command decides what is due, fetches it, re-bakes what depends on it, detects what changed and reports. The live weather feeds the browser reads are declared in the same registry, so "now" data and weekly data follow one set of rules.
 
