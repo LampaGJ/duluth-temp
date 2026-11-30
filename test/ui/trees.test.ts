@@ -1,107 +1,26 @@
-import { CustomBlending, OneFactor, ZeroFactor } from 'three';
+import { CustomBlending, OneFactor, PerspectiveCamera, ZeroFactor } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createTerrainFrame } from '../../src/geo';
 import { LIGHT_ALTITUDE_DEG, LIGHT_AZIMUTH_DEG } from '../../src/scene/shade';
+import { TILE_CAPACITY, TREE_BUDGET } from '../../src/scene/treePlacement';
 import {
-  SCALE_Q_MAX,
-  TREES_LAYOUT_VERSION,
-  TREE_RECORD_BYTES,
+  TREE_BOX_HALF_KM,
+  TREE_SHADER_MARKER,
   TREE_WIDTHS,
-  TREE_SIZE_BOOST,
-  TYPICAL_TREE_HEIGHT_M,
   TreeLayer,
-  TreesJsonSchema,
   broadleafField,
-  canopyFraction,
   coniferField,
   decodeGround,
-  decodeTrees,
   encodeGround,
-  fetchTreeRecords,
-  gridMismatch,
+  groundBrightness,
   lightDirection,
-  oldLayoutMessage,
-  packTrees,
-  patchScaleOf,
   sampleHeights,
   spriteExtent,
   treeAffine,
-  treeBinUrl,
-  treeScale,
   treeWorldXZ,
-  unpackRgb565,
   vertexBrightness,
-  type TreeData,
+  type TreeGridInput,
 } from '../../src/scene/trees';
-
-describe('decodeTrees', () => {
-  /** Two hand-built 8-byte records: little-endian u16 x, u16 y, u8 height, u8 (type | scaleQ << 3), u16 RGB565. */
-  const bytes = new Uint8Array([
-    0x01, 0x00, 0x02, 0x00, 12, 3, 0x00, 0xf8, // type 3, scaleQ 0, red 0xf800
-    0xff, 0xff, 0x00, 0x80, 22, 4 | (31 << 3), 0x41, 0x08, // type 4, scaleQ 31, 0x0841: r5 1, g6 2, b5 1
-  ]);
-
-  it('reads positions, height, type and the RGB565 tint widened to bytes', () => {
-    const t = decodeTrees(bytes.buffer, 2);
-    expect(t.count).toBe(2);
-    expect(Array.from(t.x)).toEqual([1, 65535]);
-    expect(Array.from(t.y)).toEqual([2, 0x8000]);
-    expect(Array.from(t.heightM)).toEqual([12, 22]);
-    expect(Array.from(t.type)).toEqual([3, 4]);
-    expect(Array.from(t.scaleQ)).toEqual([0, 31]);
-    expect(Array.from(t.rgb)).toEqual([255, 0, 0, 8, 8, 8]);
-  });
-
-  it('splits byte 5 into the type (low 3 bits) and scaleQ (high 5 bits) for every combination of the five types and four steps', () => {
-    let wrong = 0;
-    for (let type = 0; type < 5; type++) {
-      for (const q of [0, 1, 15, 31]) {
-        const rec = new Uint8Array([0, 0, 0, 0, 10, type | (q << 3), 0, 0]);
-        const t = decodeTrees(rec.buffer, 1);
-        if (t.type[0] !== type || t.scaleQ[0] !== q) wrong++;
-      }
-    }
-    expect(wrong).toBe(0);
-  });
-
-  it('widens RGB565 by bit replication: white is 255, black is 0', () => {
-    expect(unpackRgb565(0xffff)).toEqual([255, 255, 255]);
-    expect(unpackRgb565(0)).toEqual([0, 0, 0]);
-    expect(unpackRgb565(0x07e0)).toEqual([0, 255, 0]);
-  });
-
-  it('refuses a buffer whose length does not match the count', () => {
-    expect(() => decodeTrees(bytes.buffer, 3)).toThrow(/16 bytes/);
-    expect(() => decodeTrees(bytes.buffer.slice(0, 15), 2)).toThrow();
-  });
-
-  it('refuses a record with a type that does not exist', () => {
-    const bad = bytes.slice();
-    bad[5] = 5;
-    expect(() => decodeTrees(bad.buffer, 2)).toThrow(/type 5/);
-    bad[5] = 7 | (31 << 3);
-    expect(() => decodeTrees(bad.buffer, 2)).toThrow(/type 7/);
-  });
-
-  it('works on a buffer that does not start at offset zero', () => {
-    const padded = new Uint8Array(19);
-    padded.set(bytes, 3);
-    const t = decodeTrees(padded.buffer.slice(3, 19), 2);
-    expect(Array.from(t.heightM)).toEqual([12, 22]);
-  });
-
-  it('record size is 8 bytes, layout version 3, scaleQ has 31 steps', () => {
-    expect(TREE_RECORD_BYTES).toBe(8);
-    expect(TREES_LAYOUT_VERSION).toBe(3);
-    expect(SCALE_Q_MAX).toBe(31);
-  });
-
-  it('the patch scale of a step is 1 + q / 31 x (maxScale - 1)', () => {
-    expect(patchScaleOf(0, 4)).toBe(1);
-    expect(patchScaleOf(31, 4)).toBe(4);
-    expect(patchScaleOf(15, 4)).toBeCloseTo(1 + (15 / 31) * 3, 12);
-  });
-});
 
 describe('baked light', () => {
   it('points from the hillshade sun: north-west and 45 degrees up, in x east, y up, z south', () => {
@@ -120,53 +39,11 @@ describe('baked light', () => {
     expect(vertexBrightness([0, 1, 0], 0)).toBeLessThan(vertexBrightness([0, 1, 0], 1));
     expect(vertexBrightness([0, 1, 0], 0)).toBeGreaterThan(0.5);
   });
-});
 
-describe('tree size on screen', () => {
-  const widths = [...TREE_WIDTHS];
-  const mean = widths[0]! * 0.7 / 3 + widths[1]! * 0.7 / 3 + widths[2]! * 0.7 / 3 + widths[3]! * 0.15 + widths[4]! * 0.15;
-
-  it('a typical lidar tree (13 m) at 5x exaggeration has a canopy of about 0.55 of its block, for the inner and the outer block alike', () => {
-    expect(TYPICAL_TREE_HEIGHT_M).toBe(13);
-    for (const blockKm of [0.104, 0.42]) {
-      const f = canopyFraction(TYPICAL_TREE_HEIGHT_M, 5, blockKm, mean);
-      expect(f).toBeGreaterThan(0.52);
-      expect(f).toBeLessThan(0.59);
-    }
-  });
-
-  it('a 12 to 25 m lidar tree fills 0.5 to 1 of its block at 5x, and the tallest (35 m) is held to the block', () => {
-    expect(canopyFraction(12, 5, 0.104, mean)).toBeGreaterThan(0.48);
-    expect(canopyFraction(25, 5, 0.104, mean)).toBeLessThanOrEqual(1 + 1e-12);
-    expect(canopyFraction(35, 5, 0.104, widths[2] as number)).toBeCloseTo(1, 9);
-  });
-
-  it('is heightM x TREE_SIZE_BOOST x exaggeration for an inner tree, in km', () => {
-    expect(treeScale(15, 5, 0.2, 0.5)).toBeCloseTo(0.015 * TREE_SIZE_BOOST * 5, 12);
-    expect(treeScale(8, 1, 0.2, 0.5)).toBeCloseTo(0.008 * TREE_SIZE_BOOST, 12);
-  });
-
-  it('keeps the same share of its block for an outer tree (its own block size scales the rule)', () => {
-    expect(canopyFraction(15, 5, 0.6, mean)).toBeCloseTo(canopyFraction(15, 5, 0.2, mean), 9);
-  });
-
-  it('never lets a canopy pass its block width', () => {
-    for (const ratio of widths) {
-      for (const blockKm of [0.104, 0.2, 0.42, 0.6]) {
-        for (const exaggeration of [1, 5, 10]) {
-          for (const h of [4, 8, 15, 22, 35]) {
-            const canopy = treeScale(h, exaggeration, blockKm, ratio) * ratio;
-            expect(canopy).toBeLessThanOrEqual(blockKm + 1e-12);
-          }
-        }
-      }
-    }
-    // the tallest tree at the top of the slider is clamped, and exactly to the block
-    expect(treeScale(22, 10, 0.2, 0.9) * 0.9).toBeCloseTo(0.2, 12);
-  });
-
-  it('grows with exaggeration until the clamp', () => {
-    expect(treeScale(12, 2, 0.2, 0.9)).toBeLessThan(treeScale(12, 4, 0.2, 0.9));
+  it('a sprite takes the brightness of the ground under it: level ground about 1, a shaded slope darker, as shadeFactor', () => {
+    expect(groundBrightness(Math.SQRT1_2)).toBeCloseTo(1.007, 3);
+    expect(groundBrightness(0.2)).toBeCloseTo(0.5, 9);
+    expect(groundBrightness(1)).toBe(1.3);
   });
 });
 
@@ -218,170 +95,7 @@ describe('treeWorldXZ', () => {
   });
 });
 
-describe('gridMismatch', () => {
-  const g = { zoom: 9, originPx: { x: 1, y: 2 }, width: 3, height: 4 };
-  it('is null for the same grid and names the first difference otherwise', () => {
-    expect(gridMismatch(g, { ...g })).toBeNull();
-    expect(gridMismatch(g, { ...g, zoom: 10 })).toMatch(/zoom/);
-    expect(gridMismatch(g, { ...g, originPx: { x: 9, y: 2 } })).toMatch(/originPx/);
-    expect(gridMismatch(g, { ...g, width: 9 })).toMatch(/3x4/);
-  });
-});
-
-describe('TreesJsonSchema', () => {
-  const grid = { zoom: 9, originPx: { x: 1, y: 2 }, width: 3, height: 4 };
-  const good = {
-    format: 'duluth-trees',
-    version: 3,
-    record: { bytes: 8 },
-    counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
-    blocks: { baseM: 104, maxScale: 4, blendKm: 10 },
-    box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid },
-    innerGrid: { ...grid, zoom: 11 },
-    bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
-  };
-
-  it('accepts a good header', () => {
-    expect(TreesJsonSchema.safeParse(good).success).toBe(true);
-  });
-
-  it('rejects counts that do not add up, a wrong version, or a wrong record size', () => {
-    expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, total: 4 } }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, counts: { ...good.counts, byType: [1, 1, 0, 1] } }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, version: 4 }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, record: { bytes: 12 } }).success).toBe(false);
-    expect(TreesJsonSchema.safeParse({ ...good, bin: { ...good.bin, bytes: 31 } }).success).toBe(false);
-  });
-
-  it('rejects block sizes that are missing, not positive, or the old inner/outer pair', () => {
-    const withBlocks = (blocks: unknown) => TreesJsonSchema.safeParse({ ...good, blocks }).success;
-    expect(withBlocks({ baseM: 0, maxScale: 4, blendKm: 10 })).toBe(false);
-    expect(withBlocks({ baseM: 104, maxScale: 0.5, blendKm: 10 })).toBe(false);
-    expect(withBlocks({ baseM: 104, maxScale: 4, blendKm: 0 })).toBe(false);
-    expect(withBlocks({ baseM: 104, maxScale: 4 })).toBe(false);
-    expect(withBlocks({ innerM: 104, outerM: 420 })).toBe(false);
-  });
-
-  it('rejects the old layouts (version 1 and version 2) and the plain message says what to do', () => {
-    const v1 = TreesJsonSchema.safeParse({ ...good, version: 1, record: { bytes: 10 }, bin: { ...good.bin, bytes: 30 } });
-    expect(v1.success).toBe(false);
-    const v2 = TreesJsonSchema.safeParse({ ...good, version: 2 });
-    expect(v2.success).toBe(false);
-    for (const version of [1, 2]) {
-      expect(oldLayoutMessage({ version })).toMatch(new RegExp(`old layout \\(version ${version}\\).*layout version 3.*Rebuild.*build:trees`, 's'));
-    }
-    expect(oldLayoutMessage({ version: 3 })).toBeNull();
-    expect(oldLayoutMessage(null)).toBeNull();
-  });
-});
-
-describe('TreeLayer', () => {
-  // An inner map of 40 x 30 px at zoom 11, centred on the world origin, flat at 250 m, and an outer grid at zoom 9 that covers it, flat at 300 m.
-  const innerMeta = { zoom: 11, originPx: { x: 4000, y: 8000 }, width: 40, height: 30, bounds: { west: 0, east: 0, south: 0, north: 0 }, waterLevelM: 183.5 };
-  const frame = createTerrainFrame(innerMeta);
-  const innerHeights = new Float32Array(40 * 30).fill(250);
-  const outerGrid = { zoom: 9, originPx: { x: 1000 - 10, y: 2000 - 10 }, width: 22, height: 22 };
-  const outer = { meta: { ...outerGrid, bounds: innerMeta.bounds, waterLevelM: 183.5 }, heights: new Float32Array(22 * 22).fill(300) };
-
-  const mk = (fx: number, fy: number, type: number, scaleQ = 0, heightM = 15) => ({ fx, fy, heightM, type, scaleQ, r: 60, g: 90, b: 40 });
-  // Two inner trees (near the middle of the box), one outer tree (a corner of the box, far from the inner map) with the largest patch.
-  const trees = [mk(0.5, 0.5, 0), mk(0.52, 0.5, 3), mk(0.05, 0.05, 1, 31)];
-  const data = (): TreeData => {
-    const u16 = (v: number) => Math.round(v * 65535);
-    const rec = {
-      count: 3,
-      x: Uint16Array.from(trees.map((t) => u16(t.fx))),
-      y: Uint16Array.from(trees.map((t) => u16(t.fy))),
-      heightM: Uint8Array.from(trees.map((t) => t.heightM)),
-      type: Uint8Array.from(trees.map((t) => t.type)),
-      scaleQ: Uint8Array.from(trees.map((t) => t.scaleQ)),
-      rgb: Uint8Array.from(trees.flatMap((t) => [t.r, t.g, t.b])),
-    };
-    const header = TreesJsonSchema.parse({
-      format: 'duluth-trees',
-      version: 3,
-      record: { bytes: 8 },
-      counts: { total: 3, inner: 2, outer: 1, byType: [1, 1, 0, 1, 0] },
-      blocks: { baseM: 200, maxScale: 3, blendKm: 10 },
-      box: { bboxSR: 3857, bbox: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, grid: outerGrid },
-      innerGrid: { zoom: 11, originPx: innerMeta.originPx, width: 40, height: 30 },
-      bin: { file: 'duluth-trees.bin', bytes: 24, sha256: 'a'.repeat(64) },
-    });
-    return { header, records: rec };
-  };
-
-  it('shows only the inner trees until the outer grid is set, as one draw call of two triangles per tree', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
-    expect(layer.stats).toEqual({ shown: 2, triangles: 4, drawCalls: 1, bytesPerTree: 12 });
-    expect(layer.group.children).toHaveLength(1);
-    expect(layer.mesh.frustumCulled).toBe(false);
-    expect(layer.mesh.geometry.instanceCount).toBe(2);
-    expect(layer.canopyRatios).toEqual([...TREE_WIDTHS]);
-  });
-
-  it('hands the shader one base block and the maximum scale, in place of an inner/outer pair, and the shader builds each tree block from scaleQ', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
-    expect(layer.uniforms.uBaseBlockKm.value).toBeCloseTo(0.2, 12);
-    expect(layer.uniforms.uMaxScale.value).toBe(3);
-    expect('uInnerBlockKm' in layer.uniforms).toBe(false);
-    expect('uOuterBlockKm' in layer.uniforms).toBe(false);
-    const vs = layer.material.vertexShader;
-    expect(vs).toMatch(/uniform float uBaseBlockKm;/);
-    expect(vs).toMatch(/uniform float uMaxScale;/);
-    expect(vs).toMatch(/aTint\.a \* 255\.0 \/ 31\.0/);
-    expect(vs).toMatch(/uBaseBlockKm \* \(1\.0 \+ q \* \(uMaxScale - 1\.0\)\)/);
-    expect(vs).not.toMatch(/uInnerBlockKm|uOuterBlockKm/);
-  });
-
-  it('adds the outer tree when the outer grid arrives, and says why when it does not fit', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
-    expect(layer.setOuter({ meta: { ...outer.meta, width: 23 }, heights: outer.heights })).toMatch(/22x22/);
-    expect(layer.stats.shown).toBe(2);
-    expect(layer.setOuter(outer)).toBeNull();
-    expect(layer.stats.shown).toBe(3);
-    expect(layer.stats.triangles).toBe(6);
-    expect(layer.mesh.geometry.instanceCount).toBe(3);
-  });
-
-  it('grounds each tree on its grid, and the exaggeration is only a uniform', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
-    layer.setOuter(outer);
-    expect(layer.groundM(0)).toBeCloseTo(250, 1); // inner grid
-    expect(layer.groundM(2)).toBeCloseTo(300, 1); // outer grid
-    const before = Array.from(layer.packed.pos);
-    layer.setExaggeration(2);
-    expect(layer.uniforms.uExag.value).toBe(2);
-    expect(Array.from(layer.packed.pos)).toEqual(before);
-  });
-
-  it('turns on alpha to coverage only when the drawing buffer is multisampled, and cuts at 0.5 otherwise', () => {
-    const ms = new TreeLayer(frame, innerHeights, data(), 5, true);
-    expect(ms.material.alphaToCoverage).toBe(true);
-    expect(ms.material.transparent).toBe(false);
-    expect(ms.material.defines?.TREE_HARD_EDGE).toBeUndefined();
-    const plain = new TreeLayer(frame, innerHeights, data(), 5, false);
-    expect(plain.material.alphaToCoverage).toBe(false);
-    expect(plain.material.defines?.TREE_HARD_EDGE).toBe(1);
-    expect(plain.material.fragmentShader).toMatch(/alpha < 0\.5/);
-  });
-
-  it('replaces the colour but keeps the alpha already in the drawing buffer (the canvas is composited over the page)', () => {
-    const m = new TreeLayer(frame, innerHeights, data(), 5, true).material;
-    expect(m.blending).toBe(CustomBlending);
-    expect([m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([OneFactor, ZeroFactor, ZeroFactor, OneFactor]);
-  });
-
-  it('hides and shows the whole layer', () => {
-    const layer = new TreeLayer(frame, innerHeights, data(), 5, true);
-    expect(layer.group.visible).toBe(true);
-    layer.setVisible(false);
-    expect(layer.group.visible).toBe(false);
-    layer.setVisible(true);
-    expect(layer.group.visible).toBe(true);
-  });
-});
-
-describe('packed instance data', () => {
+describe('ground heights', () => {
   it('stores the ground in 1/32 m steps from -100 m, and clamps', () => {
     for (const m of [-100, -3.2, 0, 183.5, 250.03, 601.9, 1900]) {
       expect(Math.abs(decodeGround(encodeGround(m)) - m)).toBeLessThanOrEqual(1 / 64 + 1e-9);
@@ -390,24 +104,6 @@ describe('packed instance data', () => {
     expect(encodeGround(5000)).toBe(65535);
     expect(encodeGround(Number.NaN)).toBe(0);
     expect(decodeGround(0)).toBe(-100);
-  });
-
-  it('packs 12 bytes per tree: x16, y16, ground, height + 256 type; tint bytes and scaleQ', () => {
-    const records = {
-      count: 2,
-      x: Uint16Array.from([7, 65535]),
-      y: Uint16Array.from([9, 1]),
-      heightM: Uint8Array.from([12, 35]),
-      type: Uint8Array.from([0, 4]),
-      scaleQ: Uint8Array.from([0, 31]),
-      rgb: Uint8Array.from([10, 20, 30, 40, 50, 60]),
-    };
-    const p = packTrees(records, Float32Array.from([250, Number.NaN]));
-    expect(p.pos).toBeInstanceOf(Uint16Array);
-    expect(p.tint).toBeInstanceOf(Uint8Array);
-    expect(p.pos.byteLength + p.tint.byteLength).toBe(2 * 12);
-    expect(Array.from(p.pos)).toEqual([7, 9, encodeGround(250), 12, 65535, 1, 0, 35 + 256 * 4]);
-    expect(Array.from(p.tint)).toEqual([10, 20, 30, 0, 40, 50, 60, 31]);
   });
 });
 
@@ -509,37 +205,124 @@ describe('sprite silhouettes', () => {
   });
 });
 
-describe('loading the record file', () => {
-  const header = { bin: { file: 'duluth-trees.bin', bytes: 16, sha256: '0123456789abcdef'.repeat(4) }, counts: { total: 2 } } as const;
+describe('TreeLayer', () => {
+  // An inner map of 40 x 30 px at zoom 11 (about 2.1 x 1.6 km at Duluth) centred on the world origin, flat at 250 m, under full canopy 15 m tall.
+  const meta = { zoom: 11, originPx: { x: 127503, y: 184512 }, width: 40, height: 30, bounds: { west: 0, east: 0, south: 0, north: 0 }, waterLevelM: 183.5 };
+  const frame = createTerrainFrame(meta);
+  const grid = (): TreeGridInput => {
+    const rgba = new Uint8Array(40 * 30 * 4);
+    for (let k = 0; k < 40 * 30; k++) {
+      rgba[k * 4] = 255;
+      rgba[k * 4 + 1] = 15;
+    }
+    return { meta, heights: new Float32Array(40 * 30).fill(250), shade: new Float32Array(40 * 30).fill(0.7), rgba, coverLevels: 16, heightStepM: 1 };
+  };
+  const camera = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
+    const c = new PerspectiveCamera(40, 1.6, 0.05, 400);
+    c.position.set(x, y, z);
+    c.lookAt(tx, ty, tz);
+    c.updateMatrixWorld();
+    return c;
+  };
+  /** Run updates until the layer settles (a bounded number of frames). */
+  const settle = (layer: TreeLayer, cam: PerspectiveCamera, groundY: number): number => {
+    let frames = 1;
+    while (layer.update(cam, groundY) && frames < 500) frames++;
+    return frames;
+  };
 
-  it('puts the first 16 hex digits of the hash in the URL, so a new file is a new URL', () => {
-    expect(treeBinUrl(header)).toMatch(/terrain\/duluth-trees\.bin\?v=0123456789abcdef$/);
+  it('draws nothing until it follows a view, then builds a few tiles per frame until it settles, in one draw call', () => {
+    const shown: number[] = [];
+    const layer = new TreeLayer(frame, grid(), 5, true, undefined, undefined, (n) => shown.push(n));
+    layer.setPixelsPerRadian(1236);
+    expect(layer.stats.shown).toBe(0);
+    expect(layer.mesh.geometry.instanceCount).toBe(0);
+    const cam = camera(0, 1.25 + 0.5, 0.6, 0, 1.25, 0);
+    const frames = settle(layer, cam, 1.25);
+    expect(frames).toBeGreaterThan(1);
+    expect(frames).toBeLessThan(500);
+    expect(layer.stats.shown).toBeGreaterThan(1000);
+    expect(layer.stats.drawCalls).toBe(1);
+    expect(layer.group.children).toHaveLength(1);
+    expect(layer.mesh.geometry.instanceCount % TILE_CAPACITY).toBe(0);
+    expect(layer.mesh.geometry.instanceCount).toBeLessThanOrEqual(TREE_BUDGET);
+    expect(shown.at(-1)).toBe(layer.stats.shown);
+    // settled: a repeat of the same view does no work and asks for no frame
+    expect(layer.update(cam, 1.25)).toBe(false);
   });
 
-  const respond = (bytes: number, ok = true, status = 200) =>
-    ({ ok, status, arrayBuffer: async () => new ArrayBuffer(bytes) }) as unknown as Response;
-
-  it('returns the body when its length is right, with one request', async () => {
-    const calls: (RequestInit | undefined)[] = [];
-    const buf = await fetchTreeRecords('u', 16, async (_u, init) => (calls.push(init), respond(16)));
-    expect(buf.byteLength).toBe(16);
-    expect(calls).toHaveLength(1);
+  it('the buffers are the fixed budget, and no view needs more', () => {
+    const layer = new TreeLayer(frame, grid(), 5, true);
+    expect(layer.pos.length).toBe(TREE_BUDGET * 4);
+    expect(layer.info.length).toBe(TREE_BUDGET * 4);
+    layer.setPixelsPerRadian(1236);
+    let over = 0;
+    for (const [x, y, z] of [[0, 1.3, 0.3], [0.5, 2, 1], [-0.4, 4, -0.2], [0, 1.26, 0.05]] as const) {
+      settle(layer, camera(x, y, z, 0, 1.25, 0), 1.25);
+      if (layer.mesh.geometry.instanceCount > TREE_BUDGET) over++;
+    }
+    expect(over).toBe(0);
   });
 
-  it('retries once with cache reload when the length is wrong, and succeeds if the reload is right', async () => {
-    const calls: (RequestInit | undefined)[] = [];
-    const sizes = [24, 16];
-    const buf = await fetchTreeRecords('u', 16, async (_u, init) => (calls.push(init), respond(sizes.shift() as number)));
-    expect(buf.byteLength).toBe(16);
-    expect(calls).toHaveLength(2);
-    expect(calls[1]?.cache).toBe('reload');
+  it('keeps every tree out of a building footprint', () => {
+    const layer = new TreeLayer(frame, grid(), 5, true);
+    layer.setPixelsPerRadian(1236);
+    // one 200 m square building in the middle of the map (the map centre is grid pixel 20, 15)
+    layer.setFootprints({ buildings: { count: 1, x: Float32Array.of(20), y: Float32Array.of(15), widthM: Float32Array.of(200), depthM: Float32Array.of(200), angleDeg: Float32Array.of(0) } });
+    settle(layer, camera(0, 1.25 + 0.5, 0.6, 0, 1.25, 0), 1.25);
+    let inside = 0;
+    let near = 0;
+    for (let k = 0; k < layer.mesh.geometry.instanceCount; k++) {
+      if ((layer.pos[k * 4 + 3] as number) === 0) continue;
+      const x = ((layer.pos[k * 4] as number) / 65535) * 2 * TREE_BOX_HALF_KM - TREE_BOX_HALF_KM;
+      const z = ((layer.pos[k * 4 + 1] as number) / 65535) * 2 * TREE_BOX_HALF_KM - TREE_BOX_HALF_KM;
+      if (Math.abs(x) < 0.098 && Math.abs(z) < 0.098) inside++;
+      if (Math.abs(x) < 0.2 && Math.abs(z) < 0.2) near++;
+    }
+    expect(inside).toBe(0);
+    expect(near).toBeGreaterThan(50);
   });
 
-  it('fails with both byte counts when the reload is still wrong', async () => {
-    await expect(fetchTreeRecords('u', 16, async () => respond(24))).rejects.toThrow(/24 bytes.*16 bytes/);
+  it('the exaggeration is a uniform: the structure share is handed to the shader too', () => {
+    const layer = new TreeLayer(frame, grid(), 5, true);
+    expect(layer.uniforms.uStructExag.value).toBe(3);
+    layer.setExaggeration(10);
+    expect(layer.uniforms.uExag.value).toBe(10);
+    expect(layer.uniforms.uStructExag.value).toBe(5.5);
   });
 
-  it('fails with the HTTP status', async () => {
-    await expect(fetchTreeRecords('u', 16, async () => respond(0, false, 404))).rejects.toThrow(/HTTP 404/);
+  it('carries the shader marker, the hillshade and the neighborhood and field tints in its vertex shader', () => {
+    const vs = new TreeLayer(frame, grid(), 5, true).material.vertexShader;
+    expect(vs).toContain(`#define ${TREE_SHADER_MARKER} 1`);
+    expect(vs).toMatch(/min\(1\.3, 0\.3 \+ aInfo\.r\)/);
+    expect(vs).toMatch(/hoodAt\(base\.xz\)/);
+    expect(vs).toMatch(/treeFieldAt\(base\.xz\)/);
+    expect(vs).toMatch(/uniform sampler2D uFieldMap;/);
+  });
+
+  it('turns on alpha to coverage only when the drawing buffer is multisampled, and cuts at 0.5 otherwise', () => {
+    const ms = new TreeLayer(frame, grid(), 5, true);
+    expect(ms.material.alphaToCoverage).toBe(true);
+    expect(ms.material.transparent).toBe(false);
+    expect(ms.material.defines?.TREE_HARD_EDGE).toBeUndefined();
+    const plain = new TreeLayer(frame, grid(), 5, false);
+    expect(plain.material.alphaToCoverage).toBe(false);
+    expect(plain.material.defines?.TREE_HARD_EDGE).toBe(1);
+    expect(plain.material.fragmentShader).toMatch(/alpha < 0\.5/);
+  });
+
+  it('replaces the colour but keeps the alpha already in the drawing buffer (the canvas is composited over the page)', () => {
+    const m = new TreeLayer(frame, grid(), 5, true).material;
+    expect(m.blending).toBe(CustomBlending);
+    expect([m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([OneFactor, ZeroFactor, ZeroFactor, OneFactor]);
+  });
+
+  it('hides and shows the whole layer, and does no work while hidden', () => {
+    const layer = new TreeLayer(frame, grid(), 5, true);
+    layer.setVisible(false);
+    expect(layer.group.visible).toBe(false);
+    expect(layer.update(camera(0, 1.5, 0.5, 0, 1.25, 0), 1.25)).toBe(false);
+    layer.setVisible(true);
+    expect(layer.group.visible).toBe(true);
   });
 });

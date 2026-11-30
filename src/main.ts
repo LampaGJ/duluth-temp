@@ -3,7 +3,6 @@ import { loadModelField, loadPointEstimate, loadSnapshot } from './data';
 import { MapScene } from './scene/mapScene';
 import { loadOuterTerrain } from './scene/outer';
 import { loadPhoto } from './scene/photo';
-import { loadTrees } from './scene/trees';
 import { loadCanopyMap } from './scene/forest';
 import { loadTerrain, type TerrainData } from './scene/terrain';
 import { bindControls } from './ui/controls';
@@ -365,18 +364,9 @@ async function main(): Promise<void> {
       .finally(() => veil.settle('photo'));
     // The outer disc's elevation grid; the outer disc, its photo and the outer canopy map all wait for it.
     const outerTerrain = loadOuterTerrain(t.frame);
-    // The simulated tree cover, in parallel with the photo. A failure is one warning, no banner.
-    const treesLoaded = loadTrees(t.meta)
-      .then((trees) => {
-        // setTrees reports the count through onTreesShown; false means the scene is gone or already has trees.
-        if (!scene?.setTrees(trees) && store.get().trees.status === 'loading') store.set({ trees: { status: 'failed', reason: 'the 3D map was not there to draw them' } });
-      })
-      .catch((err: unknown) => {
-        console.warn(`The tree cover could not be added (${errorText(err)}); showing the map without it.`);
-        store.set({ trees: { status: 'failed', reason: errorText(err) } });
-      });
-    // The forest texture: the canopy maps the ground shader draws forest from. Both must load (the outer one only when there is an
-    // outer disc); on any failure the map stays as it was, with every tree sprite at full size, and the status line says why.
+    // The forest texture: the canopy maps the ground shader draws forest from, and the scene generates the tree sprites from (no
+    // tree file). Both must load (the outer one only when there is an outer disc); on any failure the map stays without forest
+    // and trees, and the status lines say why.
     const innerCanopy = loadCanopyMap('duluth-canopy', t.meta);
     const outerCanopy = outerTerrain.then((outer) => loadCanopyMap('duluth-outer-canopy', outer.meta));
     const forestLoaded = Promise.allSettled([innerCanopy, outerTerrain, outerCanopy])
@@ -392,11 +382,12 @@ async function main(): Promise<void> {
         if (store.get().forest.status === 'loading') store.set({ forest: { status: 'ready' } });
       })
       .catch((err: unknown) => {
-        console.warn(`The forest texture could not be added (${errorText(err)}); drawing every tree sprite instead.`);
+        console.warn(`The forest texture could not be added (${errorText(err)}); showing the map without forest and tree sprites.`);
         store.set({ forest: { status: 'failed', reason: errorText(err) } });
+        if (store.get().trees.status === 'loading') store.set({ trees: { status: 'failed', reason: `the canopy map is missing (${errorText(err)})` } });
       });
-    // The veil waits for the sprites and the canopy maps (or their failure), so the forest does not pop in after it lifts.
-    void Promise.allSettled([treesLoaded, forestLoaded]).then(() => veil.settle('trees'));
+    // The veil waits for the canopy maps (or their failure), so the forest does not pop in after it lifts.
+    void forestLoaded.then(() => veil.settle('trees'));
     // The outer disc, then its photo. The outer photo does not hold the veil.
     void (async () => {
       try {

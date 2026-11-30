@@ -49,7 +49,7 @@ import {
 import { fitsTextureLimit } from './photo';
 import { hillshade, paintTerrain, sampleField, type PhotoPixels } from './shade';
 import { buildTerrainGeometries, type TerrainData } from './terrain';
-import { TREE_SHADER_MARKER, TreeLayer, lightDirection, treeAffine, type TreeData } from './trees';
+import { TREE_SHADER_MARKER, TreeLayer, lightDirection, readCanopyPixels, treeAffine } from './trees';
 import { FOREST_SHADER_MARKER, canopyGridMismatch, type CanopyMap, type ForestSwitches, type ForestUniforms } from './forest';
 import { applyGroundStages } from './groundStages';
 import { HOOD_SHADER_MARKER, hoodBlockHasError, makeHoodUniforms, makeOverlayTarget, paintOverlay, type HoodUniforms, type OverlayTarget } from './hoodOverlay';
@@ -183,6 +183,8 @@ export class MapScene {
   private buildingsOk = true;
   /** The airports, once loaded: the ground goes with the roads switch, the models with the buildings switch. In the terrain group. */
   private airport: AirportLayer | null = null;
+  /** The airport file, kept so the trees keep out of its buildings and pavement. */
+  private airportData: AirportsJson | null = null;
   /** False once an airport shader failed: the airports stay hidden. */
   private airportOk = true;
   /** The weather: one uniforms object shared by every material, the state set by hand, the drift and the falling particles. */
@@ -497,25 +499,52 @@ export class MapScene {
   }
 
   /**
-   * Add the simulated tree cover. Called once, after the inner terrain is on screen. The inner trees show at once; the outer
-   * ones join when the outer terrain is there (they are grounded on its elevation grid). Returns whether it is used.
+   * Start the simulated tree cover from the canopy maps (trees.ts generates the sprites; no tree file is loaded). Called from
+   * `setForest`. The inner trees show at once; the outer ones join when the outer terrain is there. A failure is one warning.
    */
-  setTrees(data: TreeData): boolean {
-    if (this.disposed || this.trees) return false;
+  private startTrees(inner: CanopyMap, outer: CanopyMap | null): void {
+    if (this.disposed || this.trees) return;
     const gl = this.renderer.getContext();
     // Alpha to coverage smooths the sprite edges only on a multisampled drawing buffer; otherwise the shader cuts them hard.
     const multisampled = gl.getContextAttributes()?.antialias === true && (gl.getParameter(gl.SAMPLES) as number) > 0;
-    const layer = new TreeLayer(this.terrain.frame, this.terrain.heights, data, this.exaggeration, multisampled, this.forestSwitches.uRecolour, this.hoodUniforms);
-    addWeatherFog(layer.material, this.wx, 'vWxTreeWorld');
-    layer.setVisible(this.treesVisible && !this.field);
-    layer.setPixelsPerRadian(this.pxPerRad);
-    layer.setFade(this.forest !== null);
-    this.scene.add(layer.group);
-    this.trees = layer;
-    this.handlers.onTreesShown?.(layer.stats.shown);
-    this.attachOuterTrees();
+    try {
+      const grid = { meta: this.terrain.meta, heights: this.terrain.heights, shade: this.shade, rgba: readCanopyPixels(inner.texture), coverLevels: inner.header.encoding.coverLevels, heightStepM: inner.header.encoding.heightStepM };
+      const layer = new TreeLayer(this.terrain.frame, grid, this.exaggeration, multisampled, this.forestSwitches.uRecolour, this.hoodUniforms, (n) => this.handlers.onTreesShown?.(n));
+      addWeatherFog(layer.material, this.wx, 'vWxTreeWorld');
+      layer.setVisible(this.treesVisible && !this.field);
+      layer.setPixelsPerRadian(this.pxPerRad);
+      layer.setFade(this.forest !== null);
+      this.scene.add(layer.group);
+      this.trees = layer;
+      this.treeOuterCanopy = outer;
+      this.treeFootprints();
+      this.attachOuterTrees();
+    } catch (err) {
+      console.warn(`The tree sprites could not be made (${err instanceof Error ? err.message : String(err)}); the ground still draws the forest.`);
+    }
     this.requestRender();
-    return true;
+  }
+
+  /** The outer canopy map the trees wait for until the outer disc exists. */
+  private treeOuterCanopy: CanopyMap | null = null;
+
+  /** Keep the trees out of the buildings and the airport buildings and pavement, once those are loaded. */
+  private treeFootprints(): void {
+    if (!this.trees) return;
+    const a = this.airportData;
+    this.trees.setFootprints({
+      ...(this.buildingRecords ? { buildings: this.buildingRecords } : {}),
+      ...(a
+        ? {
+            airports: {
+              quantum: a.quantum,
+              rings: [...a.aprons.map((p) => p.ring), ...a.models.map((m) => m.ring)],
+              lines: [...a.runways.map((r) => ({ points: r.points, widthM: r.widthM })), ...a.taxiways.map((t) => ({ points: t.points, widthM: t.widthM }))],
+            },
+          }
+        : {}),
+    });
+    this.requestRender();
   }
 
   /** Show the trees (true) or hide them (false). They stay in memory, so turning them back on needs no download. */
@@ -541,6 +570,7 @@ export class MapScene {
     this.applyInnerStages();
     this.attachOuterForest();
     this.trees?.setFade(true);
+    this.startTrees(inner, outer);
     this.requestRender();
     return null;
   }
@@ -722,6 +752,8 @@ export class MapScene {
     layer.setModelsVisible(this.buildingsVisible && this.airportOk);
     this.terrainGroup.add(layer.ground, layer.models);
     this.airport = layer;
+    this.airportData = data;
+    this.treeFootprints();
     this.requestRender();
     return layer.stats;
   }
@@ -749,6 +781,7 @@ export class MapScene {
     this.buildings = layer;
     this.buildingRecords = data.records;
     this.raiseFlagsOverBuildings();
+    this.treeFootprints();
     this.requestRender();
     return { total: data.records.count, bytesPerBuilding: layer.stats.bytesPerBuilding };
   }
@@ -958,13 +991,24 @@ export class MapScene {
     this.labelRenderer.domElement.remove();
   }
 
-  /** Hand the outer elevation grid to the trees, once both exist. A grid that is not the one they were placed on is one warning. */
+  /** Hand the outer grid and its canopy map to the trees, once all three exist. A canopy map cut for another grid is one warning. */
   private attachOuterTrees(): void {
-    if (!this.trees || !this.outer) return;
-    const before = this.trees.stats.shown;
-    const why = this.trees.setOuter(this.outer.data);
-    if (why) console.warn(`The outer tree cover was left out (${why}).`);
-    else if (this.trees.stats.shown !== before) this.handlers.onTreesShown?.(this.trees.stats.shown);
+    const o = this.outer;
+    const map = this.treeOuterCanopy;
+    if (!this.trees || !o || !map) return;
+    this.treeOuterCanopy = null;
+    const why = canopyMismatchWith(map, o.data.meta);
+    if (why) {
+      console.warn(`The outer tree cover was left out (${why}).`);
+      return;
+    }
+    try {
+      const grid = { meta: o.data.meta, heights: o.data.heights, shade: o.shade, rgba: readCanopyPixels(map.texture), coverLevels: map.header.encoding.coverLevels, heightStepM: map.header.encoding.heightStepM };
+      this.trees.setOuter(grid, o.data.radiusKm * RIM_START_FRACTION);
+    } catch (err) {
+      console.warn(`The outer tree cover was left out (${err instanceof Error ? err.message : String(err)}).`);
+    }
+    this.requestRender();
   }
 
   /**
@@ -1188,6 +1232,8 @@ export class MapScene {
       const lift = this.camera.position.y - this.controls.target.y;
       this.buildings.setView(dist, Math.asin(Math.min(1, Math.max(-1, lift / Math.max(dist, 1e-6)))), this.camera.fov);
     }
+    // The trees follow the view a few tiles per frame; while tiles are left to build, one more frame is asked for (no loop of its own).
+    if (this.trees?.update(this.camera, this.controls.target.y)) this.requestRender();
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
     this.reportBearing();
