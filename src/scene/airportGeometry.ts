@@ -8,6 +8,10 @@
  *   length: smooth, and never under the ground sampled across its width, so it reads as a strip and nothing pokes through it. Where
  *   that leaves it above a dip, a shoulder slopes from its edge down to the ground SHOULDER_M out, so the strip never floats.
  * - Taxiways are ribbons draped on the ground, sampled wherever their centre line crosses a mesh edge.
+ * - Banks: where pavement stands over ground the page paints as water (Sky Harbor lies on a sand bar the 52 m grid reads as lake along
+ *   its harbor edge, `airportPad.ts`), a sand bank slopes from the pavement down to the water, so the strip sits on land. A runway's
+ *   shoulder reaches farther and takes the sand colour on its wet side; a taxiway or apron gets a `KIND_BANK` strip. Pavement over dry
+ *   ground gets neither, and every vertex stays on the layout the dry airports always had.
  *
  * Every vertex carries what the shader needs: its kind, its position along and across its feature in metres, and for runways the
  * length, half width and the two painted numbers. Lifts are metres above the drawn ground, taken by the vertical exaggeration like
@@ -17,6 +21,7 @@
 
 import { ShapeUtils, Vector2 } from 'three';
 import type { AirportsJson } from './airportData';
+import { BANK_PROBES_M, bankReachM, isPaintedWater, offsetRing, paintedGroundM, smoothShares } from './airportPad';
 import { densifyOnMesh, meshSurfaceM, tangentAt, type MeshGrid } from './lines';
 
 export type P2 = [number, number];
@@ -26,6 +31,8 @@ export const KIND_TAXIWAY = 1;
 export const KIND_RUNWAY_ASPHALT = 2;
 export const KIND_RUNWAY_CONCRETE = 3;
 export const KIND_SHOULDER = 4;
+/** A strip of sand beside a taxiway or apron that stands over ground painted as water. */
+export const KIND_BANK = 5;
 
 export const APRON_LIFT_M = 0.35;
 export const TAXIWAY_LIFT_M = 0.6;
@@ -186,7 +193,10 @@ export interface GroundArrays {
   /** Metres along and across the feature (aprons: metres east and south of the map centre). */
   uv: Float32Array;
   kind: Float32Array;
-  /** Runways: length m, half width m, the number at the first end, the number at the last (0: none). Taxiways: 0, half width m, 0, 0. Zero on aprons. */
+  /**
+   * Runways: length m, half width m, the number at the first end, the number at the last (0: none). A runway shoulder carries its sand
+   * share (0 grass, 1 sand) in the third value instead of a number. Taxiways: 0, half width m, 0, 0. Zero on aprons and banks.
+   */
   runway: Float32Array;
   index: Uint32Array;
 }
@@ -236,7 +246,16 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
   const Q = 64;
   const sink = new GroundSink();
   const surfaceM = (x: number, z: number) => meshSurfaceM(heights, W, H, step, x / k + W / 2, z / k + H / 2);
-  const world = (flat: readonly number[]): P2[] => {
+  // Whether the page paints the ground at a world point as water (the texture reads the full 52 m grid, not the drawn mesh).
+  const wetAt = (x: number, z: number) => isPaintedWater(paintedGroundM(heights, W, H, x / k + W / 2, z / k + H / 2), waterM);
+  // The share (0..1) of the probes `BANK_PROBES_M` past an edge point, going out along (ox, oz), that lie over water.
+  const wetShare = (x: number, z: number, ox: number, oz: number): number => {
+    let n = 0;
+    for (const d of BANK_PROBES_M) if (wetAt(x + (ox * d) / 1000, z + (oz * d) / 1000)) n++;
+    return n / BANK_PROBES_M.length;
+  };
+  const bankLowM = waterM + SHOULDER_LIFT_M;
+  const world =(flat: readonly number[]): P2[] => {
     const out: P2[] = [];
     for (let i = 0; i + 1 < flat.length; i += 2) out.push([((flat[i] as number) / Q - W / 2) * k, ((flat[i + 1] as number) / Q - H / 2) * k]);
     return out;
@@ -280,6 +299,23 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
         }
       }
     }
+
+    // A sand bank along the part of the edge that stands over ground painted as water.
+    const edge = world(apron.ring);
+    // The corner's outward direction: a ring moved out by 1 m (0.001 km), divided by that distance.
+    const outward = offsetRing(edge, 0.001);
+    const share = edge.map(([x, z], i) => wetShare(x, z, ((outward[i] as P2)[0] - x) / 0.001, ((outward[i] as P2)[1] - z) / 0.001));
+    if (share.some((s) => s > 0)) {
+      const top = edge.map(([x, z]) => surfaceM(x, z) + APRON_LIFT_M);
+      const reach = share.map((s, i) => (s * bankReachM((top[i] as number) - bankLowM)) / 1000);
+      const outer = offsetRing(edge, reach);
+      const inner = edge.map(([x, z], i) => sink.vertex(x, (top[i] as number) / 1000, z, KIND_BANK, x * 1000, z * 1000));
+      const far = outer.map(([x, z], i) => sink.vertex(x, Math.min(top[i] as number, surfaceM(x, z) + SHOULDER_LIFT_M) / 1000, z, KIND_BANK, x * 1000, z * 1000));
+      for (let i = 0; i < edge.length; i++) {
+        const j = (i + 1) % edge.length;
+        if ((share[i] as number) > 0 || (share[j] as number) > 0) sink.quad(inner[i] as number, inner[j] as number, far[j] as number, far[i] as number);
+      }
+    }
   }
 
   // ---- taxiways: ribbons sampled on the mesh, a little past each end so junctions close.
@@ -299,6 +335,8 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
     const n = p.x.length;
     if (n < 2) continue;
     const start = sink.count;
+    // Per station: where the right and left edges stand and how high the ribbon is, kept for the bank beside a wet stretch.
+    const edges: { cx: number; cz: number; nx: number; nz: number; h: number; miter: number; topM: number }[] = [];
     for (let i = 0; i < n; i++) {
       const [tx, tz] = tangentAt(p, i);
       const nx = tz;
@@ -314,6 +352,7 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
       const cz = p.z[i] as number;
       const h = halfKm * miter;
       const yM = Math.max(surfaceM(cx, cz), surfaceM(cx - nx * h, cz - nz * h), surfaceM(cx + nx * h, cz + nz * h));
+      edges.push({ cx, cz, nx, nz, h, miter, topM: yM + TAXIWAY_LIFT_M });
       for (const s of [-1, 1]) {
         // s = +1 is the right of the direction of travel (x east, z south): the left normal is (nx, nz).
         sink.vertex(cx - s * nx * h, (yM + TAXIWAY_LIFT_M) / 1000, cz - s * nz * h, KIND_TAXIWAY, (p.d[i] as number) * 1000, (s * t.widthM) / 2, -s * nx * miter, -s * nz * miter, halfKm, [0, t.widthM / 2, 0, 0]);
@@ -323,6 +362,30 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
       const a = start + i * 2;
       sink.index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
+
+    // A sand bank on each side of a stretch that stands over ground painted as water.
+    const bankShare = ([-1, 1] as const).map((s) => smoothShares(edges.map((e) => wetShare(e.cx - s * e.nx * e.h, e.cz - s * e.nz * e.h, -s * e.nx, -s * e.nz)), 1));
+    ([-1, 1] as const).forEach((s, side) => {
+      const share = bankShare[side] as number[];
+      if (!share.some((v) => v > 0)) return;
+      const rows = edges.map((e, i) => {
+        const reachKm = (((share[i] as number) * bankReachM(e.topM - bankLowM)) / 1000) * e.miter;
+        const ex = e.cx - s * e.nx * e.h;
+        const ez = e.cz - s * e.nz * e.h;
+        const fx = ex - s * e.nx * reachKm;
+        const fz = ez - s * e.nz * reachKm;
+        return [
+          sink.vertex(ex, e.topM / 1000, ez, KIND_BANK, ex * 1000, ez * 1000),
+          sink.vertex(fx, Math.min(e.topM, surfaceM(fx, fz) + SHOULDER_LIFT_M) / 1000, fz, KIND_BANK, fx * 1000, fz * 1000),
+        ] as const;
+      });
+      for (let i = 0; i < n - 1; i++) {
+        if ((share[i] as number) <= 0 && (share[i + 1] as number) <= 0) continue;
+        const [a0, a1] = rows[i] as readonly [number, number];
+        const [b0, b1] = rows[i + 1] as readonly [number, number];
+        sink.quad(a0, b0, b1, a1);
+      }
+    });
   }
 
   // ---- runways: a smooth profile that never dips under the ground, with sloping shoulders.
@@ -336,7 +399,6 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
     const rx = -tz;
     const rz = tx;
     const hKm = r.widthM / 2000;
-    const sKm = SHOULDER_M / 1000;
     const Lm = Lkm * 1000;
     const at = (uKm: number, vKm: number): P2 => [A[0] + tx * uKm + rx * vKm, A[1] + tz * uKm + rz * vKm];
     const nS = Math.max(1, Math.ceil(Lm / PROFILE_STEP_M));
@@ -353,22 +415,40 @@ export function buildGround(data: Pick<AirportsJson, 'runways' | 'taxiways' | 'a
     const prof = upperProfile(g, Lm / nS, PROFILE_WINDOW_M).map((y) => Math.max(y, waterM + RUNWAY_OVER_WATER_M));
     const kind = r.surface === 'concrete' ? KIND_RUNWAY_CONCRETE : KIND_RUNWAY_ASPHALT;
     const rwy = [Lm, r.widthM / 2, r.ends[0], r.ends[1]];
+    // On a side whose ground is painted as water the shoulder becomes a sand bank: it reaches out until it comes down to the water,
+    // and its sand share (third value of `rwy`) tells the shader to colour it sand rather than grass.
+    const sideShare = ([-1, 1] as const).map((s) => {
+      const raw: number[] = [];
+      for (let i = 0; i <= nS; i++) {
+        const [ex, ez] = at((Lkm * i) / nS, s * hKm);
+        raw.push(wetShare(ex, ez, s * rx, s * rz));
+      }
+      return smoothShares(raw, 2);
+    });
+    const [leftShare, rightShare] = sideShare as [number[], number[]];
     const start = sink.count;
     for (let i = 0; i <= nS; i++) {
       const u = (Lkm * i) / nS;
-      const top = ((prof[i] as number) + RUNWAY_LIFT_M) / 1000;
+      const topM = (prof[i] as number) + RUNWAY_LIFT_M;
+      const top = topM / 1000;
       const uM = u * 1000;
+      const lShare = leftShare[i] as number;
+      const rShare = rightShare[i] as number;
+      const lReachM = SHOULDER_M + lShare * Math.max(0, bankReachM(topM - bankLowM) - SHOULDER_M);
+      const rReachM = SHOULDER_M + rShare * Math.max(0, bankReachM(topM - bankLowM) - SHOULDER_M);
+      const lRwy = [Lm, r.widthM / 2, lShare, 0];
+      const rRwy = [Lm, r.widthM / 2, rShare, 0];
       // Six vertices a station: shoulder out, edge (shoulder), edge (runway) on the left, then the same mirrored on the right.
-      const [lox, loz] = at(u, -hKm - sKm);
+      const [lox, loz] = at(u, -hKm - lReachM / 1000);
       const [lx, lz] = at(u, -hKm);
       const [rxp, rzp] = at(u, hKm);
-      const [rox, roz] = at(u, hKm + sKm);
-      sink.vertex(lox, Math.min(top, (surfaceM(lox, loz) + SHOULDER_LIFT_M) / 1000), loz, KIND_SHOULDER, uM, -r.widthM / 2 - SHOULDER_M, -rx, -rz, hKm, rwy);
-      sink.vertex(lx, top, lz, KIND_SHOULDER, uM, -r.widthM / 2, -rx, -rz, hKm, rwy);
+      const [rox, roz] = at(u, hKm + rReachM / 1000);
+      sink.vertex(lox, Math.min(top, (surfaceM(lox, loz) + SHOULDER_LIFT_M) / 1000), loz, KIND_SHOULDER, uM, -r.widthM / 2 - lReachM, -rx, -rz, hKm, lRwy);
+      sink.vertex(lx, top, lz, KIND_SHOULDER, uM, -r.widthM / 2, -rx, -rz, hKm, lRwy);
       sink.vertex(lx, top, lz, kind, uM, -r.widthM / 2, -rx, -rz, hKm, rwy);
       sink.vertex(rxp, top, rzp, kind, uM, r.widthM / 2, rx, rz, hKm, rwy);
-      sink.vertex(rxp, top, rzp, KIND_SHOULDER, uM, r.widthM / 2, rx, rz, hKm, rwy);
-      sink.vertex(rox, Math.min(top, (surfaceM(rox, roz) + SHOULDER_LIFT_M) / 1000), roz, KIND_SHOULDER, uM, r.widthM / 2 + SHOULDER_M, rx, rz, hKm, rwy);
+      sink.vertex(rxp, top, rzp, KIND_SHOULDER, uM, r.widthM / 2, rx, rz, hKm, rRwy);
+      sink.vertex(rox, Math.min(top, (surfaceM(rox, roz) + SHOULDER_LIFT_M) / 1000), roz, KIND_SHOULDER, uM, r.widthM / 2 + rReachM, rx, rz, hKm, rRwy);
     }
     for (let i = 0; i < nS; i++) {
       const a = start + i * 6;

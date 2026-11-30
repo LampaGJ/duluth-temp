@@ -11,7 +11,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
 import type { TerrainFrame } from '../geo';
 import type { AirportsJson } from './airportData';
-import { KIND_RUNWAY_ASPHALT, KIND_SHOULDER, KIND_TAXIWAY, buildGround, type P2 } from './airportGeometry';
+import { KIND_BANK, KIND_RUNWAY_ASPHALT, KIND_SHOULDER, KIND_TAXIWAY, buildGround, type P2 } from './airportGeometry';
 import { buildModels } from './airportModels';
 import type { MeshGrid } from './lines';
 import type { Vec3 } from './solidKit';
@@ -62,6 +62,8 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vUV;
 varying float vKind;
 varying vec4 vRwy;
+// The tan of the sand bar the Sky Harbor strip stands on, as the aerial photo paints Park Point's sand.
+const vec3 SAND = vec3(0.92, 0.75, 0.52);
 // A stripe pattern along t: stripes of width duty * period, centred on multiples of period; aw is the size of a pixel along t.
 float stripes(float t, float period, float duty, float aw) {
   float dc = abs(fract(t / period + 0.5) - 0.5) * period;
@@ -112,10 +114,15 @@ void main() {
     float lines = max(band(uv.y, 0.35, fw.y), band(abs(uv.y) - (hw - 0.8), 0.2, fw.y));
     col = mix(col, yellow, 0.95 * lines);
     snowEdge = smoothstep(0.5, 1.0, abs(uv.y) / hw);
+  } else if (vKind > ${(KIND_BANK - 0.5).toFixed(1)}) {
+    // Bank: sand beside a taxiway or apron that stands over ground the map paints as water.
+    col = SAND;
+    snowEdge = 1.0;
   } else if (vKind > ${(KIND_SHOULDER - 0.5).toFixed(1)}) {
-    // Shoulder: a paved strip by the edge, then grass down to the ground.
+    // Shoulder: a paved strip by the edge, then grass down to the ground; sand instead of grass where the runway stands on a sand bar
+    // (vRwy.z is the sand share, 0 on dry ground).
     float beyond = abs(uv.y) - vRwy.y;
-    col = mix(vec3(0.5, 0.5, 0.48), vec3(0.42, 0.46, 0.31), smoothstep(3.5 - fw.y, 3.5 + fw.y, beyond));
+    col = mix(vec3(0.5, 0.5, 0.48), mix(vec3(0.42, 0.46, 0.31), SAND, clamp(vRwy.z, 0.0, 1.0)), smoothstep(3.5 - fw.y, 3.5 + fw.y, beyond));
     snowEdge = 1.0;
   } else {
     float L = vRwy.x;
