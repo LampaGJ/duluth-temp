@@ -194,13 +194,22 @@ describe('.github/workflows/update.yml: the station inventory', () => {
     expect(commit).toMatch(/inventory-update\.log/);
   });
 
-  it('stages only src/data/inventory.json, by explicit path, and never force-pushes', () => {
+  it('rebuilds the generated dataset index after a changed inventory, before the tests, so the staleness gate sees both files', () => {
+    const datasets = stepNamed(weekly, 'Rebuild the dataset index');
+    expect(datasets).toMatch(/\n\s+if: steps\.diff\.outputs\.changed == 'true'\n/);
+    expect(datasets).toMatch(/run: npm run build:datasets\n/);
+    const w = (s: string) => weekly.indexOf(s);
+    expect(w('npm run build:datasets')).toBeGreaterThan(w('--only station-inventory'));
+    expect(w('npm test')).toBeGreaterThan(w('npm run build:datasets'));
+  });
+
+  it('stages only src/data/inventory.json and docs/datasets.md, by explicit path, and never force-pushes', () => {
     const adds = lines.filter((l) => /\bgit add\b/.test(l));
     expect(adds).toHaveLength(1);
-    expect(adds[0]?.trim()).toBe('git add -- src/data/inventory.json');
+    expect(adds[0]?.trim()).toBe('git add -- src/data/inventory.json docs/datasets.md');
     expect(update).not.toMatch(/git add (-A|--all|\.|-u|--update)(\s|$)/);
     expect(update).not.toMatch(/git commit [^\n]*(-a\b|--all)/);
-    expect(update).toMatch(/git commit -F "\$RUNNER_TEMP\/inventory-message\.txt" -- src\/data\/inventory\.json\n/);
+    expect(update).toMatch(/git commit -F "\$RUNNER_TEMP\/inventory-message\.txt" -- src\/data\/inventory\.json docs\/datasets\.md\n/);
   });
 
   it('updates, tests, commits and pushes in that order, before the deploy starts', () => {
