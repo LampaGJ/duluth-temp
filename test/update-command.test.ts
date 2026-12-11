@@ -6,6 +6,7 @@ import { PROPERTY_CACHE_MAX_AGE_DAYS, REFRESH_SOURCES, planRefresh, sourceLine }
 import { runKeyFor } from '../scripts/lib/update/assemble.mjs';
 import { decideFreshness, loadRegistry, type DiskFacts } from '../scripts/lib/update/index.mjs';
 import { buildReport, decisionLine, exitCodeFor, summaryText, type ReportSource } from '../scripts/lib/update/report.mjs';
+import { onOrAfterInventory } from './helpers/run-date';
 
 // The single entry point (issue #58, items update-command and run-report). The property decisions must read exactly as `npm run refresh:property`
 // prints them, the command must read no clock, and no real source is fetched through the engine yet. No network: `--plan` makes no request.
@@ -48,8 +49,9 @@ describe('update decisions equal refresh:property decisions for the seven proper
 
   it('the two --plan commands print the same seven source lines on this disk, and make no request', () => {
     const run = (args: string[]) => spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8' });
-    const a = run(['scripts/update.mjs', '--date', '2026-11-30', '--class', 'weekly', '--plan']);
-    const b = run(['scripts/refresh-property.mjs', '--date', '2026-11-30', '--plan']);
+    const date = onOrAfterInventory('2026-11-30');
+    const a = run(['scripts/update.mjs', '--date', date, '--class', 'weekly', '--plan']);
+    const b = run(['scripts/refresh-property.mjs', '--date', date, '--plan']);
     expect([a.status, b.status]).toEqual([0, 0]);
     expect(a.stdout.split('\n').slice(0, 7)).toEqual(b.stdout.split('\n').slice(0, 7));
   });

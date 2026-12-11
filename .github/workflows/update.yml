@@ -95,6 +95,13 @@ jobs:
             echo "real=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # docs/datasets.md is generated, and it prints the inventory's capture date and station counts, so test/datasets-index.test.ts fails on a stale copy.
+      # A changed inventory (a real change or a moved capture date) rebuilds it here, before the tests, and the commit below carries both files.
+      - name: Rebuild the dataset index
+        id: datasets
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run build:datasets
+
       - name: Test with the new inventory
         id: test
         if: steps.diff.outputs.real == 'true'
@@ -121,23 +128,24 @@ jobs:
           } > "$RUNNER_TEMP/inventory-message.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- src/data/inventory.json
-          git commit -F "$RUNNER_TEMP/inventory-message.txt" -- src/data/inventory.json
+          git add -- src/data/inventory.json docs/datasets.md
+          git commit -F "$RUNNER_TEMP/inventory-message.txt" -- src/data/inventory.json docs/datasets.md
           git push origin HEAD:main
 
       # A failed inventory step does not stop the property refresh; this names it in the job summary, and the job ends failed (the last step).
       - name: Report a station inventory that was not committed
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && (steps.capture.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (steps.capture.outcome == 'failure' || steps.datasets.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
         env:
           STATUS: ${{ steps.capture.outputs.status }}
           TESTS: ${{ steps.test.outcome }}
+          DATASETS: ${{ steps.datasets.outcome }}
           COMMIT: ${{ steps.commit.outcome }}
         run: |
           case "$STATUS" in
             1) why="the updater guard refused the new capture" ;;
             3) why="a publisher or the request budget stopped the capture" ;;
             4) why="the capture failed its schema or completeness check" ;;
-            0) why="the capture finished; tests $TESTS, commit and push $COMMIT" ;;
+            0) why="the capture finished; dataset index $DATASETS, tests $TESTS, commit and push $COMMIT" ;;
             *) why="the updater exited with status ${STATUS:-unknown}" ;;
           esac
           echo "::warning title=Station inventory not committed::station-inventory: $why. The committed inventory stays as it was."
@@ -300,7 +308,7 @@ jobs:
         run: gh workflow run pages.yml --ref main
 
       - name: Fail the run when the station inventory was not committed
-        if: ${{ !cancelled() && (steps.capture.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.capture.outcome == 'failure' || steps.datasets.outcome == 'failure' || steps.test.outcome == 'failure' || steps.commit.outcome == 'failure') }}
         run: |
           echo "The station inventory was not committed; see the job summary."
           exit 1

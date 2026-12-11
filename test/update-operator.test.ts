@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { bakesFor, buildGraph, CADENCE_CLASSES, decideFreshness, loadRegistry, readBakeSources, type DiskFacts } from '../scripts/lib/update/index.mjs';
 import { estimateRun, estimateSource, explainLines, formatDuration, lastCapture, nearestKeys, shorten, sourceStatus, statusLines } from '../scripts/lib/update/operator.mjs';
 import { buildReport, summaryText, type ReportSource } from '../scripts/lib/update/report.mjs';
+import { onOrAfterInventory } from './helpers/run-date';
 
 // The operator commands of the updater (issue #58, item operator-ergonomics): --status, --explain and the estimates of --plan. Pure functions over the
 // registry, the decisions and manifest text passed in; no request, no clock. The CLI tests run the real script with --plan, --status and --explain only.
@@ -261,21 +262,25 @@ describe('run report: requests per host', () => {
 
 describe('the command line', () => {
   const run = (args: string[]) => spawnSync(process.execPath, ['scripts/update.mjs', ...args], { cwd: repo, encoding: 'utf8' });
+  // The real files hold the committed station inventory, whose capture date the scheduled workflow moves forward: see test/helpers/run-date.ts.
+  const DAY = onOrAfterInventory('2026-11-30');
+  const PLAN_DAY = onOrAfterInventory('2026-12-08');
 
   it('--status needs a date, makes no request and prints one line per source', () => {
     expect(run(['--status']).status).toBe(2);
-    const out = run(['--status', '--date', '2026-11-30']);
+    const out = run(['--status', '--date', DAY]);
     expect(out.status).toBe(0);
     expect(out.stdout.trimEnd().split('\n').length).toBe(registry.sources.length);
     expect(out.stdout).toMatch(/^weekly +county-lots /m);
     // A source whose pinned file is committed reads the same in a clean checkout. `ways-osm` pins a git-ignored cache file (data/cache/ways-osm.json),
     // so its line says "fresh until ..." beside the cache and "due (no capture recorded)" in a checkout without it: only its presence is asserted here.
-    expect(out.stdout).toMatch(/^quarterly +aerodrome-osm .*fresh until 2027-02-28/m);
+    // Fresh until 2027-02-28 by its committed capture; due from the next day once the inventory capture date moves past that.
+    expect(out.stdout).toMatch(/^quarterly +aerodrome-osm .*(fresh until 2027-02-28|due since 2027-03-01)/m);
     expect(out.stdout).toMatch(/^quarterly +ways-osm /m);
   });
 
   it('--explain prints a source, exits 2 with suggestions for an unknown key, and works without a date', () => {
-    const ok = run(['--explain', 'county-lots', '--date', '2026-11-30']);
+    const ok = run(['--explain', 'county-lots', '--date', DAY]);
     expect(ok.status).toBe(0);
     expect(ok.stdout).toContain('county-lots');
     expect(ok.stdout).toMatch(/^last capture: /m);
@@ -283,13 +288,13 @@ describe('the command line', () => {
     const noDate = run(['--explain', 'county-lots']);
     expect(noDate.status).toBe(0);
     expect(noDate.stdout).toMatch(/^freshness: not decided/m);
-    const bad = run(['--explain', 'county-lot', '--date', '2026-11-30']);
+    const bad = run(['--explain', 'county-lot', '--date', DAY]);
     expect(bad.status).toBe(2);
     expect(bad.stderr).toContain('county-lots');
   });
 
   it('--plan prints a request count, the bytes of the last capture and a duration per due source, a total per host and one for the run', () => {
-    const out = run(['--date', '2026-12-08', '--class', 'weekly', '--plan']);
+    const out = run(['--date', PLAN_DAY, '--class', 'weekly', '--plan']);
     expect(out.status).toBe(0);
     expect(out.stdout).not.toContain('pages as the answers say');
     expect(out.stdout).toMatch(/fetch county-lots through the engine: about \d+ requests, from the last run/);
@@ -299,7 +304,7 @@ describe('the command line', () => {
   });
 
   it('a mistyped flag combination is a usage error', () => {
-    expect([run(['--explain']).status, run(['--status', '--explain', 'county-lots', '--date', '2026-11-30']).status, run(['--status', '--plan', '--date', '2026-11-30']).status]).toEqual([2, 2, 2]);
+    expect([run(['--explain']).status, run(['--status', '--explain', 'county-lots', '--date', DAY]).status, run(['--status', '--plan', '--date', DAY]).status]).toEqual([2, 2, 2]);
   });
 });
 
@@ -355,11 +360,14 @@ describe('a held source', () => {
   writeFileSync(registryPath, registryText.replace(marker, `${marker}\n    hold: { reason: ${JSON.stringify(REASON)} },`));
   afterAll(() => rmSync(copy, { recursive: true, force: true }));
   const run = (args: string[]) => spawnSync(process.execPath, [join(copy, 'scripts/update.mjs'), ...args], { cwd: copy, encoding: 'utf8' });
+  // The copy holds the committed station inventory too (src/), so its dates follow the inventory capture date: see test/helpers/run-date.ts.
+  const DAY = onOrAfterInventory('2026-11-30');
+  const LATER = onOrAfterInventory('2027-03-15');
 
   it('is declared by an explicit `hold` field of its registry entry, and no source of the real registry carries one', () => {
     expect(registry.sources.filter((s) => s.hold).map((s) => s.key)).toEqual([]);
     expect(registry.sources.every((s) => s.hold === null)).toBe(true);
-    expect(run(['--status', '--only', HELD, '--date', '2026-11-30']).stdout).toContain(REASON);
+    expect(run(['--status', '--only', HELD, '--date', DAY]).stdout).toContain(REASON);
   });
 
   it('is never due, whatever the date, however it is forced, and says held with its reason', () => {
@@ -373,7 +381,7 @@ describe('a held source', () => {
   });
 
   it('plans no fetch and no delegated command for it in a quarterly run that is past its interval, and still exits 0', () => {
-    const out = run(['--date', '2027-03-15', '--class', 'quarterly', '--plan']);
+    const out = run(['--date', LATER, '--class', 'quarterly', '--plan']);
     expect(out.status).toBe(0);
     expect(out.stdout).toContain(`${HELD}: held: ${REASON}`);
     expect(out.stdout).toMatch(new RegExp(`held ${HELD}: .*no fetch, no delegated command`));
@@ -384,7 +392,7 @@ describe('a held source', () => {
 
   it('refuses --only naming it, with and without --force, exit 2, and says the hold is lifted in the registry', () => {
     for (const extra of [[], ['--force']]) {
-      const out = run(['--only', HELD, '--date', '2027-03-15', '--plan', ...extra]);
+      const out = run(['--only', HELD, '--date', LATER, '--plan', ...extra]);
       expect(out.status).toBe(2);
       expect(out.stderr).toContain(`${HELD} is held`);
       expect(out.stderr).toContain(REASON);
@@ -394,12 +402,12 @@ describe('a held source', () => {
   });
 
   it('is read-only friendly: --status and --explain show the hold', () => {
-    expect(run(['--status', '--date', '2026-11-30']).stdout).toMatch(new RegExp(`^quarterly +${HELD} .*held: ${REASON.slice(0, 30)}`, 'm'));
-    const explain = run(['--explain', HELD, '--date', '2026-11-30']);
+    expect(run(['--status', '--date', DAY]).stdout).toMatch(new RegExp(`^quarterly +${HELD} .*held: ${REASON.slice(0, 30)}`, 'm'));
+    const explain = run(['--explain', HELD, '--date', DAY]);
     expect(explain.status).toBe(0);
     expect(explain.stdout).toMatch(/^hold: /m);
     expect(explain.stdout).toContain(REASON);
-    expect(run(['--status', '--only', HELD, '--date', '2026-11-30']).status).toBe(0);
+    expect(run(['--status', '--only', HELD, '--date', DAY]).status).toBe(0);
   });
 
   it('is recorded in the run report as held, not failed or stopped, and does not change the exit code', () => {
@@ -429,7 +437,7 @@ describe('a held source', () => {
     expect(summaryText(report)).toContain(`held (never run by a class run): ${HELD}`);
     expect(report.exitCode).toBe(0);
     // the real command writes the same record (the plan writes the report too)
-    const out = run(['--date', '2027-03-15', '--class', 'quarterly', '--plan']);
+    const out = run(['--date', LATER, '--class', 'quarterly', '--plan']);
     const key = /--plan \(run key ([^)]+)\)/.exec(out.stdout)?.[1];
     const written = JSON.parse(readFileSync(join(copy, 'reports/update', `${key}.json`), 'utf8')) as {
       exitCode: number;
